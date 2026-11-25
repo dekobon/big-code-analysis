@@ -1785,6 +1785,8 @@ fn documentation_js_source_and_legacy_views_are_independent() {
     assert!(ran > 0);
     // A row without a document renders nothing, so the control for `renders` is the total.
     assert_ne!(rendered, 0);
+}
+
 #[cfg(feature = "typescript")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -2052,7 +2054,7 @@ function f(x: number): number;\n",
         },
     ];
     for row in rows {
-        let name = row.source.escape_ascii();
+        let name = format!("{:?}: {}", row.language, row.source.escape_ascii());
         let parser =
             crate::langs::AnyParser::parse(row.language, row.source.to_vec(), None, None).unwrap();
         assert!(!parser.ts_tree().root_node().has_error(), "{name}");
