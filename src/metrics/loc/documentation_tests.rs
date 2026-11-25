@@ -1390,16 +1390,6 @@ fn documentation_ruby_source_and_legacy_views_are_independent() {
         DocumentationContext, DocumentationOptions, included_range_visits, observations,
     };
     struct Row<'a> {
-#[cfg(any(feature = "javascript", feature = "mozjs"))]
-#[test]
-#[allow(clippy::too_many_lines)]
-fn documentation_js_source_and_legacy_views_are_independent() {
-    use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
-    use big_code_analysis_ast::documentation::{
-        DocumentationContext, DocumentationOptions, observations,
-    };
-    struct Row<'a> {
-        variants: &'a [LANG],
         name: &'static str,
         source: &'a [u8],
         loc: [u64; 6],
@@ -1603,6 +1593,22 @@ fn documentation_js_source_and_legacy_views_are_independent() {
     // One row may publish nothing; the remaining rows control both positive deltas.
     assert_ne!(renders_total, 0);
     assert_ne!(evidence_total, 0);
+}
+
+#[cfg(any(feature = "javascript", feature = "mozjs"))]
+#[test]
+#[allow(clippy::too_many_lines)]
+fn documentation_js_source_and_legacy_views_are_independent() {
+    use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
+    use big_code_analysis_ast::documentation::{
+        DocumentationContext, DocumentationOptions, observations,
+    };
+    struct Row<'a> {
+        variants: &'a [LANG],
+        name: &'static str,
+        source: &'a [u8],
+        loc: [u64; 6],
+        dloc_rows: &'a [usize],
     }
     const BOTH: &[LANG] = &[LANG::Javascript, LANG::Mozjs];
     let rows = [
@@ -1699,6 +1705,7 @@ fn documentation_js_source_and_legacy_views_are_independent() {
         },
     ];
     let mut ran = 0;
+    let mut rendered = 0;
     for row in rows {
         for &lang in row.variants {
             if !lang.is_enabled() {
@@ -1742,6 +1749,7 @@ fn documentation_js_source_and_legacy_views_are_independent() {
             );
             assert_ne!(visits, 0, "{name}");
             assert_ne!(members, 0, "{name}");
+            rendered += renders;
             let space = analyze(
                 Source::new(lang, row.source),
                 MetricsOptions::default().with_only(&[Metric::Loc]),
@@ -1775,4 +1783,6 @@ fn documentation_js_source_and_legacy_views_are_independent() {
         }
     }
     assert!(ran > 0);
+    // A row without a document renders nothing, so the control for `renders` is the total.
+    assert_ne!(rendered, 0);
 }
