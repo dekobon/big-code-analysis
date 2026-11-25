@@ -1212,15 +1212,6 @@ fn documentation_php_source_and_legacy_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
-#[cfg(feature = "ruby")]
-#[test]
-#[allow(clippy::too_many_lines)]
-fn documentation_ruby_source_and_legacy_views_are_independent() {
-    use big_code_analysis_ast::documentation::streaming::positional::{
-        evidence_built, members_materialized, positional_runs_collected,
-    };
-    use big_code_analysis_ast::documentation::{
-        DocumentationContext, DocumentationOptions, included_range_visits, observations,
     };
     struct Row<'a> {
         name: &'static str,
@@ -1327,8 +1318,85 @@ fn documentation_ruby_source_and_legacy_views_are_independent() {
         }
         let idle = observations();
         let unbuilt = evidence_built::observed();
-        // A run is a maximal sequence of comments starting on the previous comment's
-        // final row or the next row. Only l10 has two: code separates its comments.
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let collected = observations();
+        let built = evidence_built::observed();
+        // expected: the collector enters every node once, named or unnamed, root included.
+        assert_eq!(collected.visits - idle.visits, nodes, "{name}");
+        // expected: complete text is built exactly once for each published document.
+        let renders = collected.renders - idle.renders;
+        assert_eq!(renders, index.documents().len(), "{name}");
+        // expected: default options build one selected member per document fragment.
+        let members = built - unbuilt;
+        assert_eq!(
+            members,
+            index
+                .documents()
+                .map(|doc| doc.get().fragment_count())
+                .sum::<usize>(),
+            "{name}"
+        );
+        rendered_total += renders;
+        built_total += members;
+
+        let space = analyze(
+            Source::new(LANG::Php, row.source),
+            MetricsOptions::default().with_only(&[Metric::Loc]),
+        )
+        .unwrap();
+        let loc = &space.metrics.loc;
+        assert_eq!(
+            [
+                loc.sloc(),
+                loc.ploc(),
+                loc.lloc(),
+                loc.cloc(),
+                loc.blank(),
+                loc.dloc()
+            ],
+            row.loc,
+            "{name}"
+        );
+        assert_eq!(
+            (0..row.source.len())
+                .filter(|at| loc.dloc.lines.contains(*at))
+                .collect::<Vec<_>>(),
+            row.dloc_rows,
+            "{name}"
+        );
+        let analyzed = observations();
+        // expected: analyze uses legacy LOC rows and builds no source evidence.
+        assert_eq!(evidence_built::observed() - built, 0, "{name}");
+        assert_eq!(analyzed.renders - collected.renders, 0, "{name}");
+        assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
+    }
+    assert_ne!(rendered_total, 0);
+    assert_ne!(built_total, 0);
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+#[allow(clippy::too_many_lines)]
+fn documentation_ruby_source_and_legacy_views_are_independent() {
+    use big_code_analysis_ast::documentation::streaming::positional::{
+        evidence_built, members_materialized, positional_runs_collected,
+    };
+    use big_code_analysis_ast::documentation::{
+        DocumentationContext, DocumentationOptions, included_range_visits, observations,
+    };
+    struct Row<'a> {
+        name: &'static str,
+        source: &'a [u8],
+        loc: [u64; 6],
+        dloc_rows: &'a [usize],
+        // A run is a maximal sequence of comments on consecutive rows that hold nothing but
+        // comments. Only l10 has two: `# :nodoc:` follows code on its row, so it does not join
+        // the run of `# audit` and counts on its own.
         comment_runs: usize,
     }
     let counters = || {
@@ -1448,31 +1516,6 @@ fn documentation_ruby_source_and_legacy_views_are_independent() {
                 &DocumentationOptions::default(),
             )
             .unwrap();
-        let collected = observations();
-        let built = evidence_built::observed();
-        // expected: the collector enters every node once, named or unnamed, root included.
-        assert_eq!(collected.visits - idle.visits, nodes, "{name}");
-        // expected: complete text is built exactly once for each published document.
-        let renders = collected.renders - idle.renders;
-        assert_eq!(renders, index.documents().len(), "{name}");
-        // expected: default options build one selected member per document fragment.
-        let members = built - unbuilt;
-        assert_eq!(
-            members,
-            index
-                .documents()
-                .map(|doc| doc.get().fragment_count())
-                .sum::<usize>(),
-            "{name}"
-        );
-        rendered_total += renders;
-        built_total += members;
-
-        let space = analyze(
-            Source::new(LANG::Php, row.source),
-            MetricsOptions::default().with_only(&[Metric::Loc]),
-        )
-        .unwrap();
         let collected = counters();
         let space = analyze(
             Source::new(LANG::Ruby, row.source),
@@ -1501,14 +1544,6 @@ fn documentation_ruby_source_and_legacy_views_are_independent() {
             row.dloc_rows,
             "{name}"
         );
-        let analyzed = observations();
-        // expected: analyze uses legacy LOC rows and builds no source evidence.
-        assert_eq!(evidence_built::observed() - built, 0, "{name}");
-        assert_eq!(analyzed.renders - collected.renders, 0, "{name}");
-        assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
-    }
-    assert_ne!(rendered_total, 0);
-    assert_ne!(built_total, 0);
 
         let [visits, renders, built, materialized, scanned, covered] =
             std::array::from_fn(|at| collected[at] - idle[at]);
