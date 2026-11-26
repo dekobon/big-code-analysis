@@ -5415,6 +5415,183 @@ static TCL_RUFF_SOURCES: [(&[u8], [u64; 6], &[usize]); 327] = [
 fn tcl_loc(source: &[u8]) -> ([u64; 6], Vec<usize>, Vec<usize>) {
     let space = analyze(
         Source::new(LANG::Tcl, source),
+        MetricsOptions::default().with_only(&[Metric::Loc]),
+    )
+    .unwrap();
+    let loc = &space.metrics.loc;
+    let rows = |keep: &dyn Fn(usize) -> bool| (0..=source.len()).filter(|row| keep(*row)).collect();
+    (
+        [
+            loc.sloc(),
+            loc.ploc(),
+            loc.lloc(),
+            loc.cloc(),
+            loc.blank(),
+            loc.dloc(),
+        ],
+        rows(&|row| {
+            loc.cloc.only_comment_line_starts.contains(row)
+                || loc.cloc.code_comment_line_starts.contains(row)
+        }),
+        rows(&|row| loc.dloc.lines.contains(row)),
+    )
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn documentation_tcl_legacy_rows_hold_no_ruff_documentation() {
+    for (source, tuple, comments) in TCL_RUFF_SOURCES {
+        // expected: the comment rows of the table, and no documentation row. The Tcl role
+        // table claims no documentation comment, so a body comment is a comment row and
+        // nothing more.
+        assert_eq!(
+            tcl_loc(source),
+            (tuple, comments.to_vec(), Vec::new()),
+            "{}",
+            source.escape_ascii()
+        );
+    }
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn documentation_tcl_source_and_legacy_views_are_independent() {
+    use big_code_analysis_ast::documentation::{
+        DocumentationContext, DocumentationOptions, observations,
+    };
+    let (mut documents, mut complete, mut associations) = (0, 0, 0);
+    for (source, tuple, comments) in TCL_RUFF_SOURCES {
+        let name = source.escape_ascii();
+        let parser =
+            crate::langs::AnyParser::parse(LANG::Tcl, source.to_vec(), None, None).unwrap();
+        let idle = observations();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let before = observations();
+        let texts = index
+            .documents()
+            .filter(|document| index.complete_text(*document).unwrap().is_some())
+            .count();
+        // The collection moves both counters on this thread, so a zero across `analyze`
+        // is a reading.
+        // expected: one visit for each node of the tree, and one render for each text.
+        assert_eq!(
+            before.visits - idle.visits,
+            parser.root_node().preorder().count(),
+            "{name}"
+        );
+        assert_eq!(before.renders - idle.renders, texts, "{name}");
+        documents += index.documents().len();
+        complete += texts;
+        associations += index.associations().len();
+        // expected: the tuple and the comment rows the metric gave before the collector
+        // read Tcl, and no documentation row.
+        assert_eq!(
+            tcl_loc(source),
+            (tuple, comments.to_vec(), Vec::new()),
+            "{name}"
+        );
+        let after = observations();
+        // expected: 0 for each. `analyze` does not run the collector.
+        assert_eq!(after.visits - before.visits, 0, "{name}");
+        assert_eq!(after.renders - before.renders, 0, "{name}");
+    }
+    // expected: the sums over the 327 sources of what the tests of the AST crate state
+    // for each of them: documents, complete texts and associations. The render counter
+    // moved 214 times in all, so its zero across `analyze` is a reading too.
+    assert_eq!((documents, complete, associations), (235, 214, 224));
+}
+
+#[cfg(any(feature = "javascript", feature = "mozjs"))]
+#[test]
+fn documentation_js_variable_projection_does_not_change_legacy_rows() {
+    use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
+    use big_code_analysis_ast::documentation::{
+        DocumentationContext, DocumentationOptions, observations,
+    };
+    const BOTH: &[LANG] = &[LANG::Javascript, LANG::Mozjs];
+    let rows: &[(&[u8], [u64; 6], &[usize])] = &[
+        (
+            b"/**audit*/\nconst f = () => 1;\n",
+            [2, 1, 1, 1, 0, 1],
+            &[0],
+        ),
+        (
+            b"/**audit*/\nconst a = 1, b = 2;\n",
+            [2, 1, 1, 1, 0, 1],
+            &[0],
+        ),
+        (
+            b"/**audit*/\nexport const e = 3;\n",
+            [2, 1, 1, 1, 0, 1],
+            &[0],
+        ),
+        (b"/**audit*/\nusing u = f();\n", [2, 1, 1, 1, 0, 1], &[0]),
+    ];
+    for &language in BOTH {
+        if !language.is_enabled() {
+            continue;
+        }
+        for &(source, expected, dloc_rows) in rows {
+            let parser =
+                crate::langs::AnyParser::parse(language, source.to_vec(), None, None).unwrap();
+            let idle = observations();
+            let unbuilt = evidence_built::observed();
+            let index = parser
+                .documentation(
+                    &DocumentationContext::default(),
+                    &DocumentationOptions::default(),
+                )
+                .unwrap();
+            let collected = observations();
+            let built = evidence_built::observed();
+            assert_eq!(index.documents().len(), 1);
+            // expected: one collector visit per grammar node, one rendered selected block,
+            // one source marker, the file, and exactly one first-declarator projection.
+            assert_eq!(
+                collected.visits - idle.visits,
+                parser.root_node().preorder().count()
+            );
+            assert_eq!(collected.renders - idle.renders, 1);
+            assert_eq!(built - unbuilt, 1);
+            assert_eq!(collected.owner_projections - idle.owner_projections, 2);
+            let space = analyze(
+                Source::new(language, source),
+                MetricsOptions::default().with_only(&[Metric::Loc]),
+            )
+            .unwrap();
+            let analyzed = observations();
+            // expected: legacy analysis builds no collector index or rendered source evidence.
+            assert_eq!(analyzed.visits - collected.visits, 0);
+            assert_eq!(analyzed.renders - collected.renders, 0);
+            assert_eq!(analyzed.owner_projections - collected.owner_projections, 0);
+            assert_eq!(evidence_built::observed() - built, 0);
+            let loc = &space.metrics.loc;
+            assert_eq!(
+                [
+                    loc.sloc(),
+                    loc.ploc(),
+                    loc.lloc(),
+                    loc.cloc(),
+                    loc.blank(),
+                    loc.dloc()
+                ],
+                expected
+            );
+            assert_eq!(
+                (0..source.len())
+                    .filter(|at| loc.dloc.lines.contains(*at))
+                    .collect::<Vec<_>>(),
+                dloc_rows
+            );
+        }
+    }
+}
+
 #[cfg(feature = "elixir")]
 #[allow(clippy::large_const_arrays)]
 const ELIXIR_ATTRIBUTE_SOURCES: [(&[u8], [u64; 6]); 291] = [
@@ -7635,7 +7812,6 @@ fn elixir_loc(source: &[u8]) -> ([u64; 6], Vec<usize>) {
     )
     .unwrap();
     let loc = &space.metrics.loc;
-    let rows = |keep: &dyn Fn(usize) -> bool| (0..=source.len()).filter(|row| keep(*row)).collect();
     (
         [
             loc.sloc(),
@@ -7645,166 +7821,6 @@ fn elixir_loc(source: &[u8]) -> ([u64; 6], Vec<usize>) {
             loc.blank(),
             loc.dloc(),
         ],
-        rows(&|row| {
-            loc.cloc.only_comment_line_starts.contains(row)
-                || loc.cloc.code_comment_line_starts.contains(row)
-        }),
-        rows(&|row| loc.dloc.lines.contains(row)),
-    )
-}
-
-#[cfg(feature = "tcl")]
-#[test]
-fn documentation_tcl_legacy_rows_hold_no_ruff_documentation() {
-    for (source, tuple, comments) in TCL_RUFF_SOURCES {
-        // expected: the comment rows of the table, and no documentation row. The Tcl role
-        // table claims no documentation comment, so a body comment is a comment row and
-        // nothing more.
-        assert_eq!(
-            tcl_loc(source),
-            (tuple, comments.to_vec(), Vec::new()),
-            "{}",
-            source.escape_ascii()
-        );
-    }
-}
-
-#[cfg(feature = "tcl")]
-#[test]
-fn documentation_tcl_source_and_legacy_views_are_independent() {
-    use big_code_analysis_ast::documentation::{
-        DocumentationContext, DocumentationOptions, observations,
-    };
-    let (mut documents, mut complete, mut associations) = (0, 0, 0);
-    for (source, tuple, comments) in TCL_RUFF_SOURCES {
-        let name = source.escape_ascii();
-        let parser =
-            crate::langs::AnyParser::parse(LANG::Tcl, source.to_vec(), None, None).unwrap();
-        let idle = observations();
-        let index = parser
-            .documentation(
-                &DocumentationContext::default(),
-                &DocumentationOptions::default(),
-            )
-            .unwrap();
-        let before = observations();
-        let texts = index
-            .documents()
-            .filter(|document| index.complete_text(*document).unwrap().is_some())
-            .count();
-        // The collection moves both counters on this thread, so a zero across `analyze`
-        // is a reading.
-        // expected: one visit for each node of the tree, and one render for each text.
-        assert_eq!(
-            before.visits - idle.visits,
-            parser.root_node().preorder().count(),
-            "{name}"
-        );
-        assert_eq!(before.renders - idle.renders, texts, "{name}");
-        documents += index.documents().len();
-        complete += texts;
-        associations += index.associations().len();
-        // expected: the tuple and the comment rows the metric gave before the collector
-        // read Tcl, and no documentation row.
-        assert_eq!(
-            tcl_loc(source),
-            (tuple, comments.to_vec(), Vec::new()),
-            "{name}"
-        );
-        let after = observations();
-        // expected: 0 for each. `analyze` does not run the collector.
-        assert_eq!(after.visits - before.visits, 0, "{name}");
-        assert_eq!(after.renders - before.renders, 0, "{name}");
-    }
-    // expected: the sums over the 327 sources of what the tests of the AST crate state
-    // for each of them: documents, complete texts and associations. The render counter
-    // moved 214 times in all, so its zero across `analyze` is a reading too.
-    assert_eq!((documents, complete, associations), (235, 214, 224));
-}
-
-#[cfg(any(feature = "javascript", feature = "mozjs"))]
-#[test]
-fn documentation_js_variable_projection_does_not_change_legacy_rows() {
-    use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
-    use big_code_analysis_ast::documentation::{
-        DocumentationContext, DocumentationOptions, observations,
-    };
-    const BOTH: &[LANG] = &[LANG::Javascript, LANG::Mozjs];
-    let rows: &[(&[u8], [u64; 6], &[usize])] = &[
-        (
-            b"/**audit*/\nconst f = () => 1;\n",
-            [2, 1, 1, 1, 0, 1],
-            &[0],
-        ),
-        (
-            b"/**audit*/\nconst a = 1, b = 2;\n",
-            [2, 1, 1, 1, 0, 1],
-            &[0],
-        ),
-        (
-            b"/**audit*/\nexport const e = 3;\n",
-            [2, 1, 1, 1, 0, 1],
-            &[0],
-        ),
-        (b"/**audit*/\nusing u = f();\n", [2, 1, 1, 1, 0, 1], &[0]),
-    ];
-    for &language in BOTH {
-        if !language.is_enabled() {
-            continue;
-        }
-        for &(source, expected, dloc_rows) in rows {
-            let parser =
-                crate::langs::AnyParser::parse(language, source.to_vec(), None, None).unwrap();
-            let idle = observations();
-            let unbuilt = evidence_built::observed();
-            let index = parser
-                .documentation(
-                    &DocumentationContext::default(),
-                    &DocumentationOptions::default(),
-                )
-                .unwrap();
-            let collected = observations();
-            let built = evidence_built::observed();
-            assert_eq!(index.documents().len(), 1);
-            // expected: one collector visit per grammar node, one rendered selected block,
-            // one source marker, the file, and exactly one first-declarator projection.
-            assert_eq!(
-                collected.visits - idle.visits,
-                parser.root_node().preorder().count()
-            );
-            assert_eq!(collected.renders - idle.renders, 1);
-            assert_eq!(built - unbuilt, 1);
-            assert_eq!(collected.owner_projections - idle.owner_projections, 2);
-            let space = analyze(
-                Source::new(language, source),
-                MetricsOptions::default().with_only(&[Metric::Loc]),
-            )
-            .unwrap();
-            let analyzed = observations();
-            // expected: legacy analysis builds no collector index or rendered source evidence.
-            assert_eq!(analyzed.visits - collected.visits, 0);
-            assert_eq!(analyzed.renders - collected.renders, 0);
-            assert_eq!(analyzed.owner_projections - collected.owner_projections, 0);
-            assert_eq!(evidence_built::observed() - built, 0);
-            let loc = &space.metrics.loc;
-            assert_eq!(
-                [
-                    loc.sloc(),
-                    loc.ploc(),
-                    loc.lloc(),
-                    loc.cloc(),
-                    loc.blank(),
-                    loc.dloc()
-                ],
-                expected
-            );
-            assert_eq!(
-                (0..source.len())
-                    .filter(|at| loc.dloc.lines.contains(*at))
-                    .collect::<Vec<_>>(),
-                dloc_rows
-            );
-        }
         (0..source.len())
             .filter(|row| loc.dloc.lines.contains(*row))
             .collect(),
@@ -7823,4 +7839,62 @@ fn documentation_elixir_legacy_rows_hold_no_attribute_documentation() {
             String::from_utf8_lossy(source)
         );
     }
+}
+#[cfg(feature = "elixir")]
+#[test]
+fn documentation_elixir_source_and_legacy_views_are_independent() {
+    use big_code_analysis_ast::documentation::*;
+    let mut totals = [0; 4];
+    for (source, loc) in ELIXIR_ATTRIBUTE_SOURCES {
+        let name = String::from_utf8_lossy(source);
+        let parser =
+            crate::langs::AnyParser::parse(LANG::Elixir, source.to_vec(), None, None).unwrap();
+        let idle = observations();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let collected = observations();
+        let texts = index
+            .documents()
+            .filter(|document| matches!(document.get().content(), Content::Complete { .. }))
+            .count();
+        // The collection moves each counter on this thread, so a zero across `analyze`
+        // is a reading.
+        // expected: the walk enters every node once.
+        assert_eq!(
+            collected.visits - idle.visits,
+            parser.root_node().preorder().count(),
+            "{name}"
+        );
+        // expected: one render per complete text; a pending value is not rendered.
+        assert_eq!(collected.renders - idle.renders, texts, "{name}");
+        // expected: the file, and every module and group that became an owner.
+        assert_eq!(
+            collected.owner_projections - idle.owner_projections,
+            index.facts().owners().len(),
+            "{name}"
+        );
+        assert_ne!(collected.polls - idle.polls, 0, "{name}");
+        totals[0] += index.documents().len();
+        totals[1] += texts;
+        totals[2] += index.associations().len();
+        totals[3] += index.facts().owners().len();
+        assert_eq!(elixir_loc(source), (loc, Vec::new()), "{name}");
+        let analyzed = observations();
+        // expected: `analyze` builds no documentation index.
+        assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
+        assert_eq!(analyzed.renders - collected.renders, 0, "{name}");
+        assert_eq!(
+            analyzed.owner_projections - collected.owner_projections,
+            0,
+            "{name}"
+        );
+        assert_eq!(analyzed.polls - collected.polls, 0, "{name}");
+    }
+    // expected: the documents, complete texts, associations and owners of all rows, as
+    // the views of `collector/elixir_tests.rs` state them for a parse of the whole source.
+    assert_eq!(totals, [232, 192, 232, 737]);
 }
