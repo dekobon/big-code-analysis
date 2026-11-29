@@ -359,13 +359,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1307.0
+value = 1321.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1364.0
+value = 1386.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -377,7 +377,7 @@ value = 38.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>"
 metric = "wmc"
-value = 189.0
+value = 190.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -419,31 +419,31 @@ value = 6.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::marker_run"
 metric = "abc"
-value = 66.79820356865893
+value = 63.631753079732135
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::marker_run"
 metric = "cognitive"
-value = 63.0
+value = 55.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::marker_run"
 metric = "cyclomatic"
-value = 24.0
+value = 25.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::marker_run"
 metric = "halstead.effort"
-value = 286450.2773951567
+value = 304177.90852920624
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::marker_run"
 metric = "nexits"
-value = 8.0
+value = 7.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -587,7 +587,7 @@ value = 14.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "enum_comma_predecessor"
 metric = "cognitive"
-value = 27.0
+value = 17.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"

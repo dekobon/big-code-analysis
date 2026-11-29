@@ -787,22 +787,27 @@ impl<'s> Builder<'s> {
                     let raw = &self.index.source.bytes()[member.node.node().byte_range()];
                     if matches!(raw.get(..4), Some(b"///<" | b"//!<" | b"/**<" | b"/*!<")) {
                         let mut trailing = code_before;
-                        if let Some(comma) = code_before {
-                            let node = self.index.canonical.nodes[comma.0].evidence.node();
-                            if node.kind() == ","
-                                && node
-                                    .parent()
-                                    .is_some_and(|parent| parent.kind() == "enumerator_list")
-                            {
-                                let (preceding, gap) =
-                                    enum_comma_predecessor(&self.index.source, node, budget)?;
-                                if gap {
+                        if let Some(comma) = code_before
+                            && self.index.canonical.node(comma).kind() == ","
+                            && self.index.canonical.nodes[comma.0]
+                                .parent
+                                .is_some_and(|parent| {
+                                    self.index.canonical.node(parent).kind() == "enumerator_list"
+                                })
+                        {
+                            match enum_comma_predecessor(
+                                &self.index.canonical,
+                                &self.index.source,
+                                comma,
+                                budget,
+                            )? {
+                                CommaPredecessor::Gap => {
                                     draft.gap = true;
                                     draft.unresolved = Some(UnresolvedReason::ExcludedGap);
                                     trailing = None;
-                                } else if let Some(sibling) = preceding {
-                                    trailing = Some(self.index.canonical.lookup(sibling)?);
                                 }
+                                CommaPredecessor::Enumerator(sibling) => trailing = Some(sibling),
+                                CommaPredecessor::Unreadable => {}
                             }
                         }
                         draft.target = trailing;
@@ -1251,39 +1256,56 @@ fn ts_await_using<'s, B: WorkBudget>(
     }
 }
 
-fn enum_comma_predecessor<'s, B: WorkBudget>(
-    source: &SourceContext<'s>,
-    comma: tree_sitter::Node<'s>,
+/// What precedes the comma before a trailing (`///<`) enumerator comment.
+enum CommaPredecessor {
+    /// Excluded bytes separate the comma from the code before it.
+    Gap,
+    /// The enumerator the comment documents.
+    Enumerator(NodeId),
+    /// No error-free enumerator precedes the comma.
+    Unreadable,
+}
+
+// Steps back through the comma's canonical child batch: tree-sitter's
+// `prev_sibling` re-derives the parent from the root on every call, which is
+// quadratic over a documented enumerator list.
+fn enum_comma_predecessor<B: WorkBudget>(
+    canonical: &CanonicalNodes<'_>,
+    source: &SourceContext<'_>,
+    comma: NodeId,
     budget: &B,
-) -> Result<(Option<tree_sitter::Node<'s>>, bool), B::Error> {
-    let mut before = comma.prev_sibling();
-    while let Some(sibling) = before {
+) -> Result<CommaPredecessor, B::Error> {
+    let record = &canonical.nodes[comma.0];
+    let parent = record
+        .parent
+        .expect("invariant: the caller matched the comma's enumerator_list parent");
+    let before = &canonical.children_of(parent)[..record.ordinal];
+    let comma_start = canonical.node(comma).start_byte();
+    for (at, &sibling) in before.iter().enumerate().rev() {
         budget.step()?;
-        if !source.covers_with_budget(sibling.end_byte()..comma.start_byte(), budget)? {
-            return Ok((None, true));
+        let node = canonical.node(sibling);
+        if !source.covers_with_budget(node.end_byte()..comma_start, budget)? {
+            return Ok(CommaPredecessor::Gap);
         }
-        if sibling.kind() != "comment" {
-            if sibling.kind() == "enumerator" {
-                if sibling.has_error() {
-                    return Ok((None, false));
+        if node.kind() == "comment" {
+            continue;
+        }
+        if node.kind() != "enumerator" || node.has_error() {
+            return Ok(CommaPredecessor::Unreadable);
+        }
+        for &previous in before[..at].iter().rev() {
+            budget.step()?;
+            let previous = canonical.node(previous);
+            if previous.kind() != "comment" {
+                if previous.is_error() {
+                    return Ok(CommaPredecessor::Unreadable);
                 }
-                let mut earlier = sibling.prev_sibling();
-                while let Some(previous) = earlier {
-                    budget.step()?;
-                    if previous.kind() != "comment" {
-                        if previous.is_error() {
-                            return Ok((None, false));
-                        }
-                        break;
-                    }
-                    earlier = previous.prev_sibling();
-                }
+                break;
             }
-            return Ok(((sibling.kind() == "enumerator").then_some(sibling), false));
         }
-        before = sibling.prev_sibling();
+        return Ok(CommaPredecessor::Enumerator(sibling));
     }
-    Ok((None, false))
+    Ok(CommaPredecessor::Unreadable)
 }
 
 fn is_wrapper(profile: Profile, kind: &str) -> bool {

@@ -2063,12 +2063,26 @@ impl crate::documentation::budget::WorkBudget for Unit2Counting {
 fn c_unit2_comma_budget_has_two_sides_and_cancels_each_step() {
     let source = b"enum E { A /* gap */, /**< ta */ B };\n";
     let parser = clean(LANG::C, source);
-    let context = SourceContext::new(parser.ts_tree(), parser.code());
-    let comma = node_at(&parser, ",", 20..21);
+    let index = collect(
+        LANG::C,
+        parser.ts_tree(),
+        parser.code(),
+        &DocumentationContext::default(),
+        &DocumentationOptions::default(),
+    )
+    .unwrap();
+    let comma = index
+        .canonical
+        .lookup(node_at(&parser, ",", 20..21))
+        .unwrap();
+    let predecessor = |budget: &Unit2Counting| {
+        super::enum_comma_predecessor(&index.canonical, &index.source, comma, budget)
+    };
     let budget = Unit2Counting::default();
-    let (owner, gap) = super::enum_comma_predecessor(&context, comma, &budget).unwrap();
-    assert_eq!(owner.map(site), Some(("enumerator", 9..10)));
-    assert!(!gap);
+    let super::CommaPredecessor::Enumerator(owner) = predecessor(&budget).unwrap() else {
+        panic!("the enumerator before the comment's comma owns it");
+    };
+    assert_eq!(site(index.canonical.node(owner)), ("enumerator", 9..10));
     let steps = budget.steps.get();
     // expected: comment and enumerator, one gap lookup, one earlier-sibling check.
     assert_eq!(steps, 4);
@@ -2077,10 +2091,7 @@ fn c_unit2_comma_budget_has_two_sides_and_cancels_each_step() {
             fail_at: Some(fail_at),
             ..Unit2Counting::default()
         };
-        assert!(matches!(
-            super::enum_comma_predecessor(&context, comma, &budget),
-            Err(SourceError::Cancelled)
-        ));
+        assert!(matches!(predecessor(&budget), Err(SourceError::Cancelled)));
         assert_eq!(budget.steps.get(), fail_at);
     }
 }
