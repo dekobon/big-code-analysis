@@ -184,6 +184,20 @@ fn additional_fixture(
         )?,
         "text-budget-boundary" => documents(index, 1, 1, 1, &"abcd".repeat(size * 2))?,
         "ruby-fold" => documents(index, 1, 1, 1, "audit")?,
+        "trailing-enumerators" => {
+            documents(index, size, 1, 1, "audit")?;
+            require(count("enumerator") == size, "trailing enumerator width")?;
+            for association in index.associations() {
+                let owner = index
+                    .facts()
+                    .associated_owner(association, 0)
+                    .map_err(failure)?;
+                require(
+                    matches!(owner.get(), Owner::Node(node) if node.node().kind() == "enumerator"),
+                    "a trailing comment documents the enumerator before its comma",
+                )?;
+            }
+        }
         "multiline-adjacent-ranges" => documents(
             index,
             1,

@@ -113,7 +113,7 @@ fn original_registry_ids_sizes_and_options_are_preserved() {
         assert_eq!(options.profile, Profile::Default);
         assert!(!options.retain_unbound && !options.retain_directives);
     }
-    assert_eq!(REGISTRY.len() - 31, 26);
+    assert_eq!(REGISTRY.len() - 31, 27);
 }
 
 #[test]
@@ -139,7 +139,11 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
             }
             if matches!(
                 probe.key,
-                "width" | "qualified-unrelated" | "qualified-candidates" | "qualified-references"
+                "width"
+                    | "qualified-unrelated"
+                    | "qualified-candidates"
+                    | "qualified-references"
+                    | "trailing-enumerators"
             ) {
                 assert_eq!(
                     pair[0].depth, pair[1].depth,

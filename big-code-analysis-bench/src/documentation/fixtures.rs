@@ -575,6 +575,14 @@ pub const REGISTRY: &[SourceProbe] = &[
         Operation::MapPieces,
         "grow S=n; query final byte, consume one origin and four borrowed pieces, normalize log2(S+1)",
     ),
+    probe(
+        "documentation/remediation/doxygen-trailing-enumerators",
+        "trailing-enumerators",
+        LANG::C,
+        true,
+        Operation::Collect,
+        "grow enumerators/trailing ///< docs/D=E=n; one enum, depth fixed",
+    ),
 ];
 
 impl SourceProbe {
@@ -750,6 +758,14 @@ impl SourceProbe {
             }
             "rust-escapes-contiguous" | "rust-escapes-split" => {
                 format!("#[doc = \"{}\"] fn f() {{}}", "\\x41".repeat(size))
+            }
+            "trailing-enumerators" => {
+                let mut source = String::from("enum E {\n");
+                for at in 0..size {
+                    let _ = writeln!(source, "A{at}, ///< audit");
+                }
+                source.push_str("};\n");
+                source
             }
             _ => {
                 return Err(HarnessError(format!(
