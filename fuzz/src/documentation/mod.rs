@@ -10,6 +10,7 @@ mod repeat;
 mod tests;
 
 use big_code_analysis::{Ast, LANG};
+use big_code_analysis_ast::parser::kotlin_needs_final_newline;
 use big_code_analysis_ast::{
     AnyParser,
     cancel::ParseCancel,
@@ -41,6 +42,9 @@ pub enum Skip {
     Oversize,
     /// Included-range input has no included bytes or too many ranges.
     IncludedRangeLimit,
+    /// Included-range Kotlin the pinned grammar cannot finish: a raw parse has
+    /// no final `\n` to append, and the lexer ends at the last included byte.
+    UnfinishedKotlin,
 }
 
 /// What the checker actually executed, distinct from an empty extraction.
@@ -129,6 +133,10 @@ fn exercise_with(
         return Ok(Outcome::Skipped(Skip::Oversize));
     }
     if input.mode == Mode::IncludedRanges {
+        // Included ranges drop only NUL bytes, which the predicate ignores.
+        if input.language == LANG::Kotlin && kotlin_needs_final_newline(input.source) {
+            return Ok(Outcome::Skipped(Skip::UnfinishedKotlin));
+        }
         let Some(ranges) = included_ranges(input.source) else {
             return Ok(Outcome::Skipped(Skip::IncludedRangeLimit));
         };
@@ -165,7 +173,16 @@ fn exercise_with(
     let parser = AnyParser::parse(input.language, input.source.to_vec(), None, None)
         .map_err(|_| "primary parse failed")?;
     observation::record(Event::Parse);
-    require(parser.code() == input.source, "tag payload changed")?;
+    let appended: &[u8] =
+        if input.language == LANG::Kotlin && kotlin_needs_final_newline(input.source) {
+            b"\n"
+        } else {
+            b""
+        };
+    require(
+        parser.code().strip_suffix(appended) == Some(input.source),
+        "tag payload changed",
+    )?;
     let parsed = Parsed {
         language: input.language,
         tree: parser.ts_tree(),

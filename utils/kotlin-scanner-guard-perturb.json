@@ -26,8 +26,8 @@
     {
       "name": "kotlin-guard-pads-input-that-ends-its-annotation-line",
       "file": "big-code-analysis-ast/src/parser.rs",
-      "old": "            == Some(&b'@')",
-      "new": "            != None",
+      "old": "        == Some(&b'@')",
+      "new": "        != None",
       "expect": [
         "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline"
       ]

@@ -667,6 +667,18 @@
     "has_error": false
   },
   {
+    "name": "kotlin-final-newline",
+    "header": [
+      3,
+      1,
+      0
+    ],
+    "sha256": "ac9240caa1430decc85baa2153d9ed72a00321a73b25a1dba408896e062eafae",
+    "class": "kotlin-final-newline",
+    "provenance": "big-code-analysis-ast/src/parser.rs::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
+    "has_error": false
+  },
+  {
     "name": "rust-invalid-utf8",
     "header": [
       0,

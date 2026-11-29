@@ -114,23 +114,27 @@ fn get_fake_code<T: LanguageInfo>(
     }
 }
 
-/// Append the final `\n` the pinned Kotlin grammar needs to finish parsing.
+/// Whether the pinned Kotlin grammar needs a final `\n` to finish parsing `code`.
 ///
 /// tree-sitter-kotlin-ng 1.1.0's external scanner has two loops in its `@`
 /// arm (`src/scanner.c:317` and `:334`) that stop at whitespace or `\n`, never
 /// at the end of input, so source with no `\n` after its last `@` never
 /// finishes, and `ParseCancel` cannot interrupt a scanner. A `\n` stops both
-/// loops, so only that input gains one: the final newline the CLI's
-/// `read_file_with_eol` gives every file. Remove this once the pin moves to a
-/// release whose scanner stops at the end of input there.
+/// loops. [`Parser::new`] appends one; a caller that hands Kotlin bytes to the
+/// grammar itself must do the same or skip the input. Remove this once the pin
+/// moves to a release whose scanner stops at the end of input there.
+#[must_use]
+pub fn kotlin_needs_final_newline(code: &[u8]) -> bool {
+    code.iter()
+        .rev()
+        .find(|&&byte| byte == b'\n' || byte == b'@')
+        == Some(&b'@')
+}
+
+/// Append the `\n` [`kotlin_needs_final_newline`] asks for: the final newline
+/// the CLI's `read_file_with_eol` gives every file.
 fn end_kotlin_annotation_line<T: LanguageInfo>(code: &mut Vec<u8>) {
-    if T::lang() == LANG::Kotlin
-        && code
-            .iter()
-            .rev()
-            .find(|&&byte| byte == b'\n' || byte == b'@')
-            == Some(&b'@')
-    {
+    if T::lang() == LANG::Kotlin && kotlin_needs_final_newline(code) {
         code.push(b'\n');
     }
 }
