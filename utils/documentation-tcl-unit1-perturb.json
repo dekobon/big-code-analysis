@@ -44,7 +44,7 @@
     {
       "name": "tcl-recovery-in-the-name-is-read",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "    (!node(canonical, name).has_error()\n",
+      "old": "    (!canonical.node(name).has_error()\n",
       "new": "    (true\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_procedure_without_four_readable_words_is_pending_and_unread"
@@ -53,7 +53,7 @@
     {
       "name": "tcl-recovery-in-the-parameters-is-read",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        && !node(canonical, arguments).has_error()\n",
+      "old": "        && !canonical.node(arguments).has_error()\n",
       "new": "",
       "expect": [
         "documentation::collector::tcl_tests::tcl_procedure_without_four_readable_words_is_pending_and_unread"
@@ -372,8 +372,8 @@
     {
       "name": "tcl-withheld-document-is-published",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "                .push(assessment);\n            return Ok(());\n",
-      "new": "                .push(assessment);\n",
+      "old": "            self.pend(procedure, AssessmentAxis::Selection, OBSCURED, evidence);\n            return Ok(());\n",
+      "new": "            self.pend(procedure, AssessmentAxis::Selection, OBSCURED, evidence);\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_recovery_that_may_hold_rows_withholds_the_document"
       ]
@@ -381,8 +381,8 @@
     {
       "name": "tcl-withheld-document-is-not-reported-by-its-procedure",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "            self.index.canonical.nodes[procedure.0]\n                .pending\n                .push(assessment);\n",
-      "new": "",
+      "old": "            self.pend(procedure, AssessmentAxis::Selection, OBSCURED, evidence);\n",
+      "new": "            self.assess(Assessment {\n                axis: AssessmentAxis::Selection,\n                reason: OBSCURED,\n                node: Some(evidence),\n                document: None,\n            });\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_recovery_that_may_hold_rows_withholds_the_document"
       ]
@@ -630,8 +630,8 @@
     {
       "name": "tcl-text-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        budget\n            .step()\n            .map_err(|error| TextError::Source(error.into()))?;\n        // A row that no comment node carries lies in a body that Tcl ends\n",
-      "new": "        // A row that no comment node carries lies in a body that Tcl ends\n",
+      "old": "budget.step().map_err(Into::into)?;\n        // A row that no comment node carries lies in a body that Tcl ends",
+      "new": "\n        // A row that no comment node carries lies in a body that Tcl ends",
       "expect": [
         "documentation::collector::tcl_tests::tcl_ruff_text_charges_a_step_and_the_bytes_it_reads_for_each_row"
       ]
@@ -815,8 +815,8 @@
     {
       "name": "tcl-plain-commands-are-read-as-procedures",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        if node(&self.index.canonical, id).kind_id() != Tcl::Procedure as u16 {\n",
-      "new": "        if !matches!(\n            Tcl::from(node(&self.index.canonical, id).kind_id()),\n            Tcl::Procedure | Tcl::Command\n        ) {\n",
+      "old": "        if self.index.canonical.node(id).kind_id() != Tcl::Procedure as u16 {\n",
+      "new": "        if !matches!(\n            Tcl::from(self.index.canonical.node(id).kind_id()),\n            Tcl::Procedure | Tcl::Command\n        ) {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_primary_body_comment_belongs_to_its_procedure",
         "documentation::collector::tcl_tests::tcl_lead_block_runs_from_the_first_comment_row_to_a_blank_row_or_a_command",
@@ -863,8 +863,8 @@
     {
       "name": "tcl-body-reader-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, budget);\n    let mut rows = Rows::default();\n    // `procedure_slots` has shown that the first and the last child are the braces.\n    for &child in &between[1..between.len() - 1] {\n        budget.step()?;\n        match reader.read(node(&index.canonical, child), ruff_row)? {\n",
-      "new": "    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, &crate::documentation::budget::NoBudget);\n    let mut rows = Rows::default();\n    // `procedure_slots` has shown that the first and the last child are the braces.\n    for &child in &between[1..between.len() - 1] {\n        budget.step()?;\n        match crate::documentation::budget::infallible(reader.read(node(&index.canonical, child), ruff_row)) {\n",
+      "old": "    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, budget);\n    let mut rows = Rows::default();\n    // `procedure_slots` has shown that the first and the last child are the braces.\n    for &child in &between[1..between.len() - 1] {\n        budget.step()?;\n        match reader.read(index.canonical.node(child), ruff_row)? {\n",
+      "new": "    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, &crate::documentation::budget::NoBudget);\n    let mut rows = Rows::default();\n    // `procedure_slots` has shown that the first and the last child are the braces.\n    for &child in &between[1..between.len() - 1] {\n        budget.step()?;\n        match crate::documentation::budget::infallible(reader.read(index.canonical.node(child), ruff_row)) {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads"
       ]
@@ -1370,8 +1370,8 @@
     {
       "name": "tcl-recovery-nodes-are-read-as-procedures",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        if node(&self.index.canonical, id).kind_id() != Tcl::Procedure as u16 {\n",
-      "new": "        let found = node(&self.index.canonical, id);\n        if found.kind_id() != Tcl::Procedure as u16 && !found.is_error() {\n",
+      "old": "        if self.index.canonical.node(id).kind_id() != Tcl::Procedure as u16 {\n",
+      "new": "        let found = self.index.canonical.node(id);\n        if found.kind_id() != Tcl::Procedure as u16 && !found.is_error() {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_recovery_among_the_rows_ends_a_block_as_a_command_does",
         "documentation::collector::tcl_tests::tcl_recovery_that_may_hold_rows_withholds_the_document",
@@ -1395,8 +1395,8 @@
     {
       "name": "tcl-set-commands-are-read-as-procedures",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        if node(&self.index.canonical, id).kind_id() != Tcl::Procedure as u16 {\n",
-      "new": "        if !matches!(\n            Tcl::from(node(&self.index.canonical, id).kind_id()),\n            Tcl::Procedure | Tcl::Set\n        ) {\n",
+      "old": "        if self.index.canonical.node(id).kind_id() != Tcl::Procedure as u16 {\n",
+      "new": "        if !matches!(\n            Tcl::from(self.index.canonical.node(id).kind_id()),\n            Tcl::Procedure | Tcl::Set\n        ) {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_lead_block_runs_from_the_first_comment_row_to_a_blank_row_or_a_command",
         "documentation::collector::tcl_tests::tcl_ruff_marker_opens_a_block_at_its_own_row",

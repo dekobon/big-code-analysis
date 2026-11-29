@@ -8,8 +8,8 @@ use std::ops::Range;
 
 use super::super::*;
 use super::syntax::{
-    Attribute, Gap, Kind, Word, at_operator, attribute, children, covers, definition, kind, node,
-    plain, same, step, word,
+    Attribute, Gap, Kind, Word, at_operator, attribute, covers, definition, kind, plain, same,
+    step, word,
 };
 
 pub(super) struct Carrier {
@@ -78,7 +78,7 @@ pub(super) fn read<B: WorkBudget>(
         barrier: false,
         found: Reading::default(),
     };
-    for (at, &child) in children(&index.canonical, body).iter().enumerate() {
+    for (at, &child) in index.canonical.children_of(body).iter().enumerate() {
         step(budget)?;
         reader.child(child, gaps.get(at).copied().flatten())?;
     }
@@ -88,7 +88,7 @@ pub(super) fn read<B: WorkBudget>(
 
 impl<B: WorkBudget> Reader<'_, '_, B> {
     fn child(&mut self, child: NodeId, gap: Option<Gap>) -> Result<(), SourceError> {
-        let statement = node(&self.index.canonical, child);
+        let statement = self.index.canonical.node(child);
         let recovered = statement.is_error() || statement.is_missing();
         if (statement.kind() == "comment" || !statement.is_named()) && !recovered {
             // A comment, `do`, `end` or `;`.

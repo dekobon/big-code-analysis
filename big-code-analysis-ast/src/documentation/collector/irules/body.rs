@@ -6,7 +6,7 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let node = syntax(&self.index, id);
+        let node = self.index.canonical.node(id);
         if !matches!(node.kind_id(), kind if kind == Irules::WhenEvent as u16 || kind == Irules::Procedure as u16)
         {
             return Ok(());
@@ -26,7 +26,7 @@ impl Builder<'_> {
         body: NodeId,
         budget: &CollectionBudget,
     ) -> Result<Option<NodeId>, CollectionError> {
-        let inside = siblings(&self.index, body);
+        let inside = self.index.canonical.children_of(body);
         let Some(&open) = inside.first() else {
             return Ok(None);
         };
@@ -34,7 +34,7 @@ impl Builder<'_> {
         let mut first = None;
         for &child in inside {
             budget.step()?;
-            let current = syntax(&self.index, child);
+            let current = self.index.canonical.node(child);
             if newline(&self.index, child) {
                 continue;
             }
@@ -64,24 +64,18 @@ impl Builder<'_> {
         child: NodeId,
         budget: &CollectionBudget,
     ) -> Result<bool, CollectionError> {
-        if syntax(&self.index, child).start_position().row
-            == syntax(&self.index, body).start_position().row
+        if self.index.canonical.node(child).start_position().row
+            == self.index.canonical.node(body).start_position().row
         {
             return Ok(false);
         }
-        let (prior, end) = above.unwrap_or((open, syntax(&self.index, open).end_byte()));
+        let (prior, end) = above.unwrap_or((open, self.index.canonical.node(open).end_byte()));
         self.irules_body_row(prior, end, child, above.is_none(), budget)
     }
 
     fn irules_mark_body_pending(&mut self, id: NodeId, comment: NodeId) {
-        let assessment = self.index.assessments.len();
-        self.index.assessments.push(Assessment {
-            axis: AssessmentAxis::Occurrence,
-            reason: BODY_PENDING,
-            node: Some(self.index.canonical.nodes[comment.0].evidence),
-            document: None,
-        });
-        self.index.canonical.nodes[id.0].pending.push(assessment);
+        let evidence = self.index.canonical.nodes[comment.0].evidence;
+        self.pend(id, AssessmentAxis::Occurrence, BODY_PENDING, evidence);
     }
 
     fn irules_body_row(
@@ -92,33 +86,32 @@ impl Builder<'_> {
         first: bool,
         budget: &CollectionBudget,
     ) -> Result<bool, CollectionError> {
-        let following = syntax(&self.index, comment);
+        let following = self.index.canonical.node(comment);
         let span = end..following.start_byte();
         if !self.index.source.covers_with_budget(span.clone(), budget)? {
             return Ok(false);
         }
         let code = self.index.source.bytes();
-        Ok(
-            following.start_position().row == syntax(&self.index, prior).end_position().row + 1
-                && unescaped_line_ends(
-                    &code[span],
-                    first
-                        && line_continues(
-                            &code[syntax(&self.index, prior).start_byte()..end],
-                            budget,
-                        )?,
-                    2,
-                    budget,
-                )? == 1
-                && (!first
-                    || independent_row(
-                        &self.index,
-                        self.index.canonical.nodes[comment.0]
-                            .parent
-                            .unwrap_or(NodeId(0)),
-                        comment,
+        Ok(following.start_position().row
+            == self.index.canonical.node(prior).end_position().row + 1
+            && unescaped_line_ends(
+                &code[span],
+                first
+                    && line_continues(
+                        &code[self.index.canonical.node(prior).start_byte()..end],
                         budget,
-                    )?),
-        )
+                    )?,
+                2,
+                budget,
+            )? == 1
+            && (!first
+                || independent_row(
+                    &self.index,
+                    self.index.canonical.nodes[comment.0]
+                        .parent
+                        .unwrap_or(NodeId(0)),
+                    comment,
+                    budget,
+                )?))
     }
 }

@@ -23,8 +23,8 @@
     {
       "name": "php-property-role-reversed",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "role: if property {\n                SlotRole::Property\n            } else {\n                SlotRole::Binding\n            },",
-      "new": "role: if property {\n                SlotRole::Binding\n            } else {\n                SlotRole::Property\n            },",
+      "old": "                role: if property {\n                    SlotRole::Property\n                } else {\n                    SlotRole::Binding\n                },\n",
+      "new": "                role: if property {\n                    SlotRole::Binding\n                } else {\n                    SlotRole::Property\n                },\n",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -32,8 +32,8 @@
     {
       "name": "php-ordinal-one",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        let slot = OwnerId(self.index.facts.owners.len());\n        self.index.facts.owners.push(Owner::Slot(Slot {\n            enclosing,\n            role: if property {\n                SlotRole::Property\n            } else {\n                SlotRole::Binding\n            },\n            ordinal: 0,\n            source,",
-      "new": "        let slot = OwnerId(self.index.facts.owners.len());\n        self.index.facts.owners.push(Owner::Slot(Slot {\n            enclosing,\n            role: if property {\n                SlotRole::Property\n            } else {\n                SlotRole::Binding\n            },\n            ordinal: 1,\n            source,",
+      "old": "                role: if property {\n                    SlotRole::Property\n                } else {\n                    SlotRole::Binding\n                },\n                ordinal: 0,\n",
+      "new": "                role: if property {\n                    SlotRole::Property\n                } else {\n                    SlotRole::Binding\n                },\n                ordinal: 1,\n",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -41,8 +41,8 @@
     {
       "name": "php-property-name-excludes-dollar",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "self.index.canonical.nodes[name.0]\n                .evidence\n                .node()\n                .byte_range(),",
-      "new": "(self.index.canonical.nodes[name.0].evidence.node().start_byte() + 1)..self.index.canonical.nodes[name.0].evidence.node().end_byte(),",
+      "old": ".pieces_with_budget(self.index.canonical.node(name).byte_range(), budget)?;\n        let enclosing =",
+      "new": ".pieces_with_budget((self.index.canonical.node(name).start_byte() + 1)..self.index.canonical.node(name).end_byte(), budget)?;\n        let enclosing =",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -50,8 +50,8 @@
     {
       "name": "php-const-uses-property-role",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "role: if property {\n                SlotRole::Property\n            } else {\n                SlotRole::Binding\n            },",
-      "new": "role: SlotRole::Property,",
+      "old": "                role: if property {\n                    SlotRole::Property\n                } else {\n                    SlotRole::Binding\n                },\n",
+      "new": "                role: SlotRole::Property,\n",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -79,8 +79,8 @@
     {
       "name": "php-declaration-budget-step-skipped",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {\n        budget.step()?;\n        let kind = canonical.nodes[child.0].evidence.node().kind();",
-      "new": "for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {\n        budget.checkpoint()?;\n        let kind = canonical.nodes[child.0].evidence.node().kind();",
+      "old": "for &child in canonical.children_of(declaration) {\n        budget.step()?;\n        let kind = canonical.node(child).kind();",
+      "new": "for &child in canonical.children_of(declaration) {\n        budget.checkpoint()?;\n        let kind = canonical.node(child).kind();",
       "expect": [
         "documentation::collector::php_tests::php_unit2_child_budget_has_both_bounds"
       ]
@@ -88,8 +88,8 @@
     {
       "name": "php-element-budget-step-skipped",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &canonical.children[canonical.nodes[element.0].children.clone()] {\n        budget.step()?;\n        let kind = canonical.nodes[child.0].evidence.node().kind();",
-      "new": "for &child in &canonical.children[canonical.nodes[element.0].children.clone()] {\n        budget.checkpoint()?;\n        let kind = canonical.nodes[child.0].evidence.node().kind();",
+      "old": "for &child in canonical.children_of(element) {\n        budget.step()?;\n        let kind = canonical.node(child).kind();",
+      "new": "for &child in canonical.children_of(element) {\n        budget.checkpoint()?;\n        let kind = canonical.node(child).kind();",
       "expect": [
         "documentation::collector::php_tests::php_unit2_child_budget_has_both_bounds"
       ]
@@ -133,8 +133,8 @@
     {
       "name": "php-slot-pieces-ignore-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                .byte_range(),\n            budget,\n        )?;\n        let enclosing =",
-      "new": "                .byte_range(),\n            &crate::documentation::budget::NoBudget,\n        )?;\n        let enclosing =",
+      "old": ".pieces_with_budget(self.index.canonical.node(name).byte_range(), budget)?;\n        let enclosing =",
+      "new": ".pieces_with_budget(self.index.canonical.node(name).byte_range(), &crate::documentation::budget::NoBudget)?;\n        let enclosing =",
       "expect": [
         "documentation::collector::php_tests::php_unit2_split_name_ranges_charge_source_pieces"
       ]

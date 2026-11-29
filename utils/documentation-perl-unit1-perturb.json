@@ -139,8 +139,8 @@
     {
       "name": "perl-pending-work-is-not-filed-with-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        self.index.assessments_by_owner[0].push(self.index.assessments.len());\n",
-      "new": "",
+      "old": "        self.index.assessments_by_owner[0].push(assessment);\n",
+      "new": "        let _ = assessment;\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld", "documentation::collector::perl_tests::perl_data_section_is_reported_and_not_read", "documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]
     },
     {
@@ -426,8 +426,8 @@
     {
       "name": "perl-text-fragment-step-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "    budget\n        .step()\n        .map_err(|error| TextError::Source(error.into()))?;\n    let pieces = fragment.source.pieces();",
-      "new": "    let pieces = fragment.source.pieces();",
+      "old": "budget.step().map_err(Into::into)?;\n    let pieces = fragment.source.pieces();",
+      "new": "\n    let pieces = fragment.source.pieces();",
       "expect": ["documentation::collector::perl_tests::pod_text_charges_its_lines_and_copies"]
     },
     {

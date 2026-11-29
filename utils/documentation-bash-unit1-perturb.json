@@ -264,8 +264,8 @@
     {
       "name": "withheld-run-leaves-no-assessment",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "        if let Some(first) = first {\n            let assessment = self.index.assessments.len();",
-      "new": "        if let Some(first) = first.filter(|_| false) {\n            let assessment = self.index.assessments.len();",
+      "old": "        if let Some(first) = first {\n            let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));\n",
+      "new": "        if let Some(first) = first.filter(|_| false) {\n            let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));\n",
       "expect": [
         "documentation::collector::shdoc_tests::bash_run_behind_the_place_where_the_scan_stops_is_withheld",
         "documentation::collector::shdoc_tests::bash_here_document_text_that_the_grammar_reads_as_code_gives_no_document",

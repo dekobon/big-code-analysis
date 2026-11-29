@@ -991,7 +991,7 @@ fn joined_run<'a, B: WorkBudget>(
         budget.step()?;
         first -= 1;
     }
-    let mut nodes = Vec::new();
+    let mut nodes = Vec::with_capacity(last + 1 - first);
     for node in &before[first..=last] {
         budget.step()?;
         nodes.push(*node);

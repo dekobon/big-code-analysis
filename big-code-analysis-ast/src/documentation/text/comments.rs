@@ -228,9 +228,7 @@ pub(super) fn prepare<B: WorkBudget>(
         }
         if c_block && profile != Profile::GoDoc {
             for line in lines.iter_mut().skip(1) {
-                budget
-                    .step()
-                    .map_err(|error| TextError::Source(error.into()))?;
+                budget.step().map_err(Into::into)?;
                 let indent = margin(&bytes[line.content.clone()], budget)?;
                 let star = line.content.start + indent;
                 if bytes.get(star) == Some(&b'*') && star < line.content.end {
@@ -304,9 +302,7 @@ fn render_ruff<'s, B: WorkBudget>(
 ) -> Result<Content<'s>, TextError> {
     let mut blocks = Vec::new();
     for fragment in fragments {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         // A row that no comment node carries lies in a body that Tcl ends
         // elsewhere than the grammar does: it is not known to be a comment.
         let carrier = fragment.node.map(|carrier| carrier.node().kind_id());
@@ -397,9 +393,7 @@ fn pod_lines<B: WorkBudget>(
     fragment: &Fragment<'_>,
     budget: &B,
 ) -> Result<Vec<Line>, TextError> {
-    budget
-        .step()
-        .map_err(|error| TextError::Source(error.into()))?;
+    budget.step().map_err(Into::into)?;
     let pieces = fragment.source.pieces();
     let (Some(first), Some(last), false) = (
         pieces.first(),
@@ -446,9 +440,7 @@ fn render_local<'s, B: WorkBudget>(
 ) -> Result<Content<'s>, TextError> {
     let mut blocks = Vec::new();
     for fragment in fragments {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         blocks.push(prepare(profile, context, fragment, budget, source_cleaned)?);
     }
     if profile == Profile::Rust {
@@ -458,9 +450,7 @@ fn render_local<'s, B: WorkBudget>(
         let mut minimum = usize::MAX;
         for block in &blocks {
             for line in &block.lines {
-                budget
-                    .step()
-                    .map_err(|error| TextError::Source(error.into()))?;
+                budget.step().map_err(Into::into)?;
                 let indent = margin(&context.bytes()[line.content.clone()], budget)?;
                 if !blank(
                     &context.bytes()[line.content.clone()],
@@ -474,9 +464,7 @@ fn render_local<'s, B: WorkBudget>(
         if minimum != usize::MAX {
             for block in &mut blocks {
                 for line in &mut block.lines {
-                    budget
-                        .step()
-                        .map_err(|error| TextError::Source(error.into()))?;
+                    budget.step().map_err(Into::into)?;
                     if !blank(
                         &context.bytes()[line.content.clone()],
                         profile == Profile::Rust,
@@ -510,9 +498,7 @@ fn emit_blocks<'s, B: WorkBudget>(
         }
     }
     for (position, block) in blocks.iter().enumerate().take(last_block).skip(first_block) {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         if position != first_block {
             builder.transformed("\n", Origin::Synthetic, budget)?;
         }
@@ -521,17 +507,13 @@ fn emit_blocks<'s, B: WorkBudget>(
         let mut end = block.lines.len();
         if profile != Profile::Rust && position == first_block {
             while first < end && block.lines[first].content.is_empty() {
-                budget
-                    .step()
-                    .map_err(|error| TextError::Source(error.into()))?;
+                budget.step().map_err(Into::into)?;
                 first += 1;
             }
         }
         if profile != Profile::Rust && position + 1 == last_block {
             while end > first && block.lines[end - 1].content.is_empty() {
-                budget
-                    .step()
-                    .map_err(|error| TextError::Source(error.into()))?;
+                budget.step().map_err(Into::into)?;
                 end -= 1;
             }
         }
@@ -554,9 +536,7 @@ fn emit_blocks<'s, B: WorkBudget>(
 
 fn empty_block<B: WorkBudget>(block: &Block, budget: &B) -> Result<bool, TextError> {
     for line in &block.lines {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         if !line.content.is_empty() {
             return Ok(false);
         }
@@ -569,16 +549,14 @@ pub(super) fn blank<B: WorkBudget>(
     unicode: bool,
     budget: &B,
 ) -> Result<bool, TextError> {
-    budget
-        .step()
-        .map_err(|error| TextError::Source(error.into()))?;
+    budget.step().map_err(Into::into)?;
     if !unicode {
         return Ok(crate::documentation::byte_scan::position(
             bytes,
             |byte| !matches!(byte, b' ' | b'\t'),
             budget,
         )
-        .map_err(|error| TextError::Source(error.into()))?
+        .map_err(Into::into)?
         .is_none());
     }
     let mut at = 0;
@@ -598,9 +576,7 @@ pub(super) fn rust_fragments<B: WorkBudget>(
     budget: &B,
 ) -> Result<(), TextError> {
     for block in blocks {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         // str::lines omits a terminal empty line both before beautification
         // and when rustdoc reads the changed, joined fragment.
         if block.lines.len() > 1
@@ -677,9 +653,7 @@ fn beautify<B: WorkBudget>(block: &mut Block, bytes: &[u8], budget: &B) -> Resul
     let changed = first != 0 || end != block.lines.len();
     let mut selected = Vec::new();
     for line in block.lines.drain(..).skip(first).take(end - first) {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         selected.push(line);
     }
     block.lines = selected;
@@ -705,7 +679,7 @@ fn beautify<B: WorkBudget>(block: &mut Block, bytes: &[u8], budget: &B) -> Resul
             crate::documentation::budget::WorkPhase::Decoration,
             || budget.step(),
         )
-        .map_err(|error| TextError::Source(error.into()))?;
+        .map_err(Into::into)?;
         let indent = margin(&bytes[line.content.clone()], budget)?;
         if line.content.start + indent >= line.content.end
             || bytes[line.content.start + indent] != b'*'
@@ -723,9 +697,7 @@ fn beautify<B: WorkBudget>(block: &mut Block, bytes: &[u8], budget: &B) -> Resul
     let prefix =
         &bytes[block.lines[start].content.start..block.lines[start].content.start + column];
     for line in &mut block.lines {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         let content = &bytes[line.content.clone()];
         let mut matching = content.len() >= prefix.len();
         for (actual, expected) in content.iter().zip(prefix) {

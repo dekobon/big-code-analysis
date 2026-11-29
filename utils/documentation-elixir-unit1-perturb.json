@@ -216,15 +216,15 @@
     {
       "name": "elixir-released-attribute-is-not-assessed",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            self.elixir_assess(AssessmentAxis::Owner, UNOWNED, carrier.node, module);\n",
-      "new": "            let _ = (carrier, module);\n",
+      "old": "            self.pend(module, AssessmentAxis::Owner, UNOWNED, evidence);\n",
+      "new": "            let _ = (evidence, module);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_statement_between_leaves_the_attribute_without_an_owner", "documentation::collector::elixir_tests::elixir_definitions_that_are_not_read_stay_pending", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
     },
     {
       "name": "elixir-released-attribute-is-an-occurrence",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            self.elixir_assess(AssessmentAxis::Owner, UNOWNED, carrier.node, module);\n",
-      "new": "            self.elixir_assess(AssessmentAxis::Occurrence, UNOWNED, carrier.node, module);\n",
+      "old": "            self.pend(module, AssessmentAxis::Owner, UNOWNED, evidence);\n",
+      "new": "            self.pend(module, AssessmentAxis::Occurrence, UNOWNED, evidence);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_statement_between_leaves_the_attribute_without_an_owner"]
     },
     {
@@ -384,8 +384,8 @@
     {
       "name": "elixir-text-keeps-its-quotes",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        .map(|(open, close)| node(canonical, open).end_byte()..node(canonical, close).start_byte()))\n",
-      "new": "        .map(|(open, close)| node(canonical, open).start_byte()..node(canonical, close).end_byte()))\n",
+      "old": "        .map(|(open, close)| canonical.node(open).end_byte()..canonical.node(close).start_byte()))\n",
+      "new": "        .map(|(open, close)| canonical.node(open).start_byte()..canonical.node(close).end_byte()))\n",
       "expect": ["documentation::collector::elixir_tests::elixir_primary_fixture_documents_its_definition_group", "documentation::collector::elixir_tests::elixir_plain_string_is_the_only_value_with_text"]
     },
     {
@@ -503,8 +503,8 @@
     {
       "name": "elixir-several-attributes-are-single",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            composition: if carriers.len() == 1 {\n                Composition::Single\n            } else {\n                Composition::AttributeSequence\n            },\n",
-      "new": "            composition: Composition::Single,\n",
+      "old": "                composition: if carriers.len() == 1 {\n                    Composition::Single\n                } else {\n                    Composition::AttributeSequence\n                },\n",
+      "new": "                composition: Composition::Single,\n",
       "expect": ["documentation::collector::elixir_tests::elixir_several_attributes_for_one_owner_form_one_pending_document"]
     },
     {
@@ -573,8 +573,8 @@
     {
       "name": "elixir-recovered-attribute-is-not-assessed",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            self.elixir_assess(AssessmentAxis::Occurrence, RECOVERED, carrier, module);\n",
-      "new": "            let _ = (carrier, module);\n",
+      "old": "            self.pend(module, AssessmentAxis::Occurrence, RECOVERED, evidence);\n",
+      "new": "            let _ = (evidence, module);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_statement_with_a_syntax_error_is_not_read", "documentation::collector::elixir_tests::elixir_statement_needs_a_line_end_or_semicolon_before_it"]
     },
     {
@@ -685,8 +685,8 @@
     {
       "name": "elixir-qualified-word-is-read",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        Some(&target) if kind(canonical, target) == \"identifier\" => node(canonical, target),\n",
-      "new": "        Some(&target) if kind(canonical, target) == \"identifier\" => node(canonical, target),\n        Some(&target) if kind(canonical, target) == \"dot\" => {\n            let target = node(canonical, target);\n            target.child_by_field_name(\"right\").unwrap_or(target)\n        }\n",
+      "old": "        Some(&target) if kind(canonical, target) == \"identifier\" => canonical.node(target),\n",
+      "new": "        Some(&target) if kind(canonical, target) == \"identifier\" => canonical.node(target),\n        Some(&target) if kind(canonical, target) == \"dot\" => {\n            let target = canonical.node(target);\n            target.child_by_field_name(\"right\").unwrap_or(target)\n        }\n",
       "expect": ["documentation::collector::elixir_tests::elixir_spellings_the_unit_does_not_see_publish_nothing"]
     },
     {
@@ -825,8 +825,8 @@
     {
       "name": "elixir-hidden-recovery-is-no-recovery",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        if node(canonical, child).has_error() {\n            return Ok(false);\n        }\n    }\n    Ok(true)\n",
-      "new": "        if node(canonical, child).has_error() {\n            return Ok(false);\n        }\n    }\n    Ok(false)\n",
+      "old": "        if canonical.node(child).has_error() {\n            return Ok(false);\n        }\n    }\n    Ok(true)\n",
+      "new": "        if canonical.node(child).has_error() {\n            return Ok(false);\n        }\n    }\n    Ok(false)\n",
       "expect": ["documentation::collector::elixir_tests::elixir_joined_statement_and_what_it_holds_are_not_read"]
     },
     {
@@ -937,14 +937,14 @@
     {
       "name": "elixir-clean-statement-is-searched",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    if !node(canonical, statement).has_error() {\n        return Ok(false);\n    }\n    // Every node of the stack holds an error.\n    let mut stack = vec![statement];\n",
+      "old": "    if !canonical.node(statement).has_error() {\n        return Ok(false);\n    }\n    // Every node of the stack holds an error.\n    let mut stack = vec![statement];\n",
       "new": "    // Every node of the stack holds an error.\n    let mut stack = vec![statement];\n",
       "expect": ["documentation::collector::elixir_tests::elixir_primary_fixture_documents_its_definition_group", "documentation::collector::elixir_tests::elixir_moduledoc_documents_its_module"]
     },
     {
       "name": "elixir-gaps-are-read-for-every-node",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    if !sequence && !node(canonical, parent).has_error() {\n        return Ok(Vec::new());\n    }\n",
+      "old": "    if !sequence && !canonical.node(parent).has_error() {\n        return Ok(Vec::new());\n    }\n",
       "new": "",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1028,8 +1028,8 @@
     {
       "name": "elixir-last-token-is-not-walked",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    while let Some(&last) = children(&index.canonical, before).last() {\n        step(budget)?;\n        before = last;\n    }\n",
-      "new": "    let _ = children(&index.canonical, before);\n",
+      "old": "    while let Some(&last) = index.canonical.children_of(before).last() {\n        step(budget)?;\n        before = last;\n    }\n",
+      "new": "    let _ = index.canonical.children_of(before);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_line_feed_in_a_character_or_after_a_comma_joins_the_next_statement"]
     },
     {
@@ -1315,8 +1315,8 @@
     {
       "name": "elixir-child-view-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    for &child in children(canonical, id) {\n        budget.step()?;\n        if kind(canonical, child) != \"comment\" {\n",
-      "new": "    for &child in children(canonical, id) {\n        let _ = budget;\n        if kind(canonical, child) != \"comment\" {\n",
+      "old": "    for &child in canonical.children_of(id) {\n        budget.step()?;\n        if kind(canonical, child) != \"comment\" {\n",
+      "new": "    for &child in canonical.children_of(id) {\n        let _ = budget;\n        if kind(canonical, child) != \"comment\" {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1413,8 +1413,8 @@
     {
       "name": "elixir-tail-token-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    while let Some(&last) = children(&index.canonical, before).last() {\n        step(budget)?;\n",
-      "new": "    while let Some(&last) = children(&index.canonical, before).last() {\n",
+      "old": "    while let Some(&last) = index.canonical.children_of(before).last() {\n        step(budget)?;\n",
+      "new": "    while let Some(&last) = index.canonical.children_of(before).last() {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1434,43 +1434,43 @@
     {
       "name": "elixir-recovery-search-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    for &child in children(canonical, id) {\n        budget.step()?;\n        if node(canonical, child).has_error() {\n            return Ok(false);\n",
-      "new": "    for &child in children(canonical, id) {\n        let _ = budget;\n        if node(canonical, child).has_error() {\n            return Ok(false);\n",
+      "old": "    for &child in canonical.children_of(id) {\n        budget.step()?;\n        if canonical.node(child).has_error() {\n            return Ok(false);\n",
+      "new": "    for &child in canonical.children_of(id) {\n        let _ = budget;\n        if canonical.node(child).has_error() {\n            return Ok(false);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-broken-node-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    while let Some(id) = stack.pop() {\n        budget.step()?;\n        let written = node(canonical, id);\n",
-      "new": "    while let Some(id) = stack.pop() {\n        let written = node(canonical, id);\n",
+      "old": "    while let Some(id) = stack.pop() {\n        budget.step()?;\n        let written = canonical.node(id);\n",
+      "new": "    while let Some(id) = stack.pop() {\n        let written = canonical.node(id);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-tear-node-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    while let Some(id) = stack.pop() {\n        budget.step()?;\n        let torn = node(canonical, id).is_error();\n",
-      "new": "    while let Some(id) = stack.pop() {\n        let torn = node(canonical, id).is_error();\n",
+      "old": "    while let Some(id) = stack.pop() {\n        budget.step()?;\n        let torn = canonical.node(id).is_error();\n",
+      "new": "    while let Some(id) = stack.pop() {\n        let torn = canonical.node(id).is_error();\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-tear-child-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        for &child in children(canonical, id) {\n            budget.step()?;\n            let written = node(canonical, child);\n            if torn && QUOTES",
-      "new": "        for &child in children(canonical, id) {\n            let written = node(canonical, child);\n            if torn && QUOTES",
+      "old": "        for &child in canonical.children_of(id) {\n            budget.step()?;\n            let written = canonical.node(child);\n            if torn && QUOTES",
+      "new": "        for &child in canonical.children_of(id) {\n            let written = canonical.node(child);\n            if torn && QUOTES",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-broken-child-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        for &child in children(canonical, id) {\n            budget.step()?;\n            if node(canonical, child).has_error() {\n                stack.push(child);\n",
-      "new": "        for &child in children(canonical, id) {\n            if node(canonical, child).has_error() {\n                stack.push(child);\n",
+      "old": "        for &child in canonical.children_of(id) {\n            budget.step()?;\n            if canonical.node(child).has_error() {\n                stack.push(child);\n",
+      "new": "        for &child in canonical.children_of(id) {\n            if canonical.node(child).has_error() {\n                stack.push(child);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-gap-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    for &child in children(canonical, parent) {\n        step(budget)?;\n",
-      "new": "    for &child in children(canonical, parent) {\n",
+      "old": "    for &child in canonical.children_of(parent) {\n        step(budget)?;\n",
+      "new": "    for &child in canonical.children_of(parent) {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1581,8 +1581,8 @@
     {
       "name": "elixir-statement-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "    for (at, &child) in children(&index.canonical, body).iter().enumerate() {\n        step(budget)?;\n",
-      "new": "    for (at, &child) in children(&index.canonical, body).iter().enumerate() {\n",
+      "old": "    for (at, &child) in index.canonical.children_of(body).iter().enumerate() {\n        step(budget)?;\n",
+      "new": "    for (at, &child) in index.canonical.children_of(body).iter().enumerate() {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {

@@ -47,17 +47,16 @@ fn define_with_budget<B: crate::documentation::budget::WorkBudget>(
     let mut current = *node;
     let expression = loop {
         budget.step()?;
-        let mut expression = None;
-        for child in current.children() {
-            budget.step()?;
-            if matches!(
-                child.kind_id().into(),
-                Php::FunctionCallExpression | Php::ParenthesizedExpression
-            ) {
-                expression = Some(child);
-                break;
-            }
-        }
+        let expression = crate::documentation::budget::child(
+            &current,
+            |child| {
+                matches!(
+                    child.kind_id().into(),
+                    Php::FunctionCallExpression | Php::ParenthesizedExpression
+                )
+            },
+            budget,
+        )?;
         if let Some(parenthesized) =
             expression.filter(|e| e.kind_id() == Php::ParenthesizedExpression as u16)
         {

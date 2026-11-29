@@ -33,7 +33,7 @@ impl<'s> AttributeFields<'s> {
         budget: &CollectionBudget,
     ) -> Result<Self, CollectionError> {
         let mut fields = Self::default();
-        for &child in &canonical.children[canonical.nodes[attribute.0].children.clone()] {
+        for &child in canonical.children_of(attribute) {
             budget.step()?;
             attribute_children::record();
             let record = &canonical.nodes[child.0];

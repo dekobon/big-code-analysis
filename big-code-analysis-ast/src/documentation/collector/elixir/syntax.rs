@@ -74,16 +74,8 @@ pub(super) enum Gap {
     Joined,
 }
 
-pub(super) fn node<'s>(canonical: &CanonicalNodes<'s>, id: NodeId) -> tree_sitter::Node<'s> {
-    canonical.nodes[id.0].evidence.node()
-}
-
-pub(super) fn children<'c>(canonical: &'c CanonicalNodes<'_>, id: NodeId) -> &'c [NodeId] {
-    &canonical.children[canonical.nodes[id.0].children.clone()]
-}
-
 pub(super) fn kind(canonical: &CanonicalNodes<'_>, id: NodeId) -> &'static str {
-    node(canonical, id).kind()
+    canonical.node(id).kind()
 }
 
 pub(super) fn step<B: WorkBudget>(budget: &B) -> Result<(), SourceError> {
@@ -99,7 +91,7 @@ pub(super) fn parts<B: WorkBudget>(
     budget: &B,
 ) -> Result<Vec<NodeId>, B::Error> {
     let mut parts = Vec::new();
-    for &child in children(canonical, id) {
+    for &child in canonical.children_of(id) {
         budget.step()?;
         if kind(canonical, child) != "comment" {
             parts.push(child);
@@ -120,7 +112,7 @@ pub(super) fn covers<B: WorkBudget>(
 }
 
 fn spelled(index: &DocumentationIndex<'_>, id: NodeId, word: &[u8]) -> bool {
-    let name = node(&index.canonical, id);
+    let name = index.canonical.node(id);
     name.kind() == "identifier" && &index.source.bytes()[name.byte_range()] == word
 }
 
@@ -133,7 +125,7 @@ pub(super) fn word<B: WorkBudget>(
 ) -> Result<Word, SourceError> {
     let canonical = &index.canonical;
     let target = match parts(canonical, call, budget).map_err(Into::into)?.first() {
-        Some(&target) if kind(canonical, target) == "identifier" => node(canonical, target),
+        Some(&target) if kind(canonical, target) == "identifier" => canonical.node(target),
         _ => return Ok(Word::Other),
     };
     if !covers(index, target.byte_range(), budget)? {
@@ -215,7 +207,7 @@ pub(super) fn attribute<B: WorkBudget>(
         return Ok(Attribute::Other);
     }
     Ok(
-        match &index.source.bytes()[node(canonical, name).byte_range()] {
+        match &index.source.bytes()[canonical.node(name).byte_range()] {
             b"doc" => Attribute::Doc,
             b"moduledoc" => Attribute::Moduledoc,
             b"typedoc" => Attribute::Typedoc,
@@ -259,7 +251,7 @@ pub(super) fn plain<B: WorkBudget>(
     };
     Ok(quotes
         .filter(|&(open, close)| kind(canonical, open) == "\"" && kind(canonical, close) == "\"")
-        .map(|(open, close)| node(canonical, open).end_byte()..node(canonical, close).start_byte()))
+        .map(|(open, close)| canonical.node(open).end_byte()..canonical.node(close).start_byte()))
 }
 
 // Whether the compiler rejects a character of a string: a line break other
@@ -323,12 +315,12 @@ fn gap<B: WorkBudget>(
     start: usize,
     budget: &B,
 ) -> Result<Gap, SourceError> {
-    let end = node(&index.canonical, before).end_byte();
-    while let Some(&last) = children(&index.canonical, before).last() {
+    let end = index.canonical.node(before).end_byte();
+    while let Some(&last) = index.canonical.children_of(before).last() {
         step(budget)?;
         before = last;
     }
-    let leaf = node(&index.canonical, before);
+    let leaf = index.canonical.node(before);
     if !covers(index, leaf.start_byte()..start, budget)? {
         return Ok(Gap::Hidden);
     }
@@ -348,16 +340,16 @@ fn recovery<B: WorkBudget>(
     id: NodeId,
     budget: &B,
 ) -> Result<bool, B::Error> {
-    let written = node(canonical, id);
+    let written = canonical.node(id);
     if written.is_error() || written.is_missing() {
         return Ok(true);
     }
     if !written.has_error() {
         return Ok(false);
     }
-    for &child in children(canonical, id) {
+    for &child in canonical.children_of(id) {
         budget.step()?;
-        if node(canonical, child).has_error() {
+        if canonical.node(child).has_error() {
             return Ok(false);
         }
     }
@@ -372,22 +364,22 @@ pub(super) fn broken<B: WorkBudget>(
     statement: NodeId,
     budget: &B,
 ) -> Result<bool, B::Error> {
-    if !node(canonical, statement).has_error() {
+    if !canonical.node(statement).has_error() {
         return Ok(false);
     }
     // Every node of the stack holds an error.
     let mut stack = vec![statement];
     while let Some(id) = stack.pop() {
         budget.step()?;
-        let written = node(canonical, id);
+        let written = canonical.node(id);
         // A sequence holds what its statements and its own tokens lack.
         if SEQUENCES.contains(&written.kind()) {
             continue;
         }
         let known = stack.len();
-        for &child in children(canonical, id) {
+        for &child in canonical.children_of(id) {
             budget.step()?;
-            if node(canonical, child).has_error() {
+            if canonical.node(child).has_error() {
                 stack.push(child);
             }
         }
@@ -454,17 +446,17 @@ pub(super) fn tear<B: WorkBudget>(
 ) -> Result<Option<usize>, B::Error> {
     let mut first: Option<usize> = None;
     let root = NodeId(0);
-    if !node(canonical, root).has_error() {
+    if !canonical.node(root).has_error() {
         return Ok(first);
     }
     // Every node of the stack holds an error.
     let mut stack = vec![root];
     while let Some(id) = stack.pop() {
         budget.step()?;
-        let torn = node(canonical, id).is_error();
-        for &child in children(canonical, id) {
+        let torn = canonical.node(id).is_error();
+        for &child in canonical.children_of(id) {
             budget.step()?;
-            let written = node(canonical, child);
+            let written = canonical.node(child);
             if torn && QUOTES.contains(&written.kind()) {
                 let at = written.start_byte();
                 first = Some(first.map_or(at, |first| first.min(at)));
@@ -491,7 +483,7 @@ pub(super) fn gaps<B: WorkBudget>(
 ) -> Result<Vec<Option<Gap>>, SourceError> {
     let canonical = &index.canonical;
     let sequence = SEQUENCES.contains(&kind(canonical, parent));
-    if !sequence && !node(canonical, parent).has_error() {
+    if !sequence && !canonical.node(parent).has_error() {
         return Ok(Vec::new());
     }
     let mut gaps = Vec::new();
@@ -500,9 +492,9 @@ pub(super) fn gaps<B: WorkBudget>(
         recovery: None,
         tear,
     };
-    for &child in children(canonical, parent) {
+    for &child in canonical.children_of(parent) {
         step(budget)?;
-        let written = node(canonical, child);
+        let written = canonical.node(child);
         // A comment is no part of the program: it is compared with nothing,
         // and nothing with it.
         if written.kind() == "comment" {
@@ -574,7 +566,7 @@ fn arity<B: WorkBudget>(
     let mut arity = 0;
     for &argument in arguments {
         budget.step()?;
-        if !node(canonical, argument).is_named() {
+        if !canonical.node(argument).is_named() {
             continue;
         }
         let target = parts(canonical, argument, budget)?.first().copied();
@@ -605,7 +597,7 @@ fn named_call<B: WorkBudget>(
         _ => return Ok(None),
     };
     let list = parts(canonical, list, budget)?;
-    let name = node(canonical, name).byte_range();
+    let name = canonical.node(name).byte_range();
     Ok(arity(index, &list, budget)?.map(|arity| (name, arity)))
 }
 
@@ -621,7 +613,7 @@ fn head<B: WorkBudget>(
         return Ok(None);
     };
     if kind(canonical, head) == "identifier" {
-        return Ok(Some((node(canonical, head).byte_range(), 0)));
+        return Ok(Some((canonical.node(head).byte_range(), 0)));
     }
     named_call(index, head, budget)
 }

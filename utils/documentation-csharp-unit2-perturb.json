@@ -52,8 +52,8 @@
     {
       "name": "skip-variable-declaration",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "if canonical.nodes[child.0].evidence.node().kind() == \"variable_declaration\" {",
-      "new": "if canonical.nodes[child.0].evidence.node().kind() == \"never_variable_declaration\" {",
+      "old": "if canonical.node(child).kind() == \"variable_declaration\" {",
+      "new": "if canonical.node(child).kind() == \"never_variable_declaration\" {",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]
@@ -70,8 +70,8 @@
     {
       "name": "reverse-name-order",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if canonical.nodes[name.0].evidence.node().kind() != \"identifier\" {\n            return Ok(None);\n        }\n        names.push(name);",
-      "new": "        if canonical.nodes[name.0].evidence.node().kind() != \"identifier\" {\n            return Ok(None);\n        }\n        names.insert(0, name);",
+      "old": "        if canonical.node(name).kind() != \"identifier\" {\n            return Ok(None);\n        }\n        names.push(name);",
+      "new": "        if canonical.node(name).kind() != \"identifier\" {\n            return Ok(None);\n        }\n        names.insert(0, name);",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]
@@ -79,8 +79,8 @@
     {
       "name": "drop-second-slot",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if canonical.nodes[name.0].evidence.node().kind() != \"identifier\" {\n            return Ok(None);\n        }\n        names.push(name);",
-      "new": "        if canonical.nodes[name.0].evidence.node().kind() != \"identifier\" {\n            return Ok(None);\n        }\n        if names.is_empty() { names.push(name); }",
+      "old": "        if canonical.node(name).kind() != \"identifier\" {\n            return Ok(None);\n        }\n        names.push(name);",
+      "new": "        if canonical.node(name).kind() != \"identifier\" {\n            return Ok(None);\n        }\n        if names.is_empty() { names.push(name); }",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]
@@ -88,8 +88,8 @@
     {
       "name": "wrong-slot-role",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "            self.index.facts.owners.push(Owner::Slot(Slot {\n                enclosing: declaration,\n                role: SlotRole::Field,",
-      "new": "            self.index.facts.owners.push(Owner::Slot(Slot {\n                enclosing: declaration,\n                role: SlotRole::Parameter,",
+      "old": "                    enclosing: declaration,\n                    role: SlotRole::Field,\n",
+      "new": "                    enclosing: declaration,\n                    role: SlotRole::Parameter,\n",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]
@@ -115,8 +115,8 @@
     {
       "name": "skip-inner-charge",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &canonical.children[canonical.nodes[variables.0].children.clone()] {\n        budget.step()?;",
-      "new": "for &child in &canonical.children[canonical.nodes[variables.0].children.clone()] {\n        let _ = budget;",
+      "old": "for &child in canonical.children_of(variables) {\n        budget.step()?;",
+      "new": "for &child in canonical.children_of(variables) {\n        let _ = budget;",
       "expect": [
         "documentation::collector::csharp_tests::csharp_declarator_scan_charges_every_structural_child"
       ]
@@ -124,8 +124,8 @@
     {
       "name": "overcharge-inner",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &canonical.children[canonical.nodes[variables.0].children.clone()] {\n        budget.step()?;",
-      "new": "for &child in &canonical.children[canonical.nodes[variables.0].children.clone()] {\n        budget.step()?;\n        budget.step()?;",
+      "old": "for &child in canonical.children_of(variables) {\n        budget.step()?;",
+      "new": "for &child in canonical.children_of(variables) {\n        budget.step()?;\n        budget.step()?;",
       "expect": [
         "documentation::collector::csharp_tests::csharp_declarator_scan_charges_every_structural_child"
       ]
@@ -133,8 +133,8 @@
     {
       "name": "skip-field-slot-charge",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for name in names {\n            budget.step()?;\n            let spelling = self.index.canonical.nodes[name.0]",
-      "new": "for name in names {\n            let _ = budget;\n            let spelling = self.index.canonical.nodes[name.0]",
+      "old": "for name in names {\n            budget.step()?;\n            let spelling = self.index.canonical.node(name)",
+      "new": "for name in names {\n            let _ = budget;\n            let spelling = self.index.canonical.node(name)",
       "expect": [
         "documentation::collector::csharp_tests::csharp_wide_fields_cancel_in_both_the_name_scan_and_slot_loop"
       ]
@@ -179,8 +179,8 @@
     {
       "name": "slot-name-uses-whole-declarator",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "            let spelling = self.index.canonical.nodes[name.0]\n                .evidence\n                .node()\n                .byte_range();",
-      "new": "            let spelling = self.index.canonical.nodes[id.0]\n                .evidence\n                .node()\n                .byte_range();",
+      "old": "let spelling = self.index.canonical.node(name).byte_range();",
+      "new": "let spelling = self.index.canonical.node(id).byte_range();",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]
@@ -233,7 +233,7 @@
     {
       "name": "csharp-tuple-pattern-mistaken-for-name",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if canonical.nodes[name.0].evidence.node().kind() != \"identifier\" {\n            return Ok(None);\n        }",
+      "old": "        if canonical.node(name).kind() != \"identifier\" {\n            return Ok(None);\n        }",
       "new": "",
       "expect": [
         "documentation::collector::csharp_tests::csharp_tuple_pattern_field_declarator_stays_pending_without_slots"

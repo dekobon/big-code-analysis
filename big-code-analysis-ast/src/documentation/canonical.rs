@@ -86,6 +86,14 @@ impl<'s> CanonicalNodes<'s> {
         id
     }
 
+    pub(super) fn node(&self, id: NodeId) -> tree_sitter::Node<'s> {
+        self.nodes[id.0].evidence.node()
+    }
+
+    pub(super) fn children_of(&self, id: NodeId) -> &[NodeId] {
+        &self.children[self.nodes[id.0].children.clone()]
+    }
+
     pub(super) fn lookup(&self, node: tree_sitter::Node<'_>) -> Result<NodeId, SourceError> {
         if node.into_raw().tree != self.root.node().into_raw().tree {
             return Err(SourceError::ForeignTree);

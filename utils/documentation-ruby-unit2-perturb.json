@@ -33,8 +33,8 @@
     {
       "name": "attribute-role-field",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "role: SlotRole::Property,\n                ordinal: slots.len(),",
-      "new": "role: SlotRole::Field,\n                ordinal: slots.len(),",
+      "old": "role: SlotRole::Property,\n                    ordinal: slots.len()",
+      "new": "role: SlotRole::Field,\n                    ordinal: slots.len()",
       "expect": [
         "documentation::collector::ruby_tests::ruby_attribute_names_have_ordered_property_slots"
       ]
@@ -42,8 +42,8 @@
     {
       "name": "attribute-ordinal-offset",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "ordinal: slots.len(),\n                source,",
-      "new": "ordinal: slots.len() + 1,\n                source,",
+      "old": "role: SlotRole::Property,\n                    ordinal: slots.len(),\n",
+      "new": "role: SlotRole::Property,\n                    ordinal: slots.len() + 1,\n",
       "expect": [
         "documentation::collector::ruby_tests::ruby_attribute_names_have_ordered_property_slots"
       ]
