@@ -94,6 +94,30 @@ fn included_pieces_keep_raw_invalid_bytes_and_never_return_the_gap() {
     }
 }
 
+#[test]
+fn debug_output_names_no_arena_ordinal() {
+    let mut facts = Facts::default();
+    for _ in 0..2 {
+        facts.documents.push(Document {
+            fragments: vec![FragmentId(0)],
+            composition: Composition::Single,
+            role: DocumentRole::LeadingComment,
+            content: Content::Unavailable(UnavailableReason::ExcludedGap),
+        });
+    }
+    let documents: Vec<_> = facts.documents().collect();
+    assert_ne!(documents[0], documents[1]);
+    // Equal records at ordinals 0 and 1 must print alike; any printed
+    // ordinal would tell them apart.
+    let printed = format!("{:?}", documents[1]);
+    assert_eq!(format!("{:?}", documents[0]), printed);
+    assert!(printed.starts_with("FactRef(Document {"), "{printed}");
+    assert_eq!(
+        format!("{:?}", DocumentOrder::new(1, 2, 3, 4_242)),
+        "DocumentOrder { start: 1, end: 2, rank: 3, .. }"
+    );
+}
+
 #[cfg(feature = "perl")]
 #[test]
 fn disjoint_pod_occurrences_can_share_one_opaque_node() {
