@@ -90,9 +90,12 @@ pub struct Observations {
     pub target_queries: usize,
     /// Source-target cache misses that execute classification.
     pub target_computations: usize,
-    /// Byte visits in shared classifier scans.
+    /// Byte visits in the shared byte-scan kernels, under any budget, including
+    /// the legacy metric path. An adapter's own per-byte scan is counted by
+    /// `byte_charges` instead.
     pub classifier_bytes: usize,
-    /// Calls that charged the collection budget for source bytes.
+    /// Calls that charged the collection budget for source bytes, one per byte
+    /// of an adapter's own per-byte scan.
     pub byte_charges: usize,
     /// Outer Doxygen structural scanner iterations.
     pub structural_bytes: usize,
