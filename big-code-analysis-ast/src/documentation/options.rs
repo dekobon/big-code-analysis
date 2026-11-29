@@ -21,7 +21,7 @@ impl DocumentationContext {
 }
 
 /// One named source attachment convention.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Profile {
     /// The language's documented default convention.
