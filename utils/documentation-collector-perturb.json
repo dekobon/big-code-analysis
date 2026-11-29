@@ -128,6 +128,30 @@
       "old": "if bytes[at..].starts_with(b\"\\\\\\r\\n\") {\n        3",
       "new": "if bytes[at..].starts_with(b\"\\\\\\r\\n\") {\n        0",
       "expect": ["documentation::text::tests::comment_cleanup_preserves_markup_hard_breaks_and_phase_two_splices"]
+    },
+    {
+      "name": "divided-scalar-mapped-per-piece",
+      "file": "big-code-analysis-ast/src/documentation/text.rs",
+      "old": "let complete = self.text.len();",
+      "new": "let complete = output.end;",
+      "expect": [
+        "documentation::text::tests::copied_utf8_scalar_can_cross_adjacent_included_pieces",
+        "documentation::text::tests::divided_scalars_map_as_whole_runs_and_copied_bytes_around_them_stay_copied"
+      ]
+    },
+    {
+      "name": "divided-scalar-drops-a-continuing-piece",
+      "file": "big-code-analysis-ast/src/documentation/text.rs",
+      "old": "                scalar.pieces.push(piece.clone());\n                *divided = Some(scalar);",
+      "new": "                *divided = Some(scalar);",
+      "expect": ["documentation::text::tests::divided_scalars_map_as_whole_runs_and_copied_bytes_around_them_stay_copied"]
+    },
+    {
+      "name": "divided-scalar-claims-its-whole-closing-piece",
+      "file": "big-code-analysis-ast/src/documentation/text.rs",
+      "old": ".push(piece.slice(head..head + end - piece_start));",
+      "new": ".push(piece.clone());",
+      "expect": ["documentation::text::tests::divided_scalars_map_as_whole_runs_and_copied_bytes_around_them_stay_copied"]
     }
   ]
 }

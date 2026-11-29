@@ -810,13 +810,19 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
         )),
         "partial" => assert!(tree.root_node().has_error()),
         "scalar-pieces" => {
-            assert_eq!(text(index).text(), "é");
-            assert!(
-                text(index)
-                    .mappings()
-                    .iter()
-                    .any(|m| !text(index).text().is_char_boundary(m.output.range().end))
-            );
+            // Every byte is its own included range, so `é` (source 3..5) spans
+            // two pieces and maps as one decoded run naming both.
+            let complete = text(index);
+            assert_eq!(complete.text(), "é");
+            let [mapping] = complete.mappings() else {
+                panic!("one run, found {:?}", complete.mappings())
+            };
+            assert_eq!(mapping.output.range(), 0..2);
+            let Origin::Decoded(pieces) = &mapping.origin else {
+                panic!("a decoded run, found {:?}", mapping.origin)
+            };
+            let ranges: Vec<_> = pieces.pieces().iter().map(SourcePiece::range).collect();
+            assert_eq!(ranges, [3..4, 4..5]);
         }
         "decoded-pieces" => {
             let complete = text(index);

@@ -72,7 +72,7 @@ use big_code_analysis::{
         CandidateDisposition, CollectionError, CompleteText, DocumentationContext,
         DocumentationIndex, DocumentationOptions, FactError, FactRef, Fragment, FragmentForm,
         NodeEvidence, Origin, OriginView, Owner, OwnerError, Profile, Resolution, SourceError,
-        SourcePiece, SourcePieces,
+        SourcePiece, SourcePieces, TextRange,
     },
     tree_sitter,
 };
@@ -785,6 +785,48 @@ fn a_file_read_from_a_path_is_cancelled_as_a_parsed_source_is() {
     let index = fresh.documentation(&context, &options).unwrap();
     assert_eq!(index.context().logical_filename.as_deref(), Some("lib.rs"));
     assert_eq!(index.documents().len(), 200);
+}
+
+#[cfg(feature = "rust")]
+#[test]
+fn a_scalar_divided_between_included_ranges_maps_as_one_run() {
+    let source = "/// café au lait\nfn f() {}".as_bytes();
+    // `é` is bytes 7..9, so the ranges divide it after its first byte.
+    let ast = adopted(source, &[0..8, 8..source.len()], None);
+    let index = collected(&ast);
+    let document = index.documents().next().unwrap();
+    let complete = index.complete_text(document).unwrap().unwrap();
+    assert_eq!(complete.text(), "café au lait");
+    // expected: "caf" copies source 4..7; `é` is one decoded run naming the
+    // tail of the first piece and the head of the second; " au lait" copies
+    // source 9..17. Output and source differ by the removed `/// ` prefix.
+    let runs: Vec<_> = complete
+        .mappings()
+        .iter()
+        .map(|run| match &run.origin {
+            Origin::Copied(piece) => (run.output.range(), vec![piece.range()]),
+            Origin::Decoded(pieces) => (
+                run.output.range(),
+                pieces.pieces().iter().map(SourcePiece::range).collect(),
+            ),
+            other => panic!("a copied or a decoded run, found {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        runs,
+        [
+            (0..3, vec![4..7]),
+            (3..5, vec![7..8, 8..9]),
+            (5..13, vec![9..17])
+        ]
+    );
+    // Every run is a range the public constructor accepts.
+    for run in complete.mappings() {
+        assert_eq!(
+            TextRange::new(complete.text(), run.output.range()).as_ref(),
+            Ok(&run.output)
+        );
+    }
 }
 
 #[cfg(feature = "rust")]

@@ -699,7 +699,8 @@ fn multiline_text_reuses_retained_fragment_intersections() {
             after.intersection_searches - before.intersection_searches,
             (usize::BITS - source.len().leading_zeros()) as usize
         );
-        assert_eq!(text.origins(0..2).unwrap().count(), 2);
+        // expected: the first `é` spans two one-byte pieces and is one run.
+        assert_eq!(text.origins(0..2).unwrap().count(), 1);
     }
 }
 

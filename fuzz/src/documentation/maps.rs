@@ -76,7 +76,12 @@ pub(super) fn validate(complete: CompleteText<'_, '_>, coverage: &Coverage<'_>) 
             Origin::Synthetic => {}
             _ => return Err("unhandled origin variant"),
         }
-        // Stored runs can divide a scalar when included source pieces divide it.
+        // A scalar divided between included pieces is one decoded run.
+        require(
+            complete.text().is_char_boundary(range.start)
+                && complete.text().is_char_boundary(range.end),
+            "map run divides a scalar",
+        )?;
         end = range.end;
     }
     require(
