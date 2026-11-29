@@ -38,7 +38,7 @@ LANGUAGES = [
     "ccomment",
     "preproc",
 ]
-DEFERRED = {"irules"}
+DEFERRED = set()
 # The default profile gives these one document that belongs to the file.
 FILE_DOCUMENT = {"perl"}
 

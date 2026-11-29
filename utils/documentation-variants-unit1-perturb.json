@@ -18,14 +18,14 @@
       "old": "        self.inner.documentation(context, options)\n",
       "new": "        self.inner\n            .documentation(context, options)\n            .map_err(|_| CollectionError::Cancelled)\n",
       "expect": [
-        "documentation_variants::every_language_variant_meets_its_documentation_policy_through_the_root_ast"
+        "documentation_variants::promised_form_fixtures_match_their_expected_outcomes"
       ]
     },
     {
-      "name": "variants-rejected-adapter-is-an-empty-success",
+      "name": "variants-irules-default-is-rejected",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "            return Err(CollectionError::AdapterUnavailable { language, profile });",
-      "new": "            return Ok(profile);",
+      "old": "            LANG::Irules => Self::Irules,",
+      "new": "            LANG::Irules => Self::Helper,",
       "expect": [
         "documentation_variants::every_language_variant_meets_its_documentation_policy_through_the_root_ast"
       ]

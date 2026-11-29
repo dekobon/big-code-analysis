@@ -4,6 +4,10 @@
 use super::*;
 
 impl Checker for IrulesCode {
+    fn is_source_doc_target<'a>(node: &Node<'a>, _: &[u8], _: Ancestors<'a, '_>) -> bool {
+        Self::source_target(node)
+    }
+
     // The one `Comment` row of `roles/irules.rs`; no `DocComment` row (#1699).
     impl_comment_from_rows!(irules);
 
@@ -62,4 +66,12 @@ impl Checker for IrulesCode {
     // itself is the else-if. `Elseif2` is the `elseif` keyword token, not
     // the clause, and the row leaves it out (#1697).
     impl_else_if_from_row!(irules);
+}
+
+impl IrulesCode {
+    // Source-only, unlike the legacy DocTarget role table.
+    fn source_target(node: &Node<'_>) -> bool {
+        // role-bypass: allow(FuncOpener) — source-only handler and procedure targets must not change legacy DocTarget membership.
+        matches!(node.kind_id(), id if id == Irules::WhenEvent as u16 || id == Irules::Procedure as u16)
+    }
 }

@@ -125,7 +125,7 @@ content states rather than inferring that every form is supported. See
 | `Elixir` | `Elixir` | Partial |
 | `Go` | `GoDoc` | Partial |
 | `Groovy` | `Groovydoc` | Partial |
-| `Irules` | `Irules` | Unavailable |
+| `Irules` | `Irules` | Partial |
 | `Java` | `Javadoc` | Partial |
 | `Javascript` | `JSDoc` | Partial |
 | `Kotlin` | `KDoc` | Partial |

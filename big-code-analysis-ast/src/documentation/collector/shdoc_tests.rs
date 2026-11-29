@@ -2942,6 +2942,9 @@ fn bash_functions_in_a_substitution_stay_pending() {
             pod_doubt: super::pod_doubt::Doubt::default(),
             pod_hidden: super::pod::Hidden::default(),
             tcl_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
+            irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
+            irules_selected: std::collections::HashSet::default(),
+            irules_body_initial: std::collections::HashSet::default(),
             shdoc: crate::lang_helpers::shdoc::Reading::default(),
         };
         let node = crate::Node::from_tree_sitter(function);

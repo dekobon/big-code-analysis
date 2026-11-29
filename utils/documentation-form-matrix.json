@@ -107,8 +107,13 @@
       "implemented": ["top-level proc body lead block", "#ruff marked blocks", "#ruffopt directive evidence", "dynamic-name procedure uncertainty", "procedure uncertainty where Tcl's reading of the file's bytes lists no such command", "excluded-gap procedure uncertainty", "brace-count procedure and text uncertainty", "local row text and maps"],
       "ineligible": ["ordinary comments after a command or a blank row", "comments on the line of the child above them", "comments outside a proc body"],
       "pending": ["procedures in other scopes", "procedures in a bracket's script", "quoted, braced and multi-part names", "other spellings of the proc command: ::proc, quoted, braced, escaped, expanded, eval words, a quoted parameter list, a bracket glued before proc", "proc commands that earlier text hides from the grammar", "rows nested in commands or hidden by recovery", "TclOO methods, constructors and destructors", "namespace preambles", "publication"]
+    },
+    "Irules": {
+      "implemented": ["root when/proc leading comment runs, exact same-scope adjacent rows"],
+      "ineligible": ["blank row or intervening command", "comments inside braced literal or quoted argument"],
+      "pending": ["initial body comment assessment", "nested declarations", "publication"]
     }
   },
-  "deferred": ["Irules"],
+  "deferred": [],
   "helpers": ["Ccomment", "Preproc"]
 }

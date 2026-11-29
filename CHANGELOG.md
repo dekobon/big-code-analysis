@@ -26,6 +26,8 @@ for historical reference.
 
 ### Added
 
+- Collect iRules leading documentation above root handlers and procedures with partial source capability.
+
 - The unstable AST documentation collector now accepts Python. PEP 257 body
   docstrings of modules, classes and functions become primary and additional
   documents with their owners, raw literal fragments, decoded and

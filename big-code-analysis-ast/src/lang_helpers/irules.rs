@@ -18,3 +18,7 @@ pub(crate) const BRACED_WORD_KINDS: BracedWordKinds = BracedWordKinds {
     namespace: Irules::Namespace as u16,
     open_brace: Irules::LBRACE as u16,
 };
+
+/// iRules comment and terminator ids for the source-only row reader.
+pub(crate) const COMMENT_KIND: u16 = Irules::Comment as u16;
+pub(crate) const LINE_FEED_KIND: u16 = Irules::LF as u16;

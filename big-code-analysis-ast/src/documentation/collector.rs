@@ -9,6 +9,7 @@ use crate::{Ancestors, Checker, FoldCache, Node, SiblingCache};
 
 mod assembly;
 mod elixir;
+mod irules;
 #[cfg(test)]
 mod irules_documentation_grammar;
 mod pod;
@@ -89,6 +90,9 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         pending_attributes: Vec::new(),
         rust_values: std::collections::HashMap::new(),
         names: super::names::Names::default(),
+        irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
+        irules_selected: std::collections::HashSet::new(),
+        irules_body_initial: std::collections::HashSet::new(),
         pod_doubt: pod_doubt::Doubt::default(),
         pod_hidden: pod::Hidden::default(),
         tcl_scan: tcl::CommandScan::default(),
@@ -137,6 +141,9 @@ struct Builder<'s> {
     pending_attributes: Vec<(NodeId, FragmentId, Option<NodeId>)>,
     rust_values: std::collections::HashMap<FragmentId, rust::Value>,
     names: super::names::Names,
+    irules_scan: crate::lang_helpers::tcl_scan::CommandScan<'s>,
+    irules_selected: std::collections::HashSet<NodeId>,
+    irules_body_initial: std::collections::HashSet<NodeId>,
     pod_doubt: pod_doubt::Doubt,
     pod_hidden: pod::Hidden,
     tcl_scan: tcl::CommandScan<'s>,
@@ -233,6 +240,10 @@ impl<'s> Builder<'s> {
                         }
                     }
                     if self.index.profile != Profile::Helper {
+                        if self.index.profile == Profile::Irules {
+                            self.irules_register(id, budget)?;
+                            self.irules_body_assessment(id, budget)?;
+                        }
                         self.finalize_projection(id, budget)?;
                     }
                     if self.index.profile == Profile::Ruff {
@@ -388,6 +399,7 @@ impl<'s> Builder<'s> {
         Ok(())
     }
 
+    #[allow(clippy::too_many_lines)] // Distinct language-specific owner and wrapper projections share the canonical registration path.
     fn register<T: Checker + crate::traits::LanguageInfo>(
         &mut self,
         id: NodeId,
@@ -460,6 +472,9 @@ impl<'s> Builder<'s> {
                 }
                 _ => false,
             };
+        if self.index.profile == Profile::Irules && T::lang() == crate::LANG::Irules {
+            return Ok(());
+        }
         let qualifies = if typescript_child {
             true
         } else if wrapper_child {
@@ -606,6 +621,9 @@ impl<'s> Builder<'s> {
             let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
             let scope = self.index.canonical.nodes[parent.0].owner_context;
             self.index.canonical.nodes[scope.0].pending.push(assessment);
+        }
+        if self.index.profile == Profile::Irules {
+            return Ok(());
         }
         let mut marker_runs = Vec::new();
         markers::source_comment_with_budget::<NativeRules<T>, _>(
@@ -1001,6 +1019,9 @@ impl<'s> Builder<'s> {
     }
 
     fn finish(&mut self, budget: &CollectionBudget) -> Result<(), CollectionError> {
+        if self.index.profile == Profile::Irules {
+            self.irules_unbound(budget)?;
+        }
         self.pod_end(budget)?;
         self.coalesce_rust(budget)?;
         self.combine_pending(budget)?;
@@ -1361,6 +1382,8 @@ mod form_tests;
 mod go_tests;
 #[cfg(test)]
 mod groovy_tests;
+#[cfg(test)]
+mod irules_tests;
 #[cfg(test)]
 mod java_tests;
 #[cfg(test)]

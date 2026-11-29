@@ -53,8 +53,8 @@ use big_code_analysis::{Ast, LANG, Source};
     feature = "c-family-helpers"
 ))]
 use big_code_analysis_ast::documentation::{
-    Capability, CollectionError, DocumentationContext, DocumentationIndex, DocumentationOptions,
-    Owner, Profile, Resolution,
+    Capability, DocumentationContext, DocumentationIndex, DocumentationOptions, Owner, Profile,
+    Resolution,
 };
 #[cfg(any(
     feature = "bash",
@@ -200,7 +200,6 @@ enum Expectation {
     Row(Profile),
     // The inventory row names the owner of a profile that is not the default one.
     FileDocument(Profile),
-    Rejected(Profile),
     Helper,
 }
 
@@ -296,19 +295,6 @@ fn check_policy(ast: &Ast, lang: LANG, expected: Expectation, filename: Option<&
                 check_file_document(&index, lang);
             }
         }
-        Expectation::Rejected(profile) => {
-            assert!(
-                matches!(
-                    result,
-                    Err(CollectionError::AdapterUnavailable {
-                        language,
-                        profile: actual,
-                        ..
-                    }) if language == lang && actual == profile
-                ),
-                "{lang}"
-            );
-        }
         Expectation::Helper => {
             let index = result.unwrap();
             assert_eq!(index.profile(), Profile::Helper, "{lang}");
@@ -348,7 +334,7 @@ fn check_policy(ast: &Ast, lang: LANG, expected: Expectation, filename: Option<&
 ))]
 #[test]
 fn every_language_variant_meets_its_documentation_policy_through_the_root_ast() {
-    use Expectation::{FileDocument, Helper, Rejected, Row};
+    use Expectation::{FileDocument, Helper, Row};
     let directory = tempfile::tempdir().unwrap();
     let mut counts = (0, 0, 0, 0);
     for lang in LANG::into_enum_iter().filter(LANG::is_enabled) {
@@ -370,12 +356,11 @@ fn every_language_variant_meets_its_documentation_policy_through_the_root_ast() 
             LANG::Elixir => Row(Profile::Elixir),
             LANG::Bash => Row(Profile::Shdoc),
             LANG::Tcl => Row(Profile::Ruff),
-            LANG::Irules => Rejected(Profile::Irules),
+            LANG::Irules => Row(Profile::Irules),
             LANG::Ccomment | LANG::Preproc => Helper,
         };
         match expected {
             Row(_) => counts.0 += 1,
-            Rejected(_) => counts.1 += 1,
             Helper => counts.2 += 1,
             FileDocument(_) => counts.3 += 1,
         }
@@ -403,7 +388,43 @@ fn every_language_variant_meets_its_documentation_policy_through_the_root_ast() 
     assert_eq!(ran, LANG::into_enum_iter().filter(LANG::is_enabled).count());
     assert!(ran > 0);
     #[cfg(feature = "all-languages")]
-    assert_eq!(counts, (21, 1, 2, 1));
+    assert_eq!(counts, (22, 0, 2, 1));
+}
+
+#[cfg(feature = "irules")]
+#[test]
+fn irules_promised_leading_procedure_form_is_available() {
+    let source = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/documentation/sources/tcl-ruff.irule"),
+    )
+    .unwrap();
+    let ast = Ast::parse(Source::new(LANG::Irules, &source)).unwrap();
+    let index = ast
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.profile(), Profile::Irules);
+    assert_eq!(index.capability(), Capability::Partial);
+    let docs: Vec<_> = index.documents().collect();
+    assert_eq!(docs.len(), 1);
+    let fragment = index.facts().document_fragment(docs[0], 0).unwrap();
+    assert_eq!(fragment.get().source().pieces()[0].range(), 0..7);
+    assert_eq!(
+        index.complete_text(docs[0]).unwrap().unwrap().text(),
+        "audit"
+    );
+    let edges: Vec<_> = index.associations().collect();
+    assert_eq!(edges.len(), 1);
+    assert_eq!(edges[0].get().resolution, Resolution::Resolved);
+    let owner = index.facts().associated_owner(edges[0], 0).unwrap();
+    let Owner::Node(owner) = owner.get() else {
+        panic!("procedure owner")
+    };
+    assert_eq!(owner.node().kind(), "procedure");
+    assert_eq!(&source[owner.node().byte_range()], b"proc f {} {}");
 }
 
 #[cfg(feature = "rust")]
@@ -604,6 +625,7 @@ fn form_languages(row: &serde_json::Value) -> Vec<LANG> {
         "php" => LANG::Php,
         "pl" => LANG::Perl,
         "tcl" => LANG::Tcl,
+        "irule" => LANG::Irules,
         "groovy" => LANG::Groovy,
         "cs" => LANG::Csharp,
         other => panic!("unknown form extension {other}"),
@@ -782,7 +804,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
     let forms: serde_json::Value =
         serde_json::from_slice(&std::fs::read(directory.join("forms.json")).unwrap()).unwrap();
     let rows = forms["cases"].as_array().unwrap();
-    assert_eq!(rows.len(), 30);
+    assert_eq!(rows.len(), 31);
     let mut checked = 0;
     for row in rows {
         let paths: Vec<&str> = if let Some(paths) = row.get("paths") {
@@ -815,20 +837,6 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                 let ast = Ast::parse(Source::new(language, &bytes)).unwrap();
                 let options = DocumentationOptions::default().with_unbound_evidence(true);
                 let result = ast.documentation(&DocumentationContext::default(), &options);
-                let unavailable = match path.rsplit('.').next().unwrap() {
-                    "irule" => Some(Profile::Irules),
-                    _ => None,
-                };
-                if let Some(profile) = unavailable {
-                    assert!(
-                        matches!(result, Err(CollectionError::AdapterUnavailable {
-                        language: got, profile: found, ..
-                    }) if got == language && found == profile),
-                        "{path}"
-                    );
-                    checked += 1;
-                    continue;
-                }
                 let index = result.unwrap();
                 if path == "php-define.php" {
                     let alternate =
