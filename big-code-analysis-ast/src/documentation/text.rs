@@ -49,6 +49,15 @@ pub(super) struct TextBuilder<'s> {
     mappings: Vec<Mapping<'s>>,
 }
 
+/// Columns between tab stops, as Python's `str.expandtabs` and
+/// `inspect.cleandoc` count them.
+pub(super) const TAB_STOP: usize = 8;
+/// The spaces one tab can expand to, sliced to the distance to the next stop.
+pub(super) const TAB_SPACES: &str = "        ";
+/// A copy chunk plus the incomplete UTF-8 scalar carried from the previous
+/// chunk (at most three bytes) stays within one byte interval.
+const COPY_CHUNK: usize = BYTE_INTERVAL - 4;
+
 // The same document must not be rendered once per association or retained read.
 crate::observation::counter!(renders, cfg(any(test, feature = "test-support")));
 crate::observation::counter!(copy_chunks, cfg(any(test, feature = "test-support")));
@@ -83,7 +92,7 @@ impl<'s> TextBuilder<'s> {
         let mut output = self.text.len();
         for piece in pieces.pieces() {
             budget.step().map_err(Into::into)?;
-            for chunk in piece.bytes().chunks(BYTE_INTERVAL - 4) {
+            for chunk in piece.bytes().chunks(COPY_CHUNK) {
                 budget.checkpoint().map_err(Into::into)?;
                 budget.bytes(chunk.len()).map_err(Into::into)?;
                 buffer.extend_from_slice(chunk);

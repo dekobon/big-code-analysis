@@ -365,7 +365,7 @@ value = 1328.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1393.0
+value = 1394.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -437,7 +437,7 @@ value = 25.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::marker_run"
 metric = "halstead.effort"
-value = 304177.90852920624
+value = 302344.58600726264
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -569,7 +569,7 @@ value = 67.23094525588644
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "collect_typed"
 metric = "halstead.effort"
-value = 121807.00579242698
+value = 118021.64934536083
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -1157,7 +1157,7 @@ value = 43.57751713900185
 path = "big-code-analysis-ast/src/documentation/text.rs"
 qualified = "TextBuilder<'s>::copied_pieces"
 metric = "halstead.effort"
-value = 52327.96922380916
+value = 49413.05207074348
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text.rs"
@@ -1475,7 +1475,7 @@ value = 16.0
 path = "big-code-analysis-ast/src/documentation/text/literals.rs"
 qualified = "expand_tabs"
 metric = "halstead.effort"
-value = 47705.26940402004
+value = 48324.818357318996
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/literals.rs"

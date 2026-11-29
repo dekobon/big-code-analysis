@@ -5,7 +5,10 @@ use std::convert::Infallible;
 
 use super::SourceError;
 
+/// Steps of collection work between two cancellation polls.
 pub(crate) const STEP_INTERVAL: usize = 1_024;
+/// Source bytes charged between two cancellation polls; a bulk copy is split
+/// into chunks of at most this size so a poll is never further away.
 pub(crate) const BYTE_INTERVAL: usize = 16 * 1_024;
 
 pub(crate) trait WorkBudget {
@@ -211,10 +214,8 @@ pub(super) fn cancel_after<T>(checkpoints: usize, action: impl FnOnce() -> T) ->
 }
 
 pub(crate) fn infallible<T>(result: Result<T, Infallible>) -> T {
-    match result {
-        Ok(value) => value,
-        Err(never) => match never {},
-    }
+    let Ok(value) = result;
+    value
 }
 
 pub(crate) fn reverse<T, B: WorkBudget>(items: &mut [T], budget: &B) -> Result<(), B::Error> {

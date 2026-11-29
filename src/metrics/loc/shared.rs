@@ -163,6 +163,9 @@ pub(crate) fn add_positional_comment<'a, T: Checker>(
     ancestors: Ancestors<'a, '_>,
     stats: &mut Stats,
 ) {
+    // Positional languages attach no doc comment to a following declaration,
+    // so the stream never yields `BoundComment` here.
+    debug_assert!(T::DOC_BINDING.is_none(), "a positional language binds docs");
     positional_comment::<T>(node, code, ancestors, |event| match event {
         LegacyEvent::Comment {
             node, by_placement, ..
