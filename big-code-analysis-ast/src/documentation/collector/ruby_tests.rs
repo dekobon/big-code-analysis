@@ -1472,11 +1472,14 @@ fn ruby_attribute_width_collection_observes_cancellation() {
             slots += 1;
         }
     }
-    // V3 expected: the current walk's 2399 argument children and 1200 slots,
-    // together with existing assembly charges, give scanning == 35 and slots == 3.
-    // A sibling unit changing walk steps must stop and re-derive these exact bounds.
-    assert_eq!(scanning, 35, "{scanning}");
-    assert_eq!(slots, 3, "{slots}");
+    // expected: the current walk's 2399 argument children and 1200 slots,
+    // together with existing assembly charges, give scanning == 32 and slots == 4.
+    // A node that is its own documented core charges no wrapper step in the Ruby
+    // target query; charging one per visited node gave 35 and 3, the polls landing
+    // at different points of the same work.
+    // A change to walk steps must stop and re-derive these exact bounds.
+    assert_eq!(scanning, 32, "{scanning}");
+    assert_eq!(slots, 4, "{slots}");
 }
 
 #[cfg(feature = "ruby")]
