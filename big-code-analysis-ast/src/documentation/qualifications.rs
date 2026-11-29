@@ -113,9 +113,9 @@ impl<'s> DocumentationIndex<'s> {
 
     pub(super) fn qualification_refs<'i>(
         &'i self,
-        ids: &'i [usize],
+        ids: &'i [QualificationId],
     ) -> impl ExactSizeIterator<Item = FactRef<'i, Qualification<'s>>> {
-        ids.iter().map(|&ordinal| {
+        ids.iter().map(|&QualificationId(ordinal)| {
             qualification_reads::record();
             FactRef {
                 scope: &self.facts.scope,

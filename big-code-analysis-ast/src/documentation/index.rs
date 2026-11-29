@@ -75,27 +75,27 @@ pub struct DocumentationIndex<'s> {
     pub(super) capability: Capability,
     pub(super) assessments: Vec<Assessment<'s>>,
     pub(super) evidence: Vec<CandidateEvidence>,
-    pub(super) associations_by_owner: Vec<Vec<usize>>,
-    pub(super) assessments_by_owner: Vec<Vec<usize>>,
+    pub(super) associations_by_owner: Vec<Vec<AssociationId>>,
+    pub(super) assessments_by_owner: Vec<Vec<AssessmentId>>,
     pub(super) owner_nodes: Vec<super::canonical::NodeId>,
-    pub(super) documents_ordered: Vec<usize>,
-    pub(super) associations_ordered: Vec<usize>,
+    pub(super) documents_ordered: Vec<DocumentId>,
+    pub(super) associations_ordered: Vec<AssociationId>,
     pub(super) source_cleaned: Vec<Option<Content<'s>>>,
     pub(super) qualifications: Vec<Qualification<'s>>,
-    pub(super) qualifications_ordered: Vec<usize>,
-    pub(super) qualifications_by_document: Vec<Vec<usize>>,
-    pub(super) qualifications_by_owner: Vec<Vec<usize>>,
+    pub(super) qualifications_ordered: Vec<QualificationId>,
+    pub(super) qualifications_by_document: Vec<Vec<QualificationId>>,
+    pub(super) qualifications_by_owner: Vec<Vec<QualificationId>>,
 }
 
 /// Prepared results for one semantic owner, including known associations and
 /// pending assessments in separate borrowed sequences.
 pub struct OwnerAssociations<'i, 's> {
     index: &'i DocumentationIndex<'s>,
-    associations: &'i [usize],
-    assessments: &'i [usize],
+    associations: &'i [AssociationId],
+    assessments: &'i [AssessmentId],
     scope: Option<super::canonical::NodeId>,
     projection_pending: bool,
-    qualifications: &'i [usize],
+    qualifications: &'i [QualificationId],
 }
 
 /// A canonical syntax projection with its known owners and pending assessment.
@@ -145,7 +145,7 @@ impl<'i, 's> NodeProjection<'i, 's> {
 
     /// Scope assessments affecting the queried syntax, including pending owners.
     pub fn assessments(&self) -> impl Iterator<Item = FactRef<'i, Assessment<'s>>> + '_ {
-        scope_assessments(self.index, Some(self.id)).map(|ordinal| FactRef {
+        scope_assessments(self.index, Some(self.id)).map(|AssessmentId(ordinal)| FactRef {
             scope: &self.index.facts.scope,
             ordinal,
             fact: &self.index.assessments[ordinal],
@@ -156,7 +156,7 @@ impl<'i, 's> NodeProjection<'i, 's> {
 fn scope_assessments<'i>(
     index: &'i DocumentationIndex<'_>,
     mut scope: Option<super::canonical::NodeId>,
-) -> impl Iterator<Item = usize> + 'i {
+) -> impl Iterator<Item = AssessmentId> + 'i {
     let mut at = 0;
     std::iter::from_fn(move || {
         loop {
@@ -194,7 +194,7 @@ impl<'i, 's> OwnerAssociations<'i, 's> {
     }
     /// Known association records, without scanning other owners.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> + '_ {
-        self.associations.iter().map(|&ordinal| {
+        self.associations.iter().map(|&AssociationId(ordinal)| {
             association_reads::record();
             FactRef {
                 scope: &self.index.facts.scope,
@@ -210,7 +210,7 @@ impl<'i, 's> OwnerAssociations<'i, 's> {
             .iter()
             .copied()
             .chain(scope_assessments(self.index, self.scope))
-            .map(|ordinal| FactRef {
+            .map(|AssessmentId(ordinal)| FactRef {
                 scope: &self.index.facts.scope,
                 ordinal,
                 fact: &self.index.assessments[ordinal],
@@ -334,23 +334,27 @@ impl<'s> DocumentationIndex<'s> {
 
     /// Documents in deterministic anchor, role and creation order.
     pub fn documents(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Document<'s>>> {
-        self.documents_ordered.iter().map(|&ordinal| FactRef {
-            scope: &self.facts.scope,
-            ordinal,
-            fact: &self.facts.documents[ordinal],
-        })
+        self.documents_ordered
+            .iter()
+            .map(|&DocumentId(ordinal)| FactRef {
+                scope: &self.facts.scope,
+                ordinal,
+                fact: &self.facts.documents[ordinal],
+            })
     }
 
     /// Associations in document order, then owner anchor and slot order.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Association<'s>>> {
-        self.associations_ordered.iter().map(|&ordinal| {
-            association_reads::record();
-            FactRef {
-                scope: &self.facts.scope,
-                ordinal,
-                fact: &self.facts.associations[ordinal],
-            }
-        })
+        self.associations_ordered
+            .iter()
+            .map(|&AssociationId(ordinal)| {
+                association_reads::record();
+                FactRef {
+                    scope: &self.facts.scope,
+                    ordinal,
+                    fact: &self.facts.associations[ordinal],
+                }
+            })
     }
 
     /// Constant-time access to validated complete text. Other content states
@@ -394,7 +398,7 @@ impl<'s> DocumentationIndex<'s> {
         owner: FactRef<'_, Owner<'s>>,
     ) -> Result<OwnerAssociations<'_, 's>, OwnerError> {
         self.facts.check_scope(owner).map_err(OwnerError::Fact)?;
-        Ok(self.prepared_owner(owner.ordinal))
+        Ok(self.prepared_owner(OwnerId(owner.ordinal)))
     }
 
     /// Canonical-node convenience for a single-owner projection.
@@ -417,10 +421,7 @@ impl<'s> DocumentationIndex<'s> {
                 projection_pending: true,
                 qualifications: &self.canonical.nodes[id.0].qualifications,
             }),
-            Projection::Ready(owners) if owners.len() == 1 => {
-                let ordinal = owners[0].0;
-                Ok(self.prepared_owner(ordinal))
-            }
+            Projection::Ready(owners) if owners.len() == 1 => Ok(self.prepared_owner(owners[0])),
             Projection::Ready(_) => Err(OwnerError::MultipleOwners),
             Projection::Unsupported => Err(OwnerError::UnsupportedOwner),
         }
@@ -470,8 +471,8 @@ impl<'s> DocumentationIndex<'s> {
         })
     }
 
-    fn prepared_owner(&self, ordinal: usize) -> OwnerAssociations<'_, 's> {
-        let id = self.owner_nodes[ordinal];
+    fn prepared_owner(&self, owner: OwnerId) -> OwnerAssociations<'_, 's> {
+        let id = self.owner_nodes[owner.0];
         let node = &self.canonical.nodes[id.0];
         let scope = if node.pending.is_empty() {
             node.pending_parent
@@ -480,11 +481,11 @@ impl<'s> DocumentationIndex<'s> {
         };
         OwnerAssociations {
             index: self,
-            associations: &self.associations_by_owner[ordinal],
-            assessments: &self.assessments_by_owner[ordinal],
+            associations: &self.associations_by_owner[owner.0],
+            assessments: &self.assessments_by_owner[owner.0],
             scope,
             projection_pending: false,
-            qualifications: &self.qualifications_by_owner[ordinal],
+            qualifications: &self.qualifications_by_owner[owner.0],
         }
     }
 }

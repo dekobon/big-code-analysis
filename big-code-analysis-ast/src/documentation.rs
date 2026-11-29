@@ -253,10 +253,16 @@ pub enum FragmentForm {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct FragmentId(pub(crate) usize);
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct DocumentId(pub(crate) usize);
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct OwnerId(pub(crate) usize);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct AssessmentId(pub(crate) usize);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct AssociationId(pub(crate) usize);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct QualificationId(pub(crate) usize);
 
 /// One logical document, stored once regardless of owner fanout.
 #[derive(Debug)]

@@ -134,7 +134,7 @@
     {
       "name": "queries-lose-owner-membership",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "associations: &self.associations_by_owner[ordinal],",
+      "old": "associations: &self.associations_by_owner[owner.0],",
       "new": "associations: &[],",
       "expect": [
         "documentation::collector::ts_tests::typescript_unit2_owner_forms",
