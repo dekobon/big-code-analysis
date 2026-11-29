@@ -278,13 +278,13 @@ fn maps(complete: &CompleteText<'_, '_>) -> Vec<Map> {
         .iter()
         .map(|mapping| {
             let (kind, source) = match &mapping.origin {
-                Origin::Copied(source) => ("copied", source),
-                Origin::Decoded(source) => ("decoded", source),
-                Origin::Expanded(source) => ("expanded", source),
+                Origin::Copied(piece) => ("copied", std::slice::from_ref(piece)),
+                Origin::Decoded(source) => ("decoded", source.pieces()),
+                Origin::Expanded(source) => ("expanded", source.pieces()),
                 Origin::Synthetic => panic!("no Python run is synthetic"),
             };
-            let [piece] = source.pieces() else {
-                panic!("one source piece, found {:?}", source.pieces())
+            let [piece] = source else {
+                panic!("one source piece, found {source:?}")
             };
             (mapping.output.range(), kind, piece.range())
         })

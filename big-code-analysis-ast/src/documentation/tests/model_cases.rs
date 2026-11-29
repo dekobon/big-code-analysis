@@ -110,7 +110,7 @@ fn mapping_coordinates_preserve_complete_tokens_and_disjoint_origins() {
     let maps = [
         Mapping {
             output: TextRange::new("a@b", 0..1).unwrap(),
-            origin: Origin::Copied(context.pieces(1..2).unwrap()),
+            origin: Origin::Copied(context.pieces(1..2).unwrap().pieces()[0].clone()),
         },
         Mapping {
             output: TextRange::new("a@b", 1..2).unwrap(),
@@ -118,7 +118,7 @@ fn mapping_coordinates_preserve_complete_tokens_and_disjoint_origins() {
         },
         Mapping {
             output: TextRange::new("a@b", 2..3).unwrap(),
-            origin: Origin::Copied(context.pieces(6..7).unwrap()),
+            origin: Origin::Copied(context.pieces(6..7).unwrap().pieces()[0].clone()),
         },
     ];
     let Origin::Decoded(token) = &maps[1].origin else {

@@ -187,9 +187,10 @@ fn documents(index: &DocumentationIndex<'_>) -> Vec<DocumentView> {
                         .iter()
                         .map(|run| {
                             let origin = match &run.origin {
-                                Origin::Copied(pieces)
-                                | Origin::Decoded(pieces)
-                                | Origin::Expanded(pieces) => Some(span(pieces)),
+                                Origin::Copied(piece) => Some(piece.range()),
+                                Origin::Decoded(pieces) | Origin::Expanded(pieces) => {
+                                    Some(span(pieces))
+                                }
                                 Origin::Synthetic => None,
                             };
                             (run.output.range(), origin)

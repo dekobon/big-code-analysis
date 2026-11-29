@@ -200,7 +200,7 @@ fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
 #[cfg(feature = "typescript")]
 fn run_of(origin: &Origin<'_>) -> Run {
     match origin {
-        Origin::Copied(pieces) => Run::Copied(span(pieces)),
+        Origin::Copied(piece) => Run::Copied(piece.range()),
         Origin::Decoded(pieces) => Run::Decoded(span(pieces)),
         Origin::Expanded(pieces) => Run::Expanded(span(pieces)),
         Origin::Synthetic => Run::Synthetic,

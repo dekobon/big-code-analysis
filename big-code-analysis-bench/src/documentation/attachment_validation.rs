@@ -3,7 +3,7 @@
 use super::{HarnessError, Parsed, failure, require};
 use big_code_analysis_ast::documentation::{
     Document, DocumentationIndex, FactRef, FragmentForm, Origin, Owner, Resolution, SlotRole,
-    SourcePieces, UnresolvedReason,
+    SourcePiece, SourcePieces, UnresolvedReason,
 };
 use big_code_analysis_ast::tree_sitter::Node;
 use std::collections::HashMap;
@@ -30,7 +30,14 @@ fn exact_piece(
         !pieces.has_excluded_gap() && pieces.pieces().len() == 1,
         "exact source piece count",
     )?;
-    let piece = &pieces.pieces()[0];
+    exact_source(&pieces.pieces()[0], range, bytes)
+}
+
+fn exact_source(
+    piece: &SourcePiece<'_>,
+    range: Range<usize>,
+    bytes: &[u8],
+) -> Result<(), HarnessError> {
     require(
         piece.range() == range && piece.bytes() == bytes,
         "exact source piece range/bytes",
@@ -71,12 +78,12 @@ fn comment_text<'s>(
         mapping.output.range() == (0..5),
         "combined fixture map output",
     )?;
-    let Origin::Copied(pieces) = &mapping.origin else {
+    let Origin::Copied(piece) = &mapping.origin else {
         return Err(HarnessError(
             "combined fixture origin must be copied".into(),
         ));
     };
-    exact_piece(pieces, start + 3..start + 8, b"audit")
+    exact_source(piece, start + 3..start + 8, b"audit")
 }
 
 #[allow(clippy::too_many_lines)] // Shared fixture oracle keeps source ranges and the corresponding owner identities together.

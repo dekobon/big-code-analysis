@@ -59,8 +59,9 @@ impl std::error::Error for TextRangeError {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Origin<'s> {
-    /// A byte-for-byte copy; a subrange query clips its source correspondingly.
-    Copied(SourcePieces<'s>),
+    /// A byte-for-byte copy of one included piece; a subrange query clips it
+    /// correspondingly.
+    Copied(SourcePiece<'s>),
     /// A decoded escape/token; any intersecting scalar returns the whole token.
     Decoded(SourcePieces<'s>),
     /// A token expanded to more bytes, such as indentation tabs.
@@ -198,8 +199,7 @@ impl<'i, 's> Iterator for MappingPortions<'i, 's> {
         let output =
             self.range.start.max(mapping.output.0.start)..self.range.end.min(mapping.output.0.end);
         let origin = match &mapping.origin {
-            Origin::Copied(pieces) => {
-                let piece = &pieces.pieces()[0];
+            Origin::Copied(piece) => {
                 let start = piece.range().start + output.start - mapping.output.0.start;
                 OriginView::Copied(piece.slice(start..start + output.len()))
             }

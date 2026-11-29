@@ -186,7 +186,7 @@ fn span(pieces: &SourcePieces<'_>) -> Range<usize> {
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 fn run_of(origin: &Origin<'_>) -> Run {
     match origin {
-        Origin::Copied(pieces) => Run::Copied(span(pieces)),
+        Origin::Copied(piece) => Run::Copied(piece.range()),
         Origin::Decoded(pieces) => Run::Decoded(span(pieces)),
         Origin::Expanded(pieces) => Run::Expanded(span(pieces)),
         Origin::Synthetic => Run::Synthetic,
