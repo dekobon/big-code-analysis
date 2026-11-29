@@ -148,9 +148,9 @@ fn ruby_core_answer<'a, B: WorkBudget>(
     let statement_chain = chain.as_ref().map_or(ancestors, ChildAncestors::get);
     let mut wrappers = Vec::new();
     let Some((core, core_chain)) =
-        ruby_documented_core(&statement, statement_chain, budget, |node| {
-            if source {
-                wrappers.push(node);
+        ruby_documented_core(&statement, statement_chain, budget, |visited| {
+            if source && visited.id() != node.id() {
+                wrappers.push(visited);
             }
         })?
     else {

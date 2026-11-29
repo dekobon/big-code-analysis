@@ -323,7 +323,7 @@ value = 14.0
 path = "big-code-analysis-ast/src/checker/ruby.rs"
 qualified = "ruby_core_answer"
 metric = "halstead.effort"
-value = 99252.01656831444
+value = 108974.41089443305
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker/ruby.rs"
