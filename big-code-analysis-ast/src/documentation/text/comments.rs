@@ -145,7 +145,7 @@ fn delimiters<B: WorkBudget>(
         (prefix, 0, false)
     } else if raw.starts_with(b"#") {
         (
-            if raw.starts_with(b"##") && raw.get(2) != Some(&b'#') {
+            if profile != Profile::Irules && raw.starts_with(b"##") && raw.get(2) != Some(&b'#') {
                 2
             } else {
                 1

@@ -315,7 +315,7 @@
       0
     ],
     "sha256": "623deef1baa92f389d1e4a9a5706de9d41099d203e253fe3a1b0403cfbf5f293",
-    "class": "deferred",
+    "class": "positive",
     "provenance": "tests/fixtures/documentation/inventory.json",
     "inventory": "irules",
     "fixture": "primary.irule",

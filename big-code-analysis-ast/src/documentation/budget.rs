@@ -101,6 +101,16 @@ pub(crate) struct CollectionBudget {
 crate::observation::counter!(polls, cfg(any(test, feature = "test-support")));
 crate::observation::counter!(byte_charges, cfg(any(test, feature = "test-support")));
 
+#[cfg(all(test, feature = "irules"))]
+thread_local! {
+    static CHARGES: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+}
+
+#[cfg(all(test, feature = "irules"))]
+pub(super) fn charges() -> (usize, usize) {
+    CHARGES.with(Cell::get)
+}
+
 impl CollectionBudget {
     fn charge(
         &self,
@@ -136,10 +146,14 @@ impl WorkBudget for CollectionBudget {
     }
 
     fn step(&self) -> Result<(), SourceError> {
+        #[cfg(all(test, feature = "irules"))]
+        CHARGES.with(|charges| charges.set((charges.get().0 + 1, charges.get().1)));
         self.charge(&self.steps, 1, STEP_INTERVAL)
     }
 
     fn bytes(&self, count: usize) -> Result<(), SourceError> {
+        #[cfg(all(test, feature = "irules"))]
+        CHARGES.with(|charges| charges.set((charges.get().0, charges.get().1 + count)));
         byte_charges::record();
         self.charge(&self.bytes, count, BYTE_INTERVAL)
     }

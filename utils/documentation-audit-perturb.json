@@ -25,10 +25,10 @@
       "expect": ["documentation::collector::form_tests::java_unnamed_field_form_is_pending_in_default_queries", "documentation::collector::js_tests::javascript_declarations_awaiting_an_owner_keep_their_pending_outcome"]
     },
     {
-      "name": "deferred-irules-is-empty-success",
+      "name": "rdoc-alternate-is-empty-success",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "matches!(profile, Self::Irules)",
-      "new": "matches!(profile, Self::Shdoc)",
+      "old": "        if alternate {\n            return Err(CollectionError::AdapterUnavailable { language, profile });",
+      "new": "        if false {\n            return Err(CollectionError::AdapterUnavailable { language, profile });",
       "expect": ["documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available"]
     },
     {
