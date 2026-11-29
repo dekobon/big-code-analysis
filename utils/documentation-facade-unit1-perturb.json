@@ -60,7 +60,7 @@
     {
       "name": "facade-provenance-is-the-whole-path",
       "file": "src/spaces/ast.rs",
-      "old": "        let filename = Path::new(utf8_path).file_name()?.to_str()?;",
+      "old": "        let filename = Path::new(utf8_path)\n            .file_name()?\n            .to_str()\n            .expect(\"invariant: a component of a UTF-8 path is UTF-8\");",
       "new": "        let filename = utf8_path;",
       "expect": [
         "documentation_facade::a_file_read_from_a_path_supplies_its_final_component",
@@ -72,7 +72,7 @@
     {
       "name": "facade-provenance-resolves-the-path",
       "file": "src/spaces/ast.rs",
-      "old": "        let filename = Path::new(utf8_path).file_name()?.to_str()?;",
+      "old": "        let filename = Path::new(utf8_path)\n            .file_name()?\n            .to_str()\n            .expect(\"invariant: a component of a UTF-8 path is UTF-8\");",
       "new": "        let resolved = std::fs::canonicalize(utf8_path).ok()?;\n        let filename = resolved.file_name()?.to_str()?;",
       "expect": [
         "documentation_facade::a_symbolic_link_supplies_its_own_name"

@@ -1,5 +1,7 @@
 //! Coordinated source-order traversal and immutable-index construction.
 
+use std::collections::{HashMap, HashSet};
+
 use super::budget::{CollectionBudget, WorkBudget};
 use super::canonical::{CanonicalNodes, NodeId, Projection};
 use super::recognition::{NativeRules, SourceRules};
@@ -88,11 +90,11 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         },
         drafts: Vec::new(),
         pending_attributes: Vec::new(),
-        rust_values: std::collections::HashMap::new(),
+        rust_values: HashMap::new(),
         names: super::names::Names::default(),
         irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-        irules_selected: std::collections::HashSet::new(),
-        irules_body_initial: std::collections::HashSet::new(),
+        irules_selected: HashSet::new(),
+        irules_body_initial: HashSet::new(),
         pod_doubt: pod_doubt::Doubt::default(),
         pod_hidden: pod::Hidden::default(),
         tcl_scan: tcl::CommandScan::default(),
@@ -139,11 +141,11 @@ struct Builder<'s> {
     index: DocumentationIndex<'s>,
     drafts: Vec<Draft<'s>>,
     pending_attributes: Vec<(NodeId, FragmentId, Option<NodeId>)>,
-    rust_values: std::collections::HashMap<FragmentId, rust::Value>,
+    rust_values: HashMap<FragmentId, rust::Value>,
     names: super::names::Names,
     irules_scan: crate::lang_helpers::tcl_scan::CommandScan<'s>,
-    irules_selected: std::collections::HashSet<NodeId>,
-    irules_body_initial: std::collections::HashSet<NodeId>,
+    irules_selected: HashSet<NodeId>,
+    irules_body_initial: HashSet<NodeId>,
     pod_doubt: pod_doubt::Doubt,
     pod_hidden: pod::Hidden,
     tcl_scan: tcl::CommandScan<'s>,
@@ -243,7 +245,7 @@ impl<'s> Builder<'s> {
         self.index.canonical.nodes[scope.0].pending.push(assessment);
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[allow(clippy::too_many_lines)] // Enter/exit visitor: one arm per profile hook.
     fn walk<T: Checker + crate::traits::LanguageInfo>(
         &mut self,
         budget: &CollectionBudget,
@@ -699,7 +701,7 @@ impl<'s> Builder<'s> {
         id
     }
 
-    #[allow(clippy::too_many_lines)]
+    #[allow(clippy::too_many_lines)] // A marker run's target and binding rules.
     fn marker_run(
         &mut self,
         run: markers::MarkerRun<'s>,
@@ -708,8 +710,7 @@ impl<'s> Builder<'s> {
         let target = self.evidence_id(run.target)?;
         let scope = self.evidence_id(run.containing)?.unwrap_or(NodeId(0));
         let code_before = self.evidence_id(run.code_before)?;
-        let mut structural_drafts: std::collections::HashMap<NodeId, usize> =
-            std::collections::HashMap::new();
+        let mut structural_drafts: HashMap<NodeId, usize> = HashMap::new();
         let mut forward = Draft {
             fragments: Vec::new(),
             target,

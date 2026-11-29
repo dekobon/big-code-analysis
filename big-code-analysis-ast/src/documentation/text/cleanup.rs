@@ -86,7 +86,7 @@ impl<'s> Projection<'_, 's> {
             }
             Origin::Synthetic => Origin::Synthetic,
         };
-        output.transformed(&"        "[..spaces], origin, budget)
+        output.transformed(&super::TAB_SPACES[..spaces], origin, budget)
     }
 
     #[cfg_attr(
@@ -162,7 +162,7 @@ pub(super) fn python<'s, B: WorkBudget>(
         match scalar {
             '\t' => {
                 input.copy(start..at, &mut output, budget)?;
-                let spaces = 8 - column % 8;
+                let spaces = super::TAB_STOP - column % super::TAB_STOP;
                 input.expand(at, spaces, &mut output, budget)?;
                 column += spaces;
                 start = at + 1;

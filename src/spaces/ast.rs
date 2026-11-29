@@ -478,7 +478,10 @@ impl PathProvenance {
     /// none. `utf8_path` is the string [`Ast::from_path`] has already converted
     /// with an error, so its final component converts as well.
     fn of(utf8_path: &str) -> Option<Self> {
-        let filename = Path::new(utf8_path).file_name()?.to_str()?;
+        let filename = Path::new(utf8_path)
+            .file_name()?
+            .to_str()
+            .expect("invariant: a component of a UTF-8 path is UTF-8");
         Some(Self(
             DocumentationContext::default().with_logical_filename(filename),
         ))

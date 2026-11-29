@@ -266,9 +266,9 @@ pub(super) fn expand_tabs<'s, B: WorkBudget>(
         match context.bytes()[at] {
             b'\t' => {
                 output.source(context, start..at, budget)?;
-                let count = 8 - column % 8;
+                let count = super::TAB_STOP - column % super::TAB_STOP;
                 output.transformed(
-                    &"        "[..count],
+                    &super::TAB_SPACES[..count],
                     Origin::Expanded(context.pieces_with_budget(at..at + 1, budget)?),
                     budget,
                 )?;
