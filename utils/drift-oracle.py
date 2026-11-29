@@ -217,8 +217,10 @@ def selected_inputs(selection: pathlib.Path, roots: dict[str, pathlib.Path]) -> 
             sys.exit(f"symlink in selection key {key!r}")
         if not path.is_file():
             sys.exit(f"missing selected input {key!r}")
+        # The corpus root holds one submodule per project, whose files the
+        # root's own index does not list; `--error-unmatch` refuses them.
         tracked = subprocess.run(
-            ["git", "--literal-pathspecs", "-C", str(root), "ls-files", "-z", "--error-unmatch", "--", "/".join(relative)],
+            ["git", "--literal-pathspecs", "-C", str(root), "ls-files", "-z", "--recurse-submodules", "--", "/".join(relative)],
             capture_output=True,
         )
         # Unmerged index stages may repeat a path; a tracked descendant is not this file.
@@ -268,6 +270,11 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out.resolve()
     destinations: set[pathlib.Path] = set()
     explicit = selected_inputs(args.selection, roots) if args.selection else None
+    # A selected key the language filter would drop shrinks the capture below
+    # what was asked for while it still reads as complete.
+    for lang, key, _, _ in explicit or []:
+        if only and lang not in only:
+            sys.exit(f"selection key {key!r} is outside --lang")
     for lang, exts in POPULATIONS.items():
         if only and lang not in only:
             continue
