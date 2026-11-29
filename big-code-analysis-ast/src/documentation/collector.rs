@@ -9,6 +9,8 @@ use crate::{Ancestors, Checker, FoldCache, Node, SiblingCache};
 
 mod assembly;
 mod elixir;
+#[cfg(test)]
+mod irules_documentation_grammar;
 mod pod;
 mod pod_doubt;
 mod pod_format;

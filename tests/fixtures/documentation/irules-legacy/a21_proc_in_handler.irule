@@ -1,0 +1,7 @@
+when RULE_INIT {
+    # body doc of the handler
+    # doc of inner proc?
+    proc inner {} {
+        # body inner
+    }
+}

@@ -1,0 +1,8 @@
+# doc a
+proc f {}
+# doc b
+proc g
+# doc c
+proc
+# doc d
+proc h {} {}

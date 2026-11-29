@@ -1,0 +1,10 @@
+if { 1 } {
+    # doc nested when
+    when HTTP_REQUEST {
+        # body nested when
+    }
+    # doc nested proc
+    proc p {} {
+        # body nested proc
+    }
+}

@@ -10894,3 +10894,302 @@ fn documentation_bash_source_and_legacy_views_are_independent() {
         [33, 51, 4]
     );
 }
+#[cfg(all(feature = "irules", feature = "rust"))]
+#[test]
+#[allow(clippy::too_many_lines)] // The archived fixtures and their independently checked LOC rows are one table.
+fn documentation_irules_legacy_rows_are_unchanged() {
+    use big_code_analysis_ast::documentation::{
+        DocumentationContext, DocumentationOptions, observations,
+    };
+    const FIXTURES: &[(&str, &[u8])] = &[
+        (
+            "a02_leading_and_body",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/a02_leading_and_body.irule"
+            ),
+        ),
+        (
+            "a03_two_handlers",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/a03_two_handlers.irule"
+            ),
+        ),
+        (
+            "a17_namespace_proc",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/a17_namespace_proc.irule"
+            ),
+        ),
+        (
+            "a19_when_nested",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/a19_when_nested.irule"
+            ),
+        ),
+        (
+            "a21_proc_in_handler",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/a21_proc_in_handler.irule"
+            ),
+        ),
+        (
+            "a35_trailing_then_doc",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/a35_trailing_then_doc.irule"
+            ),
+        ),
+        (
+            "b09_continued_then_real_doc",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/b09_continued_then_real_doc.irule"
+            ),
+        ),
+        (
+            "b12_continuation_only_row_then_handler",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/b12_continuation_only_row_then_handler.irule"
+            ),
+        ),
+        (
+            "body",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/body.irule"),
+        ),
+        (
+            "braced",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/braced.irule"),
+        ),
+        (
+            "bracket",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/bracket.irule"),
+        ),
+        (
+            "broken",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/broken.irule"),
+        ),
+        (
+            "code-between",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/code-between.irule"
+            ),
+        ),
+        (
+            "continuation",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/continuation.irule"
+            ),
+        ),
+        (
+            "crlf",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/crlf.irule"),
+        ),
+        (
+            "d06_proc_missing_parts",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/d06_proc_missing_parts.irule"
+            ),
+        ),
+        (
+            "d17_when_event_then_newline_body",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/d17_when_event_then_newline_body.irule"
+            ),
+        ),
+        (
+            "d20_extra_modifier_after_body",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/d20_extra_modifier_after_body.irule"
+            ),
+        ),
+        (
+            "d24_proc_body_next_row",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/d24_proc_body_next_row.irule"
+            ),
+        ),
+        (
+            "double-marker",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/double-marker.irule"
+            ),
+        ),
+        (
+            "leading-proc",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/leading-proc.irule"
+            ),
+        ),
+        (
+            "leading-when",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/leading-when.irule"
+            ),
+        ),
+        (
+            "nested-if",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/nested-if.irule"),
+        ),
+        (
+            "no-final-lf",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/no-final-lf.irule"),
+        ),
+        (
+            "proc",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/proc.irule"),
+        ),
+        (
+            "quoted",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/quoted.irule"),
+        ),
+        (
+            "semi",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/semi.irule"),
+        ),
+        (
+            "separated",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/separated.irule"),
+        ),
+        (
+            "two-backslashes",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/two-backslashes.irule"
+            ),
+        ),
+        (
+            "two-handlers",
+            include_bytes!(
+                "../../../tests/fixtures/documentation/irules-legacy/two-handlers.irule"
+            ),
+        ),
+        (
+            "two-row-run",
+            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/two-row-run.irule"),
+        ),
+    ];
+    assert_eq!(FIXTURES.len(), 31);
+    // These are legacy LOC values on the archived base; no collector fact enters analyze.
+    let expected: &[([u64; 6], &[usize])] = &[
+        ([4, 2, 1, 2, 0, 0], &[0, 2]),
+        ([4, 2, 2, 2, 0, 0], &[0, 2]),
+        ([7, 4, 2, 3, 0, 0], &[0, 2, 4]),
+        ([10, 6, 3, 4, 0, 0], &[1, 3, 5, 7]),
+        ([7, 4, 2, 3, 0, 0], &[1, 2, 4]),
+        ([3, 2, 2, 2, 0, 0], &[0, 1]),
+        ([4, 2, 2, 2, 0, 0], &[0, 2]),
+        ([3, 1, 1, 2, 0, 0], &[0, 1]),
+        ([3, 2, 1, 1, 0, 0], &[1]),
+        ([4, 4, 1, 0, 0, 0], &[]),
+        ([1, 1, 2, 0, 0, 0], &[]),
+        ([4, 3, 2, 1, 0, 0], &[0]),
+        ([3, 2, 2, 1, 0, 0], &[0]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([8, 7, 5, 1, 0, 0], &[0]),
+        ([5, 3, 1, 2, 0, 0], &[0, 3]),
+        ([4, 2, 3, 2, 0, 0], &[0, 2]),
+        ([5, 3, 1, 2, 0, 0], &[0, 3]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([4, 3, 2, 1, 0, 0], &[1]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([1, 1, 1, 0, 0, 0], &[]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([3, 1, 1, 1, 1, 0], &[0]),
+        ([2, 1, 1, 1, 0, 0], &[0]),
+        ([4, 2, 2, 2, 0, 0], &[0, 2]),
+        ([3, 1, 1, 2, 0, 0], &[0, 1]),
+    ];
+    assert_eq!(FIXTURES.len(), expected.len());
+    for (&(name, source), &(tuple, cloc_rows)) in FIXTURES.iter().zip(expected) {
+        let parser = crate::langs::AnyParser::parse(
+            LANG::Rust,
+            b"/// doc\nfn f() {}\n".to_vec(),
+            None,
+            None,
+        )
+        .unwrap();
+        let before = observations();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let collected = observations();
+        assert!(collected.visits > before.visits, "{name}");
+        assert!(collected.renders > before.renders, "{name}");
+        assert_eq!(
+            collected.renders - before.renders,
+            index.documents().len(),
+            "{name}"
+        );
+        let space = analyze(
+            Source::new(LANG::Irules, source),
+            MetricsOptions::default().with_only(&[Metric::Loc]),
+        )
+        .unwrap();
+        let after = observations();
+        assert_eq!(
+            (after.visits, after.renders),
+            (collected.visits, collected.renders),
+            "{name}"
+        );
+        let loc = &space.metrics.loc;
+        let actual = [
+            loc.sloc(),
+            loc.ploc(),
+            loc.lloc(),
+            loc.cloc(),
+            loc.blank(),
+            loc.dloc(),
+        ];
+        let cloc = (0..source.len())
+            .filter(|&row| {
+                loc.cloc.only_comment_line_starts.contains(row)
+                    || loc.cloc.code_comment_line_starts.contains(row)
+            })
+            .collect::<Vec<_>>();
+        let dloc = (0..source.len())
+            .filter(|&row| loc.dloc.lines.contains(row))
+            .collect::<Vec<_>>();
+        assert_eq!(actual, tuple, "{name}");
+        assert_eq!(cloc, cloc_rows, "{name}");
+        assert!(dloc.is_empty(), "{name}");
+    }
+    let sources: &[(&[u8], [u64; 6])] = &[
+        (
+            b"# before\nwhen HTTP_REQUEST {\n# inside\n}\n",
+            [4, 2, 1, 2, 0, 0],
+        ),
+        (
+            b"# first\nwhen HTTP_REQUEST {}\n# second\nwhen HTTP_REQUEST priority 200 {}\n",
+            [4, 2, 2, 2, 0, 0],
+        ),
+        (
+            b"# c \\\nwhen FAKE_EVENT {}\n# real doc\nwhen HTTP_REQUEST {}\n",
+            [4, 2, 2, 2, 0, 0],
+        ),
+        (b"# audit\n\nwhen HTTP_REQUEST {}\n", [3, 1, 1, 1, 1, 0]),
+    ];
+    for (source, tuple) in sources {
+        let space = analyze(
+            Source::new(LANG::Irules, source),
+            MetricsOptions::default().with_only(&[Metric::Loc]),
+        )
+        .unwrap();
+        let loc = &space.metrics.loc;
+        assert_eq!(
+            [
+                loc.sloc(),
+                loc.ploc(),
+                loc.lloc(),
+                loc.cloc(),
+                loc.blank(),
+                loc.dloc()
+            ],
+            *tuple
+        );
+        assert!((0..source.len()).all(|row| !loc.dloc.lines.contains(row)));
+    }
+}
