@@ -71,11 +71,6 @@ pub use case_arms::tcl_switch_arm_list;
 #[doc(hidden)]
 pub use tcl_family::argument_slot_scans;
 
-/// Re-exported because the LOC metric bills documentation through them —
-/// Go, Ruby and Lua runs by position, and the doc comments a bound
-/// language's tool attaches — while the predicates beside them stay
-/// crate-private.
-pub use doc_comment::{
-    DocBinding, KeptDocs, bound_doc_run, documents_unbound, documents_where_it_sits,
-    leading_doc_run,
-};
+/// Public because `Checker::DOC_BINDING` names them; the LOC metric reads
+/// documentation runs through the documentation streaming events instead.
+pub use doc_comment::{DocBinding, KeptDocs};
