@@ -180,8 +180,15 @@ impl Ast {
         context: &DocumentationContext,
         options: &DocumentationOptions,
     ) -> Result<DocumentationIndex<'_>, CollectionError> {
+        // Only the missing filename is filled in: `DocumentationContext` is
+        // `#[non_exhaustive]`, and any other field the caller set must reach
+        // the collector unchanged.
+        let filled;
         let context = match &self.provenance {
-            Some(PathProvenance(read_from)) if context.logical_filename.is_none() => read_from,
+            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {
+                filled = context.clone().with_logical_filename(filename.as_str());
+                &filled
+            }
             _ => context,
         };
         self.inner.documentation(context, options)
@@ -482,8 +489,6 @@ impl PathProvenance {
             .file_name()?
             .to_str()
             .expect("invariant: a component of a UTF-8 path is UTF-8");
-        Some(Self(
-            DocumentationContext::default().with_logical_filename(filename),
-        ))
+        Some(Self(filename.to_owned()))
     }
 }
