@@ -92,8 +92,8 @@
     {
       "name": "comma-never-steps-back",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                            if node.kind() == \",\"",
-      "new": "                            if node.kind() == \";\"",
+      "old": "&& self.index.canonical.node(comma).kind() == \",\"",
+      "new": "&& self.index.canonical.node(comma).kind() == \";\"",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_comma",
         "documentation::collector::c_family_tests::cpp_unit2_comma",
@@ -108,8 +108,8 @@
     {
       "name": "comma-confuses-declarator",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "parent.kind() == \"enumerator_list\"",
-      "new": "parent.kind() == \"declaration\"",
+      "old": "node(parent).kind() == \"enumerator_list\"",
+      "new": "node(parent).kind() == \"declaration\"",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_comma",
         "documentation::collector::c_family_tests::cpp_unit2_comma",
@@ -220,8 +220,8 @@
     {
       "name": "enum-comma-sibling-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "    while let Some(sibling) = before {\n        budget.step()?;",
-      "new": "    while let Some(sibling) = before {",
+      "old": "    for (at, &sibling) in before.iter().enumerate().rev() {\n        budget.step()?;\n",
+      "new": "    for (at, &sibling) in before.iter().enumerate().rev() {\n",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_comma_budget_has_two_sides_and_cancels_each_step"
       ]
@@ -229,8 +229,8 @@
     {
       "name": "enum-comma-excluded-gap-ignored",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "        if !source.covers_with_budget(sibling.end_byte()..comma.start_byte(), budget)? {",
-      "new": "        if false && !source.covers_with_budget(sibling.end_byte()..comma.start_byte(), budget)? {",
+      "old": "        if !source.covers_with_budget(node.end_byte()..comma_start, budget)? {",
+      "new": "        if false && !source.covers_with_budget(node.end_byte()..comma_start, budget)? {",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_comma",
         "documentation::collector::c_family_tests::cpp_unit2_comma",
@@ -241,8 +241,8 @@
     {
       "name": "enum-comma-comment-sibling-not-skipped",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "        if sibling.kind() != \"comment\" {",
-      "new": "        if true {",
+      "old": "        if node.kind() == \"comment\" {\n            continue;\n        }\n",
+      "new": "        if false {\n            continue;\n        }\n",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_comma",
         "documentation::collector::c_family_tests::cpp_unit2_comma",
@@ -265,8 +265,8 @@
     {
       "name": "recovered-enumerator-not-a-trailing-owner",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            return Ok(((sibling.kind() == \"enumerator\").then_some(sibling), false));",
-      "new": "            return Ok((None, false));",
+      "old": "        return Ok(CommaPredecessor::Enumerator(sibling));",
+      "new": "        return Ok(CommaPredecessor::Unreadable);",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_recovered_enumerator",
         "documentation::collector::c_family_tests::cpp_unit2_recovered_enumerator",
@@ -346,8 +346,8 @@
     {
       "name": "error-adjacent-enumerator-not-resolved",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                        if previous.is_error() {\n                            return Ok((None, false));\n                        }",
-      "new": "                        if false && previous.is_error() {\n                            return Ok((None, false));\n                        }",
+      "old": "                if previous.is_error() {\n                    return Ok(CommaPredecessor::Unreadable);",
+      "new": "                if false && previous.is_error() {\n                    return Ok(CommaPredecessor::Unreadable);",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_comma"
       ]
