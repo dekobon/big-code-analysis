@@ -511,8 +511,11 @@ fn validate_registry(probes: &[SourceProbe], rounds: usize) -> Result<(), Harnes
 
 fn validate_rounds(rounds: usize) -> Result<(), HarnessError> {
     require(
-        rounds > 0 && rounds % 2 == 1 && rounds <= 1023,
-        "source rounds must be odd in 1..=1023",
+        rounds > 0 && rounds % 2 == 1 && rounds <= crate::scaling::MAX_ROUNDS,
+        format!(
+            "source rounds must be odd in 1..={}",
+            crate::scaling::MAX_ROUNDS
+        ),
     )
 }
 

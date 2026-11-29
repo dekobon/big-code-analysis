@@ -2,7 +2,7 @@
 
 use super::runner::SourceReport;
 use super::{HarnessError, require};
-use crate::cli::{Mode, Scope};
+use crate::cli::{GATE_FAILURE, Mode, Scope};
 use crate::scaling;
 use std::fmt::Write;
 
@@ -84,11 +84,16 @@ impl CombinedReport {
             + self.source.as_ref().map_or(0, |r| r.failures().len())
     }
 
-    /// Exit 1 for a performance failure in gate mode, otherwise 0. Harness errors
-    /// are represented by failed construction/validation and use exit 2 upstream.
+    /// [`GATE_FAILURE`] for a performance failure in gate mode, otherwise 0.
+    /// Harness errors are represented by failed construction/validation and use
+    /// [`crate::cli::HARNESS_ERROR`] upstream.
     #[must_use]
     pub fn exit_code(&self, mode: Mode, optimized: bool) -> u8 {
-        u8::from(mode == Mode::Gate && optimized && self.failures() > 0)
+        if mode == Mode::Gate && optimized && self.failures() > 0 {
+            GATE_FAILURE
+        } else {
+            0
+        }
     }
 
     /// Compact trailing diagnosis after both full tables. All failure rows are

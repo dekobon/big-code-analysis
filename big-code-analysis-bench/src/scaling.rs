@@ -64,6 +64,13 @@ pub const DEFAULT_ROUNDS: usize = 7;
 // the median is there to remove.
 const _: () = assert!(DEFAULT_ROUNDS % 2 == 1);
 
+/// The most measurement rounds a run accepts. Both the command line and
+/// the source runner reject more, so a mistyped count cannot schedule an
+/// effectively unbounded run.
+pub const MAX_ROUNDS: usize = 1_023;
+
+const _: () = assert!(MAX_ROUNDS % 2 == 1 && DEFAULT_ROUNDS <= MAX_ROUNDS);
+
 /// Rounds discarded before measurement starts.
 ///
 /// The first pass over a cell pays for cold instruction cache, lazy

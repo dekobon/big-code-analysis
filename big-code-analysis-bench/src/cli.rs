@@ -6,7 +6,21 @@
 //! executed. The parsing below decides whether the process gates or
 //! not, which is worth more than a test that silently does nothing.
 
-use crate::scaling::DEFAULT_ROUNDS;
+use crate::scaling::{DEFAULT_ROUNDS, MAX_ROUNDS};
+
+/// Exit code for "a probe left its complexity class".
+///
+/// Distinct from [`HARNESS_ERROR`] because
+/// `.github/workflows/benchmark.yml` reacts to the two differently: a
+/// regression is re-measured and then filed as an issue, while a
+/// harness that could not run is an infrastructure failure and must
+/// not open one.
+pub const GATE_FAILURE: u8 = 1;
+
+/// Exit code for "the harness could not produce a measurement": bad
+/// arguments, a language not compiled into this build, or a workload
+/// whose setup or validation failed.
+pub const HARNESS_ERROR: u8 = 2;
 
 /// Usage text for `benches/scaling.rs`.
 pub const USAGE: &str = "\
@@ -115,8 +129,8 @@ pub fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Action, Stri
                 rounds = value
                     .parse()
                     .map_err(|_| format!("--rounds: not a positive integer: {value}"))?;
-                if rounds == 0 || rounds > 1023 {
-                    return Err("--rounds must be in 1..=1023".to_owned());
+                if rounds == 0 || rounds > MAX_ROUNDS {
+                    return Err(format!("--rounds must be in 1..={MAX_ROUNDS}"));
                 }
                 // Same invariant the `DEFAULT_ROUNDS` const assert
                 // holds: an even count makes every median the average
@@ -193,6 +207,19 @@ mod tests {
         ] {
             assert!(parse_args(argv.into_iter().map(str::to_owned)).is_err());
         }
+    }
+
+    /// The help text spells the bound by hand; the parser reads the constant.
+    #[test]
+    fn rounds_bound_is_the_documented_one() {
+        use super::{MAX_ROUNDS, USAGE};
+        assert!(USAGE.contains(&format!("1..={MAX_ROUNDS}")), "{USAGE}");
+        assert_eq!(
+            parse(&["--rounds", &MAX_ROUNDS.to_string()]).rounds,
+            MAX_ROUNDS
+        );
+        let over = (MAX_ROUNDS + 2).to_string();
+        assert!(parse_args(["--rounds", over.as_str()].map(str::to_owned)).is_err());
     }
 
     #[test]
