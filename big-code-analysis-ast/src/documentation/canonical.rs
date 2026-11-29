@@ -1,6 +1,7 @@
 //! Canonical identities and flat child batches; no parent recovery on lookup.
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::ops::Range;
 
 use super::budget::WorkBudget;
@@ -40,7 +41,10 @@ pub(super) struct CanonicalNode<'s> {
 #[derive(Debug)]
 pub(super) struct CanonicalNodes<'s> {
     root: NodeEvidence<'s>,
-    by_id: HashMap<usize, Vec<NodeId>>,
+    by_id: HashMap<usize, NodeId>,
+    // Zero-width and recovered nodes can share a tree-sitter id; every
+    // later holder of an id waits here, in insertion order.
+    shared_ids: HashMap<usize, Vec<NodeId>>,
     pub(super) nodes: Vec<CanonicalNode<'s>>,
     pub(super) children: Vec<NodeId>,
 }
@@ -53,6 +57,7 @@ impl<'s> CanonicalNodes<'s> {
         Self {
             root,
             by_id: HashMap::new(),
+            shared_ids: HashMap::new(),
             nodes: Vec::new(),
             children: Vec::new(),
         }
@@ -65,7 +70,17 @@ impl<'s> CanonicalNodes<'s> {
         ordinal: usize,
     ) -> NodeId {
         let id = NodeId(self.nodes.len());
-        self.by_id.entry(evidence.node().id()).or_default().push(id);
+        match self.by_id.entry(evidence.node().id()) {
+            Entry::Vacant(slot) => {
+                slot.insert(id);
+            }
+            Entry::Occupied(_) => {
+                self.shared_ids
+                    .entry(evidence.node().id())
+                    .or_default()
+                    .push(id);
+            }
+        }
         self.nodes.push(CanonicalNode {
             evidence,
             parent,
@@ -98,12 +113,17 @@ impl<'s> CanonicalNodes<'s> {
         if node.into_raw().tree != self.root.node().into_raw().tree {
             return Err(SourceError::ForeignTree);
         }
-        if let Some(candidates) = self.by_id.get(&node.id()) {
-            for &id in candidates {
-                identity_probes::record();
-                if self.nodes[id.0].evidence.validate(node).is_ok() {
-                    return Ok(id);
-                }
+        let first = self.by_id.get(&node.id()).copied();
+        let shared = self
+            .shared_ids
+            .get(&node.id())
+            .into_iter()
+            .flatten()
+            .copied();
+        for id in first.into_iter().chain(shared) {
+            identity_probes::record();
+            if self.nodes[id.0].evidence.validate(node).is_ok() {
+                return Ok(id);
             }
         }
         Err(SourceError::NoncanonicalNode)
