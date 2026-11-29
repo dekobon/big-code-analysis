@@ -3,8 +3,12 @@
 
 Run from any directory. Seed expectations come from the raw fixture inventory
 or the explicitly named production regression, never from a collector run.
+With `--check`, write nothing and exit 1 when the committed corpus or registry
+differs from what this script would write, so a fixture edit that was not
+regenerated fails before the fuzz registry test sees it.
 """
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -43,8 +47,8 @@ DEFERRED = set()
 FILE_DOCUMENT = {"perl"}
 
 
-def main():
-    """Write deliberate seed bytes; reject unregistered pre-existing files."""
+def build():
+    """Return the seed bytes by corpus name and the registry text."""
     inventory = json.loads((FIXTURES / "inventory.json").read_text())
     records = []
     seeds = {}
@@ -336,6 +340,38 @@ def main():
             extra["raw_sha256"] = hashlib.sha256(bytes(header) + payload).hexdigest()
         add(name, header, payload, assertion, provenance, has_error=has_error, **extra)
 
+    return seeds, json.dumps(records, indent=2) + "\n"
+
+
+def stale(seeds, registry):
+    """Name every committed corpus file or registry that differs from `build`."""
+    corpus = ROOT / "corpus/documentation"
+    present = {path.name for path in corpus.iterdir()} if corpus.is_dir() else set()
+    problems = [f"unregistered corpus file: {name}" for name in sorted(present - seeds.keys())]
+    for name, data in sorted(seeds.items()):
+        path = corpus / name
+        if name not in present:
+            problems.append(f"missing corpus file: {name}")
+        elif path.read_bytes() != data:
+            problems.append(f"stale corpus file: {name}")
+    committed = ROOT / "documentation-seeds.json"
+    if not committed.is_file() or committed.read_text() != registry:
+        problems.append("stale registry: documentation-seeds.json")
+    return problems
+
+
+def main():
+    """Write deliberate seed bytes, or check them; reject unregistered files."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="compare instead of writing")
+    seeds, registry = build()
+    if parser.parse_args().check:
+        problems = stale(seeds, registry)
+        for problem in problems:
+            print(problem)
+        if problems:
+            raise SystemExit("documentation seeds are stale: run python3 -I fuzz/generate_documentation_seeds.py")
+        return
     corpus = ROOT / "corpus/documentation"
     corpus.mkdir(parents=True, exist_ok=True)
     unknown = {path.name for path in corpus.iterdir()} - seeds.keys()
@@ -343,7 +379,7 @@ def main():
         raise SystemExit(f"unregistered corpus files: {sorted(unknown)}")
     for name, data in seeds.items():
         (corpus / name).write_bytes(data)
-    (ROOT / "documentation-seeds.json").write_text(json.dumps(records, indent=2) + "\n")
+    (ROOT / "documentation-seeds.json").write_text(registry)
 
 
 if __name__ == "__main__":

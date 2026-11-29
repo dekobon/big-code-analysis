@@ -137,6 +137,13 @@
       "old": "        if input.language == LANG::Kotlin && kotlin_needs_final_newline(input.source) {\n            return Ok(Outcome::Skipped(Skip::UnfinishedKotlin));",
       "new": "        if false {\n            return Ok(Outcome::Skipped(Skip::UnfinishedKotlin));",
       "expect": ["documentation::tests::kotlin_the_grammar_cannot_finish_is_padded_or_skipped"]
+    },
+    {
+      "name": "accept-copied-origin-outside-its-document",
+      "file": "fuzz/src/documentation/maps.rs",
+      "old": "                inside(piece)?;",
+      "new": "",
+      "expect": ["documentation::tests::map_origins_must_lie_in_their_own_document"]
     }
   ]
 }

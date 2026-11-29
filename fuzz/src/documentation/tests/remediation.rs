@@ -332,9 +332,22 @@ fn inherited_512_construct_source_still_reaches_documentation() {
     assert_eq!(operations(&events), [Event::Collection(Ok(()))]);
 }
 
+/// The producer mutation `fuzz/check_documentation_producers.py` is running, or
+/// an empty name. The case name alone does not count: exported in an ordinary
+/// `make fuzz-check`, it would flip these controls to expect the injected
+/// failure and let a real producer regression of that shape pass, so the driver
+/// also names a token file in its `--out` directory that holds the same case.
+fn producer_case() -> String {
+    let case = std::env::var("BCA_FUZZ_PRODUCER_CASE").unwrap_or_default();
+    match std::env::var_os("BCA_FUZZ_PRODUCER_TOKEN").map(std::fs::read_to_string) {
+        Some(Ok(token)) if !case.is_empty() && token == case => case,
+        _ => String::new(),
+    }
+}
+
 #[test]
 fn producer_qualification_runtime_and_registry_controls() {
-    let mutation = std::env::var("BCA_FUZZ_PRODUCER_CASE").unwrap_or_default();
+    let mutation = producer_case();
     for (name, class) in [
         ("cpp-candidate-qualification", "candidate-qualification"),
         ("cpp-reference-qualification", "reference-qualification"),
@@ -399,7 +412,7 @@ fn producer_qualification_runtime_and_registry_controls() {
 
 #[test]
 fn producer_second_collection_repeat_control() {
-    let mutation = std::env::var("BCA_FUZZ_PRODUCER_CASE").unwrap_or_default();
+    let mutation = producer_case();
     let source = if mutation == "repeat-binding" || mutation == "repeat-scope" {
         b"/**audit*/\nexport function f() {}".as_slice()
     } else {

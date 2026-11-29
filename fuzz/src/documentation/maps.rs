@@ -54,7 +54,22 @@ impl<'s> Coverage<'s> {
     }
 }
 
-pub(super) fn validate(complete: CompleteText<'_, '_>, coverage: &Coverage<'_>) -> Check {
+/// Check that the maps partition `complete` and that every origin piece is
+/// in-bounds source inside one of `owned`, the document's fragment pieces.
+pub(super) fn validate(
+    complete: CompleteText<'_, '_>,
+    coverage: &Coverage<'_>,
+    owned: &[Range<usize>],
+) -> Check {
+    let inside = |piece: &SourcePiece<'_>| {
+        let range = piece.range();
+        require(
+            owned
+                .iter()
+                .any(|fragment| fragment.start <= range.start && range.end <= fragment.end),
+            "map origin outside the document's fragments",
+        )
+    };
     let mut end = 0;
     for mapping in complete.mappings() {
         let range = mapping.output.range();
@@ -65,6 +80,7 @@ pub(super) fn validate(complete: CompleteText<'_, '_>, coverage: &Coverage<'_>) 
         match &mapping.origin {
             Origin::Copied(piece) => {
                 coverage.pieces(std::slice::from_ref(piece))?;
+                inside(piece)?;
                 require(
                     complete.text().as_bytes().get(range.clone()) == Some(piece.bytes()),
                     "copied output differs from source",
@@ -72,6 +88,7 @@ pub(super) fn validate(complete: CompleteText<'_, '_>, coverage: &Coverage<'_>) 
             }
             Origin::Decoded(pieces) | Origin::Expanded(pieces) => {
                 coverage.pieces(pieces.pieces())?;
+                pieces.pieces().iter().try_for_each(inside)?;
             }
             Origin::Synthetic => {}
             _ => return Err("unhandled origin variant"),
