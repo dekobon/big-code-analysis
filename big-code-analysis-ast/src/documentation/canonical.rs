@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use super::budget::WorkBudget;
-use super::{NodeEvidence, OwnerId, SourceContext, SourceError};
+use super::{AssessmentId, NodeEvidence, OwnerId, QualificationId, SourceContext, SourceError};
 use crate::Node;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -25,8 +25,8 @@ pub(super) struct CanonicalNode<'s> {
     pub(super) field: Option<&'static str>,
     pub(super) children: Range<usize>,
     pub(super) projection: Projection,
-    pub(super) pending: Vec<usize>,
-    pub(super) qualifications: Vec<usize>,
+    pub(super) pending: Vec<AssessmentId>,
+    pub(super) qualifications: Vec<QualificationId>,
     pub(super) pending_parent: Option<NodeId>,
     pub(super) following: Option<NodeId>,
     // Binding gaps cover sibling spacing and skipped comments; attribute interiors are assessed separately.

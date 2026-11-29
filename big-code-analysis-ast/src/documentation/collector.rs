@@ -220,8 +220,8 @@ impl<'s> Builder<'s> {
         id
     }
 
-    fn assess(&mut self, assessment: Assessment<'s>) -> usize {
-        let id = self.index.assessments.len();
+    fn assess(&mut self, assessment: Assessment<'s>) -> AssessmentId {
+        let id = AssessmentId(self.index.assessments.len());
         self.index.assessments.push(assessment);
         id
     }
@@ -1093,7 +1093,9 @@ impl<'s> Builder<'s> {
         }
         for key in super::ordering::ordered(keys, budget)? {
             budget.step()?;
-            self.index.documents_ordered.push(key.creation());
+            self.index
+                .documents_ordered
+                .push(DocumentId(key.creation()));
         }
         let mut ranks = Vec::new();
         for _ in 0..self.index.facts.documents.len() {
@@ -1102,7 +1104,7 @@ impl<'s> Builder<'s> {
         }
         for (rank, &id) in self.index.documents_ordered.iter().enumerate() {
             budget.step()?;
-            ranks[id] = rank;
+            ranks[id.0] = rank;
         }
         let mut associations = Vec::new();
         for (ordinal, association) in self.index.facts.associations.iter().enumerate() {
@@ -1118,13 +1120,13 @@ impl<'s> Builder<'s> {
         }
         for (_, _, _, ordinal) in super::ordering::ordered(associations, budget)? {
             budget.step()?;
-            self.index.associations_ordered.push(ordinal);
+            self.index.associations_ordered.push(AssociationId(ordinal));
         }
-        for &ordinal in &self.index.associations_ordered {
+        for &id in &self.index.associations_ordered {
             budget.step()?;
-            for &owner in &self.index.facts.associations[ordinal].owners {
+            for &owner in &self.index.facts.associations[id.0].owners {
                 budget.step()?;
-                self.index.associations_by_owner[owner.0].push(ordinal);
+                self.index.associations_by_owner[owner.0].push(id);
             }
         }
         self.order_qualifications(&ranks, budget)?;

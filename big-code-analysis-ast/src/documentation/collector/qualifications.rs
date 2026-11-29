@@ -67,15 +67,16 @@ impl<'s> Builder<'s> {
         for (_, _, _, _, ordinal) in super::super::ordering::ordered(keys, budget)? {
             budget.step()?;
             let qualification = &self.index.qualifications[ordinal];
-            self.index.qualifications_ordered.push(ordinal);
-            self.index.qualifications_by_document[qualification.document.0].push(ordinal);
+            let id = QualificationId(ordinal);
+            self.index.qualifications_ordered.push(id);
+            self.index.qualifications_by_document[qualification.document.0].push(id);
             memberships::record();
             if let Some(owner) = qualification.owner {
-                self.index.qualifications_by_owner[owner.0].push(ordinal);
+                self.index.qualifications_by_owner[owner.0].push(id);
                 memberships::record();
                 self.index.canonical.nodes[self.index.owner_nodes[owner.0].0]
                     .qualifications
-                    .push(ordinal);
+                    .push(id);
                 memberships::record();
             }
         }

@@ -260,8 +260,8 @@
     {
       "name": "documents-in-reverse-order",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "        self.documents_ordered.iter().map(|&ordinal| FactRef {",
-      "new": "        self.documents_ordered.iter().rev().map(|&ordinal| FactRef {",
+      "old": "        self.documents_ordered\n            .iter()\n            .map(|&DocumentId(ordinal)| FactRef {",
+      "new": "        self.documents_ordered\n            .iter()\n            .rev()\n            .map(|&DocumentId(ordinal)| FactRef {",
       "expect": [
         "documentation_facade::contract_rows_reach_the_index_through_the_root_ast"
       ]

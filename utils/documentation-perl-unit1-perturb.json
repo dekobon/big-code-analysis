@@ -223,8 +223,8 @@
     {
       "name": "perl-documents-are-published-in-reverse-order",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            self.index.documents_ordered.push(key.creation());",
-      "new": "            self.index.documents_ordered.insert(0, key.creation());",
+      "old": "            self.index\n                .documents_ordered\n                .push(DocumentId(key.creation()));",
+      "new": "            self.index\n                .documents_ordered\n                .insert(0, DocumentId(key.creation()));",
       "expect": ["documentation::collector::perl_tests::perl_pod_blocks_are_documents_in_source_order"]
     },
     {
