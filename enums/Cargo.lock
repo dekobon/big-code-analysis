@@ -521,9 +521,9 @@ dependencies = [
 
 [[package]]
 name = "tree-sitter-irules"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "909291f3c6c83dc183990d9daf16cc7bf07401cae30fa786dff107ab4c882646"
+checksum = "67f11da7ef97bf394346da630aae6c69af77a275fe8fc010a049a9142062c8c2"
 dependencies = [
  "cc",
  "tree-sitter-language",
