@@ -362,6 +362,44 @@ pub struct Facts<'s> {
     pub(crate) associations: Vec<Association<'s>>,
 }
 
+/// A document's place in source order: its first fragment's start and end, then
+/// its role rank, then creation order. Keys compare; their parts are not exposed,
+/// so no arena ordinal escapes the index.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DocumentOrder {
+    start: usize,
+    end: usize,
+    rank: u8,
+    creation: usize,
+}
+
+impl DocumentOrder {
+    pub(crate) const fn new(start: usize, end: usize, rank: u8, creation: usize) -> Self {
+        Self {
+            start,
+            end,
+            rank,
+            creation,
+        }
+    }
+
+    pub(crate) const fn creation(self) -> usize {
+        self.creation
+    }
+}
+
+// Hand-written so the creation ordinal stays private, as `FactRef` promises.
+impl std::fmt::Debug for DocumentOrder {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("DocumentOrder")
+            .field("start", &self.start)
+            .field("end", &self.end)
+            .field("rank", &self.rank)
+            .finish_non_exhaustive()
+    }
+}
+
 /// An index-local borrowed occurrence. Equality is identity, never text equality.
 /// Moving storage before borrowing it is valid. No persistent ID or pointer
 /// ordering is exposed, and two stores over one tree have distinct identities.
@@ -507,7 +545,7 @@ impl<'s> Facts<'s> {
     pub fn document_order(
         &self,
         document: FactRef<'_, Document<'s>>,
-    ) -> Result<(usize, usize, u8, usize), FactError> {
+    ) -> Result<DocumentOrder, FactError> {
         let fragment = self.document_fragment(document, 0)?;
         let first = fragment
             .fact
@@ -524,7 +562,7 @@ impl<'s> Facts<'s> {
             .ok_or(FactError::MissingRecord)?
             .range()
             .end;
-        Ok((
+        Ok(DocumentOrder::new(
             range.start,
             end,
             document.fact.role.source_rank(),
