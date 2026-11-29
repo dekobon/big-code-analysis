@@ -103,7 +103,7 @@ impl Profile {
     }
 
     pub(super) fn resolve(self, language: LANG) -> Result<Self, CollectionError> {
-        // bca: suppress(cyclomatic, halstead) -- exhaustive language/profile compatibility and deferred-adapter table.
+        // bca: suppress(cyclomatic, halstead) -- exhaustive language/profile compatibility table.
         let default = match language {
             LANG::Rust => Self::Rust,
             LANG::Python => Self::Python,
@@ -133,7 +133,7 @@ impl Profile {
         if profile != default && !alternate {
             return Err(CollectionError::UnsupportedProfile { language, profile });
         }
-        if alternate || matches!(profile, Self::Irules) {
+        if alternate {
             return Err(CollectionError::AdapterUnavailable { language, profile });
         }
         Ok(profile)

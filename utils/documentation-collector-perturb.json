@@ -62,8 +62,8 @@
     {
       "name": "kotlin-owner-pending-hides-text",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "let result = if attribute {",
-      "new": "let result = if draft.pending { Ok(Content::PendingAdapter) } else if attribute {",
+      "old": "} else if attribute {\n            self.rust_content(draft, budget)",
+      "new": "} else if draft.pending { Ok(Content::PendingAdapter) } else if attribute {\n            self.rust_content(draft, budget)",
       "expect": ["documentation::collector::assessment_tests::kotlin_local_pending_owner_keeps_complete_text_and_known_leading_association"]
     },
     {

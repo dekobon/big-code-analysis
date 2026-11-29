@@ -367,7 +367,11 @@ impl<'s> Builder<'s> {
             budget.step()?;
             draft.fragments.push(FragmentId(id));
         }
-        let result = if attribute {
+        let result = if self.index.profile == Profile::Irules
+            && self.irules_continued_middle(draft, budget)?
+        {
+            Ok(Content::Unavailable(UnavailableReason::GrammarBoundary))
+        } else if attribute {
             self.rust_content(draft, budget)
         } else if draft.gap {
             Ok(Content::Unavailable(UnavailableReason::ExcludedGap))
