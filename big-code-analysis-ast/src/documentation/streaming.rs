@@ -16,7 +16,7 @@ pub fn positional_comment<'t, T: crate::Checker>(
     mut sink: impl FnMut(LegacyEvent<'t>),
 ) {
     marker_comment::<T>(node, code, ancestors, &mut sink);
-    crate::lang_helpers::leading_doc_run::<T>(node, code, ancestors, |first, last| {
+    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {
         sink(LegacyEvent::Coverage {
             kind: CoverageKind::LeadingRun,
             first,

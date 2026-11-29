@@ -15,7 +15,7 @@ use super::min_or_zero;
 /// exactly the rows the same arms also record as comment lines, so
 /// `dloc() <= cloc()` holds by construction — `add_comment_rows` inserts
 /// into both, and `add_positional_comment` (Go, Ruby, Lua),
-/// `add_bound_doc_run` (the doc comments Rust, Java, Kotlin, Groovy, C#,
+/// `add_comment_lines`' bound events (the doc comments Rust, Java, Kotlin, Groovy, C#,
 /// PHP and the JS family attach to the declaration after them, #1613)
 /// and Python's
 /// `add_sphinx_doc_comment` (`#:` comments) re-bill only rows a comment

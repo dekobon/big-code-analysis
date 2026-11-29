@@ -27,8 +27,8 @@
     {
       "name": "legacy-comment-after-coverage",
       "file": "big-code-analysis-ast/src/documentation/streaming.rs",
-      "old": "    marker_comment::<T>(node, code, ancestors, &mut sink);\n    crate::lang_helpers::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LegacyEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });",
-      "new": "    crate::lang_helpers::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LegacyEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n    marker_comment::<T>(node, code, ancestors, &mut sink);",
+      "old": "    marker_comment::<T>(node, code, ancestors, &mut sink);\n    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LegacyEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n",
+      "new": "    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LegacyEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n    marker_comment::<T>(node, code, ancestors, &mut sink);\n",
       "expect": ["documentation::streaming::positional::tests::go_completed_run_is_scanned_once", "documentation::streaming::positional::tests::ruby_completed_run_is_scanned_once", "documentation::streaming::positional::tests::lua_completed_run_is_scanned_once"]
     },
     {
