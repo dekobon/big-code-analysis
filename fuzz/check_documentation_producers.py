@@ -86,8 +86,14 @@ def run(out, name, test, mutation):
     ]
     env = os.environ.copy()
     env.pop("BCA_FUZZ_PRODUCER_CASE", None)
+    env.pop("BCA_FUZZ_PRODUCER_TOKEN", None)
     if mutation:
+        # The tests honour the case only beside a token file holding it, so an
+        # exported case name cannot flip an ordinary run's expectations.
+        token = out / f"{name}.token"
+        token.write_text(mutation)
         env["BCA_FUZZ_PRODUCER_CASE"] = mutation
+        env["BCA_FUZZ_PRODUCER_TOKEN"] = str(token)
     result = subprocess.run(
         command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
     )
@@ -100,6 +106,12 @@ def run(out, name, test, mutation):
         "mutation_env": mutation,
         "exit": result.returncode,
     }, output
+
+
+def require(condition, *context):
+    """Stop the run when a check fails; unlike `assert`, `-O` cannot remove it."""
+    if not condition:
+        raise SystemExit(f"producer check failed: {context!r}")
 
 
 def main():
@@ -121,7 +133,7 @@ def main():
             stdout=subprocess.DEVNULL,
         )
         original = path.read_bytes()
-        assert old != new and original.count(old.encode()) == 1, name
+        require(old != new and original.count(old.encode()) == 1, name, "anchor")
         (out / f"{name}.original").write_bytes(original)
         test = prefix + (
             "producer_second_collection_repeat_control"
@@ -129,11 +141,12 @@ def main():
             else "producer_qualification_runtime_and_registry_controls"
         )
         baseline, text = run(out, name + "-setup", test, None)
-        assert baseline["exit"] == 0 and "1 passed" in text, (name, "invalid setup")
+        require(baseline["exit"] == 0 and "1 passed" in text, name, "invalid setup")
         try:
             path.write_bytes(original.replace(old.encode(), new.encode()))
             controlled, text = run(out, name + "-controlled", test, name)
-            assert controlled["exit"] == 0 and "1 passed" in text, (
+            require(
+                controlled["exit"] == 0 and "1 passed" in text,
                 name,
                 "wrong controlled outcome",
             )
@@ -143,21 +156,25 @@ def main():
                 else "documentation::tests::registry_executes_every_dispatch_and_edge_assertion"
             )
             ordinary, text = run(out, name + "-ordinary", ordinary_test, None)
-            assert (
+            require(
                 ordinary["exit"] == 101
                 and message in text
-                and f"{ordinary_test} ... FAILED" in text
-            ), (name, "wrong ordinary failure")
+                and f"{ordinary_test} ... FAILED" in text,
+                name,
+                "wrong ordinary failure",
+            )
             setup_guard = None
             if name == "candidate-resolution":
                 guard = "documentation::tests::qualification_oracle_rejects_same_reasons_on_the_wrong_candidate"
                 setup_guard, text = run(out, name + "-negative-setup", guard, None)
-                assert (
+                require(
                     setup_guard["exit"] == 101
                     and f"{guard} ... FAILED" in text
                     and "wrong-candidate setup resolution" in text
-                    and "candidate owner identity" not in text
-                ), (name, "negative control swallowed invalid resolution setup")
+                    and "candidate owner identity" not in text,
+                    name,
+                    "negative control swallowed invalid resolution setup",
+                )
             records.append(
                 {
                     "name": name,
@@ -172,15 +189,16 @@ def main():
             )
         finally:
             path.write_bytes(original)
-            assert path.read_bytes() == original
+            require(path.read_bytes() == original, name, "source not restored")
             (out / "results.json").write_text(json.dumps(records, indent=2) + "\n")
         print(
             f"{name}: controlled rejection verified; ordinary guard failed at {message}",
             flush=True,
         )
-    assert not subprocess.check_output(["git", "status", "--porcelain"])
-    assert (
-        subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip() == head
+    require(not subprocess.check_output(["git", "status", "--porcelain"]), "tree left dirty")
+    require(
+        subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip() == head,
+        "HEAD moved",
     )
 
 

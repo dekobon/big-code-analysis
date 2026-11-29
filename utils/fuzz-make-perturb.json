@@ -27,8 +27,8 @@
     {
       "name": "writable-corpus-order-reversed",
       "file": "Makefile",
-      "old": "\"$(FUZZ_WORK)/$$t\" \"$(FUZZ_CORPUS)/$$t\"",
-      "new": "\"$(FUZZ_CORPUS)/$$t\" \"$(FUZZ_WORK)/$$t\"",
+      "old": "\"$(FUZZ_WORK)/$$t\" \"$(FUZZ_CORPUS)/$$t\" \\\n\t      -- $(FUZZ_ARGS) -runs=0",
+      "new": "\"$(FUZZ_CORPUS)/$$t\" \"$(FUZZ_WORK)/$$t\" \\\n\t      -- $(FUZZ_ARGS) -runs=0",
       "expect": ["utils.fuzz-make-test.FuzzMakeTests.test_replay_forwards_args_and_keeps_fixed_runs_last"]
     },
     {

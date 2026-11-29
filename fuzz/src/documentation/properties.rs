@@ -1,6 +1,6 @@
 use big_code_analysis_ast::documentation::{
     Content, DocumentationIndex, FactError, Owner, OwnerError, QualificationSubject, SourceError,
-    UnresolvedReason,
+    SourcePiece, UnresolvedReason,
 };
 use std::collections::HashMap;
 
@@ -63,12 +63,16 @@ pub(super) fn check(
             "document has no fragments",
         )?;
         let mut fragment_end = 0;
+        // Every map origin must lie in this document's own fragments, or a
+        // mapping onto another document's identical bytes would pass.
+        let mut owned = Vec::new();
         for at in 0..document.get().fragment_count() {
             let fragment = index
                 .facts()
                 .document_fragment(document, at)
                 .map_err(|_| "document fragment navigation")?;
             let pieces = fragment.get().source().pieces();
+            owned.extend(pieces.iter().map(SourcePiece::range));
             if let Some(node) = fragment.get().node() {
                 references.insert(document, node);
             }
@@ -97,7 +101,7 @@ pub(super) fn check(
                     complete.text() == text && complete.mappings() == mappings,
                     "retained text differs",
                 )?;
-                maps::validate(complete, &coverage)?;
+                maps::validate(complete, &coverage, &owned)?;
                 mapped = Some(complete);
             }
             (Content::Complete { .. }, None) => return Err("complete text unavailable"),
@@ -108,7 +112,7 @@ pub(super) fn check(
             .source_cleaned_text(document)
             .map_err(|_| "cleaned text handle")?
         {
-            maps::validate(cleaned, &coverage)?;
+            maps::validate(cleaned, &coverage, &owned)?;
         }
     }
     if let Some(complete) = mapped {

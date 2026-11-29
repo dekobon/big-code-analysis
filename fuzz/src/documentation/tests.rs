@@ -814,7 +814,13 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             index.documents().next().unwrap().get().content(),
             Content::Unavailable(UnavailableReason::InvalidEncoding)
         )),
-        "partial" => assert!(tree.root_node().has_error()),
+        "partial" => {
+            // expected: an unterminated `/**` documents nothing, so no
+            // document or association may carry its bytes as text.
+            assert!(tree.root_node().has_error());
+            assert_eq!(index.documents().len(), 0);
+            assert_eq!(index.associations().len(), 0);
+        }
         "scalar-pieces" => {
             // Every byte is its own included range, so `é` (source 3..5) spans
             // two pieces and maps as one decoded run naming both.
@@ -949,6 +955,58 @@ fn header_roster_skips_and_resource_boundaries_are_explicit() {
         exercise(&[0, 4, 0]),
         Ok(Outcome::Skipped(Skip::IncludedRangeLimit))
     );
+}
+
+/// expected: each document's map validates against its own fragments and is
+/// rejected against its twin's, though both spell the same bytes, so an
+/// origin pointed at another document cannot pass as in-bounds source.
+#[test]
+fn map_origins_must_lie_in_their_own_document() {
+    let source = b"/// same\nfn f() {}\n/// same\nfn g() {}\n";
+    let ast = Ast::parse(big_code_analysis::Source::from_bytes(
+        LANG::Rust,
+        source.to_vec(),
+    ))
+    .unwrap();
+    let index = ast
+        .documentation(
+            &big_code_analysis::documentation::DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let coverage = super::maps::Coverage::new(ast.as_tree_sitter(), ast.source());
+    let owned: Vec<Vec<std::ops::Range<usize>>> = index
+        .documents()
+        .map(|document| {
+            (0..document.get().fragment_count())
+                .flat_map(|at| {
+                    let fragment = index.facts().document_fragment(document, at).unwrap();
+                    fragment
+                        .get()
+                        .source()
+                        .pieces()
+                        .iter()
+                        .map(SourcePiece::range)
+                        .collect::<Vec<_>>()
+                })
+                .collect()
+        })
+        .collect();
+    let texts: Vec<_> = index
+        .documents()
+        .map(|document| index.complete_text(document).unwrap().unwrap())
+        .collect();
+    assert_eq!(texts.len(), 2);
+    for (mine, theirs) in [(0, 1), (1, 0)] {
+        assert_eq!(
+            super::maps::validate(texts[mine], &coverage, &owned[mine]),
+            Ok(())
+        );
+        assert_eq!(
+            super::maps::validate(texts[mine], &coverage, &owned[theirs]),
+            Err("map origin outside the document's fragments")
+        );
+    }
 }
 
 /// Kotlin with no `\n` after its last `@` never finishes in the pinned grammar.

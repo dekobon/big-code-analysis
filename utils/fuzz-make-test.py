@@ -12,6 +12,9 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
+# A parent make exports these; inherited, its command-line overrides (say
+# `make pre-commit FUZZ_RUNS=7`) would reach the child makes under test.
+MAKE_VARIABLES = ["MAKE", "MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS", "MAKEFILES", "MAKEOVERRIDES", "MAKELEVEL"]
 
 
 class FuzzMakeTests(unittest.TestCase):
@@ -30,7 +33,8 @@ class FuzzMakeTests(unittest.TestCase):
             path.mkdir(parents=True)
             (path / "seed").write_bytes(b"seed\x00bytes")
         self.before = self.inventory()
-        self.env = os.environ | {"PATH": str(self.bin), "RECORD": str(self.record)}
+        inherited = {key: value for key, value in os.environ.items() if key not in MAKE_VARIABLES}
+        self.env = inherited | {"PATH": str(self.bin), "RECORD": str(self.record)}
         for name in ["grep", "sed", "mkdir", "cut", "bash"]:
             os.symlink(shutil.which(name), self.bin / name)
         self.command("rustup", "print('nightly-aarch64-unknown-linux-gnu')")
@@ -41,7 +45,10 @@ import json, os, sys
 from pathlib import Path
 args = sys.argv[1:]
 if args == ['+nightly', 'fuzz', 'list']:
-    print('documentation\\nparse_rust')
+    listed = os.environ.get('FUZZ_LIST', 'documentation\\nparse_rust')
+    if listed == 'fail':
+        sys.exit(1)
+    print(listed)
 else:
     record = {'argv': args, 'env': {k: v for k, v in os.environ.items() if k.startswith(('CFLAGS_', 'CXXFLAGS_', 'LSAN_', 'ASAN_'))}}
     with open(os.environ['RECORD'], 'a') as f:
@@ -137,6 +144,23 @@ else:
                 self.assertIn("skipping fuzz-run", result.stdout)
                 self.assertEqual(self.records(), [])
 
+    def test_smoke_quotes_paths_and_forwards_corpus_and_args(self):
+        result = self.run_make("fuzz-smoke", "FUZZ_RUNS=7", "FUZZ_ARGS=-seed=1664001", "FUZZ_TIMEOUT=73")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        records = self.records()
+        self.assertEqual(len(records), 2)
+        for record, target in zip(records, ["documentation", "parse_rust"]):
+            self.check_call(record, target, ["-seed=1664001", "-runs=7", "-timeout=73"])
+
+    def test_target_list_failure_or_omission_runs_nothing_and_fails(self):
+        for listed in ["fail", "", "parse_rust"]:
+            for target in ["fuzz-replay", "fuzz-smoke"]:
+                with self.subTest(listed=listed, target=target):
+                    self.env["FUZZ_LIST"] = listed
+                    result = self.run_make(target)
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(self.records(), [])
+
     def test_absent_symbolizer_fails_before_any_target(self):
         result = self.run_make("fuzz-replay", symbolizer="")
         self.assertNotEqual(result.returncode, 0)
@@ -174,9 +198,9 @@ class SelectedMakeTests(unittest.TestCase):
                     calls.write_text("")
                     result = subprocess.run(command, cwd=ROOT, env=child_env, capture_output=True, text=True, timeout=60)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    self.assertIn("Ran 6 tests", result.stderr)
+                    self.assertIn("Ran 8 tests", result.stderr)
                     recorded = [json.loads(line) for line in calls.read_text().splitlines()]
-                    self.assertEqual(sum("--version" in args for args in recorded), 6)
+                    self.assertEqual(sum("--version" in args for args in recorded), 8)
                     dry = [args for args in recorded if "-n" in args]
                     self.assertEqual(dry, [["--no-print-directory", "-n", "-f", str(ROOT / "Makefile"), "fuzz-run", "FUZZ_SYMBOLIZER=/fake/symbolizer"]])
                     self.assertEqual(sum("FUZZ_TARGET=documentation" in args for args in recorded), 2)

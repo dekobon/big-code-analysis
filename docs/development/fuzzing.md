@@ -125,7 +125,11 @@ fixture provenance, and executed assertion class. Metadata stays outside the
 corpus so libFuzzer never treats a registry file as a source seed.
 `python3 -B fuzz/generate_documentation_seeds.py` regenerates the deliberate
 seeds. Its inputs are the raw documentation fixtures and explicitly written
-edge cases; it never obtains expected values from collector output.
+edge cases; it never obtains expected values from collector output. The
+dispatch seeds are byte copies of `tests/fixtures/documentation/sources/`, so
+`make pre-commit` runs the generator's `--check` mode (`make fuzz-seeds-check`):
+a fixture edit that was not regenerated fails in the same change rather than in
+the fuzz workflow of some later pull request.
 
 `nested_depth`'s seeds are different in kind: that target decodes bytes
 into a generator input rather than treating them as source. Its layout
