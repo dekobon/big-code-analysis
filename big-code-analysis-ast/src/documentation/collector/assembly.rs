@@ -210,7 +210,7 @@ impl<'s> Builder<'s> {
                     .map(Resolution::Unresolved)
                     .or(named_resolution)
                     .unwrap_or(Resolution::Resolved),
-                convention: Convention(self.index.profile.name()),
+                convention: Convention(self.index.profile),
                 binding: draft.binding,
                 lexical_scope: self.index.canonical.nodes[draft.scope.0].evidence,
                 publication: self.publication(draft.target, budget)?,

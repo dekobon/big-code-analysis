@@ -1,6 +1,6 @@
 //! Semantic owners and profile-qualified associations.
 
-use super::{DocumentId, NodeEvidence, OwnerId, SourcePieces};
+use super::{DocumentId, NodeEvidence, OwnerId, Profile, SourcePieces};
 
 /// A semantic source owner; none of these variants implies a metric space.
 #[derive(Debug)]
@@ -120,15 +120,22 @@ pub enum Publication {
     Unknown,
 }
 
-/// A named attachment convention. The adapter supplies its contract name;
-/// this is neither an inferred language nor an invitation to mix profiles.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Convention(pub(crate) &'static str);
+/// A named attachment convention: the profile whose contract attached the
+/// documentation. It is neither an inferred language nor an invitation to mix
+/// profiles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Convention(pub(crate) Profile);
 
 impl Convention {
     /// Contract-qualified name, such as `BcaPhpSource` or `PhpDocumentor`.
     #[must_use]
     pub fn name(&self) -> &'static str {
+        self.0.name()
+    }
+
+    /// The profile whose contract this is.
+    #[must_use]
+    pub fn profile(&self) -> Profile {
         self.0
     }
 }

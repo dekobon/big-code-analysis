@@ -355,8 +355,8 @@
     {
       "name": "java-convention-changed",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "                convention: Convention(self.index.profile.name()),",
-      "new": "                convention: Convention(\"Wrong\"),",
+      "old": "                convention: Convention(self.index.profile),",
+      "new": "                convention: Convention(Profile::Kdoc),",
       "expect": [
         "documentation::collector::java_tests::java_forms_fixtures_and_four_star_document_keep_their_text"
       ]

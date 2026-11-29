@@ -545,8 +545,8 @@
     {
       "name": "elixir-convention-is-the-inventory-label",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            convention: Convention(self.index.profile.name()),\n",
-      "new": "            convention: Convention(\"ElixirCompiler\"),\n",
+      "old": "            convention: Convention(self.index.profile),\n",
+      "new": "            convention: Convention(Profile::Helper),\n",
       "expect": ["documentation::collector::elixir_tests::elixir_primary_fixture_documents_its_definition_group", "documentation::collector::elixir_tests::elixir_moduledoc_documents_its_module"]
     },
     {

@@ -478,7 +478,7 @@ impl Builder<'_> {
             document,
             owners: vec![owner],
             resolution: unresolved.map_or(Resolution::Resolved, Resolution::Unresolved),
-            convention: Convention(self.index.profile.name()),
+            convention: Convention(self.index.profile),
             binding: attachment
                 .binding
                 .map(|id| self.index.canonical.nodes[id.0].evidence),

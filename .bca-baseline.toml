@@ -623,7 +623,7 @@ value = 74436.41610815194
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "abc"
-value = 59.33801479658719
+value = 58.532042506647585
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -641,7 +641,7 @@ value = 27.0
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "halstead.effort"
-value = 174173.46483849722
+value = 174125.18083177393
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"

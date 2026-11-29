@@ -55,7 +55,7 @@ fn selection_identity_includes_view_profile_question_and_canonical_context() {
         legacy,
         SelectionKey {
             node,
-            view: View::Source(Convention("Jdk25")),
+            view: View::Source(Convention(Profile::Javadoc)),
             question: Question::Candidate
         }
     );
@@ -69,14 +69,14 @@ fn selection_identity_includes_view_profile_question_and_canonical_context() {
     );
     let source = SelectionKey {
         node,
-        view: View::Source(Convention("Jdk25")),
+        view: View::Source(Convention(Profile::Javadoc)),
         question: Question::Binding,
     };
     assert_ne!(
         source,
         SelectionKey {
             node,
-            view: View::Source(Convention("BcaOther")),
+            view: View::Source(Convention(Profile::BcaPhpSource)),
             question: Question::Binding
         }
     );
