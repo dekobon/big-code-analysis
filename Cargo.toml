@@ -71,7 +71,7 @@ serde-saphyr = { version = "^2.0", default-features = false, features = [
 # this hash, so the implementation only ever moves deliberately. Here
 # rather than in the root `[dependencies]` because the CLI needs the
 # same pin twice over (its build script and its tests).
-sha2 = "=0.11.1"
+sha2 = "=0.11.2"
 tree-sitter = "=0.26.13"
 tree-sitter-bash = "=0.25.1"
 tree-sitter-c-sharp = "=0.23.5"
