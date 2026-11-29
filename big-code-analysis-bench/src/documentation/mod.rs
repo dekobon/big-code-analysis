@@ -29,6 +29,14 @@ impl std::fmt::Display for HarnessError {
 
 impl std::error::Error for HarnessError {}
 
+impl HarnessError {
+    /// Whether a cell exceeded its work budget, however much context was added.
+    #[must_use]
+    pub fn is_abandoned_cell(&self) -> bool {
+        self.0.contains(runner::ABANDONED_CELL)
+    }
+}
+
 pub(super) fn failure(error: impl std::fmt::Debug) -> HarnessError {
     HarnessError(format!("{error:?}"))
 }

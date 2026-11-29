@@ -467,7 +467,12 @@ fn context(id: &str, size: usize, error: HarnessError) -> HarnessError {
     HarnessError(format!("{id} size {size}: {error}"))
 }
 
-fn check_budget(
+/// Marks a cell whose work exceeded its budget: the regression the gate exists
+/// to catch, so [`HarnessError::is_abandoned_cell`] lets the gate count it as a
+/// performance failure rather than a broken harness.
+pub const ABANDONED_CELL: &str = "AbandonedCell: ";
+
+pub(super) fn check_budget(
     id: &str,
     size: usize,
     elapsed: Duration,
@@ -477,7 +482,7 @@ fn check_budget(
     require(
         elapsed.as_nanos() <= budget.as_nanos() * u128::from(iterations),
         format!(
-            "AbandonedCell: {id} size {size}, {iterations} iterations, batch {elapsed:?}, per-operation budget {budget:?}"
+            "{ABANDONED_CELL}{id} size {size}, {iterations} iterations, batch {elapsed:?}, per-operation budget {budget:?}"
         ),
     )
 }

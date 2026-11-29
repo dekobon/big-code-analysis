@@ -39,52 +39,74 @@ fn main() -> ExitCode {
             REGISTRY.len()
         }
     );
-    let result = (|| {
-        let legacy = if args.scope == Scope::Source {
-            None
+    let legacy = if args.scope == Scope::Source {
+        None
+    } else {
+        let probes = if mode == Mode::Smoke {
+            scaling::smoke_probes(PROBES)
         } else {
-            let probes = if mode == Mode::Smoke {
-                scaling::smoke_probes(PROBES)
-            } else {
-                PROBES.to_vec()
-            };
-            let ranking = if mode == Mode::Smoke {
-                vcs::smoke_probes(VCS_PROBES)
-            } else {
-                VCS_PROBES.to_vec()
-            };
-            let mut report = scaling::run(&probes, args.rounds).map_err(|e| e.to_string())?;
-            report.probes.extend(vcs::run(&ranking, args.rounds).probes);
-            print!("{report}");
-            Some(report)
+            PROBES.to_vec()
         };
-        let source = if args.scope == Scope::Legacy {
-            None
+        let ranking = if mode == Mode::Smoke {
+            vcs::smoke_probes(VCS_PROBES)
         } else {
-            let report = runner::run(REGISTRY, args.rounds, mode).map_err(|e| e.to_string())?;
-            print!("{report}");
-            Some(report)
+            VCS_PROBES.to_vec()
         };
-        let report = CombinedReport { legacy, source };
-        let legacy_ids: Vec<_> = PROBES
-            .iter()
-            .map(|p| p.name)
-            .chain(VCS_PROBES.iter().map(|p| p.name))
-            .collect();
-        let source_ids: Vec<_> = REGISTRY.iter().map(|p| p.id).collect();
-        report
-            .validate(args.scope, &legacy_ids, &source_ids)
-            .map_err(|e| e.to_string())?;
-        Ok::<_, String>(report)
-    })();
-    match result {
-        Err(error) => {
-            eprintln!("scaling harness could not run: {error}");
-            ExitCode::from(HARNESS_ERROR)
+        match scaling::run(&probes, args.rounds) {
+            Ok(mut report) => {
+                report.probes.extend(vcs::run(&ranking, args.rounds).probes);
+                print!("{report}");
+                Some(report)
+            }
+            Err(error) => return harness_error(&error.to_string(), None, mode),
         }
-        Ok(report) => {
-            print!("{}", report.final_summary(mode));
-            ExitCode::from(report.exit_code(mode, optimized))
+    };
+    let (source, abandoned) = if args.scope == Scope::Legacy {
+        (None, None)
+    } else {
+        match runner::run(REGISTRY, args.rounds, mode) {
+            Ok(report) => {
+                print!("{report}");
+                (Some(report), None)
+            }
+            // Over budget is the regression a gate exists to catch, as it is for
+            // a legacy walk; only a verdict-bearing run may count it as one.
+            Err(error) if mode == Mode::Gate && optimized && error.is_abandoned_cell() => {
+                eprintln!("{error}");
+                (None, Some(error))
+            }
+            Err(error) => return harness_error(&error.to_string(), legacy, mode),
         }
+    };
+    let report = CombinedReport {
+        legacy,
+        source,
+        abandoned,
+    };
+    let legacy_ids: Vec<_> = PROBES
+        .iter()
+        .map(|p| p.name)
+        .chain(VCS_PROBES.iter().map(|p| p.name))
+        .collect();
+    let source_ids: Vec<_> = REGISTRY.iter().map(|p| p.id).collect();
+    if let Err(error) = report.validate(args.scope, &legacy_ids, &source_ids) {
+        return harness_error(&error.to_string(), report.legacy, mode);
     }
+    print!("{}", report.final_summary(mode));
+    ExitCode::from(report.exit_code(mode, optimized))
+}
+
+/// Exit for a harness that could not run, first printing any legacy verdict
+/// already measured so a source failure cannot hide it.
+fn harness_error(error: &str, legacy: Option<scaling::Report>, mode: Mode) -> ExitCode {
+    if legacy.is_some() {
+        let measured = CombinedReport {
+            legacy,
+            source: None,
+            abandoned: None,
+        };
+        print!("{}", measured.final_summary(mode));
+    }
+    eprintln!("scaling harness could not run: {error}");
+    ExitCode::from(HARNESS_ERROR)
 }

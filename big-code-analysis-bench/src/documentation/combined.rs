@@ -12,6 +12,9 @@ pub struct CombinedReport {
     pub legacy: Option<scaling::Report>,
     /// Typed source statistics.
     pub source: Option<SourceReport>,
+    /// A source cell over its work budget, which ends the source run before it
+    /// has a report: a performance failure in a gate, like an abandoned legacy walk.
+    pub abandoned: Option<HarnessError>,
 }
 
 impl CombinedReport {
@@ -30,8 +33,12 @@ impl CombinedReport {
             "legacy report scope mismatch",
         )?;
         require(
-            self.source.is_some() == (scope != Scope::Legacy),
+            (self.source.is_some() || self.abandoned.is_some()) == (scope != Scope::Legacy),
             "source report scope mismatch",
+        )?;
+        require(
+            !(self.source.is_some() && self.abandoned.is_some()),
+            "source report alongside an abandoned source run",
         )?;
         if let Some(report) = &self.legacy {
             require(
@@ -82,6 +89,7 @@ impl CombinedReport {
     pub fn failures(&self) -> usize {
         self.legacy.as_ref().map_or(0, |r| r.failures().len())
             + self.source.as_ref().map_or(0, |r| r.failures().len())
+            + usize::from(self.abandoned.is_some())
     }
 
     /// [`GATE_FAILURE`] for a performance failure in gate mode, otherwise 0.
@@ -131,6 +139,10 @@ impl CombinedReport {
                     result.id, result.statistic, result.bound, result.policy
                 );
             }
+        }
+        if let Some(error) = &self.abandoned {
+            let cause = error.0.lines().next().unwrap_or_default();
+            let _ = writeln!(output, "FAIL source run abandoned: {cause}");
         }
         let count = self.failures();
         if count > 0 {
@@ -244,6 +256,7 @@ mod tests {
             let mut report = CombinedReport {
                 legacy: None,
                 source: Some(source),
+                abandoned: None,
             };
             report.validate(Scope::Source, &[], &ids).unwrap();
 
@@ -324,6 +337,7 @@ mod tests {
         let report = CombinedReport {
             legacy: Some(legacy),
             source: Some(source),
+            abandoned: None,
         };
         let full = format!(
             "{}{}{}",
@@ -364,6 +378,7 @@ mod tests {
         let report = CombinedReport {
             legacy: None,
             source: Some(source),
+            abandoned: None,
         };
         assert_eq!(
             report.final_summary(Mode::Gate),
@@ -397,6 +412,7 @@ mod tests {
         let report = CombinedReport {
             legacy: Some(legacy),
             source: None,
+            abandoned: None,
         };
         let full = report.final_summary(Mode::Gate);
         assert_eq!(
@@ -409,6 +425,55 @@ mod tests {
         assert!(tail.contains("target/bench/scaling*.log"));
         assert!(tail.ends_with(&format!("combined gate: {count} performance failures")));
         assert!(tail.lines().filter(|l| l.starts_with("FAIL ")).count() < count);
+    }
+
+    /// expected: a source cell over its budget ends the source run with no
+    /// report, yet in a gate it is one performance failure (exit 1) with a
+    /// FAIL row beside the passing legacy verdict, not a harness error.
+    #[test]
+    fn abandoned_source_cell_is_a_gate_failure_beside_legacy() {
+        use std::time::Duration;
+
+        let legacy = scaling::Report {
+            rounds: 3,
+            probes: vec![scaling::ProbeReport {
+                name: "legacy",
+                cells: vec![],
+                exponent: 1.0,
+                max_exponent: 1.5,
+                rationale: "",
+                over_budget: None,
+            }],
+        };
+        let abandoned = super::super::runner::check_budget(
+            "probe",
+            32,
+            Duration::from_nanos(1),
+            1,
+            Duration::ZERO,
+        )
+        .unwrap_err();
+        let abandoned = HarnessError(format!(
+            "source probe size 32: {abandoned}\nretained source batches:"
+        ));
+        assert!(abandoned.is_abandoned_cell());
+        assert!(!HarnessError("CalibrationUnresolved: probe".into()).is_abandoned_cell());
+        let report = CombinedReport {
+            legacy: Some(legacy),
+            source: None,
+            abandoned: Some(abandoned),
+        };
+        report
+            .validate(Scope::All, &["legacy"], &["probe"])
+            .unwrap();
+        assert!(report.validate(Scope::Legacy, &["legacy"], &[]).is_err());
+        assert_eq!(report.failures(), 1);
+        assert_eq!(report.exit_code(Mode::Gate, true), GATE_FAILURE);
+        let summary = report.final_summary(Mode::Gate);
+        assert!(summary.contains(
+            "FAIL source run abandoned: source probe size 32: AbandonedCell: probe size 32"
+        ));
+        assert!(summary.ends_with("combined gate: 1 performance failures\n"));
     }
 
     #[test]
@@ -460,6 +525,7 @@ mod tests {
         let mut report = CombinedReport {
             legacy: Some(legacy),
             source: Some(source),
+            abandoned: None,
         };
         assert!(
             report
@@ -489,6 +555,7 @@ mod tests {
         let missing = CombinedReport {
             legacy: None,
             source: None,
+            abandoned: None,
         };
         assert!(missing.validate(Scope::All, &[], &[]).is_err());
     }

@@ -2,7 +2,7 @@
   "cwd": ".",
   "provenance": {
     "starting_checkpoint": "e0b375e35dfe4c83038425652dd3e53cf350cc39",
-    "status": "Source-only remediation guards; execution pending assigned validation slot.",
+    "status": "Executed at 50de7925; results recorded in documentation-results-50de7925.json.",
     "usage": "python3 -B utils/perturb.py big-code-analysis-bench/perturbations/documentation-remediation.json",
     "preservation": "The original documentation.json and documentation-audit.json retain all 18 cases and expected tests. The batch and miss-only scan mutations below preserve the exact parent-confirmed surviving behaviors."
   },
