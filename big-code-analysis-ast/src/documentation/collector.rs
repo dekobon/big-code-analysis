@@ -1084,11 +1084,16 @@ impl<'s> Builder<'s> {
                 .last()
                 .ok_or(SourceError::Excluded)?
                 .range();
-            keys.push((first.start, last.end, document.role.source_rank(), ordinal));
+            keys.push(DocumentOrder::new(
+                first.start,
+                last.end,
+                document.role.source_rank(),
+                ordinal,
+            ));
         }
         for key in super::ordering::ordered(keys, budget)? {
             budget.step()?;
-            self.index.documents_ordered.push(key.3);
+            self.index.documents_ordered.push(key.creation());
         }
         let mut ranks = Vec::new();
         for _ in 0..self.index.facts.documents.len() {

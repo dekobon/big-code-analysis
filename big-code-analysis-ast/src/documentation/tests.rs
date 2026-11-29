@@ -85,7 +85,7 @@ fn included_pieces_keep_raw_invalid_bytes_and_never_return_the_gap() {
     });
     assert_eq!(
         facts.document_order(facts.documents().next().unwrap()),
-        Ok((0, 10, 4, 0))
+        Ok(DocumentOrder::new(0, 10, 4, 0))
     );
     assert!(!context.pieces(6..10).unwrap().has_excluded_gap());
     assert_eq!(context.pieces(5..6), Err(SourceError::Excluded));
@@ -241,9 +241,10 @@ fn primary_additional_documents_differ_from_literal_concatenation() {
             .bytes(),
         b"\"dit\""
     );
-    assert_eq!(facts.document_order(docs[0]), Ok((13, 15, 0, 0)));
-    assert_eq!(facts.document_order(docs[1]), Ok((20, 27, 1, 1)));
-    assert_eq!(facts.document_order(docs[2]), Ok((33, 38, 1, 2)));
+    let key = DocumentOrder::new;
+    assert_eq!(facts.document_order(docs[0]), Ok(key(13, 15, 0, 0)));
+    assert_eq!(facts.document_order(docs[1]), Ok(key(20, 27, 1, 1)));
+    assert_eq!(facts.document_order(docs[2]), Ok(key(33, 38, 1, 2)));
 }
 
 #[cfg(feature = "elixir")]

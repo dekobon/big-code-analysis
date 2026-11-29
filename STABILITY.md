@@ -107,8 +107,9 @@ section.
     new fields may be added. The re-exported names, method signatures, fields
     and currently named enum variants are protected by the `2.x` shape
     contract; `#[non_exhaustive]` permits additive variants and fields.
-    `Convention`, `MappingPortions`, and `TextRange` are re-exported as part
-    of the result model. Node-based queries accept the pinned
+    `Convention`, `DocumentOrder`, `MappingPortions`, and `TextRange` are
+    re-exported as part of the result model; `DocumentOrder` is an opaque
+    `Ord` key whose parts are not exposed. Node-based queries accept the pinned
     `tree_sitter::Node`, obtainable from `Ast::as_tree_sitter()`; this parameter
     and `NodeEvidence::node()` follow the tree-sitter escape-hatch pin.
     `CollectionError`, `OwnerError`, `FactError`, `SourceError` and

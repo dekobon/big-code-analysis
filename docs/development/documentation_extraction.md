@@ -171,8 +171,9 @@ their handles remain distinct. Moving an index before obtaining its borrowed
 references is valid. No identifier is promised to persist across indices.
 
 Document order is `(first_fragment.start, first_fragment.end, role_rank,
-creation_ordinal)`. Creation ordinals are unique within the index and assigned
-by deterministic root-down/source-order collection. Role ranks are explicit
+creation_ordinal)`, published as the opaque `Ord` key `DocumentOrder` so the
+creation ordinal never leaves the index. Creation ordinals are unique within the
+index and assigned by deterministic root-down/source-order collection. Role ranks are explicit
 contract values, not incidental enum discriminants. Associations follow document
 order, then owner source anchor and slot ordinal. Fragments retain composition
 order. File and virtual documents use their own first fragment as anchor.

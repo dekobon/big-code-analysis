@@ -192,15 +192,15 @@ fn independent_stores_have_distinct_handles_and_explicit_role_order() {
     assert_eq!(
         keys,
         [
-            (0, 4, 0, 0),
-            (0, 4, 1, 1),
-            (0, 4, 2, 2),
-            (0, 4, 3, 3),
-            (0, 4, 4, 4),
-            (0, 4, 5, 5),
-            (0, 4, 6, 6),
-            (0, 4, 7, 7),
-            (0, 4, 8, 8)
+            DocumentOrder::new(0, 4, 0, 0),
+            DocumentOrder::new(0, 4, 1, 1),
+            DocumentOrder::new(0, 4, 2, 2),
+            DocumentOrder::new(0, 4, 3, 3),
+            DocumentOrder::new(0, 4, 4, 4),
+            DocumentOrder::new(0, 4, 5, 5),
+            DocumentOrder::new(0, 4, 6, 6),
+            DocumentOrder::new(0, 4, 7, 7),
+            DocumentOrder::new(0, 4, 8, 8),
         ]
     );
 }
