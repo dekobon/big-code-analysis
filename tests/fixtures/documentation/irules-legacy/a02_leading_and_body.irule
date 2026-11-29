@@ -1,0 +1,4 @@
+# before
+when HTTP_REQUEST {
+# inside
+}
