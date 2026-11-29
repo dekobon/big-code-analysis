@@ -1151,13 +1151,13 @@ value = 73112.8706762203
 path = "big-code-analysis-ast/src/documentation/text.rs"
 qualified = "TextBuilder<'s>::copied_pieces"
 metric = "abc"
-value = 43.57751713900185
+value = 40.755367744629666
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text.rs"
 qualified = "TextBuilder<'s>::copied_pieces"
 metric = "halstead.effort"
-value = 49413.05207074348
+value = 49940.1623107612
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text.rs"

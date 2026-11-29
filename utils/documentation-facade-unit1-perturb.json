@@ -382,6 +382,15 @@
       "expect": [
         "documentation_facade::a_file_read_from_a_path_is_cancelled_as_a_parsed_source_is"
       ]
+    },
+    {
+      "name": "facade-divided-scalar-mapped-per-piece",
+      "file": "big-code-analysis-ast/src/documentation/text.rs",
+      "old": "let complete = self.text.len();",
+      "new": "let complete = output.end;",
+      "expect": [
+        "documentation_facade::a_scalar_divided_between_included_ranges_maps_as_one_run"
+      ]
     }
   ]
 }

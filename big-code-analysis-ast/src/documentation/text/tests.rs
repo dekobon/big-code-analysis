@@ -244,19 +244,102 @@ fn copied_utf8_scalar_can_cross_adjacent_included_pieces() {
     let content = builder.finish();
     let view = complete(&content);
     assert_eq!(view.text(), "é");
+    // One run names both pieces, so no output range ends inside the scalar.
     let portions: Vec<_> = view.origins(0..2).unwrap().collect();
-    assert_eq!(portions.len(), 2);
-    for (portion, expected) in portions.iter().zip([0..1, 1..2]) {
-        let OriginView::Copied(piece) = &portion.origin else {
-            panic!("copied piece")
-        };
-        assert_eq!(piece.range(), expected);
-        assert_eq!(portion.output, expected);
-    }
+    assert_eq!(portions.len(), 1);
+    assert_eq!(portions[0].output, 0..2);
+    let OriginView::Decoded(pieces) = &portions[0].origin else {
+        panic!("one decoded run, found {:?}", portions[0].origin)
+    };
+    let ranges: Vec<_> = pieces.iter().map(SourcePiece::range).collect();
+    assert_eq!(ranges, [0..1, 1..2]);
     assert_eq!(
         view.origins(0..1).unwrap_err(),
         TextRangeError::ScalarBoundary
     );
+}
+
+#[cfg(feature = "rust")]
+#[test]
+fn divided_scalars_map_as_whole_runs_and_copied_bytes_around_them_stay_copied() {
+    /// One mapping: its output, its decoded piece ranges (`None` when copied)
+    /// and the source span it covers.
+    type DividedRun = (Range<usize>, Option<Vec<Range<usize>>>, Range<usize>);
+    /// A source, its included ranges and every run its copy maps.
+    type Case<'a> = (&'a str, &'a [Range<usize>], &'a [DividedRun]);
+    // The source is copied verbatim, so output and source coordinates coincide.
+    let cases: [Case<'_>; 3] = [
+        // A four-byte scalar spread over four pieces, ASCII on either side.
+        (
+            "a\u{1f600}b",
+            &[0..2, 2..3, 3..4, 4..6],
+            &[
+                (0..1, None, 0..1),
+                (1..5, Some(vec![1..2, 2..3, 3..4, 4..5]), 1..5),
+                (5..6, None, 5..6),
+            ],
+        ),
+        // The middle piece finishes one scalar and starts the next.
+        (
+            "éxé",
+            &[0..1, 1..4, 4..5],
+            &[
+                (0..2, Some(vec![0..1, 1..2]), 0..2),
+                (2..3, None, 2..3),
+                (3..5, Some(vec![3..4, 4..5]), 3..5),
+            ],
+        ),
+        // The scalar ends exactly where its second piece does.
+        (
+            "xé",
+            &[0..2, 2..3],
+            &[(0..1, None, 0..1), (1..3, Some(vec![1..2, 2..3]), 1..3)],
+        ),
+    ];
+    for (source, included, expected) in cases {
+        let bytes = source.as_bytes();
+        let ranges: Vec<_> = included
+            .iter()
+            .map(|range| tree_sitter::Range {
+                start_byte: range.start,
+                end_byte: range.end,
+                start_point: tree_sitter::Point::new(0, range.start),
+                end_point: tree_sitter::Point::new(0, range.end),
+            })
+            .collect();
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(&LANG::Rust.tree_sitter_language().unwrap())
+            .unwrap();
+        parser.set_included_ranges(&ranges).unwrap();
+        let tree = parser.parse(bytes, None).unwrap();
+        let context = SourceContext::new(&tree, bytes);
+        let pieces = context.pieces(0..bytes.len()).unwrap();
+        assert_eq!(pieces.pieces().len(), included.len(), "{source:?}");
+        let mut builder = TextBuilder::default();
+        builder.copied(&pieces, &NoBudget).unwrap();
+        let content = builder.finish();
+        let view = complete(&content);
+        assert_eq!(view.text(), source);
+        let actual: Vec<DividedRun> = view
+            .mappings()
+            .iter()
+            .map(|mapping| match &mapping.origin {
+                Origin::Copied(piece) => (mapping.output.range(), None, piece.range()),
+                Origin::Decoded(pieces) => {
+                    let ranges: Vec<_> = pieces.pieces().iter().map(SourcePiece::range).collect();
+                    let span = ranges[0].start..ranges[ranges.len() - 1].end;
+                    (mapping.output.range(), Some(ranges), span)
+                }
+                other => panic!("{source:?}: unexpected origin {other:?}"),
+            })
+            .collect();
+        assert_eq!(actual, expected, "{source:?}");
+        for mapping in view.mappings() {
+            let range = mapping.output.range();
+            assert!(source.is_char_boundary(range.start) && source.is_char_boundary(range.end));
+        }
+    }
 }
 
 #[cfg(feature = "rust")]

@@ -674,11 +674,12 @@ fn rust_literal_excluded_path_stays_scope_only_and_value_gap_contributes() {
         |index| {
             let complete = text(index);
             assert_eq!(complete.text(), "é😀");
+            // Every byte is its own included piece, so `é` (source 9..11) is
+            // one decoded run naming both pieces, never two copied halves.
             assert_eq!(
                 maps(complete),
                 vec![
-                    (0..1, "copied", vec![9..10]),
-                    (1..2, "copied", vec![10..11]),
+                    (0..2, "decoded", vec![9..10, 10..11]),
                     (2..6, "decoded", (11..20).map(|at| at..at + 1).collect())
                 ]
             );

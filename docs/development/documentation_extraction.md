@@ -446,7 +446,7 @@ Mappings partition the output UTF-8 byte range into ordered runs:
 | Origin | Query behavior |
 | --- | --- |
 | Copied source | Clip source bytes exactly with the requested output subrange |
-| Decoded token | Return the complete responsible source token for any intersecting output scalar |
+| Decoded token | Return the complete responsible source token for any intersecting output scalar. A scalar whose bytes adjacent included ranges divide is one decoded run naming each piece |
 | Expanded token | Return the complete token, such as a tab expanded into several spaces |
 | Synthetic | Retain the output portion with no source range, such as an inserted fragment separator |
 

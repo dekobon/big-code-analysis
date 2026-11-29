@@ -62,7 +62,8 @@ pub enum Origin<'s> {
     /// A byte-for-byte copy of one included piece; a subrange query clips it
     /// correspondingly.
     Copied(SourcePiece<'s>),
-    /// A decoded escape/token; any intersecting scalar returns the whole token.
+    /// A decoded escape/token, or one scalar whose bytes adjacent included
+    /// pieces divide; any intersecting scalar returns the whole token.
     Decoded(SourcePieces<'s>),
     /// A token expanded to more bytes, such as indentation tabs.
     Expanded(SourcePieces<'s>),
@@ -70,8 +71,9 @@ pub enum Origin<'s> {
     Synthetic,
 }
 
-/// One ordered output run and its origin. A complete map partitions the output;
-/// validation and range queries are the text builder's responsibility.
+/// One ordered output run and its origin. A complete map partitions the output
+/// at scalar boundaries; validation and range queries are the text builder's
+/// responsibility.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Mapping<'s> {
@@ -161,7 +163,7 @@ crate::observation::counter!(map_runs_visited, cfg(any(test, feature = "test-sup
 pub enum OriginView<'i, 's> {
     /// A contiguous source slice clipped to the output portion.
     Copied(SourcePiece<'s>),
-    /// All included pieces of a decoded token.
+    /// All included pieces of a decoded token or a divided scalar.
     Decoded(&'i [SourcePiece<'s>]),
     /// All included pieces of an expanded token.
     Expanded(&'i [SourcePiece<'s>]),

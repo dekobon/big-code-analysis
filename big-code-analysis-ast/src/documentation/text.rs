@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use super::budget::{BYTE_INTERVAL, WorkBudget};
 use super::{
-    Content, Mapping, Origin, SourceContext, SourceError, SourcePieces, TextRange,
+    Content, Mapping, Origin, SourceContext, SourceError, SourcePiece, SourcePieces, TextRange,
     UnavailableReason,
 };
 
@@ -41,6 +41,39 @@ pub(super) fn utf8_scalar<'a, B: WorkBudget>(
     };
     budget.bytes(width).map_err(Into::into)?;
     std::str::from_utf8(bytes.get(..width).ok_or_else(invalid)?).map_err(|_| invalid())
+}
+
+/// A scalar whose bytes adjacent included pieces divide, not yet mapped: its
+/// output start and the slices of each piece holding its bytes so far.
+struct DividedScalar<'s> {
+    start: usize,
+    pieces: Vec<SourcePiece<'s>>,
+}
+
+impl<'s> DividedScalar<'s> {
+    /// Close the scalar inside `piece`, whose output begins at `piece_start`,
+    /// once `text` holds the whole scalar: its output end and its one run.
+    fn close(
+        mut self,
+        text: &str,
+        piece: &SourcePiece<'s>,
+        piece_start: usize,
+    ) -> (usize, Mapping<'s>) {
+        let end = self.start
+            + text[self.start..]
+                .chars()
+                .next()
+                .expect("invariant: the divided scalar was appended within this piece")
+                .len_utf8();
+        let head = piece.range().start;
+        self.pieces
+            .push(piece.slice(head..head + end - piece_start));
+        let mapping = Mapping {
+            output: TextRange::validated(self.start..end),
+            origin: Origin::Decoded(SourcePieces::from_included_pieces(self.pieces)),
+        };
+        (end, mapping)
+    }
 }
 
 #[derive(Default)]
@@ -90,6 +123,7 @@ impl<'s> TextBuilder<'s> {
     ) -> Result<(), TextError> {
         let mut buffer = Vec::with_capacity(BYTE_INTERVAL);
         let mut output = self.text.len();
+        let mut divided = None;
         for piece in pieces.pieces() {
             budget.step().map_err(Into::into)?;
             for chunk in piece.bytes().chunks(COPY_CHUNK) {
@@ -109,16 +143,50 @@ impl<'s> TextBuilder<'s> {
                 buffer.drain(..valid);
             }
             let end = output + piece.bytes().len();
-            self.mappings.push(Mapping {
-                output: TextRange::validated(output..end),
-                origin: Origin::Copied(piece.clone()),
-            });
+            self.map_piece(piece, output..end, &mut divided);
             output = end;
         }
         if !buffer.is_empty() {
             return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding));
         }
         Ok(())
+    }
+
+    /// Map one piece of a multi-piece copy whose complete scalars are already
+    /// appended. Bytes past `self.text` belong to a scalar the next piece
+    /// continues; that scalar becomes one `Decoded` run naming every piece slice
+    /// it spans, because a `Copied` run per piece would end inside it.
+    fn map_piece(
+        &mut self,
+        piece: &SourcePiece<'s>,
+        output: Range<usize>,
+        divided: &mut Option<DividedScalar<'s>>,
+    ) {
+        let source = |at: usize| piece.range().start + at - output.start;
+        let complete = self.text.len();
+        let mut copied = output.start;
+        if let Some(mut scalar) = divided.take() {
+            if complete == scalar.start {
+                scalar.pieces.push(piece.clone());
+                *divided = Some(scalar);
+                return;
+            }
+            let (end, mapping) = scalar.close(&self.text, piece, output.start);
+            self.mappings.push(mapping);
+            copied = end;
+        }
+        if copied < complete {
+            self.mappings.push(Mapping {
+                output: TextRange::validated(copied..complete),
+                origin: Origin::Copied(piece.slice(source(copied)..source(complete))),
+            });
+        }
+        if complete < output.end {
+            *divided = Some(DividedScalar {
+                start: complete,
+                pieces: vec![piece.slice(source(complete)..piece.range().end)],
+            });
+        }
     }
 
     pub(super) fn transformed<B: WorkBudget>(
