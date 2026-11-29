@@ -1,9 +1,12 @@
 use super::*;
 use big_code_analysis_ast::documentation::*;
 
+/// The Rust unit-1 ladder's place in `REGISTRY`; later probes are other languages.
+const RUST_LADDER: std::ops::Range<usize> = 46..57;
+
 #[test]
 fn rust_unit1_full_rungs_validate_source_text_maps_and_identity() {
-    let probes = &REGISTRY[46..];
+    let probes = &REGISTRY[RUST_LADDER];
     assert_eq!(probes.len(), 11);
     for probe in probes {
         for n in probe.sizes {
@@ -68,7 +71,7 @@ fn rust_graph_validator_rejects_equal_source_with_foreign_canonical_links() {
 
 #[test]
 fn rust_split_map_consumes_each_borrowed_piece_in_order() {
-    let probe = REGISTRY.last().unwrap();
+    let probe = REGISTRY[RUST_LADDER].last().unwrap();
     assert_eq!(probe.id, "documentation/rust-unit1/split-late-map");
     let parsed = Parsed::new(probe, 8).unwrap();
     let index = parsed.collect(probe).unwrap();
@@ -196,8 +199,8 @@ fn rust_registry_has_exact_operations_classes_and_ladders() {
         ("mixed-owner", Owner, [256, 512, 1024]),
         ("split-late-map", MapPieces, [1024, 2048, 4096]),
     ];
-    assert_eq!(REGISTRY.len(), 57);
-    for (probe, (id, operation, sizes)) in REGISTRY[46..].iter().zip(expected) {
+    assert_eq!(REGISTRY.len(), 58);
+    for (probe, (id, operation, sizes)) in REGISTRY[RUST_LADDER].iter().zip(expected) {
         assert_eq!(probe.id, format!("documentation/rust-unit1/{id}"));
         assert_eq!(probe.operation, operation);
         assert_eq!(probe.sizes, sizes);
@@ -212,7 +215,7 @@ fn rust_registry_has_exact_operations_classes_and_ladders() {
         );
     }
     for (class, expected) in [
-        (StatisticClass::Exponent, 47),
+        (StatisticClass::Exponent, 48),
         (StatisticClass::FixedOutputRatio, 8),
         (StatisticClass::LogMapRatio, 2),
     ] {
