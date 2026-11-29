@@ -41,12 +41,9 @@ impl<'s> Projection<'_, 's> {
             if span.end > range.start {
                 let selected = span.start.max(range.start)..span.end.min(range.end);
                 let origin = match &mapping.origin {
-                    Origin::Copied(pieces) => {
-                        let piece = &pieces.pieces()[0];
+                    Origin::Copied(piece) => {
                         let source = piece.range().start + selected.start - span.start;
-                        Origin::Copied(SourcePieces::single(
-                            piece.slice(source..source + selected.len()),
-                        ))
+                        Origin::Copied(piece.slice(source..source + selected.len()))
                     }
                     Origin::Decoded(pieces) => Origin::Decoded(copy_pieces(pieces, budget)?),
                     Origin::Expanded(pieces) => Origin::Expanded(copy_pieces(pieces, budget)?),
@@ -80,8 +77,7 @@ impl<'s> Projection<'_, 's> {
         }
         let mapping = &self.mappings[self.at];
         let origin = match &mapping.origin {
-            Origin::Copied(pieces) => {
-                let piece = &pieces.pieces()[0];
+            Origin::Copied(piece) => {
                 let start = piece.range().start + at - mapping.output.range().start;
                 Origin::Expanded(SourcePieces::single(piece.slice(start..start + 1)))
             }
@@ -113,15 +109,18 @@ impl<'s> Projection<'_, 's> {
         self.copy(ending, &mut newline, budget)?;
         let mut pieces = Vec::new();
         for mapping in newline.mappings {
-            let source = match mapping.origin {
-                Origin::Copied(pieces) | Origin::Decoded(pieces) | Origin::Expanded(pieces) => {
-                    pieces
+            match mapping.origin {
+                Origin::Copied(piece) => {
+                    budget.step().map_err(Into::into)?;
+                    pieces.push(piece);
                 }
-                Origin::Synthetic => continue,
-            };
-            for piece in source.pieces() {
-                budget.step().map_err(Into::into)?;
-                pieces.push(piece.clone());
+                Origin::Decoded(source) | Origin::Expanded(source) => {
+                    for piece in source.pieces() {
+                        budget.step().map_err(Into::into)?;
+                        pieces.push(piece.clone());
+                    }
+                }
+                Origin::Synthetic => {}
             }
         }
         output.transformed(
@@ -397,7 +396,7 @@ mod tests {
             .iter()
             .map(|mapping| {
                 let (kind, pieces) = match &mapping.origin {
-                    Origin::Copied(pieces) => ("copied", pieces.pieces()),
+                    Origin::Copied(piece) => ("copied", std::slice::from_ref(piece)),
                     Origin::Decoded(pieces) => ("decoded", pieces.pieces()),
                     Origin::Expanded(pieces) => ("expanded", pieces.pieces()),
                     Origin::Synthetic => ("synthetic", &[][..]),

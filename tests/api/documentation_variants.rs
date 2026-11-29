@@ -1245,9 +1245,8 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
                     assert_eq!(output.start, end, "{}", path.display());
                     end = output.end;
                     let pieces = match &mapping.origin {
-                        Origin::Copied(p) | Origin::Decoded(p) | Origin::Expanded(p) => {
-                            Some(p.pieces())
-                        }
+                        Origin::Copied(piece) => Some(std::slice::from_ref(piece)),
+                        Origin::Decoded(p) | Origin::Expanded(p) => Some(p.pieces()),
                         Origin::Synthetic => None,
                         other => panic!("unexpected origin {other:?}"),
                     };

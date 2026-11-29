@@ -63,15 +63,10 @@ pub(super) fn validate(complete: CompleteText<'_, '_>, coverage: &Coverage<'_>) 
             "map must partition output",
         )?;
         match &mapping.origin {
-            Origin::Copied(pieces) => {
-                coverage.pieces(pieces.pieces())?;
+            Origin::Copied(piece) => {
+                coverage.pieces(std::slice::from_ref(piece))?;
                 require(
-                    pieces.pieces().len() == 1,
-                    "copied map run must be contiguous",
-                )?;
-                require(
-                    complete.text().as_bytes().get(range.clone())
-                        == Some(pieces.pieces()[0].bytes()),
+                    complete.text().as_bytes().get(range.clone()) == Some(piece.bytes()),
                     "copied output differs from source",
                 )?;
             }
@@ -135,9 +130,8 @@ pub(super) fn queries(complete: CompleteText<'_, '_>, selector: u8) -> Check {
                         let portion = actual.next().ok_or("missing map query portion")?;
                         require(portion.output == intersection, "map query clipping")?;
                         match (&mapping.origin, portion.origin) {
-                            (Origin::Copied(pieces), OriginView::Copied(piece)) => {
-                                let start = pieces.pieces()[0].range().start + intersection.start
-                                    - range.start;
+                            (Origin::Copied(source), OriginView::Copied(piece)) => {
+                                let start = source.range().start + intersection.start - range.start;
                                 require(
                                     piece.range() == (start..start + intersection.len()),
                                     "copied query source offset",

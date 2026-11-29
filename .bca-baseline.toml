@@ -1151,13 +1151,13 @@ value = 73112.8706762203
 path = "big-code-analysis-ast/src/documentation/text.rs"
 qualified = "TextBuilder<'s>::copied_pieces"
 metric = "abc"
-value = 44.56455991031439
+value = 43.57751713900185
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text.rs"
 qualified = "TextBuilder<'s>::copied_pieces"
 metric = "halstead.effort"
-value = 53116.211721440406
+value = 52327.96922380916
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text.rs"
@@ -1169,7 +1169,7 @@ value = 8.0
 path = "big-code-analysis-ast/src/documentation/text/cleanup.rs"
 qualified = "Projection<'_, 's>::copy"
 metric = "halstead.effort"
-value = 80667.42897842254
+value = 77075.53720675639
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/cleanup.rs"

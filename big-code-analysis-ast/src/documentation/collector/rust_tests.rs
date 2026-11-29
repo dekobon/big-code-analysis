@@ -50,7 +50,7 @@ fn maps(complete: CompleteText<'_, '_>) -> Vec<ExpectedMapping> {
         .iter()
         .map(|mapping| {
             let (kind, pieces) = match &mapping.origin {
-                Origin::Copied(pieces) => ("copied", pieces.pieces()),
+                Origin::Copied(piece) => ("copied", std::slice::from_ref(piece)),
                 Origin::Decoded(pieces) => ("decoded", pieces.pieces()),
                 Origin::Expanded(pieces) => ("expanded", pieces.pieces()),
                 Origin::Synthetic => ("synthetic", &[][..]),

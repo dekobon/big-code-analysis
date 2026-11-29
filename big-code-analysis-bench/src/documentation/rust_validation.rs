@@ -207,8 +207,10 @@ pub(super) fn mappings(
     for (actual, (output, origin)) in actual.iter().zip(expected) {
         require(actual.output.range() == *output, "Rust map output range")?;
         match (&actual.origin, origin) {
-            (Origin::Copied(actual), ExpectedOrigin::Copied(range))
-            | (Origin::Decoded(actual), ExpectedOrigin::Decoded(range)) => {
+            (Origin::Copied(actual), ExpectedOrigin::Copied(range)) => {
+                piece_slice(std::slice::from_ref(actual), range.clone(), source, split)?;
+            }
+            (Origin::Decoded(actual), ExpectedOrigin::Decoded(range)) => {
                 pieces(actual, range.clone(), source, split)?;
             }
             (Origin::Synthetic, ExpectedOrigin::Synthetic) => {}

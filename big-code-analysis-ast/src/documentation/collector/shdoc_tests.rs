@@ -260,7 +260,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                     .mappings()
                     .iter()
                     .map(|entry| match &entry.origin {
-                        Origin::Copied(pieces) => (entry.output.range(), Copied(span(pieces))),
+                        Origin::Copied(piece) => (entry.output.range(), Copied(piece.range())),
                         Origin::Synthetic => (entry.output.range(), Synthetic),
                         other => panic!("a copied or synthetic origin, found {other:?}"),
                     })

@@ -159,11 +159,8 @@ fn document_text<'s>(
             let complete = complete.unwrap();
             let mut text = format!("{:?}", complete.text());
             for mapping in complete.mappings() {
-                let Origin::Copied(copied) = &mapping.origin else {
+                let Origin::Copied(piece) = &mapping.origin else {
                     panic!("the text of a plain string is copied");
-                };
-                let [piece] = copied.pieces() else {
-                    panic!("one piece per run");
                 };
                 let output = span(&mapping.output.range());
                 write!(text, " {output}<-{}", span(&piece.range())).unwrap();

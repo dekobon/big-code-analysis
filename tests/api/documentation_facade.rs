@@ -336,7 +336,7 @@ fn runs(complete: CompleteText<'_, '_>) -> Vec<Run> {
         .mappings()
         .iter()
         .map(|run| match &run.origin {
-            Origin::Copied(pieces) => (run.output.range(), Some(spans(pieces)[0].clone())),
+            Origin::Copied(piece) => (run.output.range(), Some(piece.range())),
             Origin::Synthetic => (run.output.range(), None),
             other => panic!("a copied or an inserted run, found {other:?}"),
         })

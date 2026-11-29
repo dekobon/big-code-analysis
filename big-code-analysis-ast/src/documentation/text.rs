@@ -69,7 +69,7 @@ impl<'s> TextBuilder<'s> {
             budget.step().map_err(Into::into)?;
             let start = self.text.len();
             self.append_utf8(piece.bytes(), budget)?;
-            self.push_mapping(start, Origin::Copied(SourcePieces::single(piece.clone())));
+            self.push_mapping(start, Origin::Copied(piece.clone()));
         }
         Ok(())
     }
@@ -102,7 +102,7 @@ impl<'s> TextBuilder<'s> {
             let end = output + piece.bytes().len();
             self.mappings.push(Mapping {
                 output: TextRange::validated(output..end),
-                origin: Origin::Copied(SourcePieces::single(piece.clone())),
+                origin: Origin::Copied(piece.clone()),
             });
             output = end;
         }

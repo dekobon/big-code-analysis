@@ -561,7 +561,7 @@ fn rust_literal_seed(class: &str, index: &DocumentationIndex<'_>) {
         .iter()
         .map(|mapping| {
             let (decoded, pieces) = match &mapping.origin {
-                Origin::Copied(pieces) => (false, pieces.pieces()),
+                Origin::Copied(piece) => (false, std::slice::from_ref(piece)),
                 Origin::Decoded(pieces) => (true, pieces.pieces()),
                 Origin::Synthetic => (false, &[][..]),
                 Origin::Expanded(_) => panic!("Rust does not expand indentation"),
