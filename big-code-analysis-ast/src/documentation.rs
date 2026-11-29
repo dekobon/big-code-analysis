@@ -412,11 +412,18 @@ impl std::fmt::Debug for DocumentOrder {
 /// An index-local borrowed occurrence. Equality is identity, never text equality.
 /// Moving storage before borrowing it is valid. No persistent ID or pointer
 /// ordering is exposed, and two stores over one tree have distinct identities.
-#[derive(Debug)]
 pub struct FactRef<'i, T> {
     scope: &'i u8,
     ordinal: usize,
     fact: &'i T,
+}
+
+// Hand-written so neither the arena ordinal nor the scope is printed: a
+// derived impl would expose the index-local id this type promises to hide.
+impl<T: std::fmt::Debug> std::fmt::Debug for FactRef<'_, T> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_tuple("FactRef").field(self.fact).finish()
+    }
 }
 
 impl<T> Copy for FactRef<'_, T> {}

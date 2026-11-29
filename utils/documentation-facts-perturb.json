@@ -107,6 +107,20 @@
       "old": "if !text.is_char_boundary(range.start) || !text.is_char_boundary(range.end) {",
       "new": "if false {",
       "expect": ["documentation::tests::text_coordinates_distinguish_scalars_empty_queries_and_origin_kinds"]
+    },
+    {
+      "name": "fact-ref-debug-prints-ordinal",
+      "file": "big-code-analysis-ast/src/documentation.rs",
+      "old": "formatter.debug_tuple(\"FactRef\").field(self.fact).finish()",
+      "new": "formatter.debug_tuple(\"FactRef\").field(&self.ordinal).field(self.fact).finish()",
+      "expect": ["documentation::tests::debug_output_names_no_arena_ordinal"]
+    },
+    {
+      "name": "document-order-debug-prints-creation",
+      "file": "big-code-analysis-ast/src/documentation.rs",
+      "old": "            .field(\"rank\", &self.rank)\n            .finish_non_exhaustive()",
+      "new": "            .field(\"rank\", &self.rank)\n            .field(\"creation\", &self.creation)\n            .finish_non_exhaustive()",
+      "expect": ["documentation::tests::debug_output_names_no_arena_ordinal"]
     }
   ]
 }
