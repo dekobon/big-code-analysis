@@ -281,13 +281,13 @@ impl<'s> Builder<'s> {
         reason: &'static str,
         document: Option<DocumentId>,
     ) {
-        self.index.assessments_by_owner[0].push(self.index.assessments.len());
-        self.index.assessments.push(Assessment {
+        let assessment = self.assess(Assessment {
             axis,
             reason,
             node,
             document,
         });
+        self.index.assessments_by_owner[0].push(assessment);
     }
 
     /// A block whose text waits for a join rule is pending work on its

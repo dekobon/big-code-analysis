@@ -42,17 +42,9 @@ pub(super) enum Standing {
     Parted,
 }
 
-fn node<'s>(canonical: &CanonicalNodes<'s>, id: NodeId) -> tree_sitter::Node<'s> {
-    canonical.nodes[id.0].evidence.node()
-}
-
-fn children<'c>(canonical: &'c CanonicalNodes<'_>, id: NodeId) -> &'c [NodeId] {
-    &canonical.children[canonical.nodes[id.0].children.clone()]
-}
-
 // A token of that kind that the parser read and did not invent.
 fn read(canonical: &CanonicalNodes<'_>, id: NodeId, kind: u16) -> bool {
-    let node = node(canonical, id);
+    let node = canonical.node(id);
     node.kind_id() == kind && node.start_byte() < node.end_byte()
 }
 
@@ -63,13 +55,13 @@ fn read(canonical: &CanonicalNodes<'_>, id: NodeId, kind: u16) -> bool {
 // A recovery node deeper in the body does not count: `has_error()` of the
 // procedure is not asked.
 fn procedure_slots(canonical: &CanonicalNodes<'_>, procedure: NodeId) -> Option<Slots> {
-    let &[keyword, name, arguments, body] = children(canonical, procedure) else {
+    let &[keyword, name, arguments, body] = canonical.children_of(procedure) else {
         return None;
     };
-    let braces = children(canonical, body);
+    let braces = canonical.children_of(body);
     let (&open, &close) = braces.first().zip(braces.last())?;
-    (!node(canonical, name).has_error()
-        && !node(canonical, arguments).has_error()
+    (!canonical.node(name).has_error()
+        && !canonical.node(arguments).has_error()
         && read(canonical, open, Tcl::LBRACE as u16)
         && read(canonical, close, Tcl::RBRACE as u16))
     .then_some(Slots {
@@ -86,13 +78,13 @@ pub(super) fn body_rows<B: WorkBudget>(
     body: NodeId,
     budget: &B,
 ) -> Result<Rows, B::Error> {
-    let between = children(&index.canonical, body);
+    let between = index.canonical.children_of(body);
     let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, budget);
     let mut rows = Rows::default();
     // `procedure_slots` has shown that the first and the last child are the braces.
     for &child in &between[1..between.len() - 1] {
         budget.step()?;
-        match reader.read(node(&index.canonical, child), ruff_row)? {
+        match reader.read(index.canonical.node(child), ruff_row)? {
             BodyRow::Outside => {}
             BodyRow::Member(end) => rows.members.push((child, end)),
             BodyRow::Directive(end) => rows.directives.push((child, end)),
@@ -118,10 +110,11 @@ fn parted<B: WorkBudget>(
     for word in [slots.arguments, slots.body] {
         budget.step()?;
         let (start, end) = (
-            node(canonical, word).start_byte(),
-            node(canonical, word).end_byte(),
+            canonical.node(word).start_byte(),
+            canonical.node(word).end_byte(),
         );
-        let braced = children(canonical, word)
+        let braced = canonical
+            .children_of(word)
             .first()
             .is_some_and(|&open| read(canonical, open, Tcl::LBRACE as u16));
         if braced && braced_word_end(&index.source.bytes()[..end], start, budget)? != Some(end) {
@@ -145,8 +138,8 @@ fn unlisted<'s, B: WorkBudget>(
     let canonical = &index.canonical;
     let span = |id: NodeId| {
         (
-            node(canonical, id).start_byte(),
-            node(canonical, id).end_byte(),
+            canonical.node(id).start_byte(),
+            canonical.node(id).end_byte(),
         )
     };
     let command = Command {
@@ -181,7 +174,7 @@ fn standing<'s, B: WorkBudget>(
         } else if let Some(reason) = unlisted(index, slots, commands, budget)? {
             Standing::Uncertain(reason)
         } else {
-            match Tcl::from(node(canonical, slots.name).kind_id()) {
+            match Tcl::from(canonical.node(slots.name).kind_id()) {
                 Tcl::SimpleWord => Standing::Owner,
                 Tcl::VariableSubstitution | Tcl::CommandSubstitution => {
                     Standing::Uncertain(UnresolvedReason::Dynamic)
@@ -200,7 +193,7 @@ pub(super) fn read_procedure<'s, B: WorkBudget>(
     commands: &mut CommandScan<'s>,
     budget: &B,
 ) -> Result<Option<(Slots, Standing)>, SourceError> {
-    let span = node(&index.canonical, procedure).byte_range();
+    let span = index.canonical.node(procedure).byte_range();
     let included = index
         .source
         .covers_with_budget(span, budget)
@@ -218,7 +211,7 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        if node(&self.index.canonical, id).kind_id() != Tcl::Procedure as u16 {
+        if self.index.canonical.node(id).kind_id() != Tcl::Procedure as u16 {
             return Ok(());
         }
         // Pending until the procedure proves to be an owner.
@@ -253,16 +246,8 @@ impl Builder<'_> {
         let (procedure, body) = (slots.procedure, slots.body);
         let rows = body_rows(&self.index, body, budget)?;
         if let Some(recovery) = rows.obscured {
-            let assessment = self.index.assessments.len();
-            self.index.assessments.push(Assessment {
-                axis: AssessmentAxis::Selection,
-                reason: OBSCURED,
-                node: Some(self.index.canonical.nodes[recovery.0].evidence),
-                document: None,
-            });
-            self.index.canonical.nodes[procedure.0]
-                .pending
-                .push(assessment);
+            let evidence = self.index.canonical.nodes[recovery.0].evidence;
+            self.pend(procedure, AssessmentAxis::Selection, OBSCURED, evidence);
             return Ok(());
         }
         if self.index.options.retain_directives {

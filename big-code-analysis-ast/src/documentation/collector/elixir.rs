@@ -12,9 +12,7 @@ mod body;
 pub(super) mod syntax;
 
 use body::{Carrier, Group, Reading};
-use syntax::{
-    Attribute, Gap, Kind, Word, at_operator, attribute, children, covers, kind, node, step,
-};
+use syntax::{Attribute, Gap, Kind, Word, at_operator, attribute, covers, kind, step};
 
 const OUTSIDE: &str = "Elixir documentation attribute outside a module body awaits interpretation";
 const TEMPLATE: &str =
@@ -154,7 +152,7 @@ impl Builder<'_> {
         step(budget)?;
         let inner = self.elixir_node(&visit, budget)?;
         let gaps = self.elixir_gaps(&mut visit, inner, tear, budget)?;
-        let children = children(&self.index.canonical, visit.id);
+        let children = self.index.canonical.children_of(visit.id);
         for (at, &child) in children.iter().enumerate().rev() {
             step(budget)?;
             stack.push(Visit {
@@ -255,23 +253,6 @@ impl Builder<'_> {
         })
     }
 
-    fn elixir_assess(
-        &mut self,
-        axis: AssessmentAxis,
-        reason: &'static str,
-        carrier: NodeId,
-        scope: NodeId,
-    ) {
-        let assessment = self.index.assessments.len();
-        self.index.assessments.push(Assessment {
-            axis,
-            reason,
-            node: Some(self.index.canonical.nodes[carrier.0].evidence),
-            document: None,
-        });
-        self.index.canonical.nodes[scope.0].pending.push(assessment);
-    }
-
     // A documentation attribute that no body pass reads.
     fn elixir_stray<B: WorkBudget>(
         &mut self,
@@ -279,15 +260,16 @@ impl Builder<'_> {
         reason: &'static str,
         budget: &B,
     ) -> Result<(), SourceError> {
-        let range = node(&self.index.canonical, id).byte_range();
+        let range = self.index.canonical.node(id).byte_range();
         if covers(&self.index, range, budget)?
             && matches!(
                 attribute(&self.index, id, budget).map_err(Into::into)?,
                 Attribute::Doc | Attribute::Moduledoc | Attribute::Typedoc
             )
         {
-            let scope = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
-            self.elixir_assess(AssessmentAxis::Occurrence, reason, id, scope);
+            let carrier = &self.index.canonical.nodes[id.0];
+            let (scope, evidence) = (carrier.parent.unwrap_or(NodeId(0)), carrier.evidence);
+            self.pend(scope, AssessmentAxis::Occurrence, reason, evidence);
         }
         Ok(())
     }
@@ -360,11 +342,13 @@ impl Builder<'_> {
     ) -> Result<(), SourceError> {
         for carrier in &reading.unowned {
             step(budget)?;
-            self.elixir_assess(AssessmentAxis::Owner, UNOWNED, carrier.node, module);
+            let evidence = self.index.canonical.nodes[carrier.node.0].evidence;
+            self.pend(module, AssessmentAxis::Owner, UNOWNED, evidence);
         }
         for &carrier in &reading.recovered {
             step(budget)?;
-            self.elixir_assess(AssessmentAxis::Occurrence, RECOVERED, carrier, module);
+            let evidence = self.index.canonical.nodes[carrier.0].evidence;
+            self.pend(module, AssessmentAxis::Occurrence, RECOVERED, evidence);
         }
         for &definition in &reading.pending {
             step(budget)?;
@@ -445,23 +429,22 @@ impl Builder<'_> {
     ) -> Result<(), SourceError> {
         let fragments = self.elixir_fragments(carriers, budget)?;
         let (content, pending) = content(&self.index, carriers, budget)?;
-        let document = DocumentId(self.index.facts.documents.len());
-        self.index.source_cleaned.push(None);
-        self.index.qualifications_by_document.push(Vec::new());
-        self.index.facts.documents.push(Document {
-            fragments,
-            composition: if carriers.len() == 1 {
-                Composition::Single
-            } else {
-                Composition::AttributeSequence
+        let document = self.push_document(
+            Document {
+                fragments,
+                composition: if carriers.len() == 1 {
+                    Composition::Single
+                } else {
+                    Composition::AttributeSequence
+                },
+                role: attachment.role,
+                content,
             },
-            role: attachment.role,
-            content,
-        });
+            None,
+        );
         let first = carriers[0].node;
         if let Some((axis, reason)) = pending {
-            let assessment = self.index.assessments.len();
-            self.index.assessments.push(Assessment {
+            let assessment = self.assess(Assessment {
                 axis,
                 reason,
                 node: Some(self.index.canonical.nodes[first.0].evidence),

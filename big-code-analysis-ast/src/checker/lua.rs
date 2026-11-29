@@ -140,18 +140,10 @@ fn standalone_tag_name<B: WorkBudget>(name: &[u8], budget: &B) -> Result<bool, B
 /// and every block that reaches it qualifies, so the scans of a file cover
 /// disjoint stretches and cost `O(siblings)` in all.
 fn lua_first_ldoc_block<'a>(first: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
-    lua_first_block_in(first, code, ancestors, None).unwrap_or(false)
-}
-
-fn lua_first_block_in<'a>(
-    first: &Node<'a>,
-    code: &[u8],
-    ancestors: Ancestors<'a, '_>,
-    source: Option<&crate::documentation::SourceContext<'a>>,
-) -> Result<bool, crate::documentation::UnresolvedReason> {
     infallible(lua_first_block_with_budget(
-        first, code, ancestors, source, &NoBudget,
+        first, code, ancestors, None, &NoBudget,
     ))
+    .expect("invariant: only a source context reports an excluded gap")
 }
 
 fn lua_first_block_with_budget<'a, B: WorkBudget>(
@@ -242,12 +234,7 @@ fn lua_block_first_with_budget<'a, B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<Node<'a>>, B::Error> {
     if node.kind_id() == Lua::Block {
-        for child in node.children() {
-            budget.step()?;
-            if child.is_named() {
-                return Ok(Some(child));
-            }
-        }
+        return crate::documentation::budget::child(node, Node::is_named, budget);
     }
     Ok(None)
 }

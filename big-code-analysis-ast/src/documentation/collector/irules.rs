@@ -10,16 +10,8 @@ use crate::lang_helpers::tcl_scan::{Command, Listed};
 
 const BODY_PENDING: &str = "Initial iRules body block awaits source documentation support";
 
-pub(super) fn syntax<'s>(index: &DocumentationIndex<'s>, id: NodeId) -> tree_sitter::Node<'s> {
-    index.canonical.nodes[id.0].evidence.node()
-}
-
-pub(super) fn siblings<'a>(index: &'a DocumentationIndex<'_>, id: NodeId) -> &'a [NodeId] {
-    &index.canonical.children[index.canonical.nodes[id.0].children.clone()]
-}
-
 pub(super) fn newline(index: &DocumentationIndex<'_>, id: NodeId) -> bool {
-    let node = syntax(index, id);
+    let node = index.canonical.node(id);
     node.kind_id() == LINE_FEED_KIND && !node.is_missing()
 }
 
@@ -28,7 +20,7 @@ pub(super) fn row(
     id: NodeId,
     budget: &CollectionBudget,
 ) -> Result<Option<usize>, CollectionError> {
-    let node = syntax(index, id);
+    let node = index.canonical.node(id);
     if node.kind_id() != COMMENT_KIND || node.is_missing() {
         return Ok(None);
     }
@@ -87,18 +79,18 @@ pub(super) fn independent_row(
     comment: NodeId,
     budget: &CollectionBudget,
 ) -> Result<bool, CollectionError> {
-    let before = siblings(index, parent);
+    let before = index.canonical.children_of(parent);
     let position = index.canonical.nodes[comment.0].ordinal;
     let code = index.source.bytes();
     for &previous in before[..position].iter().rev() {
         budget.step()?;
-        let above = syntax(index, previous);
+        let above = index.canonical.node(previous);
         if newline(index, previous) {
             continue;
         }
         let end = spelling_end(index, above, budget)?;
         let start = above.start_byte();
-        let gap = end..syntax(index, comment).start_byte();
+        let gap = end..index.canonical.node(comment).start_byte();
         if !index.source.covers_with_budget(gap.clone(), budget)? {
             return Ok(false);
         }

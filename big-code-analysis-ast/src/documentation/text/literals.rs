@@ -22,7 +22,7 @@ pub(super) fn decode<'s, B: WorkBudget>(
 ) -> Result<(), TextError> {
     if !context
         .covers_with_budget(interior.clone(), budget)
-        .map_err(|error| TextError::Source(error.into()))?
+        .map_err(Into::into)?
     {
         return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
     }
@@ -30,9 +30,7 @@ pub(super) fn decode<'s, B: WorkBudget>(
     let mut at = interior.start;
     let mut copied = at;
     while at < interior.end {
-        budget
-            .bytes(1)
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.bytes(1).map_err(Into::into)?;
         if matches!(policy, LiteralPolicy::TclQuoted)
             && (bytes[at] == b'[' || tcl_variable(&bytes[at..interior.end]))
         {
@@ -137,9 +135,7 @@ fn continuation<B: WorkBudget>(
         .get(consumed)
         .is_some_and(|byte| matches!(byte, b' ' | b'\t'))
     {
-        budget
-            .bytes(1)
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.bytes(1).map_err(Into::into)?;
         consumed += 1;
     }
     Ok((Some(' '), consumed))
@@ -154,9 +150,7 @@ fn octal<B: WorkBudget>(
     let mut value = u32::from(first - b'0');
     let mut consumed = 0;
     for &byte in tail.iter().take(2) {
-        budget
-            .bytes(1)
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.bytes(1).map_err(Into::into)?;
         if !matches!(byte, b'0'..=b'7') {
             break;
         }
@@ -213,9 +207,7 @@ fn hexadecimal<B: WorkBudget>(
     let mut count = 0;
     let mut value = 0_u32;
     for &byte in bytes.iter().take(width) {
-        budget
-            .bytes(1)
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.bytes(1).map_err(Into::into)?;
         let Some(digit) = char::from(byte).to_digit(16) else {
             break;
         };
@@ -244,7 +236,7 @@ pub(super) fn expand_tabs<'s, B: WorkBudget>(
 ) -> Result<Content<'s>, TextError> {
     if !context
         .covers_with_budget(interior.clone(), budget)
-        .map_err(|error| TextError::Source(error.into()))?
+        .map_err(Into::into)?
     {
         return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
     }
@@ -252,9 +244,7 @@ pub(super) fn expand_tabs<'s, B: WorkBudget>(
     let mut start = interior.start;
     let mut column = 0;
     for at in interior.clone() {
-        budget
-            .bytes(1)
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.bytes(1).map_err(Into::into)?;
         match context.bytes()[at] {
             b'\t' => {
                 output.source(context, start..at, budget)?;

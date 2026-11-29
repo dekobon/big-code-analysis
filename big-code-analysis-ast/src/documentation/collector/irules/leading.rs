@@ -47,7 +47,7 @@ impl Builder<'_> {
             let mut popped = members.pop();
             while let Some((id, end)) = popped {
                 budget.step()?;
-                let start = syntax(&self.index, id).start_byte();
+                let start = self.index.canonical.node(id).start_byte();
                 if !line_continues(&code[start..end], budget)? {
                     break;
                 }
@@ -63,7 +63,7 @@ impl Builder<'_> {
         scope: NodeId,
         budget: &CollectionBudget,
     ) -> Result<Option<(usize, NodeId, usize)>, CollectionError> {
-        let children = siblings(&self.index, scope);
+        let children = self.index.canonical.children_of(scope);
         let mut before = self.index.canonical.nodes[target.0].ordinal;
         if before > 0 && newline(&self.index, children[before - 1]) {
             budget.step()?;
@@ -93,7 +93,7 @@ impl Builder<'_> {
         members: &mut Vec<(NodeId, usize)>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let children = siblings(&self.index, scope);
+        let children = self.index.canonical.children_of(scope);
         while at > 0 {
             budget.step()?;
             let previous = at - 1;
@@ -121,8 +121,8 @@ impl Builder<'_> {
         lower: NodeId,
         budget: &CollectionBudget,
     ) -> Result<bool, CollectionError> {
-        let upper = syntax(&self.index, upper);
-        let lower = syntax(&self.index, lower);
+        let upper = self.index.canonical.node(upper);
+        let lower = self.index.canonical.node(lower);
         let span = end..lower.start_byte();
         if !self.index.source.covers_with_budget(span.clone(), budget)? {
             return Ok(false);
@@ -153,7 +153,7 @@ impl Builder<'_> {
         let mut fragments = Vec::new();
         for (member, end) in members.into_iter().rev() {
             budget.step()?;
-            let start = syntax(&self.index, member).start_byte();
+            let start = self.index.canonical.node(member).start_byte();
             let source = self.index.source.pieces_with_budget(start..end, budget)?;
             fragments.push(self.fragment(
                 source,
@@ -183,7 +183,7 @@ impl Builder<'_> {
         let Some(&(member, end)) = members.first() else {
             return Ok(false);
         };
-        let start = syntax(&self.index, member).start_byte();
+        let start = self.index.canonical.node(member).start_byte();
         line_continues(&self.index.source.bytes()[start..end], budget).map_err(Into::into)
     }
 }

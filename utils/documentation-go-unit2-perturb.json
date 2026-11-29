@@ -111,15 +111,15 @@
     {
       "name": "go-slot-role-is-binding",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                enclosing: declaration,\n                role: SlotRole::Field,",
-      "new": "                enclosing: declaration,\n                role: SlotRole::Binding,",
+      "old": "enclosing: declaration,\n                    role: SlotRole::Field",
+      "new": "enclosing: declaration,\n                    role: SlotRole::Binding",
       "expect": ["documentation::collector::go_tests::go_names_of_a_field_declaration_each_own_a_field_slot"]
     },
     {
       "name": "go-slot-enclosing-is-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        let declaration = OwnerId(self.index.facts.owners.len());",
-      "new": "        let declaration = OwnerId(0);",
+      "old": "                    enclosing: declaration,\n",
+      "new": "                    enclosing: OwnerId(0),\n",
       "expect": ["documentation::collector::go_tests::go_names_of_a_field_declaration_each_own_a_field_slot", "documentation::collector::go_tests::go_field_queries_answer_per_slot_and_per_declaration", "documentation::collector::go_tests::go_fields_of_a_nested_struct_own_slots_in_their_own_declaration"]
     },
     {
@@ -132,8 +132,8 @@
     {
       "name": "go-slot-owner-node-is-the-root",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "            self.index.owner_nodes.push(id);\n            fields.push(field);",
-      "new": "            self.index.owner_nodes.push(NodeId(0));\n            fields.push(field);",
+      "old": "            let field = self.push_owner(\n                id,\n",
+      "new": "            let field = self.push_owner(\n                NodeId(0),\n",
       "expect": ["documentation::collector::go_tests::go_member_beside_recovery_keeps_its_owners"]
     },
     {
@@ -146,15 +146,15 @@
     {
       "name": "go-member-scan-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "    for &child in &canonical.children[canonical.nodes[member.0].children.clone()] {\n        budget.step()?;",
-      "new": "    for &child in &canonical.children[canonical.nodes[member.0].children.clone()] {\n        let _ = budget;",
+      "old": "    for &child in canonical.children_of(member) {\n        budget.step()?;",
+      "new": "    for &child in canonical.children_of(member) {\n        let _ = budget;",
       "expect": ["documentation::collector::go_tests::go_member_scan_charges_one_step_per_child"]
     },
     {
       "name": "go-member-scan-charges-per-earlier-name",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "    for &child in &canonical.children[canonical.nodes[member.0].children.clone()] {\n        budget.step()?;",
-      "new": "    for &child in &canonical.children[canonical.nodes[member.0].children.clone()] {\n        for _ in 0..=names.len() {\n            budget.step()?;\n        }",
+      "old": "    for &child in canonical.children_of(member) {\n        budget.step()?;",
+      "new": "    for &child in canonical.children_of(member) {\n        for _ in 0..=names.len() {\n            budget.step()?;\n        }",
       "expect": ["documentation::collector::go_tests::go_member_scan_charges_one_step_per_child", "documentation::collector::go_tests::go_field_name_width_collection_observes_cancellation"]
     },
     {

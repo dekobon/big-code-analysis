@@ -186,18 +186,15 @@ impl<'s> SourceContext<'s> {
         if spelling.start >= spelling.end || spelling.end > self.bytes.len() {
             return Err(SourceError::InvalidRange);
         }
-        let mut first = 0;
-        let mut end = self.included.len();
-        while first < end {
-            budget.step().map_err(Into::into)?;
-            intersection_searches::record();
-            let middle = first + (end - first) / 2;
-            if self.included[middle].end_byte <= spelling.start {
-                first = middle + 1;
-            } else {
-                end = middle;
-            }
-        }
+        let first = super::budget::binary_search_end(
+            self.included.len(),
+            |at| {
+                intersection_searches::record();
+                self.included[at].end_byte <= spelling.start
+            },
+            budget,
+        )
+        .map_err(Into::into)?;
         let mut pieces = Vec::new();
         let mut included_bytes = 0;
         for range in &self.included[first..] {

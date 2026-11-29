@@ -37,8 +37,8 @@
     {
       "name": "property-slot-is-a-field",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "role: SlotRole::Property,\n            ordinal: 0,",
-      "new": "role: SlotRole::Field,\n            ordinal: 0,",
+      "old": "role: SlotRole::Property,\n                ordinal: 0",
+      "new": "role: SlotRole::Field,\n                ordinal: 0",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_property_slots_and_pending_parameters_are_distinct",
         "documentation::collector::kotlin_tests::kotlin_const_and_trivia_inside_property_keep_the_name_slot",
@@ -48,8 +48,8 @@
     {
       "name": "property-slot-has-ordinal-one",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "role: SlotRole::Property,\n            ordinal: 0,",
-      "new": "role: SlotRole::Property,\n            ordinal: 1,",
+      "old": "role: SlotRole::Property,\n                ordinal: 0",
+      "new": "role: SlotRole::Property,\n                ordinal: 1",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_two_properties_have_distinct_property_slots"
       ]
@@ -57,8 +57,8 @@
     {
       "name": "property-name-uses-envelope",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "let range = self.index.canonical.nodes[name.0]\n            .evidence\n            .node()\n            .byte_range();",
-      "new": "let range = self.index.canonical.nodes[id.0]\n            .evidence\n            .node()\n            .byte_range();",
+      "old": "let range = self.index.canonical.node(name).byte_range();",
+      "new": "let range = self.index.canonical.node(id).byte_range();",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_property_slots_and_pending_parameters_are_distinct"
       ]
@@ -77,8 +77,8 @@
     {
       "name": "property-scan-uncharged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        budget.step()?;\n        match canonical.nodes[child.0].evidence.node().kind() {\n            \"multi_variable_declaration\"",
-      "new": "        match canonical.nodes[child.0].evidence.node().kind() {\n            \"multi_variable_declaration\"",
+      "old": "        budget.step()?;\n        match canonical.node(child).kind() {\n            \"multi_variable_declaration\"",
+      "new": "        match canonical.node(child).kind() {\n            \"multi_variable_declaration\"",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_property_scans_charge_each_structural_child"
       ]
@@ -86,8 +86,8 @@
     {
       "name": "name-scan-uncharged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        budget.step()?;\n        match canonical.nodes[child.0].evidence.node().kind() {\n            \"line_comment\"",
-      "new": "        match canonical.nodes[child.0].evidence.node().kind() {\n            \"line_comment\"",
+      "old": "        budget.step()?;\n        match canonical.node(child).kind() {\n            \"line_comment\"",
+      "new": "        match canonical.node(child).kind() {\n            \"line_comment\"",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_property_scans_charge_each_structural_child"
       ]
@@ -95,8 +95,8 @@
     {
       "name": "property-scan-double-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        budget.step()?;\n        match canonical.nodes[child.0].evidence.node().kind() {\n            \"multi_variable_declaration\"",
-      "new": "        budget.step()?;\n        budget.step()?;\n        match canonical.nodes[child.0].evidence.node().kind() {\n            \"multi_variable_declaration\"",
+      "old": "        budget.step()?;\n        match canonical.node(child).kind() {\n            \"multi_variable_declaration\"",
+      "new": "        budget.step()?;\n        budget.step()?;\n        match canonical.node(child).kind() {\n            \"multi_variable_declaration\"",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_property_scans_charge_each_structural_child"
       ]
@@ -104,8 +104,8 @@
     {
       "name": "name-scan-double-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        budget.step()?;\n        match canonical.nodes[child.0].evidence.node().kind() {\n            \"line_comment\"",
-      "new": "        budget.step()?;\n        budget.step()?;\n        match canonical.nodes[child.0].evidence.node().kind() {\n            \"line_comment\"",
+      "old": "        budget.step()?;\n        match canonical.node(child).kind() {\n            \"line_comment\"",
+      "new": "        budget.step()?;\n        budget.step()?;\n        match canonical.node(child).kind() {\n            \"line_comment\"",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_property_scans_charge_each_structural_child"
       ]

@@ -60,8 +60,7 @@ impl<'s> Builder<'s> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let first = self.index.canonical.lookup(run.first.as_tree_sitter())?;
-        let assessment = self.index.assessments.len();
-        self.index.assessments.push(Assessment {
+        let assessment = self.assess(Assessment {
             axis: AssessmentAxis::Owner,
             reason: ATTRIBUTE_RUN,
             node: Some(self.index.canonical.nodes[first.0].evidence),
@@ -208,8 +207,7 @@ impl<'s> Builder<'s> {
             .fragments
             .first()
             .and_then(|id| self.index.facts.fragments[id.0].node);
-        let assessment = self.index.assessments.len();
-        self.index.assessments.push(Assessment {
+        let assessment = self.assess(Assessment {
             axis: AssessmentAxis::Composition,
             reason: CARRIAGE_RETURN,
             node,

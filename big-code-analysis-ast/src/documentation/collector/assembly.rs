@@ -40,9 +40,7 @@ impl<'s> Builder<'s> {
     }
 
     fn rust_role(&self, target: NodeId) -> DocumentRole {
-        if target.0 == 0
-            || self.index.canonical.nodes[target.0].evidence.node().kind() == "mod_item"
-        {
+        if target.0 == 0 || self.index.canonical.node(target).kind() == "mod_item" {
             DocumentRole::FilePackage
         } else {
             DocumentRole::Primary
@@ -69,9 +67,7 @@ impl<'s> Builder<'s> {
             budget.step()?;
             let pending = matches!(self.rust_values.get(&fragment), Some(rust::Value::Pending));
             let binding = target
-                .filter(|_| {
-                    self.index.canonical.nodes[node.0].evidence.node().kind() == "attribute_item"
-                })
+                .filter(|_| self.index.canonical.node(node).kind() == "attribute_item")
                 .map(|id| self.index.canonical.nodes[id.0].evidence);
             if let Some(&index) = target.as_ref().and_then(|target| by_target.get(target)) {
                 let draft = &mut self.drafts[index];
@@ -122,7 +118,6 @@ impl<'s> Builder<'s> {
         } else {
             None
         };
-        self.index.source_cleaned.push(spelling);
         if prelex {
             draft.unresolved = Some(UnresolvedReason::GrammarBoundary);
         }
@@ -135,14 +130,15 @@ impl<'s> Builder<'s> {
         } else {
             Composition::CommentRun
         };
-        let document = DocumentId(self.index.facts.documents.len());
-        self.index.qualifications_by_document.push(Vec::new());
-        self.index.facts.documents.push(Document {
-            fragments: std::mem::take(&mut draft.fragments),
-            composition,
-            role: draft.role,
-            content,
-        });
+        let document = self.push_document(
+            Document {
+                fragments: std::mem::take(&mut draft.fragments),
+                composition,
+                role: draft.role,
+                content,
+            },
+            spelling,
+        );
         self.pod_pending_text(document);
         let mut owners = Vec::new();
         let mut pending = draft.pending;
@@ -230,7 +226,7 @@ impl<'s> Builder<'s> {
     ) -> Result<Publication, SourceError> {
         if self.index.profile == Profile::Javadoc
             && target.is_some_and(|target| {
-                self.index.canonical.nodes[target.0].evidence.node().kind() == "package_declaration"
+                self.index.canonical.node(target).kind() == "package_declaration"
             })
         {
             java_package_publication(self.index.context.logical_filename.as_deref(), budget)
@@ -247,8 +243,7 @@ impl<'s> Builder<'s> {
         pending_attribute_composition: bool,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let assessment = self.index.assessments.len();
-        self.index.assessments.push(Assessment {
+        let assessment = self.assess(Assessment {
             axis: if pending_attribute_composition {
                 AssessmentAxis::Composition
             } else {
@@ -280,10 +275,9 @@ impl<'s> Builder<'s> {
     fn pending_conditional_selection(&mut self, target: Option<NodeId>, document: DocumentId) {
         if self.index.profile == Profile::CsharpXml
             && let Some(target) = target
-            && conditional_kind(self.index.canonical.nodes[target.0].evidence.node().kind())
+            && conditional_kind(self.index.canonical.node(target).kind())
         {
-            let assessment = self.index.assessments.len();
-            self.index.assessments.push(Assessment {
+            let assessment = self.assess(Assessment {
                 axis: AssessmentAxis::Selection,
                 reason: "Conditional XML documentation selection awaits branch interpretation",
                 node: Some(self.index.canonical.nodes[target.0].evidence),

@@ -231,8 +231,8 @@
     {
       "name": "lose-command-loop-charge",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/command.rs",
-      "old": "budget.step()?;\n            let node = syntax(&self.index, child);",
-      "new": "let node = syntax(&self.index, child);",
+      "old": "budget.step()?;\n            let node = self.index.canonical.node(child);",
+      "new": "let node = self.index.canonical.node(child);",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape",
         "documentation::collector::irules_tests::irules_collection_charges_steps_and_bytes_on_wide_inputs"
@@ -250,8 +250,8 @@
     {
       "name": "lose-body-row-charge",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "budget.step()?;\n            let current = syntax(&self.index, child);",
-      "new": "let current = syntax(&self.index, child);",
+      "old": "budget.step()?;\n            let current = self.index.canonical.node(child);",
+      "new": "let current = self.index.canonical.node(child);",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -331,8 +331,8 @@
     {
       "name": "charge-registration-97",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
-      "old": "        for &child in siblings(&self.index, id).iter().rev() {\n            budget.step()?;\n",
-      "new": "        for &child in siblings(&self.index, id).iter().rev() {\n            let _ = budget;\n",
+      "old": "        for &child in self.index.canonical.children_of(id).iter().rev() {\n            budget.step()?;\n",
+      "new": "        for &child in self.index.canonical.children_of(id).iter().rev() {\n            let _ = budget;\n",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -340,8 +340,8 @@
     {
       "name": "charge-registration-149",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
-      "old": "        for &child in siblings(&self.index, id) {\n            budget.step()?;\n",
-      "new": "        for &child in siblings(&self.index, id) {\n            let _ = budget;\n",
+      "old": "        for &child in self.index.canonical.children_of(id) {\n            budget.step()?;\n",
+      "new": "        for &child in self.index.canonical.children_of(id) {\n            let _ = budget;\n",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -448,8 +448,8 @@
     {
       "name": "kernel-body-9",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "line_continues(\n                            &code[syntax(&self.index, prior).start_byte()..end],\n                            budget,\n                        )?",
-      "new": "line_continues(\n                            &code[syntax(&self.index, prior).start_byte()..end],\n                            &crate::documentation::budget::NoBudget,\n                        ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "old": "line_continues(\n                        &code[self.index.canonical.node(prior).start_byte()..end],\n                        budget,\n                    )?",
+      "new": "line_continues(\n                        &code[self.index.canonical.node(prior).start_byte()..end],\n                        &crate::documentation::budget::NoBudget,\n                    ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -457,8 +457,8 @@
     {
       "name": "kernel-body-10",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "                    budget,\n                )? == 1",
-      "new": "                    &crate::documentation::budget::NoBudget,\n                ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)? == 1",
+      "old": "                budget,\n            )? == 1",
+      "new": "                &crate::documentation::budget::NoBudget,\n            ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)? == 1",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]

@@ -463,7 +463,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         )
     },
     SourceProbe {
-        sizes: [4096, 8192, 16384],
+        sizes: [4096, 8192, 16_384],
         ..probe(
             "documentation/render/bytes",
             "text-fixed-fanout",
@@ -490,7 +490,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow mixed F=2n+1,text=14n+5,S=6n+1; D=E=1, depth fixed",
     ),
     SourceProbe {
-        sizes: [4096, 8192, 16384],
+        sizes: [4096, 8192, 16_384],
         ..probe(
             "documentation/rust-unit1/cooked-large",
             "rust-cooked",
@@ -501,7 +501,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         )
     },
     SourceProbe {
-        sizes: [4096, 8192, 16384],
+        sizes: [4096, 8192, 16_384],
         ..probe(
             "documentation/rust-unit1/raw-large",
             "rust-raw",

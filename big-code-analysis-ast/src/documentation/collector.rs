@@ -188,15 +188,59 @@ crate::observation::counter!(owner_projections, cfg(any(test, feature = "test-su
 crate::observation::counter!(child_batches, cfg(any(test, feature = "test-support")));
 
 impl<'s> Builder<'s> {
-    fn add_owner(&mut self, id: NodeId, owner: Owner<'s>) {
+    fn add_owner(&mut self, id: NodeId, owner: Owner<'s>) -> OwnerId {
         owner_projections::record();
+        let owner_id = self.push_owner(id, owner);
+        self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![owner_id]);
+        owner_id
+    }
+
+    /// Appends an owner with its per-owner index rows, leaving `id`'s
+    /// projection to the caller.
+    fn push_owner(&mut self, id: NodeId, owner: Owner<'s>) -> OwnerId {
         let owner_id = OwnerId(self.index.facts.owners.len());
         self.index.facts.owners.push(owner);
         self.index.associations_by_owner.push(Vec::new());
         self.index.assessments_by_owner.push(Vec::new());
         self.index.qualifications_by_owner.push(Vec::new());
         self.index.owner_nodes.push(id);
-        self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![owner_id]);
+        owner_id
+    }
+
+    /// Appends a document with its per-document index rows.
+    fn push_document(
+        &mut self,
+        document: Document<'s>,
+        source_cleaned: Option<Content<'s>>,
+    ) -> DocumentId {
+        let id = DocumentId(self.index.facts.documents.len());
+        self.index.facts.documents.push(document);
+        self.index.source_cleaned.push(source_cleaned);
+        self.index.qualifications_by_document.push(Vec::new());
+        id
+    }
+
+    fn assess(&mut self, assessment: Assessment<'s>) -> usize {
+        let id = self.index.assessments.len();
+        self.index.assessments.push(assessment);
+        id
+    }
+
+    /// Records a node's document-free assessment as pending work on `scope`.
+    fn pend(
+        &mut self,
+        scope: NodeId,
+        axis: AssessmentAxis,
+        reason: &'static str,
+        node: NodeEvidence<'s>,
+    ) {
+        let assessment = self.assess(Assessment {
+            axis,
+            reason,
+            node: Some(node),
+            document: None,
+        });
+        self.index.canonical.nodes[scope.0].pending.push(assessment);
     }
 
     #[allow(clippy::too_many_lines)]
@@ -218,18 +262,11 @@ impl<'s> Builder<'s> {
             match visit {
                 Visit::Exit(id, depth) => {
                     chain.truncate(depth);
-                    if self.index.profile == Profile::Shdoc
-                        && matches!(
-                            self.index.canonical.nodes[id.0].evidence.node().kind(),
-                            "command_substitution" | "process_substitution"
-                        )
-                    {
-                        substitutions -= 1;
-                    }
                     if self.index.profile == Profile::Shdoc {
-                        let node = Node::from_tree_sitter(
-                            self.index.canonical.nodes[id.0].evidence.node(),
-                        );
+                        let node = Node::from_tree_sitter(self.index.canonical.node(id));
+                        if matches!(node.kind(), "command_substitution" | "process_substitution") {
+                            substitutions -= 1;
+                        }
                         // A function that Bash does not end here, or
                         // that holds the place where the shdoc scan
                         // stopped: its end is not confirmed.
@@ -251,13 +288,11 @@ impl<'s> Builder<'s> {
                     }
                     if self.index.profile == Profile::Rust
                         && matches!(
-                            self.index.canonical.nodes[id.0].evidence.node().kind(),
+                            self.index.canonical.node(id).kind(),
                             "attribute_item" | "inner_attribute_item"
                         )
                     {
-                        let node = Node::from_tree_sitter(
-                            self.index.canonical.nodes[id.0].evidence.node(),
-                        );
+                        let node = Node::from_tree_sitter(self.index.canonical.node(id));
                         self.rust_attribute(id, &node, budget)?;
                     }
                     let record = &self.index.canonical.nodes[id.0];
@@ -276,8 +311,7 @@ impl<'s> Builder<'s> {
                 Visit::Enter(id, depth) => {
                     visits::record();
                     chain.truncate(depth);
-                    let node =
-                        Node::from_tree_sitter(self.index.canonical.nodes[id.0].evidence.node());
+                    let node = Node::from_tree_sitter(self.index.canonical.node(id));
                     bounds(node.as_tree_sitter(), self.index.source.bytes().len())?;
                     self.inherit_context(id, &node);
                     if self.index.profile == Profile::Shdoc {
@@ -334,17 +368,18 @@ impl<'s> Builder<'s> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         // bca: suppress(abc, cognitive, nexits) -- the canonical batch records fields, following targets and coverage barriers in one reverse pass.
-        let node = self.index.canonical.nodes[id.0].evidence.node();
+        let node = self.index.canonical.node(id);
         children.clear();
         fields.clear();
         cursor.reset(node);
+        let record_fields = fields_needed(self.index.profile, node.kind());
         if cursor.goto_first_child() {
             loop {
                 budget.step()?;
                 let child = cursor.node();
                 bounds(child, self.index.source.bytes().len())?;
                 children.push(Node::from_tree_sitter(child));
-                fields.push(if fields_needed(self.index.profile, node.kind()) {
+                fields.push(if record_fields {
                     field_requests::record();
                     cursor.field_name()
                 } else {
@@ -486,18 +521,7 @@ impl<'s> Builder<'s> {
             if is_wrapper(self.index.profile, node.kind())
                 || needs_slot(self.index.profile, node.kind())
                 || super::forms::owner_pending(self.index.profile, node, ancestors)
-                || (self.index.profile == Profile::Doxygen
-                    && matches!(
-                        node.kind(),
-                        "preproc_if"
-                            | "preproc_ifdef"
-                            | "preproc_else"
-                            | "preproc_elif"
-                            | "preproc_elifdef"
-                            | "linkage_specification"
-                            | "template_declaration"
-                            | "expression_statement"
-                    ))
+                || (self.index.profile == Profile::Doxygen && node.kind() == "expression_statement")
                 || node.has_error()
                 || conditional_kind(node.kind())
                 || node.is_missing()
@@ -567,16 +591,14 @@ impl<'s> Builder<'s> {
             budget,
         )?;
         if let Some(first) = first {
-            let assessment = self.index.assessments.len();
-            self.index.assessments.push(Assessment {
-                axis: AssessmentAxis::Selection,
-                reason: "Rows without a confirmed reading may be literal text",
-                node: Some(first),
-                document: None,
-            });
             let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
             let scope = self.index.canonical.nodes[parent.0].owner_context;
-            self.index.canonical.nodes[scope.0].pending.push(assessment);
+            self.pend(
+                scope,
+                AssessmentAxis::Selection,
+                "Rows without a confirmed reading may be literal text",
+                first,
+            );
         }
         Ok(())
     }
@@ -611,16 +633,10 @@ impl<'s> Builder<'s> {
             &self.index.source,
             budget,
         )? {
-            let assessment = self.index.assessments.len();
-            self.index.assessments.push(Assessment {
-                axis: AssessmentAxis::Selection,
-                reason,
-                node: Some(self.index.canonical.nodes[id.0].evidence),
-                document: None,
-            });
             let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
             let scope = self.index.canonical.nodes[parent.0].owner_context;
-            self.index.canonical.nodes[scope.0].pending.push(assessment);
+            let evidence = self.index.canonical.nodes[id.0].evidence;
+            self.pend(scope, AssessmentAxis::Selection, reason, evidence);
         }
         if self.index.profile == Profile::Irules {
             return Ok(());
@@ -759,7 +775,7 @@ impl<'s> Builder<'s> {
                     && draft.role == DocumentRole::FilePackage
                     && let Some(target) = target
                 {
-                    let kind = self.index.canonical.nodes[target.0].evidence.node().kind();
+                    let kind = self.index.canonical.node(target).kind();
                     if matches!(kind, "enum_declaration" | "expression_statement") {
                         draft.target = Some(target);
                         draft.binding = run.target;
@@ -956,7 +972,7 @@ impl<'s> Builder<'s> {
                     .parent
                     .filter(|&outer| {
                         matches!(
-                            self.index.canonical.nodes[outer.0].evidence.node().kind(),
+                            self.index.canonical.node(outer).kind(),
                             "mod_item" | "function_item"
                         )
                     })
@@ -969,38 +985,24 @@ impl<'s> Builder<'s> {
             carrier,
             rust::Carrier::Unknown | rust::Carrier::Doc(rust::Value::Pending)
         );
-        if unassessed {
-            let assessment = self.index.assessments.len();
-            self.index.assessments.push(Assessment {
-                axis: AssessmentAxis::Occurrence,
-                reason: if matches!(carrier, rust::Carrier::Unknown) {
-                    "Excluded or recovered Rust attribute path may carry documentation"
-                } else {
-                    "Structured Rust doc/cfg_attr carrier awaits interpretation"
-                },
-                node: Some(self.index.canonical.nodes[id.0].evidence),
-                document: None,
-            });
-            let pending_scope = target
-                .or(self.index.canonical.nodes[id.0].parent)
-                .unwrap_or(NodeId(0));
-            self.index.canonical.nodes[pending_scope.0]
-                .pending
-                .push(assessment);
-        }
         let pending_scope = target
             .or(self.index.canonical.nodes[id.0].parent)
             .unwrap_or(NodeId(0));
-        let publication = self.index.assessments.len();
-        self.index.assessments.push(Assessment {
-            axis: AssessmentAxis::Publication,
-            reason: "Rust documentation/publication metadata awaits interpretation",
-            node: Some(self.index.canonical.nodes[id.0].evidence),
-            document: None,
-        });
-        self.index.canonical.nodes[pending_scope.0]
-            .pending
-            .push(publication);
+        let evidence = self.index.canonical.nodes[id.0].evidence;
+        if unassessed {
+            let reason = if matches!(carrier, rust::Carrier::Unknown) {
+                "Excluded or recovered Rust attribute path may carry documentation"
+            } else {
+                "Structured Rust doc/cfg_attr carrier awaits interpretation"
+            };
+            self.pend(pending_scope, AssessmentAxis::Occurrence, reason, evidence);
+        }
+        self.pend(
+            pending_scope,
+            AssessmentAxis::Publication,
+            "Rust documentation/publication metadata awaits interpretation",
+            evidence,
+        );
         let rust::Carrier::Doc(value) = carrier else {
             return Ok(());
         };
@@ -1040,14 +1042,12 @@ impl<'s> Builder<'s> {
                 self.index.canonical.nodes[id].projection,
                 Projection::Pending
             ) {
-                let assessment = self.index.assessments.len();
-                self.index.assessments.push(Assessment {
-                    axis: AssessmentAxis::Owner,
-                    reason: "Recognized declaration requires a semantic projection",
-                    node: Some(self.index.canonical.nodes[id].evidence),
-                    document: None,
-                });
-                self.index.canonical.nodes[id].pending.push(assessment);
+                self.pend(
+                    NodeId(id),
+                    AssessmentAxis::Owner,
+                    "Recognized declaration requires a semantic projection",
+                    self.index.canonical.nodes[id].evidence,
+                );
             }
             if let Some(parent) = self.index.canonical.nodes[id].parent {
                 let parent_node = &self.index.canonical.nodes[parent.0];

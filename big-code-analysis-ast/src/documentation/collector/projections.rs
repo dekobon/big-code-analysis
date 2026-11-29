@@ -10,7 +10,7 @@ impl Builder<'_> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         budget.step()?;
-        let node = self.index.canonical.nodes[id.0].evidence.node();
+        let node = self.index.canonical.node(id);
         if self.index.profile == Profile::Doxygen
             && node.has_error()
             && matches!(
@@ -135,11 +135,9 @@ impl Builder<'_> {
         budget: &B,
     ) -> Result<bool, B::Error> {
         let mut keyword_end = None;
-        for &child in
-            &self.index.canonical.children[self.index.canonical.nodes[id.0].children.clone()]
-        {
+        for &child in self.index.canonical.children_of(id) {
             budget.step()?;
-            let node = self.index.canonical.nodes[child.0].evidence.node();
+            let node = self.index.canonical.node(child);
             if node.kind() == "declare" {
                 keyword_end = Some(node.end_byte());
             } else if !matches!(node.kind(), "comment" | "html_comment") && node.is_named() {
@@ -165,7 +163,7 @@ impl Builder<'_> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         // bca: suppress(halstead, nexits) -- per-profile declaration owner dispatch.
-        let node = self.index.canonical.nodes[id.0].evidence.node();
+        let node = self.index.canonical.node(id);
         if self.index.profile == Profile::Doxygen
             && matches!(node.kind(), "declaration" | "field_declaration")
             && matches!(
@@ -261,35 +259,28 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let property =
-            self.index.canonical.nodes[id.0].evidence.node().kind() == "property_declaration";
+        let property = self.index.canonical.node(id).kind() == "property_declaration";
         let Some(name) = php_single_name(&self.index.canonical, id, property, budget)? else {
             return Ok(());
         };
-        let source = self.index.source.pieces_with_budget(
-            self.index.canonical.nodes[name.0]
-                .evidence
-                .node()
-                .byte_range(),
-            budget,
-        )?;
-        let enclosing = OwnerId(self.index.facts.owners.len());
-        self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
-        let slot = OwnerId(self.index.facts.owners.len());
-        self.index.facts.owners.push(Owner::Slot(Slot {
-            enclosing,
-            role: if property {
-                SlotRole::Property
-            } else {
-                SlotRole::Binding
-            },
-            ordinal: 0,
-            source,
-        }));
-        self.index.associations_by_owner.push(Vec::new());
-        self.index.assessments_by_owner.push(Vec::new());
-        self.index.qualifications_by_owner.push(Vec::new());
-        self.index.owner_nodes.push(id);
+        let source = self
+            .index
+            .source
+            .pieces_with_budget(self.index.canonical.node(name).byte_range(), budget)?;
+        let enclosing = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
+        let slot = self.push_owner(
+            id,
+            Owner::Slot(Slot {
+                enclosing,
+                role: if property {
+                    SlotRole::Property
+                } else {
+                    SlotRole::Binding
+                },
+                ordinal: 0,
+                source,
+            }),
+        );
         self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![slot]);
         Ok(())
     }
@@ -302,8 +293,7 @@ impl Builder<'_> {
         if let Some(child) = budget::in_phase(budget, budget::WorkPhase::Projection, || {
             ts_binding_declarator(&self.index.canonical, id, budget)
         })? {
-            let owner = OwnerId(self.index.facts.owners.len());
-            self.add_owner(
+            let owner = self.add_owner(
                 child,
                 Owner::Node(self.index.canonical.nodes[child.0].evidence),
             );
@@ -320,24 +310,18 @@ impl Builder<'_> {
         let Some(name) = kotlin_property_name(&self.index.canonical, id, budget)? else {
             return Ok(());
         };
-        let range = self.index.canonical.nodes[name.0]
-            .evidence
-            .node()
-            .byte_range();
+        let range = self.index.canonical.node(name).byte_range();
         let source = self.index.source.pieces_with_budget(range, budget)?;
-        let enclosing = OwnerId(self.index.facts.owners.len());
-        self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
-        let slot = OwnerId(self.index.facts.owners.len());
-        self.index.facts.owners.push(Owner::Slot(Slot {
-            enclosing,
-            role: SlotRole::Property,
-            ordinal: 0,
-            source,
-        }));
-        self.index.associations_by_owner.push(Vec::new());
-        self.index.assessments_by_owner.push(Vec::new());
-        self.index.qualifications_by_owner.push(Vec::new());
-        self.index.owner_nodes.push(id);
+        let enclosing = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
+        let slot = self.push_owner(
+            id,
+            Owner::Slot(Slot {
+                enclosing,
+                role: SlotRole::Property,
+                ordinal: 0,
+                source,
+            }),
+        );
         self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![slot]);
         Ok(())
     }
@@ -394,7 +378,7 @@ impl Builder<'_> {
         let mut first = None;
         for &child in &self.index.canonical.children[record.children.clone()] {
             budget.step()?;
-            let candidate = self.index.canonical.nodes[child.0].evidence.node();
+            let candidate = self.index.canonical.node(child);
             if candidate.kind() == "comment" {
                 continue;
             }
@@ -410,7 +394,7 @@ impl Builder<'_> {
             [self.index.canonical.nodes[arguments_id.0].children.clone()]
         {
             budget.step()?;
-            let argument = self.index.canonical.nodes[child.0].evidence.node();
+            let argument = self.index.canonical.node(child);
             if !argument.is_named() || argument.kind() == "comment" {
                 continue;
             }
@@ -457,23 +441,20 @@ impl Builder<'_> {
         names: Vec<std::ops::Range<usize>>,
         budget: &B,
     ) -> Result<(), CollectionError> {
-        let enclosing = OwnerId(self.index.facts.owners.len());
-        self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
+        let enclosing = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
         let mut slots = Vec::new();
         for name in names {
             budget.step()?;
             let source = self.index.source.pieces_with_budget(name, budget)?;
-            let slot = OwnerId(self.index.facts.owners.len());
-            self.index.facts.owners.push(Owner::Slot(Slot {
-                enclosing,
-                role: SlotRole::Property,
-                ordinal: slots.len(),
-                source,
-            }));
-            self.index.associations_by_owner.push(Vec::new());
-            self.index.assessments_by_owner.push(Vec::new());
-            self.index.qualifications_by_owner.push(Vec::new());
-            self.index.owner_nodes.push(id);
+            let slot = self.push_owner(
+                id,
+                Owner::Slot(Slot {
+                    enclosing,
+                    role: SlotRole::Property,
+                    ordinal: slots.len(),
+                    source,
+                }),
+            );
             slots.push(slot);
         }
         self.index.canonical.nodes[id.0].projection = Projection::Ready(slots);
@@ -506,7 +487,7 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        match self.index.canonical.nodes[id.0].evidence.node().kind() {
+        match self.index.canonical.node(id).kind() {
             "field" => {
                 if let Some(name) = lua_field_name(&self.index.canonical, id, budget)? {
                     self.field_slots(id, vec![name], budget)?;
@@ -530,9 +511,7 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<Option<NodeId>, CollectionError> {
-        for &child in
-            &self.index.canonical.children[self.index.canonical.nodes[id.0].children.clone()]
-        {
+        for &child in self.index.canonical.children_of(id) {
             budget.step()?;
             if self.index.canonical.nodes[child.0].field == Some("declarator") {
                 return Ok(Some(child));
@@ -549,7 +528,7 @@ impl Builder<'_> {
         let mut function = false;
         loop {
             budget.step()?;
-            let node = self.index.canonical.nodes[current.0].evidence.node();
+            let node = self.index.canonical.node(current);
             if matches!(node.kind(), "identifier" | "field_identifier") {
                 return Ok(Some((current, function)));
             }
@@ -563,9 +542,7 @@ impl Builder<'_> {
 
     fn c_slots(&mut self, id: NodeId, budget: &CollectionBudget) -> Result<(), CollectionError> {
         let mut work = Vec::new();
-        for &child in
-            &self.index.canonical.children[self.index.canonical.nodes[id.0].children.clone()]
-        {
+        for &child in self.index.canonical.children_of(id) {
             budget.step()?;
             if self.index.canonical.nodes[child.0].field == Some("declarator") {
                 let Some(declared) = self.declared_name(child, budget)? else {
@@ -585,15 +562,14 @@ impl Builder<'_> {
                 }
             }
         }
-        let enclosing = OwnerId(self.index.facts.owners.len());
-        self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
+        let enclosing = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
         let mut slots = Vec::new();
         for (name, function) in work {
             budget.step()?;
-            let node = self.index.canonical.nodes[name.0].evidence.node();
+            let node = self.index.canonical.node(name);
             if function {
                 slots.push(enclosing);
-                let declaration = self.index.canonical.nodes[id.0].evidence.node();
+                let declaration = self.index.canonical.node(id);
                 let mut end = declaration.end_byte();
                 if self.index.source.bytes().get(end.saturating_sub(1)) == Some(&b';') {
                     end -= 1;
@@ -618,17 +594,15 @@ impl Builder<'_> {
                     .index
                     .source
                     .pieces_with_budget(node.byte_range(), budget)?;
-                let slot = OwnerId(self.index.facts.owners.len());
-                self.index.facts.owners.push(Owner::Slot(Slot {
-                    enclosing,
-                    role: SlotRole::Field,
-                    ordinal: slots.len(),
-                    source,
-                }));
-                self.index.associations_by_owner.push(Vec::new());
-                self.index.assessments_by_owner.push(Vec::new());
-                self.index.qualifications_by_owner.push(Vec::new());
-                self.index.owner_nodes.push(id);
+                let slot = self.push_owner(
+                    id,
+                    Owner::Slot(Slot {
+                        enclosing,
+                        role: SlotRole::Field,
+                        ordinal: slots.len(),
+                        source,
+                    }),
+                );
                 slots.push(slot);
             }
         }
@@ -683,27 +657,22 @@ impl Builder<'_> {
         names: Vec<NodeId>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let declaration = OwnerId(self.index.facts.owners.len());
-        self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
+        let declaration =
+            self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
         let mut fields = Vec::new();
         for name in names {
             budget.step()?;
-            let spelling = self.index.canonical.nodes[name.0]
-                .evidence
-                .node()
-                .byte_range();
+            let spelling = self.index.canonical.node(name).byte_range();
             let source = self.index.source.pieces_with_budget(spelling, budget)?;
-            let field = OwnerId(self.index.facts.owners.len());
-            self.index.facts.owners.push(Owner::Slot(Slot {
-                enclosing: declaration,
-                role: SlotRole::Field,
-                ordinal: fields.len(),
-                source,
-            }));
-            self.index.associations_by_owner.push(Vec::new());
-            self.index.assessments_by_owner.push(Vec::new());
-            self.index.qualifications_by_owner.push(Vec::new());
-            self.index.owner_nodes.push(id);
+            let field = self.push_owner(
+                id,
+                Owner::Slot(Slot {
+                    enclosing: declaration,
+                    role: SlotRole::Field,
+                    ordinal: fields.len(),
+                    source,
+                }),
+            );
             fields.push(field);
         }
         self.index.canonical.nodes[id.0].projection = Projection::Ready(fields);
@@ -721,17 +690,14 @@ impl Builder<'_> {
         let Some(&owner) = owners.first() else {
             return Ok(());
         };
-        let node = self.index.canonical.nodes[id.0].evidence.node();
+        let node = self.index.canonical.node(id);
         let Some(declarator) = self.declarator_child(id, budget)? else {
             return Ok(());
         };
         let Some((name, _)) = self.declared_name(declarator, budget)? else {
             return Ok(());
         };
-        let end = self.index.canonical.nodes[declarator.0]
-            .evidence
-            .node()
-            .end_byte();
+        let end = self.index.canonical.node(declarator).end_byte();
         if self
             .index
             .source
@@ -740,10 +706,7 @@ impl Builder<'_> {
             let complex = self.complex_header(id, budget)?;
             let record = &self.index.canonical.nodes[id.0];
             self.names.insert_candidate(
-                &self.index.source.bytes()[self.index.canonical.nodes[name.0]
-                    .evidence
-                    .node()
-                    .byte_range()],
+                &self.index.source.bytes()[self.index.canonical.node(name).byte_range()],
                 (!complex).then(|| &self.index.source.bytes()[node.start_byte()..end]),
                 record.name_scope,
                 super::super::names::NamedOwner {
@@ -760,14 +723,12 @@ impl Builder<'_> {
     }
 
     fn pending_name(&mut self, id: NodeId) {
-        let assessment = self.index.assessments.len();
-        self.index.assessments.push(Assessment {
-            axis: AssessmentAxis::Owner,
-            reason: "Complex signature awaits exact named matching",
-            node: Some(self.index.canonical.nodes[id.0].evidence),
-            document: None,
-        });
-        self.index.canonical.nodes[id.0].pending.push(assessment);
+        self.pend(
+            id,
+            AssessmentAxis::Owner,
+            "Complex signature awaits exact named matching",
+            self.index.canonical.nodes[id.0].evidence,
+        );
     }
 
     fn complex_header(
@@ -775,9 +736,7 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<bool, CollectionError> {
-        for &child in
-            &self.index.canonical.children[self.index.canonical.nodes[id.0].children.clone()]
-        {
+        for &child in self.index.canonical.children_of(id) {
             budget.step()?;
             let record = &self.index.canonical.nodes[child.0];
             if record.field != Some("body") && record.signature_complex {
@@ -798,7 +757,7 @@ impl Builder<'_> {
         let Some((name, true)) = self.declared_name(declarator, budget)? else {
             return Ok(());
         };
-        let name_node = self.index.canonical.nodes[name.0].evidence.node();
+        let name_node = self.index.canonical.node(name);
         if name_node.is_missing()
             || !self
                 .index
@@ -807,8 +766,7 @@ impl Builder<'_> {
         {
             return Ok(());
         }
-        let owner = OwnerId(self.index.facts.owners.len());
-        self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
+        let owner = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
         self.index.canonical.nodes[id.0].projection = Projection::Pending;
         self.names.insert_candidate(
             &self.index.source.bytes()[name_node.byte_range()],
@@ -841,7 +799,7 @@ pub(super) fn csharp_declarator_names<B: WorkBudget>(
     let outer = canonical.nodes[declaration.0].children.clone();
     for &child in &canonical.children[outer] {
         budget.step()?;
-        if canonical.nodes[child.0].evidence.node().kind() == "variable_declaration" {
+        if canonical.node(child).kind() == "variable_declaration" {
             variables = Some(child);
             break;
         }
@@ -849,7 +807,7 @@ pub(super) fn csharp_declarator_names<B: WorkBudget>(
     let Some(variables) = variables else {
         return Ok(None);
     };
-    for &child in &canonical.children[canonical.nodes[variables.0].children.clone()] {
+    for &child in canonical.children_of(variables) {
         budget.step()?;
         let declarator = &canonical.nodes[child.0];
         if !matches!(declarator.evidence.node().kind(), "variable_declarator") {
@@ -858,7 +816,7 @@ pub(super) fn csharp_declarator_names<B: WorkBudget>(
         let Some(&name) = canonical.children[declarator.children.clone()].first() else {
             return Ok(None);
         };
-        if canonical.nodes[name.0].evidence.node().kind() != "identifier" {
+        if canonical.node(name).kind() != "identifier" {
             return Ok(None);
         }
         names.push(name);
@@ -880,9 +838,9 @@ pub(super) fn php_single_name<B: WorkBudget>(
     };
     let name_kind = if property { "variable_name" } else { "name" };
     let mut element = None;
-    for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {
+    for &child in canonical.children_of(declaration) {
         budget.step()?;
-        let kind = canonical.nodes[child.0].evidence.node().kind();
+        let kind = canonical.node(child).kind();
         if kind == "comment" {
             continue;
         }
@@ -894,9 +852,9 @@ pub(super) fn php_single_name<B: WorkBudget>(
         return Ok(None);
     };
     let mut name = None;
-    for &child in &canonical.children[canonical.nodes[element.0].children.clone()] {
+    for &child in canonical.children_of(element) {
         budget.step()?;
-        let kind = canonical.nodes[child.0].evidence.node().kind();
+        let kind = canonical.node(child).kind();
         if kind == "comment" {
             continue;
         }
@@ -915,7 +873,7 @@ pub(super) fn js_first_declarator_with_budget<'s, B: WorkBudget>(
     id: NodeId,
     budget: &B,
 ) -> Result<Option<NodeEvidence<'s>>, B::Error> {
-    for &child in &canonical.children[canonical.nodes[id.0].children.clone()] {
+    for &child in canonical.children_of(id) {
         budget.step()?;
         let declarator = &canonical.nodes[child.0];
         if declarator.evidence.node().kind() != "variable_declarator" {
@@ -923,7 +881,7 @@ pub(super) fn js_first_declarator_with_budget<'s, B: WorkBudget>(
         }
         for &name in &canonical.children[declarator.children.clone()] {
             budget.step()?;
-            let node = canonical.nodes[name.0].evidence.node();
+            let node = canonical.node(name);
             if matches!(node.kind(), "comment" | "html_comment") {
                 continue;
             }
@@ -1005,7 +963,7 @@ pub(super) fn ts_binding_declarator<B: WorkBudget>(
     declaration: NodeId,
     budget: &B,
 ) -> Result<Option<NodeId>, B::Error> {
-    for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {
+    for &child in canonical.children_of(declaration) {
         budget.step()?;
         let record = &canonical.nodes[child.0];
         if record.evidence.node().kind() != "variable_declarator" {
@@ -1031,9 +989,9 @@ pub(super) fn kotlin_property_name<B: WorkBudget>(
 ) -> Result<Option<NodeId>, B::Error> {
     // bca: suppress(nexits) -- two-stage child scan with budget propagation.
     let mut declaration = None;
-    for &child in &canonical.children[canonical.nodes[property.0].children.clone()] {
+    for &child in canonical.children_of(property) {
         budget.step()?;
-        match canonical.nodes[child.0].evidence.node().kind() {
+        match canonical.node(child).kind() {
             "multi_variable_declaration" => return Ok(None),
             "variable_declaration" if declaration.replace(child).is_some() => return Ok(None),
             _ => {}
@@ -1042,9 +1000,9 @@ pub(super) fn kotlin_property_name<B: WorkBudget>(
     let Some(declaration) = declaration else {
         return Ok(None);
     };
-    for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {
+    for &child in canonical.children_of(declaration) {
         budget.step()?;
-        match canonical.nodes[child.0].evidence.node().kind() {
+        match canonical.node(child).kind() {
             "line_comment" | "block_comment" => {}
             "identifier" | "simple_identifier" => return Ok(Some(child)),
             _ => return Ok(None),
@@ -1061,14 +1019,14 @@ pub(super) fn java_declarator_names<B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<Vec<NodeId>>, B::Error> {
     let mut names = Vec::new();
-    for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {
+    for &child in canonical.children_of(declaration) {
         budget.step()?;
         let declarator = &canonical.nodes[child.0];
         if declarator.evidence.node().kind() != "variable_declarator" {
             continue;
         }
         match canonical.children[declarator.children.clone()].first() {
-            Some(&name) if canonical.nodes[name.0].evidence.node().kind() == "identifier" => {
+            Some(&name) if canonical.node(name).kind() == "identifier" => {
                 names.push(name);
             }
             // An unnamed variable (`_`) has no name to own documentation. A
@@ -1090,11 +1048,11 @@ pub(super) fn go_member_names<B: WorkBudget>(
     member: NodeId,
     budget: &B,
 ) -> Result<Option<Vec<NodeId>>, B::Error> {
-    let field = canonical.nodes[member.0].evidence.node().kind() == "field_declaration";
+    let field = canonical.node(member).kind() == "field_declaration";
     let mut names = Vec::new();
-    for &child in &canonical.children[canonical.nodes[member.0].children.clone()] {
+    for &child in canonical.children_of(member) {
         budget.step()?;
-        let node = canonical.nodes[child.0].evidence.node();
+        let node = canonical.node(child);
         match node.kind() {
             "comment" if node.start_position().row != node.end_position().row => {
                 return Ok(None);
@@ -1165,9 +1123,9 @@ pub(super) fn lua_field_name<B: WorkBudget>(
     field: NodeId,
     budget: &B,
 ) -> Result<Option<NodeId>, B::Error> {
-    for &child in &canonical.children[canonical.nodes[field.0].children.clone()] {
+    for &child in canonical.children_of(field) {
         budget.step()?;
-        let kind = canonical.nodes[child.0].evidence.node().kind();
+        let kind = canonical.node(child).kind();
         if kind != "comment" {
             return Ok((kind == "identifier").then_some(child));
         }
@@ -1180,12 +1138,12 @@ pub(super) fn lua_declared_list<B: WorkBudget>(
     declaration: NodeId,
     budget: &B,
 ) -> Result<Option<NodeId>, B::Error> {
-    let kind = canonical.nodes[declaration.0].evidence.node().kind();
+    let kind = canonical.node(declaration).kind();
     let children = canonical.nodes[declaration.0].children.clone();
     for &child in &canonical.children[children] {
         budget.step()?;
-        let child_kind = canonical.nodes[child.0].evidence.node().kind();
-        if child_kind == "comment" || !canonical.nodes[child.0].evidence.node().is_named() {
+        let child_kind = canonical.node(child).kind();
+        if child_kind == "comment" || !canonical.node(child).is_named() {
             continue;
         }
         return match (kind, child_kind) {
@@ -1205,9 +1163,9 @@ pub(super) fn lua_list_single_name<B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<NodeId>, B::Error> {
     let mut name = None;
-    for &child in &canonical.children[canonical.nodes[list.0].children.clone()] {
+    for &child in canonical.children_of(list) {
         budget.step()?;
-        let node = canonical.nodes[child.0].evidence.node();
+        let node = canonical.node(child);
         if node.kind() == "comment" || !node.is_named() {
             continue;
         }

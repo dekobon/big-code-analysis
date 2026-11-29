@@ -36,9 +36,9 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<Option<Command>, CollectionError> {
-        let children = siblings(&self.index, id);
+        let children = self.index.canonical.children_of(id);
         let mut listed = Command {
-            start: syntax(&self.index, id).start_byte(),
+            start: self.index.canonical.node(id).start_byte(),
             ..Command::default()
         };
         if children.len() < 3 {
@@ -47,7 +47,7 @@ impl Builder<'_> {
         if !self.irules_collect_words(children, &mut listed, budget)? {
             return Ok(None);
         }
-        if syntax(&self.index, id).kind_id() == Irules::WhenEvent as u16 {
+        if self.index.canonical.node(id).kind_id() == Irules::WhenEvent as u16 {
             // A modifier is two words; without one the handler has three.
             if listed.count < 3 {
                 return Ok(None);
@@ -67,7 +67,7 @@ impl Builder<'_> {
         let mut name_end = None;
         for (position, &child) in children.iter().enumerate() {
             budget.step()?;
-            let node = syntax(&self.index, child);
+            let node = self.index.canonical.node(child);
             if !self.irules_word_boundary(children, position, name_end, budget)? {
                 return Ok(false);
             }
@@ -97,8 +97,8 @@ impl Builder<'_> {
         if position == 0 {
             return Ok(true);
         }
-        let previous = syntax(&self.index, children[position - 1]);
-        let current = syntax(&self.index, children[position]);
+        let previous = self.index.canonical.node(children[position - 1]);
+        let current = self.index.canonical.node(children[position]);
         let joined_name = name_end == Some(previous.end_byte())
             && matches!(current.kind_id(), kind if kind == Irules::SimpleWord as u16 || kind == Irules::EscapedCharacter as u16);
         Ok(joined_name || self.irules_gap(previous.end_byte()..current.start_byte(), budget)?)
@@ -138,12 +138,12 @@ impl Builder<'_> {
         listed: &mut Command,
         budget: &CollectionBudget,
     ) -> Result<bool, CollectionError> {
-        let subs = siblings(&self.index, modifier);
+        let subs = self.index.canonical.children_of(modifier);
         for (offset, &sub) in subs.iter().enumerate() {
             budget.step()?;
-            let part = syntax(&self.index, sub);
+            let part = self.index.canonical.node(sub);
             if offset > 0 {
-                let prior = syntax(&self.index, subs[offset - 1]);
+                let prior = self.index.canonical.node(subs[offset - 1]);
                 if !self.irules_gap(prior.end_byte()..part.start_byte(), budget)? {
                     return Ok(false);
                 }

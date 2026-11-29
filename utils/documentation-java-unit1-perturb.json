@@ -81,7 +81,7 @@
     {
       "name": "java-any-first-child-is-a-name",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "            Some(&name) if canonical.nodes[name.0].evidence.node().kind() == \"identifier\" => {",
+      "old": "            Some(&name) if canonical.node(name).kind() == \"identifier\" => {",
       "new": "            Some(&name) => {",
       "expect": [
         "documentation::collector::form_tests::java_unnamed_field_form_is_pending_in_default_queries",
@@ -102,8 +102,8 @@
     {
       "name": "java-slot-role-is-binding",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                enclosing: declaration,\n                role: SlotRole::Field,",
-      "new": "                enclosing: declaration,\n                role: SlotRole::Binding,",
+      "old": "enclosing: declaration,\n                    role: SlotRole::Field",
+      "new": "enclosing: declaration,\n                    role: SlotRole::Binding",
       "expect": [
         "documentation::collector::java_tests::java_field_declarators_each_own_a_field_slot"
       ]
@@ -111,8 +111,8 @@
     {
       "name": "java-slot-enclosing-is-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        let declaration = OwnerId(self.index.facts.owners.len());",
-      "new": "        let declaration = OwnerId(0);",
+      "old": "                    enclosing: declaration,\n",
+      "new": "                    enclosing: OwnerId(0),\n",
       "expect": [
         "documentation::collector::java_tests::java_field_declarators_each_own_a_field_slot",
         "documentation::collector::java_tests::java_field_queries_answer_per_slot_and_per_declaration"
@@ -131,8 +131,8 @@
     {
       "name": "java-slot-owner-node-is-the-root",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "            self.index.owner_nodes.push(id);\n            fields.push(field);",
-      "new": "            self.index.owner_nodes.push(NodeId(0));\n            fields.push(field);",
+      "old": "            let field = self.push_owner(\n                id,\n",
+      "new": "            let field = self.push_owner(\n                NodeId(0),\n",
       "expect": [
         "documentation::collector::java_tests::java_field_beside_recovery_keeps_its_slots"
       ]
@@ -140,8 +140,8 @@
     {
       "name": "java-declarator-scan-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "    for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {\n        budget.step()?;\n        let declarator = &canonical.nodes[child.0];",
-      "new": "    for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {\n        let _ = budget;\n        let declarator = &canonical.nodes[child.0];",
+      "old": "    for &child in canonical.children_of(declaration) {\n        budget.step()?;\n        let declarator = &canonical.nodes[child.0];",
+      "new": "    for &child in canonical.children_of(declaration) {\n        let _ = budget;\n        let declarator = &canonical.nodes[child.0];",
       "expect": [
         "documentation::collector::java_tests::java_declarator_scan_charges_one_step_per_child"
       ]
@@ -238,8 +238,8 @@
     {
       "name": "java-comment-child-keeps-the-declaration-pending",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "    let mut names = Vec::new();\n    for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {\n        budget.step()?;\n        let declarator = &canonical.nodes[child.0];\n        if declarator.evidence.node().kind() != \"variable_declarator\" {\n            continue;\n        }",
-      "new": "    let mut names = Vec::new();\n    for &child in &canonical.children[canonical.nodes[declaration.0].children.clone()] {\n        budget.step()?;\n        let declarator = &canonical.nodes[child.0];\n        if declarator.evidence.node().kind() == \"block_comment\" {\n            return Ok(None);\n        }\n        if declarator.evidence.node().kind() != \"variable_declarator\" {\n            continue;\n        }",
+      "old": "    let mut names = Vec::new();\n    for &child in canonical.children_of(declaration) {\n        budget.step()?;\n        let declarator = &canonical.nodes[child.0];\n        if declarator.evidence.node().kind() != \"variable_declarator\" {\n            continue;\n        }",
+      "new": "    let mut names = Vec::new();\n    for &child in canonical.children_of(declaration) {\n        budget.step()?;\n        let declarator = &canonical.nodes[child.0];\n        if declarator.evidence.node().kind() == \"block_comment\" {\n            return Ok(None);\n        }\n        if declarator.evidence.node().kind() != \"variable_declarator\" {\n            continue;\n        }",
       "expect": ["documentation::collector::java_tests::java_second_comment_inside_a_field_declaration_is_not_documentation", "documentation::collector::java_tests::java_comment_inside_a_field_declaration_does_not_document_it", "documentation::collector::java_tests::java_declarator_scan_charges_one_step_per_child"]
     },
     {
@@ -272,8 +272,8 @@
     {
       "name": "java-package-target-guard-disabled",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "self.index.canonical.nodes[target.0].evidence.node().kind() == \"package_declaration\"",
-      "new": "self.index.canonical.nodes[target.0].evidence.node().kind() == \"class_declaration\"",
+      "old": "self.index.canonical.node(target).kind() == \"package_declaration\"",
+      "new": "self.index.canonical.node(target).kind() == \"class_declaration\"",
       "expect": [
         "documentation::collector::java_tests::java_package_publication_depends_only_on_explicit_logical_filename",
         "documentation::collector::java_tests::java_two_documents_only_package_publication_depends_on_filename"

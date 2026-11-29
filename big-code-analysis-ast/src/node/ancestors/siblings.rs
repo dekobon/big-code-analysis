@@ -4,7 +4,7 @@
 //! Tested in the parent module's `tests`.
 
 use super::Ancestors;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
+use crate::documentation::budget::{NoBudget, WorkBudget, binary_search_end, infallible};
 use crate::node::Node;
 
 impl<'tree, 'chain> Ancestors<'tree, 'chain> {
@@ -219,18 +219,14 @@ fn position_with_budget<B: WorkBudget>(
     node: &Node,
     budget: &B,
 ) -> Result<Option<usize>, B::Error> {
-    let mut first = 0;
-    let mut end = children.len();
-    while first < end {
-        budget.step()?;
-        sibling_slot_probes::record();
-        let middle = first + (end - first) / 2;
-        if children[middle].start_byte() < node.start_byte() {
-            first = middle + 1;
-        } else {
-            end = middle;
-        }
-    }
+    let first = binary_search_end(
+        children.len(),
+        |at| {
+            sibling_slot_probes::record();
+            children[at].start_byte() < node.start_byte()
+        },
+        budget,
+    )?;
     for (at, child) in children.iter().enumerate().skip(first) {
         budget.step()?;
         sibling_slot_probes::record();

@@ -224,8 +224,8 @@
     {
       "name": "ambient-child-uncharged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "            budget.step()?;\n            let node = self.index.canonical.nodes[child.0].evidence.node();\n            if node.kind() == \"declare\"",
-      "new": "            let _ = budget;\n            let node = self.index.canonical.nodes[child.0].evidence.node();\n            if node.kind() == \"declare\"",
+      "old": "            budget.step()?;\n            let node = self.index.canonical.node(child);\n            if node.kind() == \"declare\"",
+      "new": "            let _ = budget;\n            let node = self.index.canonical.node(child);\n            if node.kind() == \"declare\"",
       "expect": [
         "documentation::collector::ts_tests::typescript_unit2_restricted_keyword_costs",
         "documentation::collector::ts_tests::tsx_unit2_restricted_keyword_costs"

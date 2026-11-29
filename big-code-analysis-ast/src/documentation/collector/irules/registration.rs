@@ -6,7 +6,7 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let target_node = Node::from_tree_sitter(syntax(&self.index, id));
+        let target_node = Node::from_tree_sitter(self.index.canonical.node(id));
         if !crate::IrulesCode::is_source_doc_target(
             &target_node,
             self.index.source.bytes(),
@@ -16,7 +16,7 @@ impl Builder<'_> {
         }
         let scope = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
         let after = self.index.canonical.nodes[id.0].ordinal + 1;
-        let next = siblings(&self.index, scope).get(after).copied();
+        let next = self.index.canonical.children_of(scope).get(after).copied();
         let certainty = self.irules_owner_reason(id, scope, next, budget)?;
         if certainty.is_none() {
             self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
@@ -33,7 +33,7 @@ impl Builder<'_> {
         next: Option<NodeId>,
         budget: &CollectionBudget,
     ) -> Result<Option<UnresolvedReason>, CollectionError> {
-        let node = syntax(&self.index, id);
+        let node = self.index.canonical.node(id);
         let covered = self
             .index
             .source
@@ -45,7 +45,7 @@ impl Builder<'_> {
             return Ok(Some(UnresolvedReason::GrammarBoundary));
         }
         if node.kind_id() == Irules::Procedure as u16
-            && !self.irules_static_name(siblings(&self.index, id), budget)?
+            && !self.irules_static_name(self.index.canonical.children_of(id), budget)?
         {
             return Ok(Some(UnresolvedReason::Dynamic));
         }
@@ -70,9 +70,9 @@ impl Builder<'_> {
         next: Option<NodeId>,
         budget: &CollectionBudget,
     ) -> Result<Option<UnresolvedReason>, CollectionError> {
-        let node = syntax(&self.index, id);
+        let node = self.index.canonical.node(id);
         if next.is_some_and(|next| {
-            let follower = syntax(&self.index, next);
+            let follower = self.index.canonical.node(next);
             follower.is_missing() && follower.start_byte() < self.index.source.bytes().len()
         }) || node.has_error()
             || node.is_missing()
@@ -91,9 +91,9 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<Option<NodeId>, CollectionError> {
-        for &child in siblings(&self.index, id).iter().rev() {
+        for &child in self.index.canonical.children_of(id).iter().rev() {
             budget.step()?;
-            if syntax(&self.index, child).kind_id() == Irules::BracedWord as u16 {
+            if self.index.canonical.node(child).kind_id() == Irules::BracedWord as u16 {
                 return Ok(Some(child));
             }
         }
@@ -106,8 +106,8 @@ impl Builder<'_> {
         body: NodeId,
         budget: &CollectionBudget,
     ) -> Result<bool, CollectionError> {
-        let node = syntax(&self.index, id);
-        let body = syntax(&self.index, body);
+        let node = self.index.canonical.node(id);
+        let body = self.index.canonical.node(body);
         let correct_body = braced_word_end(
             &self.index.source.bytes()[..node.end_byte()],
             body.start_byte(),
@@ -143,9 +143,9 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<Option<tree_sitter::Node<'a>>, CollectionError> {
-        for &child in siblings(&self.index, id) {
+        for &child in self.index.canonical.children_of(id) {
             budget.step()?;
-            let argument = syntax(&self.index, child);
+            let argument = self.index.canonical.node(child);
             if argument.kind_id() == Irules::Arguments as u16 {
                 return Ok(Some(argument));
             }
@@ -161,7 +161,7 @@ impl Builder<'_> {
         let mut name = None;
         for &child in children.iter().skip(1) {
             budget.step()?;
-            let node = syntax(&self.index, child);
+            let node = self.index.canonical.node(child);
             if node.kind_id() == Irules::Arguments as u16 {
                 break;
             }

@@ -34,14 +34,14 @@ impl<'s> Builder<'s> {
             budget.step()?;
             let id = NodeId(id);
             if self.irules_selected.contains(&id)
-                || self.index.canonical.nodes[id.0].evidence.node().kind_id() != COMMENT_KIND
+                || self.index.canonical.node(id).kind_id() != COMMENT_KIND
             {
                 continue;
             }
             if self.irules_body_initial.contains(&id) {
                 continue;
             }
-            let node = syntax(&self.index, id);
+            let node = self.index.canonical.node(id);
             let end = spelling_end(&self.index, node, budget)?;
             let source = self
                 .index

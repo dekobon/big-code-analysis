@@ -70,8 +70,8 @@
     {
       "name": "ldoc-field-name-scan-uncharged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &canonical.children[canonical.nodes[field.0].children.clone()] {\n        budget.step()?;",
-      "new": "for &child in &canonical.children[canonical.nodes[field.0].children.clone()] {\n        let _ = budget;",
+      "old": "for &child in canonical.children_of(field) {\n        budget.step()?;",
+      "new": "for &child in canonical.children_of(field) {\n        let _ = budget;",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_field_name_scan_charges_and_skips_comment"
       ]
@@ -118,8 +118,8 @@
     {
       "name": "ldoc-target-list-scan-uncharged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &canonical.children[canonical.nodes[list.0].children.clone()] {\n        budget.step()?;",
-      "new": "for &child in &canonical.children[canonical.nodes[list.0].children.clone()] {\n        let _ = budget;",
+      "old": "for &child in canonical.children_of(list) {\n        budget.step()?;",
+      "new": "for &child in canonical.children_of(list) {\n        let _ = budget;",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_name_scan_charges_and_can_cancel_at_each_child"
       ]
@@ -127,8 +127,8 @@
     {
       "name": "ldoc-local-comment-does-not-skip",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "if child_kind == \"comment\" || !canonical.nodes[child.0].evidence.node().is_named() {",
-      "new": "if child_kind == \"comment\" { return Ok(None); }\n        if !canonical.nodes[child.0].evidence.node().is_named() {",
+      "old": "if child_kind == \"comment\" || !canonical.node(child).is_named() {",
+      "new": "if child_kind == \"comment\" { return Ok(None); }\n        if !canonical.node(child).is_named() {",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_name_scan_charges_and_can_cancel_at_each_child",
         "documentation::collector::lua_tests::lua_unit2_local_and_return_owners_and_unrecognized_controls"

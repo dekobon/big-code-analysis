@@ -32,9 +32,7 @@ impl<'s> Projection<'_, 's> {
         let start = output.text.len();
         output.append_utf8(self.text[range.clone()].as_bytes(), budget)?;
         while let Some(mapping) = self.mappings.get(self.at) {
-            budget
-                .step()
-                .map_err(|error| TextError::Source(error.into()))?;
+            budget.step().map_err(Into::into)?;
             projection_visits::record();
             let span = mapping.output.range();
             if span.start >= range.end {
@@ -77,9 +75,7 @@ impl<'s> Projection<'_, 's> {
         budget: &B,
     ) -> Result<(), TextError> {
         while self.mappings[self.at].output.range().end <= at {
-            budget
-                .step()
-                .map_err(|error| TextError::Source(error.into()))?;
+            budget.step().map_err(Into::into)?;
             self.at += 1;
         }
         let mapping = &self.mappings[self.at];
@@ -117,9 +113,7 @@ impl<'s> Projection<'_, 's> {
                 Origin::Synthetic => continue,
             };
             for piece in source.pieces() {
-                budget
-                    .step()
-                    .map_err(|error| TextError::Source(error.into()))?;
+                budget.step().map_err(Into::into)?;
                 pieces.push(piece.clone());
             }
         }
@@ -158,9 +152,7 @@ pub(super) fn python<'s, B: WorkBudget>(
     let mut start = 0;
     let mut column = 0;
     for (at, scalar) in text.char_indices() {
-        budget
-            .bytes(scalar.len_utf8())
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.bytes(scalar.len_utf8()).map_err(Into::into)?;
         match scalar {
             '\t' => {
                 input.copy(start..at, &mut output, budget)?;
@@ -187,9 +179,7 @@ fn python_margin<'s, B: WorkBudget>(
     let mut lines = Vec::new();
     let mut start = 0;
     for (at, byte) in text.bytes().enumerate() {
-        budget
-            .bytes(1)
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.bytes(1).map_err(Into::into)?;
         if byte == b'\n' {
             lines.push(start..at);
             start = at + 1;
@@ -198,15 +188,11 @@ fn python_margin<'s, B: WorkBudget>(
     lines.push(start..text.len());
     let mut margin = usize::MAX;
     for (position, line) in lines.iter_mut().enumerate() {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         let mut indent = 0;
         let mut prefix_bytes = 0;
         for scalar in text[line.clone()].chars() {
-            budget
-                .bytes(scalar.len_utf8())
-                .map_err(|error| TextError::Source(error.into()))?;
+            budget.bytes(scalar.len_utf8()).map_err(Into::into)?;
             if !scalar.is_whitespace() {
                 break;
             }
@@ -221,14 +207,10 @@ fn python_margin<'s, B: WorkBudget>(
     }
     if margin != usize::MAX {
         for line in lines.iter_mut().skip(1) {
-            budget
-                .step()
-                .map_err(|error| TextError::Source(error.into()))?;
+            budget.step().map_err(Into::into)?;
             let mut removed = 0;
             for scalar in text[line.clone()].chars().take(margin) {
-                budget
-                    .bytes(scalar.len_utf8())
-                    .map_err(|error| TextError::Source(error.into()))?;
+                budget.bytes(scalar.len_utf8()).map_err(Into::into)?;
                 removed += scalar.len_utf8();
             }
             line.start += removed;
@@ -237,15 +219,11 @@ fn python_margin<'s, B: WorkBudget>(
     let mut first = 0;
     let mut end = lines.len();
     while first < end && lines[first].is_empty() {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         first += 1;
     }
     while end > first && lines[end - 1].is_empty() {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         end -= 1;
     }
     let mut input = Projection {
@@ -274,9 +252,7 @@ pub(super) fn ruff<'s, B: WorkBudget>(
     let mut lines = Vec::new();
     let mut start = 0;
     for (at, byte) in text.bytes().enumerate() {
-        budget
-            .bytes(1)
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.bytes(1).map_err(Into::into)?;
         if byte == b'\n' {
             let end = if at > start && text.as_bytes()[at - 1] == b'\r' {
                 at - 1
@@ -290,16 +266,14 @@ pub(super) fn ruff<'s, B: WorkBudget>(
     lines.push((start..text.len(), text.len()..text.len()));
     let mut prefix = "";
     for (line, _) in &lines {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         let bytes = &text.as_bytes()[line.clone()];
         let margin = crate::documentation::byte_scan::position(
             bytes,
             |byte| !matches!(byte, b' ' | b'\t'),
             budget,
         )
-        .map_err(|error| TextError::Source(error.into()))?
+        .map_err(Into::into)?
         .unwrap_or(bytes.len());
         if margin < bytes.len() {
             prefix = &text[line.start..line.start + margin];
@@ -307,14 +281,10 @@ pub(super) fn ruff<'s, B: WorkBudget>(
         }
     }
     for (line, _) in &mut lines {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         let mut matching = line.len() >= prefix.len();
         for (actual, expected) in text.as_bytes()[line.clone()].iter().zip(prefix.bytes()) {
-            budget
-                .bytes(1)
-                .map_err(|error| TextError::Source(error.into()))?;
+            budget.bytes(1).map_err(Into::into)?;
             if *actual != expected {
                 matching = false;
                 break;
@@ -327,15 +297,11 @@ pub(super) fn ruff<'s, B: WorkBudget>(
     let mut first = 0;
     let mut end = lines.len();
     while first < end && lines[first].0.is_empty() {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         first += 1;
     }
     while end > first && lines[end - 1].0.is_empty() {
-        budget
-            .step()
-            .map_err(|error| TextError::Source(error.into()))?;
+        budget.step().map_err(Into::into)?;
         end -= 1;
     }
     let mut input = Projection {

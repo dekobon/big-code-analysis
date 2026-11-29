@@ -26,9 +26,7 @@ impl<'f, 's> SourceCursor<'f, 's> {
         let mut pieces = Vec::new();
         let mut covered = range.start;
         while let Some(piece) = self.pieces.get(self.at) {
-            budget
-                .step()
-                .map_err(|error| TextError::Source(error.into()))?;
+            budget.step().map_err(Into::into)?;
             fragment_piece_visits::record();
             let span = piece.range();
             if span.start >= range.end {

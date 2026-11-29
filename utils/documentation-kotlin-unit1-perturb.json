@@ -325,8 +325,8 @@
     {
       "name": "pending-node-is-not-assessed",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                Projection::Pending\n            ) {\n                let assessment = self.index.assessments.len();",
-      "new": "                Projection::Pending\n            ) && id == usize::MAX {\n                let assessment = self.index.assessments.len();",
+      "old": "                Projection::Pending\n            ) {\n                self.pend(\n",
+      "new": "                Projection::Pending\n            ) && id == usize::MAX {\n                self.pend(\n",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_kdoc_before_a_member_documents_the_member_not_the_class",
         "documentation::collector::kotlin_tests::kotlin_property_slots_and_pending_parameters_are_distinct",

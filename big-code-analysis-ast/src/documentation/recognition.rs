@@ -8,6 +8,7 @@ use super::streaming::{
     positional::{OpenerReason, RunContext},
 };
 use super::{SourceContext, UnresolvedReason};
+use crate::lang_helpers::doxygen;
 use crate::{Ancestors, Checker, Node};
 
 crate::observation::counter!(target_queries, cfg(any(test, feature = "test-support")));
@@ -15,6 +16,33 @@ crate::observation::counter!(
     target_computations,
     cfg(any(test, feature = "test-support"))
 );
+
+/// Evaluates `$call` with `$row` aliased to the C-family row type of
+/// `T::lang()`, or yields `None` outside the Doxygen languages: the Doxygen
+/// kernels are generic over a row type that `T` itself is not bound by.
+macro_rules! per_doxygen_row {
+    (|$row:ident| $call:expr) => {
+        match T::lang() {
+            crate::LANG::C => {
+                type $row = crate::CCode;
+                Some($call)
+            }
+            crate::LANG::Cpp => {
+                type $row = crate::CppCode;
+                Some($call)
+            }
+            crate::LANG::Mozcpp => {
+                type $row = crate::MozcppCode;
+                Some($call)
+            }
+            crate::LANG::Objc => {
+                type $row = crate::ObjcCode;
+                Some($call)
+            }
+            _ => None,
+        }
+    };
+}
 
 pub(crate) trait SourceRules {
     type Checker: Checker;
@@ -85,24 +113,15 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         target_queries::record();
         ancestors.try_memoised(crate::node::MemoQuestion::SourceDocTarget, node, || {
             target_computations::record();
+            if let Some(target) =
+                per_doxygen_row!(|Row| doxygen::doxygen_target_with_budget::<Row, _>(
+                    node, code, ancestors, budget
+                ))
+            {
+                return target;
+            }
             match T::lang() {
                 crate::LANG::Csharp if super::collector::conditional_kind(node.kind()) => Ok(true),
-                crate::LANG::C => crate::lang_helpers::doxygen::doxygen_target_with_budget::<
-                    crate::CCode,
-                    _,
-                >(node, code, ancestors, budget),
-                crate::LANG::Cpp => crate::lang_helpers::doxygen::doxygen_target_with_budget::<
-                    crate::CppCode,
-                    _,
-                >(node, code, ancestors, budget),
-                crate::LANG::Mozcpp => crate::lang_helpers::doxygen::doxygen_target_with_budget::<
-                    crate::MozcppCode,
-                    _,
-                >(node, code, ancestors, budget),
-                crate::LANG::Objc => crate::lang_helpers::doxygen::doxygen_target_with_budget::<
-                    crate::ObjcCode,
-                    _,
-                >(node, code, ancestors, budget),
                 crate::LANG::Go => {
                     crate::roles::go::doc_target_with_budget(node, ancestors, budget)
                 }
@@ -146,40 +165,18 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         ancestors: Ancestors<'s, '_>,
         budget: &B,
     ) -> Result<Option<bool>, B::Error> {
+        if let Some(forward) =
+            per_doxygen_row!(|Row| doxygen::doxygen_forward_with_budget::<Row, _>(
+                node,
+                context.bytes(),
+                ancestors,
+                budget
+            ))
+        {
+            return Ok(Some(forward?));
+        }
         let bytes = crate::lang_helpers::doc_comment::node_bytes(node, context.bytes());
         match T::lang() {
-            crate::LANG::C => Ok(Some(
-                crate::lang_helpers::doxygen::doxygen_forward_with_budget::<crate::CCode, _>(
-                    node,
-                    context.bytes(),
-                    ancestors,
-                    budget,
-                )?,
-            )),
-            crate::LANG::Cpp => Ok(Some(
-                crate::lang_helpers::doxygen::doxygen_forward_with_budget::<crate::CppCode, _>(
-                    node,
-                    context.bytes(),
-                    ancestors,
-                    budget,
-                )?,
-            )),
-            crate::LANG::Mozcpp => {
-                Ok(Some(
-                    crate::lang_helpers::doxygen::doxygen_forward_with_budget::<
-                        crate::MozcppCode,
-                        _,
-                    >(node, context.bytes(), ancestors, budget)?,
-                ))
-            }
-            crate::LANG::Objc => Ok(Some(
-                crate::lang_helpers::doxygen::doxygen_forward_with_budget::<crate::ObjcCode, _>(
-                    node,
-                    context.bytes(),
-                    ancestors,
-                    budget,
-                )?,
-            )),
             crate::LANG::Php => {
                 crate::checker::php::source_forward_with_budget(node, context, ancestors, budget)
             }
@@ -197,32 +194,17 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         ancestors: Ancestors<'s, '_>,
         budget: &B,
     ) -> Result<bool, B::Error> {
-        match T::lang() {
-            crate::LANG::C => crate::lang_helpers::doxygen::doxygen_skips_with_budget::<
-                crate::CCode,
-                _,
-            >(node, ancestors, budget),
-            crate::LANG::Cpp => crate::lang_helpers::doxygen::doxygen_skips_with_budget::<
-                crate::CppCode,
-                _,
-            >(node, ancestors, budget),
-            crate::LANG::Mozcpp => crate::lang_helpers::doxygen::doxygen_skips_with_budget::<
-                crate::MozcppCode,
-                _,
-            >(node, ancestors, budget),
-            crate::LANG::Objc => crate::lang_helpers::doxygen::doxygen_skips_with_budget::<
-                crate::ObjcCode,
-                _,
-            >(node, ancestors, budget),
-            _ => PublicRules::<T>::skips(node, ancestors, budget),
-        }
+        per_doxygen_row!(|Row| doxygen::doxygen_skips_with_budget::<Row, _>(
+            node, ancestors, budget
+        ))
+        .unwrap_or_else(|| PublicRules::<T>::skips(node, ancestors, budget))
     }
     fn gathers<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
         if matches!(
             T::lang(),
             crate::LANG::C | crate::LANG::Cpp | crate::LANG::Mozcpp | crate::LANG::Objc
         ) {
-            crate::lang_helpers::doxygen::doxygen_standalone_with_budget(
+            doxygen::doxygen_standalone_with_budget(
                 crate::lang_helpers::doc_comment::node_bytes(node, code),
                 budget,
             )
