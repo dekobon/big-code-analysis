@@ -122,7 +122,9 @@ pub(crate) async fn ast_parser(
     // client submitted. Appending a trailing newline or rewriting EOLs would
     // shift every node position relative to the input the client holds. The
     // #640 fix targets the *metric* surfaces, whose derived numbers must match
-    // the CLI; AST coordinates are byte-faithful by contract.
+    // the CLI; AST coordinates are byte-faithful by contract. The one
+    // exception is the Kotlin parser's own final newline, which the pinned
+    // grammar needs to finish (`end_kotlin_annotation_line`).
     let buf = payload.code.into_bytes();
     let (language, _) = guess_language(&buf, path);
     if let Some(language) = language {

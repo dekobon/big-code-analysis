@@ -258,7 +258,10 @@ impl Ast {
 
     /// Source bytes the held tree was parsed from. For [`LANG::Cpp`] with
     /// preprocessor inputs supplied to [`Ast::parse`], these are the
-    /// *expanded* bytes (see the type-level "C++ preprocessor" note).
+    /// *expanded* bytes (see the type-level "C++ preprocessor" note). For
+    /// [`LANG::Kotlin`] source with no `\n` after its last `@`, they end with
+    /// a `\n` the parser appended, because the pinned grammar never finishes
+    /// such input without one.
     #[must_use]
     #[inline]
     pub fn source(&self) -> &[u8] {
