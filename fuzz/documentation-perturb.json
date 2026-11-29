@@ -120,6 +120,23 @@
       "old": "                    role: DocumentRole::FilePackage,",
       "new": "                    role: DocumentRole::Primary,",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
+    },
+    {
+      "name": "expect-unpadded-kotlin-payload",
+      "file": "fuzz/src/documentation/mod.rs",
+      "old": "            b\"\\n\"\n        } else {",
+      "new": "            b\"\"\n        } else {",
+      "expect": [
+        "documentation::tests::kotlin_the_grammar_cannot_finish_is_padded_or_skipped",
+        "documentation::tests::registry_executes_every_dispatch_and_edge_assertion"
+      ]
+    },
+    {
+      "name": "parse-unfinished-kotlin-in-included-ranges",
+      "file": "fuzz/src/documentation/mod.rs",
+      "old": "        if input.language == LANG::Kotlin && kotlin_needs_final_newline(input.source) {\n            return Ok(Outcome::Skipped(Skip::UnfinishedKotlin));",
+      "new": "        if false {\n            return Ok(Outcome::Skipped(Skip::UnfinishedKotlin));",
+      "expect": ["documentation::tests::kotlin_the_grammar_cannot_finish_is_padded_or_skipped"]
     }
   ]
 }

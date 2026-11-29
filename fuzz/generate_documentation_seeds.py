@@ -50,7 +50,9 @@ def main():
     seeds = {}
 
     def add(name, header, payload, assertion, provenance, **expected):
-        if ".rs" in provenance and not provenance.startswith("tests/"):
+        if ".rs" in provenance and not provenance.startswith(
+            ("tests/", "big-code-analysis-ast/")
+        ):
             prefix = (
                 "" if provenance.startswith(("text/", "streaming/")) else "collector/"
             )
@@ -189,6 +191,14 @@ def main():
             b"/**first*/\nfun f() /**audit*/ {}",
             "known-and-pending",
             "assessment_tests.rs::kotlin_local_pending_owner_keeps_complete_text_and_known_leading_association",
+            False,
+        ),
+        (
+            "kotlin-final-newline",
+            [3, 1, 0],
+            b"/** doc */\nfun f() = 1 // @see g",
+            "kotlin-final-newline",
+            "big-code-analysis-ast/src/parser.rs::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
             False,
         ),
         (

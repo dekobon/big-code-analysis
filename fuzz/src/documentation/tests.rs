@@ -240,7 +240,7 @@ fn registry_executes_every_dispatch_and_edge_assertion() {
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
     assert_eq!(actual, names);
-    assert_eq!(registry.len(), 67);
+    assert_eq!(registry.len(), 68);
     assert_eq!(
         registry
             .iter()
@@ -451,7 +451,9 @@ fn unit1_additions_preserve_every_previous_tagged_and_raw_rust_seed() {
             .filter(|path| {
                 !matches!(
                     path.file_name().unwrap().to_str().unwrap(),
-                    "rust-literal-value-gap" | "rust-literal-raw-crlf-pieces"
+                    "rust-literal-value-gap"
+                        | "rust-literal-raw-crlf-pieces"
+                        | "kotlin-final-newline"
                 )
             })
             .collect();
@@ -464,7 +466,7 @@ fn unit1_additions_preserve_every_previous_tagged_and_raw_rust_seed() {
             hash.update(std::fs::read(path).unwrap());
             hash.update([0]);
         }
-        // Frozen from clean writer starting HEAD 0fb38da5, before the two additions.
+        // Frozen from clean writer starting HEAD 0fb38da5, before the later additions.
         assert_eq!(
             hash.finalize().iter().fold(String::new(), |mut hex, byte| {
                 write!(hex, "{byte:02x}").unwrap();
@@ -621,6 +623,10 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
         "eof" => {
             assert!(!index.source().ends_with(b"\n"));
             assert_eq!(index.documents().len(), 0);
+        }
+        "kotlin-final-newline" => {
+            assert!(index.source().ends_with(b"// @see g\n"));
+            assert_eq!(text(index).text(), "doc");
         }
         "crlf" => {
             assert!(index.source().windows(2).any(|bytes| bytes == b"\r\n"));
@@ -942,6 +948,44 @@ fn header_roster_skips_and_resource_boundaries_are_explicit() {
     assert_eq!(
         exercise(&[0, 4, 0]),
         Ok(Outcome::Skipped(Skip::IncludedRangeLimit))
+    );
+}
+
+/// Kotlin with no `\n` after its last `@` never finishes in the pinned grammar.
+/// expected: the typed parse holds the payload plus the one `\n` the parser
+/// appends, so the payload check accepts it, while the included-range mode,
+/// which has nothing to append, skips it. Each run gets a deadline so a
+/// regression fails here instead of hanging the suite.
+#[test]
+fn kotlin_the_grammar_cannot_finish_is_padded_or_skipped() {
+    // How long one tiny parse may take before it counts as hung.
+    const HUNG_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
+    let run = |bytes: Vec<u8>| {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sender.send(exercise(&bytes));
+        });
+        receiver
+            .recv_timeout(HUNG_AFTER)
+            .expect("the check returns")
+    };
+    for payload in [
+        &b"class C\n@Ann"[..],
+        b"val e = \"a@b\"",
+        b"/** doc */\nfun f() = 1 // @see g",
+    ] {
+        let typed = [&[3, 1, 0][..], payload].concat();
+        assert_eq!(run(typed), Ok(Outcome::Checked), "{payload:?}");
+        let included = [&[3, 4, 0][..], payload].concat();
+        assert_eq!(
+            run(included),
+            Ok(Outcome::Skipped(Skip::UnfinishedKotlin)),
+            "{payload:?}"
+        );
+    }
+    assert_eq!(
+        run(b"\x03\x04\x00class C\n@Ann\n".to_vec()),
+        Ok(Outcome::Checked)
     );
 }
 
