@@ -32,6 +32,15 @@ An entry has one of three causes, and the gate cannot tell them apart:
    header lists the known entries.
 3. An arm header wider than `max_width`. Wrap it.
 
+A new macro can cause a bail at its call sites as well as in its
+body. rustfmt formats a macro call only when its arguments parse as
+Rust expressions. A call such as `per_row!(Row => f::<Row>(x))` does
+not parse, so rustfmt leaves it unformatted along with the closure or
+match around it, and the gate counts those arms. Choose a matcher
+whose calls are ordinary expressions: `(|$row:ident| $call:expr)`
+turns the same call into a closure, `per_row!(|Row| f::<Row>(x))`,
+which rustfmt formats. Run `--show` on the file after adding the macro.
+
 Do not open a campaign to clear the existing bails: the remaining
 cause-1 entries are section comments inside long or-patterns, and
 every way of buying the formatting back makes the table harder to
