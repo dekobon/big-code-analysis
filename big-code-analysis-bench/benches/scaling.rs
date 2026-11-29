@@ -2,7 +2,7 @@
 
 use std::process::ExitCode;
 
-use big_code_analysis_bench::cli::{Action, Mode, Scope, USAGE, parse_args};
+use big_code_analysis_bench::cli::{Action, HARNESS_ERROR, Mode, Scope, USAGE, parse_args};
 use big_code_analysis_bench::documentation::{REGISTRY, combined::CombinedReport, runner};
 use big_code_analysis_bench::{
     scaling,
@@ -19,7 +19,7 @@ fn main() -> ExitCode {
         }
         Err(error) => {
             eprintln!("{error}\n{USAGE}");
-            return ExitCode::from(2);
+            return ExitCode::from(HARNESS_ERROR);
         }
     };
     let optimized = !cfg!(debug_assertions);
@@ -80,7 +80,7 @@ fn main() -> ExitCode {
     match result {
         Err(error) => {
             eprintln!("scaling harness could not run: {error}");
-            ExitCode::from(2)
+            ExitCode::from(HARNESS_ERROR)
         }
         Ok(report) => {
             print!("{}", report.final_summary(mode));
