@@ -68,10 +68,8 @@ pub enum LegacyEvent<'t> {
     /// A bound/gathered comment, in the existing callback order. The root applies
     /// its language-specific row span rather than a fragment spelling span.
     BoundComment(Node<'t>),
-    /// Original POD/data row classification inside an opaque Perl node.
-    PerlDataRows(crate::lang_helpers::perl::PerlDataSectionRows),
-    /// Exact inclusive rows from a positional callback, including Python
-    /// parentheses. These are not reconstructed from cleaned text.
+    /// Exact inclusive rows from a positional callback. These are not
+    /// reconstructed from cleaned text.
     Coverage {
         /// Which original callback supplied the rows.
         kind: CoverageKind,
@@ -88,10 +86,6 @@ pub enum LegacyEvent<'t> {
 pub enum CoverageKind {
     /// Go/Ruby/Lua comment-run callback.
     LeadingRun,
-    /// Python primary/additional/attribute-string callback.
-    PythonStringRun,
-    /// Python Sphinx attribute-comment callback.
-    SphinxComment,
 }
 
 // Generic request/key primitives for positional adapters. Marker streaming uses

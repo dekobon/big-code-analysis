@@ -110,7 +110,7 @@ fn legacy_events_preserve_marker_vs_placement_and_inclusive_coverage_order() {
         },
         LegacyEvent::BoundComment(node),
         LegacyEvent::Coverage {
-            kind: CoverageKind::PythonStringRun,
+            kind: CoverageKind::LeadingRun,
             first: 3,
             last: 7,
         },
@@ -130,7 +130,7 @@ fn legacy_events_preserve_marker_vs_placement_and_inclusive_coverage_order() {
     assert!(matches!(
         events[2],
         LegacyEvent::Coverage {
-            kind: CoverageKind::PythonStringRun,
+            kind: CoverageKind::LeadingRun,
             first: 3,
             last: 7
         }
