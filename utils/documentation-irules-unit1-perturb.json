@@ -385,8 +385,8 @@
     {
       "name": "kernel-irules-2",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "crate::documentation::byte_scan::position(\n        row_start,\n        |byte| !matches!(byte, b' ' | b'\\t' | b'\\x0b' | b'\\x0c'),\n        budget,\n    )?",
-      "new": "crate::documentation::byte_scan::position(\n        row_start,\n        |byte| !matches!(byte, b' ' | b'\\t' | b'\\x0b' | b'\\x0c'),\n        &crate::documentation::budget::NoBudget,\n    ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "old": "crate::documentation::byte_scan::position(row_start, |byte| !tcl_blank(byte), budget)?",
+      "new": "crate::documentation::byte_scan::position(row_start, |byte| !tcl_blank(byte), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -502,8 +502,8 @@
     {
       "name": "kernel-leading-15",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
-      "old": "crate::documentation::byte_scan::position(\n                gap,\n                |byte| !matches!(byte, b'\\n' | b'\\r' | b' ' | b'\\t' | b'\\x0b' | b'\\x0c'),\n                budget,\n            )?",
-      "new": "crate::documentation::byte_scan::position(\n                gap,\n                |byte| !matches!(byte, b'\\n' | b'\\r' | b' ' | b'\\t' | b'\\x0b' | b'\\x0c'),\n                &crate::documentation::budget::NoBudget,\n            ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "old": "crate::documentation::byte_scan::position(\n                gap,\n                |byte| !(matches!(byte, b'\\n' | b'\\r') || tcl_blank(byte)),\n                budget,\n            )?",
+      "new": "crate::documentation::byte_scan::position(\n                gap,\n                |byte| !(matches!(byte, b'\\n' | b'\\r') || tcl_blank(byte)),\n                &crate::documentation::budget::NoBudget,\n            ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -610,8 +610,8 @@
     {
       "name": "reject-tcl-horizontal-blanks-in-row-prefix",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "|byte| !matches!(byte, b' ' | b'\\t' | b'\\x0b' | b'\\x0c')",
-      "new": "|byte| !matches!(byte, b' ' | b'\\t')",
+      "old": "|byte| !tcl_blank(byte), budget)?",
+      "new": "|byte| !matches!(byte, b' ' | b'\\t'), budget)?",
       "expect": [
         "documentation::collector::irules_tests::irules_tcl_horizontal_blank_bytes_keep_leading_rows_and_command_gaps"
       ]
@@ -619,8 +619,8 @@
     {
       "name": "reject-tcl-horizontal-blanks-in-adjacency",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
-      "old": "|byte| !matches!(byte, b'\\n' | b'\\r' | b' ' | b'\\t' | b'\\x0b' | b'\\x0c')",
-      "new": "|byte| !matches!(byte, b'\\n' | b'\\r' | b' ' | b'\\t')",
+      "old": "|byte| !(matches!(byte, b'\\n' | b'\\r') || tcl_blank(byte)),",
+      "new": "|byte| !matches!(byte, b'\\n' | b'\\r' | b' ' | b'\\t'),",
       "expect": [
         "documentation::collector::irules_tests::irules_tcl_horizontal_blank_bytes_keep_leading_rows_and_command_gaps"
       ]

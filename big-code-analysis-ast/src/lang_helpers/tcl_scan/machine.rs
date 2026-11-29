@@ -5,6 +5,8 @@
 //! The machine keeps no list and no stack. [`super::CommandScan`] feeds it
 //! the bytes, keeps both, and enters and leaves a bracket's script for it.
 
+use crate::lang_helpers::tcl_family::tcl_blank;
+
 const END_OF_FILE: u8 = 0x1a;
 
 // The three kinds of text in which Tcl substitutes. Tcl reads all of them
@@ -132,10 +134,6 @@ pub(super) struct Signal {
     pub(super) nest: Nest,
 }
 
-const fn blank(byte: u8) -> bool {
-    matches!(byte, b' ' | b'\t' | 0x0b | 0x0c)
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Machine {
     pub(super) at: At,
@@ -196,7 +194,7 @@ impl Machine {
     fn between(self, byte: u8) -> (Self, Signal) {
         let lead = self.at == At::Lead;
         match byte {
-            _ if blank(byte) => self.to(self.at),
+            _ if tcl_blank(byte) => self.to(self.at),
             b'\n' | b';' if lead => self.to(At::Lead),
             b'\n' | b';' => self.marks(At::Lead, Mark::Over),
             b'#' if lead => self.to(At::Comment { hidden: false }),
@@ -305,7 +303,7 @@ impl Machine {
     fn closed(self, star: bool, byte: u8) -> (Self, Signal) {
         let expanded = true;
         match byte {
-            _ if blank(byte) => self.marks(At::Gap, Mark::Ends(0)),
+            _ if tcl_blank(byte) => self.marks(At::Gap, Mark::Ends(0)),
             b'\n' | b';' => self.marks(At::Lead, Mark::Closes(0)),
             b']' if self.nested => self.nests(Nest::Shut),
             b'\\' => self.to(At::Closed { star, slash: true }),
@@ -331,7 +329,7 @@ impl Machine {
             (_, b'$') => self.to(At::Var(Var::Dollar, kind)),
             (_, b'[') => self.nests(Nest::Bracket(kind)),
             (_, b'\\') => self.to(At::Hidden(kind)),
-            (Text::Bare, _) if blank(byte) => self.marks(At::Gap, Mark::Ends(0)),
+            (Text::Bare, _) if tcl_blank(byte) => self.marks(At::Gap, Mark::Ends(0)),
             (Text::Bare, b'\n' | b';') => self.marks(At::Lead, Mark::Closes(0)),
             (Text::Bare, b']') if self.nested => self.nests(Nest::Shut),
             (Text::Quoted, b'"') => {
