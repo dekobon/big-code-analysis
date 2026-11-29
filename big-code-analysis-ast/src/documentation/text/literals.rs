@@ -9,7 +9,21 @@ use std::ops::Range;
 pub(super) enum LiteralPolicy {
     PythonCooked,
     Raw,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "staged for the Tcl Ruff namespace-preamble adapter"
+        )
+    )]
     TclQuoted,
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "staged for the Tcl Ruff namespace-preamble adapter"
+        )
+    )]
     TclBraced,
 }
 
@@ -229,6 +243,10 @@ fn hexadecimal<B: WorkBudget>(
     Ok((scalar, count))
 }
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "a shared literal kernel no adapter reads yet")
+)]
 pub(super) fn expand_tabs<'s, B: WorkBudget>(
     context: &SourceContext<'s>,
     interior: Range<usize>,

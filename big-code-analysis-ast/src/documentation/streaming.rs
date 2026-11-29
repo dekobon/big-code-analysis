@@ -96,7 +96,10 @@ pub enum CoverageKind {
 
 // Generic request/key primitives for positional adapters. Marker streaming uses
 // the typed SourceRequest and separate visited-node slots in `markers`.
-#[allow(dead_code)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "no positional adapter reads these yet")
+)]
 pub(crate) mod evidence {
     use super::super::{Convention, NodeEvidence};
 
