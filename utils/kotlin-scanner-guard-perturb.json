@@ -1,0 +1,36 @@
+{
+  "cwd": ".",
+  "runner": "cargo",
+  "cargo": ["cargo", "test", "-p", "big-code-analysis-ast", "-p", "big-code-analysis-web", "--all-features", "--no-fail-fast", "ending_in_an_annotation_line"],
+  "cases": [
+    {
+      "name": "kotlin-final-newline-not-appended",
+      "file": "big-code-analysis-ast/src/parser.rs",
+      "old": "        code.push(b'\\n');",
+      "new": "",
+      "expect": [
+        "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
+        "web::server::tests::test_web_ast_kotlin_ending_in_an_annotation_line_answers"
+      ]
+    },
+    {
+      "name": "kotlin-guard-stops-at-any-whitespace",
+      "file": "big-code-analysis-ast/src/parser.rs",
+      "old": ".find(|&&byte| byte == b'\\n' || byte == b'@')",
+      "new": ".find(|&&byte| byte.is_ascii_whitespace() || byte == b'@')",
+      "expect": [
+        "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
+        "web::server::tests::test_web_ast_kotlin_ending_in_an_annotation_line_answers"
+      ]
+    },
+    {
+      "name": "kotlin-guard-pads-input-that-ends-its-annotation-line",
+      "file": "big-code-analysis-ast/src/parser.rs",
+      "old": "            == Some(&b'@')",
+      "new": "            != None",
+      "expect": [
+        "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline"
+      ]
+    }
+  ]
+}
