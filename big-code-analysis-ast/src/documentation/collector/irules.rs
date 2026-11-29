@@ -4,7 +4,7 @@ use super::*;
 use crate::Irules;
 use crate::lang_helpers::irules::{COMMENT_KIND, LINE_FEED_KIND};
 use crate::lang_helpers::tcl_family::{
-    braced_word_end, comment_spelling_end, line_continues, unescaped_line_ends,
+    braced_word_end, comment_spelling_end, line_continues, tcl_blank, unescaped_line_ends,
 };
 use crate::lang_helpers::tcl_scan::{Command, Listed};
 
@@ -31,12 +31,9 @@ pub(super) fn row(
         .source
         .covers_with_budget(beginning..node.end_byte(), budget)?;
     let row_start = &code[beginning..start];
-    let horizontal = crate::documentation::byte_scan::position(
-        row_start,
-        |byte| !matches!(byte, b' ' | b'\t' | b'\x0b' | b'\x0c'),
-        budget,
-    )?
-    .is_none();
+    let horizontal =
+        crate::documentation::byte_scan::position(row_start, |byte| !tcl_blank(byte), budget)?
+            .is_none();
     Ok(if covered && horizontal {
         Some(spelling_end(index, node, budget)?)
     } else {

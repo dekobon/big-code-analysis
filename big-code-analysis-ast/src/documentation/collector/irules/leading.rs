@@ -132,7 +132,7 @@ impl Builder<'_> {
             && unescaped_line_ends(gap, false, 2, budget)? == 1
             && crate::documentation::byte_scan::position(
                 gap,
-                |byte| !matches!(byte, b'\n' | b'\r' | b' ' | b'\t' | b'\x0b' | b'\x0c'),
+                |byte| !(matches!(byte, b'\n' | b'\r') || tcl_blank(byte)),
                 budget,
             )?
             .is_none())

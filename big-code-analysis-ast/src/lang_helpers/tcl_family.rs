@@ -22,6 +22,12 @@ use crate::getter::{BracedWordKinds, node_text};
 use crate::node::{Ancestors, Cursor, MemoQuestion, Node};
 use std::cell::Cell;
 
+/// Tcl's horizontal blank between words: space, tab, vertical tab and form
+/// feed. A line end is not one, because it ends a command.
+pub(crate) const fn tcl_blank(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | 0x0b | 0x0c)
+}
+
 // The sibling scan `argument_slots_are_readable` runs, counted so a
 // test can see that a walk lending a `FoldCache` runs it once per
 // argument list rather than once per braced word: the answers are

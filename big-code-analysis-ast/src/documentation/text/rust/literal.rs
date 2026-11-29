@@ -152,12 +152,7 @@ fn escape<B: WorkBudget>(
 }
 
 fn digit(byte: u8) -> Result<u32, TextError> {
-    match byte {
-        b'0'..=b'9' => Ok(u32::from(byte - b'0')),
-        b'a'..=b'f' => Ok(u32::from(byte - b'a') + 10),
-        b'A'..=b'F' => Ok(u32::from(byte - b'A') + 10),
-        _ => Err(invalid()),
-    }
+    char::from(byte).to_digit(16).ok_or_else(invalid)
 }
 
 fn unicode<B: WorkBudget>(bytes: &[u8], at: &mut usize, budget: &B) -> Result<char, TextError> {
