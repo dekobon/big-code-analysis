@@ -267,6 +267,37 @@ class DriftOracleTests(unittest.TestCase):
         rc, _, _, _ = self._run("--selection", str(selection))
         self.assertIn("symlink", str(rc))
 
+    def test_selection_outside_lang_filter_fails_instead_of_shrinking(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.fixtures)], check=True)
+        subprocess.run(["git", "-C", str(self.fixtures), "add", "a.rs", "b.py"], check=True)
+        selection = self.root / "selection.json"
+        selection.write_text(json.dumps(["rust/fx/a.rs", "python/fx/b.py"]))
+        rc, _, _, m = self._run("--selection", str(selection), "--lang", "rust")
+        self.assertIn("outside --lang", str(rc))
+        self.assertEqual(m, {})
+
+    def test_selection_names_a_file_tracked_by_a_corpus_submodule(self) -> None:
+        project = self.root / "project"
+        project.mkdir()
+        (project / "c.rs").write_text("fn c() {}\n")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(["git", "init", "-q", str(project)], check=True)
+        subprocess.run(["git", "-C", str(project), "add", "c.rs"], check=True)
+        subprocess.run([*git, "-C", str(project), "commit", "-qm", "c"], check=True)
+        corpus = self.root / "corpus"
+        subprocess.run(["git", "init", "-q", str(corpus)], check=True)
+        subprocess.run([*git, "-c", "protocol.file.allow=always", "-C", str(corpus), "submodule", "add", "-q", str(project), "p"],
+                       check=True, capture_output=True)
+        selection = self.root / "selection.json"
+        selection.write_text(json.dumps(["rust/corpus/p/c.rs"]))
+        rc, _, _, m = self._run("--selection", str(selection), "--corpus", str(corpus), "--view", "metrics")
+        self.assertEqual(rc, 0)
+        self.assertEqual(m["keys"], ["rust/corpus/p/c.rs"])
+        selection.write_text(json.dumps(["rust/corpus/p/untracked.rs"]))
+        (corpus / "p" / "untracked.rs").write_text("fn u() {}\n")
+        rc, _, _, _ = self._run("--selection", str(selection), "--corpus", str(corpus), "--view", "metrics")
+        self.assertIn("not tracked", str(rc))
+
     def test_view_validation_and_requested_empty_population_fail(self) -> None:
         for options in [("--view", "missing"), ("--view", "verbatim"),
                         ("--view", "metrics", "--view", "metrics")]:
@@ -278,7 +309,7 @@ class DriftOracleTests(unittest.TestCase):
         selection = self.root / "selection.json"
         selection.write_text('["rust/fx/a.rs"]')
         rc, _, _, m = self._run("--selection", str(selection), "--lang", "python")
-        self.assertEqual(rc, "population python is empty")
+        self.assertEqual(rc, "selection key 'rust/fx/a.rs' is outside --lang")
         self.assertEqual(m, {})
 
     def test_relative_paths_reach_binary_without_output_rewriting(self) -> None:
