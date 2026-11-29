@@ -64,8 +64,8 @@
     {
       "name": "ignore gate exit failure",
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
-      "old": "u8::from(mode == Mode::Gate && optimized && self.failures() > 0)",
-      "new": "u8::from(mode == Mode::Gate && optimized && self.failures() > usize::MAX)",
+      "old": "if mode == Mode::Gate && optimized && self.failures() > 0 {",
+      "new": "if mode == Mode::Gate && optimized && self.failures() > usize::MAX {",
       "expect": ["documentation::combined::tests::combined_membership_and_source_failure_cannot_hide_behind_legacy_pass"]
     },
     {
@@ -106,8 +106,8 @@
     {
       "name": "scan all associations",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "        self.associations.iter().map(|&ordinal| {",
-      "new": "        for association in self.index.associations() { std::hint::black_box(association); }\n        self.associations.iter().map(|&ordinal| {",
+      "old": "        self.associations.iter().map(|&AssociationId(ordinal)| {",
+      "new": "        for association in self.index.associations() { std::hint::black_box(association); }\n        self.associations.iter().map(|&AssociationId(ordinal)| {",
       "expect": ["documentation::tests::prepared_query_counters_charge_only_declared_output"]
     },
     {
@@ -116,6 +116,13 @@
       "old": "        self.index.qualification_refs(self.qualifications)",
       "new": "        for qualification in self.index.qualifications() { std::hint::black_box(qualification); }\n        self.index.qualification_refs(self.qualifications)",
       "expect": ["documentation::tests::prepared_query_counters_charge_only_declared_output"]
+    },
+    {
+      "name": "abandoned source run is not a failure",
+      "file": "big-code-analysis-bench/src/documentation/combined.rs",
+      "old": "            + usize::from(self.abandoned.is_some())",
+      "new": "",
+      "expect": ["documentation::combined::tests::abandoned_source_cell_is_a_gate_failure_beside_legacy"]
     }
   ]
 }

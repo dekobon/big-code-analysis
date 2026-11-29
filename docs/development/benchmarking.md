@@ -88,9 +88,12 @@ positional filters. These scope options do not apply to the Criterion targets.
 The scaling executable uses these exit codes:
 
 - Exit 0 means a successful gate, or a successful non-gating run when that mode is printed.
-- Exit 1 means a declared bound failed or a legacy walk exceeded its budget.
+- Exit 1 means a declared bound failed, or a legacy walk or source cell exceeded its budget.
+  A source `AbandonedCell` ends the source run, so it is one `FAIL source run abandoned` row;
+  outside an optimized gate run it has no verdict and exits 2 instead.
 - Exit 2 means configuration, source measurement, operation, fixture or report validation failed.
-  Source `AbandonedCell`, `CalibrationUnresolved` and `UnresolvedCell` failures use this code.
+  Source `CalibrationUnresolved` and `UnresolvedCell` failures use this code. Under
+  `--scope all` the legacy verdict is measured first and printed before a source harness error.
 
 Report-only suppresses exit 1 but still rejects harness errors.
 

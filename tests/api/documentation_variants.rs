@@ -540,11 +540,20 @@ fn every_perturbation_manifest_anchor_matches_uniquely() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut manifests = 0;
     let mut cases = 0;
-    for directory in ["utils", "fuzz"] {
+    // The bench keeps its manifests, and the results files beside them, in
+    // their own directory, so every JSON there except a results record counts.
+    for (directory, named) in [
+        ("utils", "perturb"),
+        ("fuzz", "perturb"),
+        ("big-code-analysis-bench/perturbations", ""),
+    ] {
         for entry in std::fs::read_dir(root.join(directory)).unwrap() {
             let path = entry.unwrap().path();
             let name = path.file_name().unwrap().to_str().unwrap();
-            if !name.contains("perturb") || path.extension().is_none_or(|ext| ext != "json") {
+            if !name.contains(named)
+                || name.contains("-results-")
+                || path.extension().is_none_or(|ext| ext != "json")
+            {
                 continue;
             }
             let manifest: serde_json::Value =
