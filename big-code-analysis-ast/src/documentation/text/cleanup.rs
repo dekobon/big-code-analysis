@@ -93,6 +93,13 @@ impl<'s> Projection<'_, 's> {
         output.transformed(&"        "[..spaces], origin, budget)
     }
 
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "staged for the Tcl Ruff namespace-preamble adapter"
+        )
+    )]
     fn newline<B: WorkBudget>(
         &mut self,
         ending: Range<usize>,
@@ -242,6 +249,13 @@ fn python_margin<'s, B: WorkBudget>(
     Ok(output.finish())
 }
 
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "staged for the Tcl Ruff namespace-preamble adapter"
+    )
+)]
 pub(super) fn ruff<'s, B: WorkBudget>(
     value: Content<'s>,
     budget: &B,
