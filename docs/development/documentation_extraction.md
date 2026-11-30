@@ -323,6 +323,9 @@ function spaces. Dynamic class names/bodies do not yield guessed concrete owners
 For literal `variable _ruff_preamble ...` inside `namespace eval NAME { ... }`,
 the owner is that enclosing namespace occurrence. A qualified top-level
 `set ::ns::_ruff_preamble ...` is an unresolved name-keyed candidate initially.
+This delivery reads neither form yet. The first comment row of such a method
+body, and the value word of a `variable` or `set` of `_ruff_preamble`, leave a
+pending Occurrence assessment on the command.
 
 For iRules, leading comment siblings occupy consecutive rows and end directly
 above the proc/when's first row. Initial body docs use the same blank-line

@@ -42,6 +42,10 @@ const OBSCURED: &str = "Recovered Tcl body rows may hold Ruff documentation";
 const EXCLUDED: &str = "Excluded bytes prevent complete native-carrier assessment";
 #[cfg(feature = "tcl")]
 const NESTED: &str = "Nested #ruff rows of a procedure body await source composition";
+#[cfg(feature = "tcl")]
+const TCLOO: &str = "TclOO method body documentation awaits source support";
+#[cfg(feature = "tcl")]
+const PREAMBLE: &str = "Ruff namespace preamble awaits source documentation support";
 
 /// The origin of one run of a document's text, with the source byte range it reads.
 #[cfg(feature = "tcl")]
@@ -1096,6 +1100,53 @@ fn tcl_nested_ruff_row_leaves_its_lead_text_incomplete() {
         (
             b"proc f {} {\n  # lead\n  if {1} {set y 1 ;#ruff x\n  }\n}\n",
             owned(rows([14..20], "lead", [(0..4, Copied(16..20))]), 0..53),
+        ),
+    ]);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_tcloo_and_preamble_carriers_are_pending() {
+    let occurrence = |reason, node: (&'static str, Range<usize>)| View {
+        assessments: vec![pending(
+            AssessmentAxis::Occurrence,
+            reason,
+            Some(node),
+            None,
+        )],
+        ..View::default()
+    };
+    assert_views([
+        // expected: `    # doc` puts the method's first body row at 41..46.
+        (
+            b"oo::class create C {\n  method m {} {\n    # doc\n  }\n}\n",
+            occurrence(TCLOO, ("comment", 41..46)),
+        ),
+        // expected: `oo::define C {\n` is 0..15 and `destructor {\n` 15..28.
+        (
+            b"oo::define C {\ndestructor {\n# a\n}\n}\n",
+            occurrence(TCLOO, ("comment", 28..31)),
+        ),
+        // expected: the braced value word opens at 43 and closes at 49.
+        (
+            b"namespace eval n {\nvariable _ruff_preamble {\n# x\n}\n}\n",
+            occurrence(PREAMBLE, ("braced_word", 43..50)),
+        ),
+        // expected: `set _ruff_preamble ` is 19..38, so the quoted value is 38..41.
+        (
+            b"namespace eval n {\nset _ruff_preamble \"y\"\n}\n",
+            occurrence(PREAMBLE, ("quoted_word", 38..41)),
+        ),
+        // A method outside a literal class body, another class command and another
+        // variable carry no Ruff! form the contract names.
+        (b"method m {} {\n# doc\n}\n", View::default()),
+        (
+            b"foo::class create C {\n  method m {} {\n    # doc\n  }\n}\n",
+            View::default(),
+        ),
+        (
+            b"namespace eval n {\nvariable other {\n# x\n}\n}\n",
+            View::default(),
         ),
     ]);
 }
