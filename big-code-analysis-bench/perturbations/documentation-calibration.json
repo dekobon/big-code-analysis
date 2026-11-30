@@ -3,7 +3,7 @@
   "provenance": {
     "starting_checkpoint": "2eb9b8103477d1d02e76620c4475b47b0a37a5d2",
     "proposal_sha256": "4d50b20c066ec4b405745c1afe40b51cb5e376492d926c318c8488f96663ca47",
-    "status": "Source-only checkpoint; mutation execution awaits the parent's local validation slot.",
+    "status": "Executed at c456af09; results recorded in documentation-results-c456af09.json.",
     "usage": "python3 -B utils/perturb.py big-code-analysis-bench/perturbations/documentation-calibration.json",
     "preservation": "The 15 documentation.json, 3 documentation-audit.json and 9 documentation-remediation.json cases retain their substitutions and expected guards. Cap tests inject durations; real batch counters independently guard execution. Build failures are not kills. Historical result manifests describe only their recorded revisions."
   },
