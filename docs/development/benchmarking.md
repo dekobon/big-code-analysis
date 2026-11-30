@@ -337,11 +337,16 @@ a walk can be linear in one and quadratic in the other:
   `halstead/wide-distinct-fn` because per-child work at a space-merge
   boundary is priced by the parent's child count (both under
   [Why each probe exists](#why-each-probe-exists)).
+- `Axis::Length`: the size is the length of one token, in a tree whose
+  shape does not move. A scan inside a comment or string can be
+  quadratic in its length while no tree walk is, as the released
+  Doxygen inline-code scan was (`loc/doxygen-inline-code-spans`).
 
 The axis also selects the shape invariant a probe must satisfy in
 `shapes.rs`: a depth shape has to gain AST levels in proportion to its
-size, and a width shape has to gain children while its AST depth stays
-**constant**. That second half is what stops a "width" probe that
+size, a width shape has to gain children while its AST depth stays
+**constant**, and a length shape has to keep both its node count and
+its depth. That second half is what stops a "width" probe that
 quietly began nesting from reporting a healthy exponent for a bound
 nothing is testing any more.
 
@@ -459,6 +464,7 @@ Read it as follows.
 | `loc/elixir-unclosed-spliced-comments` | Elixir | width | the joined-row comment a bare row after a non-continuing comment is classified by, read off the gap's next child under one flat `ERROR` (#1801) | linear |
 | `loc/c-unclosed-spliced-comments` | C | width | the second comment of a comment-only joined row under one flat `ERROR`, read by the per-walk `BareRowIndex` in its one cursor walk (#1801, #1818) | linear |
 | `loc/c-comment-chain` | C | width | one logical line of comment-only rows and bare rows, each bare row's class settled once by the per-walk `BareRowIndex` rather than read back from the row (#1818) | linear |
+| `loc/doxygen-inline-code-spans` | C | length | each inline code span's closing backtick on one Doxygen comment line, found by a scan that does not restart at the line end | linear |
 | `loc/c-unclosed-comment-rows` | C | width | the same index's comment spans, one cursor walk, where a lookup from each gap's owner would scan the flat root `ERROR`'s children per row (#1818) | linear |
 | `loc/python-long-bare-run` | Python | width | a run of bare `line_continuation` nodes classified and credited by its head alone, later nodes O(1) (#1819) | linear |
 | `loc/python-long-bare-run-blank` | Python | width | the Blank class of the same run, whose head reads no sibling (#1819) | linear |
@@ -587,7 +593,8 @@ declared size (or, for a probe listed in `RECOVERY_PROBES`, an `ERROR`
 root), a non-zero workload reading there, sizes that double,
 and the invariant its `axis` selects: AST levels growing with the size
 on `Axis::Depth`, children growing while AST depth holds still on
-`Axis::Width`. Set `max_exponent` from a measurement on an idle host,
+`Axis::Width`, and the node count and depth holding still on
+`Axis::Length`. Set `max_exponent` from a measurement on an idle host,
 not from theory, and say in `rationale` which call the probe is
 watching.
 

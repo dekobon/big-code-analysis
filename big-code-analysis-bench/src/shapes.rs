@@ -1,6 +1,6 @@
 //! Synthetic scaling inputs, and the probes built from them.
 //!
-//! # The two axes
+//! # The axes
 //!
 //! A tree grows in two directions, and a walk can be linear in one
 //! while being quadratic in the other. [`Axis::Depth`] shapes nest: the
@@ -9,7 +9,9 @@
 //! under one fixed-depth parent. #1100 is why both are here — the fix
 //! it originally proposed was linear on every nesting shape and made a
 //! flat 2 000-item file 94x slower by that issue's measurement, which
-//! no depth probe can see.
+//! no depth probe can see. [`Axis::Length`] shapes keep the tree fixed
+//! and lengthen one token, where a scan inside the token can be
+//! quadratic though no tree walk is.
 //!
 //! # Why every generator is affine in its size
 //!
@@ -30,7 +32,8 @@ use big_code_analysis::{
 };
 
 /// Renders a source shape at a given size — a nesting depth on
-/// [`Axis::Depth`], a sibling count on [`Axis::Width`].
+/// [`Axis::Depth`], a sibling count on [`Axis::Width`], a token length on
+/// [`Axis::Length`].
 ///
 /// Every implementation must be affine in that size: `len(n)` is
 /// `base + per_unit * n`. See the module docs for why.
@@ -545,6 +548,17 @@ pub fn c_unclosed_spliced_comments(width: usize) -> String {
 #[must_use]
 pub fn c_comment_chain(width: usize) -> String {
     format!("{}\nint z;\n", "/* c */ \\\n\\\n".repeat(width))
+}
+
+/// C: one Doxygen block comment whose single line repeats a backtick and an
+/// `x` `width` times, above the declaration it documents.
+///
+/// Released LOC (2.6.x) looked for each inline code span's closing backtick
+/// in the rest of the comment split at the line end, so every opening
+/// backtick scanned to the end of the line: quadratic in the spans on one line.
+#[must_use]
+pub fn doxygen_inline_code_spans(width: usize) -> String {
+    format!("/**{} */\nint f(void);\n", "`x".repeat(width))
 }
 
 /// C: `width` units, each a `{` that never closes, a row of three block
@@ -1993,6 +2007,9 @@ pub enum Axis {
     /// The size parameter is the number of siblings under one parent,
     /// at a depth that does not change with it.
     Width,
+    /// The size parameter is the length of one token, in a tree whose
+    /// shape does not change with it.
+    Length,
 }
 
 /// One scaling probe: a shape, the axis it grows along, the workload
@@ -2089,6 +2106,10 @@ const SPACE_MERGE_WIDTHS: [usize; 3] = [4_000, 8_000, 16_000];
 /// (`docs/development/benchmarking.md`). The cost is the same ~0.8 s of
 /// a `--gate` run the space-merge probes pay.
 const SLOT_SCAN_WIDTHS: [usize; 3] = SPACE_MERGE_WIDTHS;
+
+/// Spans on one comment line for [`doxygen_inline_code_spans`]: its quadratic
+/// term is a rescan over a cheap byte scan, the [`SPACE_MERGE_WIDTHS`] case.
+const INLINE_SPAN_WIDTHS: [usize; 3] = SPACE_MERGE_WIDTHS;
 
 /// Parenthesis counts for `dump/tcl-expr-parens`.
 ///
@@ -3192,6 +3213,26 @@ pub const PROBES: &[Probe] = &[
                     are one cursor walk; a per-row lookup from the gap's \
                     owner scans the root's children each time. The reading \
                     is the comment rows, half of them the bare ones.",
+    },
+    Probe {
+        name: "loc/doxygen-inline-code-spans",
+        lang: LANG::C,
+        axis: Axis::Length,
+        workload: Workload::Metrics {
+            exclude_tests: false,
+            selection: &[Metric::Loc],
+            reading: |m| m.loc.dloc(),
+        },
+        render: doxygen_inline_code_spans,
+        sizes: INLINE_SPAN_WIDTHS,
+        max_exponent: LINEAR_BOUND,
+        rationale: "One Doxygen comment line of `width` inline code spans. \
+                    Released 2.6.1 found each span's closing backtick by \
+                    scanning to the line end, which `bca metrics` fits at \
+                    1.76 on this ladder (6.9 / 21.2 / 78.9 ms, release) \
+                    against 0.34 with the linear scan; the documentation \
+                    API's byte counters cannot see that form, so this guards \
+                    the LOC path. The reading is the comment's DLOC row.",
     },
     Probe {
         name: "loc/python-long-bare-run",
@@ -5400,6 +5441,29 @@ mod tests {
         }
     }
 
+    /// Every length shape keeps its tree: doubling the size changes
+    /// neither the node count nor the depth, so the probe times the scan
+    /// inside the growing token rather than a walk over more nodes.
+    #[test]
+    fn shapes_lengthen_a_token_in_a_fixed_tree() {
+        let count = |ast: &Ast| {
+            let mut stack = vec![ast.as_tree_sitter().root_node()];
+            let mut nodes = 0;
+            while let Some(node) = stack.pop() {
+                nodes += 1;
+                let mut cursor = node.walk();
+                stack.extend(node.children(&mut cursor));
+            }
+            nodes
+        };
+        for probe in probes_on(Axis::Length) {
+            let (short, long) = (parse(probe, 16), parse(probe, 32));
+            assert_eq!(count(&short), count(&long), "{}: the tree grew", probe.name);
+            assert_eq!(ast_depth(&short), ast_depth(&long), "{}", probe.name);
+            assert!(long.source().len() > short.source().len(), "{}", probe.name);
+        }
+    }
+
     /// Every probe's workload produces a non-zero reading on its own
     /// shape, at the smallest size the gate measures it at.
     ///
@@ -6211,6 +6275,7 @@ mod tests {
             let measure = match probe.axis {
                 Axis::Width => exported_nodes,
                 Axis::Depth => exported_depth,
+                Axis::Length => panic!("{}: a dump export cannot grow along one token", probe.name),
             };
             let (a, b) = (measure(narrow.root.as_ref()), measure(wide.root.as_ref()));
             assert!(
