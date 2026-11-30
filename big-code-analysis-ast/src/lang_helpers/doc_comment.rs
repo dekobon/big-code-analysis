@@ -1176,20 +1176,17 @@ pub(crate) fn positional_run_with_budget<'a, R: SourceRules, B: WorkBudget>(
     {
         return Ok(None);
     }
-    let below = if let Some(next) = next
-        && R::start_row(&next, budget)? == comment.end_row().saturating_add(1)
-    {
-        Some(next)
-    } else {
-        None
-    };
+    let next_row = next.map(|next| R::start_row(&next, budget)).transpose()?;
+    let below = next.filter(|_| next_row.is_some_and(|row| R::below(comment.end_row(), row)));
+    // A blank row is a fact of the source, whichever rows the rules attach across.
+    let adjacent = next_row == Some(comment.end_row().saturating_add(1));
     let end = if !continuous {
         RunEnd::ExcludedGap
     } else if R::ends(comment, code, budget)? {
         RunEnd::Terminator
     } else if next.is_none() {
         RunEnd::EndOfScope
-    } else if below.is_none() && next.is_some_and(|n| n.start_row() > comment.end_row()) {
+    } else if !adjacent && next.is_some_and(|n| n.start_row() > comment.end_row()) {
         RunEnd::BlankLine
     } else {
         RunEnd::Token

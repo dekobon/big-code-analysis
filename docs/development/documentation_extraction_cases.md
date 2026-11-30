@@ -112,6 +112,7 @@ Use module wrapper `defmodule M do\n` + body + `\nend` for every row.
 | --- | --- | --- |
 | lua-first-file | `---audit\nfunction f() end` | module/file doc audit, no f association |
 | lua-after-module | `module("m")\n---audit\nfunction f() end` | function f doc audit; module() itself creates no documentation prose occurrence |
+| lua-blank-row | `module("m")\n---audit\n\nfunction f() end` | function f doc audit; the blank row does not detach the block |
 | lua-ordinary-leading | `module("m")\n-- audit\nfunction f() end` | default no selected doc; explicit leading-inference doc audit -> f |
 | lua-table-field | `module("m")\n--- settings\n-- @table options\noptions = {\nalpha = 1, -- correction\n}` | table doc `settings\n@table options` -> options; native field doc correction -> alpha slot |
 | lua-parameter | `module("m")\n---audit\nfunction f(\nx -- input\n) end` | function doc audit; native parameter doc input -> x slot |
