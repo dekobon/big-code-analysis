@@ -444,6 +444,48 @@ fn lua_long_bracket_block_is_one_fragment_and_ends_its_run() {
 
 #[cfg(feature = "lua")]
 #[test]
+fn lua_long_comment_closing_row_is_no_text() {
+    // LDoc's `tools.grab_block_comment` drops the whole row that matches the closer.
+    let sources: [(&[u8], Doc, Range<usize>); 3] = [
+        // expected: `--[[--\n` 12..19, ` doc\n` 19..24, `--]]` 24..28; ` doc` copies 19..23.
+        (
+            b"module(\"m\")\n--[[--\n doc\n--]]\nfunction f() end",
+            comment(12..28, " doc", [(0..4, Copied(19..23))]),
+            29..45,
+        ),
+        // expected: `audit\n` 19..25 and `more ]]` 25..32; the closing row's `more` goes too.
+        (
+            b"module(\"m\")\n--[[--\naudit\nmore ]]\nfunction f() end",
+            comment(12..32, "audit", [(0..5, Copied(19..24))]),
+            33..49,
+        ),
+        // expected: the CRLF twin, `--[[--\r\n` 13..21, ` doc\r\n` 21..27, `--]]` 27..31.
+        (
+            b"module(\"m\")\r\n--[[--\r\n doc\r\n--]]\r\nfunction f() end",
+            comment(13..31, " doc", [(0..4, Copied(21..25))]),
+            33..49,
+        ),
+    ];
+    for (source, document, owner) in sources {
+        assert_eq!(
+            view(source),
+            function(document, owner),
+            "{}",
+            source.escape_ascii()
+        );
+    }
+    // expected: text only on the closing row leaves LDoc an empty block, which it discards.
+    let source = b"module(\"m\")\n--[[--\nmore ]]\nfunction f() end";
+    let mut expected = View::default();
+    assert_eq!(view(source), expected);
+    expected
+        .evidence
+        .push((CandidateDisposition::Unattached, 12..26));
+    assert_eq!(retained(source), expected);
+}
+
+#[cfg(feature = "lua")]
+#[test]
 fn lua_plain_comments_give_no_document() {
     #[allow(clippy::single_range_in_vec_init)]
     let sources: [(&[u8], Vec<Range<usize>>); 5] = [

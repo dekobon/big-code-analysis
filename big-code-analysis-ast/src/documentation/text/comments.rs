@@ -132,6 +132,16 @@ fn delimiters<B: WorkBudget>(
                 charge(budget)?;
                 prefix += 1;
             }
+            let kept = crate::lang_helpers::doc_text::ldoc_read_spelling(raw, budget)
+                .map_err(|error| TextError::Source(error.into()))?
+                .len();
+            if kept < raw.len() {
+                return Ok((
+                    range.start + prefix.min(kept)..range.start + kept,
+                    true,
+                    false,
+                ));
+            }
             (prefix, close, true)
         } else {
             (2, 0, false)

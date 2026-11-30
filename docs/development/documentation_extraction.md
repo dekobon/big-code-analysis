@@ -388,7 +388,7 @@ output. Freeze these transformations separately from attachment:
 | Go block comments | Remove `/*` and `*/` and at most one immediate interior ASCII space on either boundary; keep internal indentation and stars literally |
 | Ruby YARD/RDoc blocks | Remove the `=begin` opener line and `=end` terminator line; retain interior text and indentation |
 | Java traditional, KDoc, Groovydoc, PHPDoc, JSDoc, TypeScript, Doxygen and C# block forms | Remove the outer recognized delimiters; remove one immediate ASCII space inside either delimiter on its boundary line; on later lines remove indentation plus one decoration `*` and at most one following space when present |
-| Lua long documentation comments | Remove the matching long-comment opener/closer, including the matching equals depth; no star decoration rule |
+| Lua long documentation comments | Remove the matching long-comment opener/closer, including the matching equals depth; no star decoration rule. A comment spanning rows loses its whole closing row, as LDoc's `tools.grab_block_comment` drops it: `--]]` leaves no `--`, and a block whose only text sits on that row is not selected |
 | Perl POD | Preserve POD markup and internal spacing; omit the terminal `=cut` line and surrounding empty boundary lines; comment-only POD has no prose |
 
 For comment forms in this table, normalize CRLF to LF with the complete CRLF

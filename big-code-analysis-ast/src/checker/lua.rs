@@ -22,11 +22,10 @@ struct LdocText {
 impl LdocText {
     fn read_with_budget<B: WorkBudget>(
         &mut self,
-        member: &Node<'_>,
-        code: &[u8],
+        bytes: &[u8],
         budget: &B,
     ) -> Result<(), B::Error> {
-        for line in scan::lines(node_bytes(member, code), budget) {
+        for line in scan::lines(bytes, budget) {
             budget.step()?;
             let body = ldoc_line_body(line?, budget)?;
             self.text |= scan::position(
@@ -58,7 +57,7 @@ fn lua_block_text_with_budget<'a, B: WorkBudget>(
     let mut after = ancestors.siblings_after_with_budget(first, budget)?;
     loop {
         budget.step()?;
-        found.read_with_budget(&member, code, budget)?;
+        found.read_with_budget(node_bytes(&member, code), budget)?;
         if let Some(next) = after.next()
             && crate::lang_helpers::doc_comment::run_continues_with_budget::<
                 crate::documentation::recognition::NativeRules<LuaCode>,
@@ -278,7 +277,11 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     let mut text = LdocText::default();
     for member in run.members {
         budget.step()?;
-        text.read_with_budget(member, run.code, budget)?;
+        let spelling = node_bytes(member, run.code);
+        text.read_with_budget(
+            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?,
+            budget,
+        )?;
     }
     if !text.text {
         return Ok(Ok(None));
