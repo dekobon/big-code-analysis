@@ -560,6 +560,24 @@ pub(crate) fn lua_long_comment_body<'s, B: WorkBudget>(
     Ok(rest[levels..].strip_prefix(b"["))
 }
 
+/// The part of comment `s` whose text LDoc reads: all of it, except that a
+/// long comment spanning rows loses its closing row and the line end above
+/// it, since LDoc's `tools.grab_block_comment` drops the whole row that
+/// holds the closer (`--]]` included).
+pub(crate) fn ldoc_read_spelling<'s, B: WorkBudget>(
+    s: &'s [u8],
+    budget: &B,
+) -> Result<&'s [u8], B::Error> {
+    if !lua_long_comment_with_budget(s, budget)? {
+        return Ok(s);
+    }
+    Ok(match scan::rposition(s, |b| b == b'\n', budget)? {
+        Some(lf) if lf > 0 && s[lf - 1] == b'\r' => &s[..lf - 1],
+        Some(lf) => &s[..lf],
+        None => s,
+    })
+}
+
 /// `[^-]--+[^-]*$`: the line's final dash run has two or more dashes and
 /// something other than a dash before it.
 fn ldoc_end_marker<B: WorkBudget>(s: &[u8], budget: &B) -> Result<bool, B::Error> {
