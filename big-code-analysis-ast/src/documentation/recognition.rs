@@ -60,8 +60,10 @@ pub(crate) trait SourceRules {
     fn joins(_prev: &Node<'_>, _next: &Node<'_>) -> bool {
         true
     }
-    /// Whether the run that `last` ends documents nothing, whatever follows.
+    /// Whether the run from `first` to `last` documents nothing, whatever
+    /// follows.
     fn detached<B: WorkBudget>(
+        _first: &Node<'_>,
         _last: &Node<'_>,
         _code: &[u8],
         _budget: &B,
@@ -135,9 +137,14 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             _ => row == end_row.saturating_add(1),
         }
     }
-    fn detached<B: WorkBudget>(last: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
+    fn detached<B: WorkBudget>(
+        first: &Node<'_>,
+        last: &Node<'_>,
+        code: &[u8],
+        budget: &B,
+    ) -> Result<bool, B::Error> {
         if T::lang() == crate::LANG::Ruby {
-            crate::checker::ruby::source_detached_with_budget(last, code, budget)
+            crate::checker::ruby::source_documents_nothing(first, last, code, budget)
         } else {
             Ok(false)
         }

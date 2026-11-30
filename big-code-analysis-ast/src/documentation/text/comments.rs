@@ -154,8 +154,10 @@ fn delimiters<B: WorkBudget>(
         }
         (prefix, 0, false)
     } else if raw.starts_with(b"#") {
-        // YARD strips the whole leading run (`^(#+)\s{0,1}`); shdoc and
-        // iRules read one `#` as the marker.
+        // YARD strips the whole leading run (`^(#+)\s{0,1}`); shdoc, Ruff and
+        // iRules read one `#` as the marker. shdoc's own strip after it depends
+        // on the section (a description row loses every blank, an `@example`
+        // row none), so one space is an approximation there.
         let mut prefix = 1;
         while profile == Profile::Yard && raw.get(prefix) == Some(&b'#') {
             charge(budget)?;
@@ -187,6 +189,12 @@ fn delimiters<B: WorkBudget>(
         start += 1;
     }
     Ok((start.min(end)..end, block, raw.starts_with(b"/*")))
+}
+
+/// Whether `byte` is the one blank a row's marker takes with it: YARD's
+/// `\s{0,1}` takes a blank of any kind, every other profile one ASCII space.
+fn marker_blank(profile: Profile, byte: u8) -> bool {
+    byte == b' ' || (profile == Profile::Yard && matches!(byte, b'\t' | b'\r' | 0x0B | 0x0C))
 }
 
 pub(super) fn prepare<B: WorkBudget>(
@@ -222,9 +230,11 @@ pub(super) fn prepare<B: WorkBudget>(
     let mut lines = lines(bytes, body, profile == Profile::Doxygen, budget)?;
     if profile != Profile::Rust && (profile != Profile::Javadoc || block) {
         if (c_block || !block)
-            && lines
-                .first()
-                .is_some_and(|line| bytes.get(line.content.start) == Some(&b' '))
+            && lines.first().is_some_and(|line| {
+                bytes
+                    .get(line.content.start)
+                    .is_some_and(|&byte| marker_blank(profile, byte))
+            })
         {
             lines[0].content.start += 1;
         }

@@ -235,6 +235,102 @@ pub(crate) fn source_detached_with_budget<B: WorkBudget>(
     Ok(crate::documentation::byte_scan::trim_end(bytes, budget)? == b"#-")
 }
 
+/// The block YARD still finds for a statement on `row` past a row of code,
+/// given `block`, the sibling before that code. The code asked first and
+/// took any block it found, except one `add_comment` refused; a block in
+/// reach past code ends on the row before it.
+fn refused_past_code<'a, B: WorkBudget>(
+    block: Option<Node<'a>>,
+    row: usize,
+    code: &[u8],
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    match block {
+        Some(block) if RubyCode::is_comment(&block) && yard_reaches(block.end_row(), row) => {
+            Ok(source_detached_with_budget(&block, code, budget)?.then_some(block))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Whether `on_comment` appends `next`'s row to the block `prev` ends: a
+/// comment on the row above, at the same column.
+fn yard_appends(prev: &Node<'_>, next: &Node<'_>) -> bool {
+    RubyCode::is_comment(prev)
+        && prev.end_row() + 1 == next.start_row()
+        && prev.as_tree_sitter().start_position().column
+            == next.as_tree_sitter().start_position().column
+}
+
+/// Whether YARD gives the run from `first` to `last` to no statement: it
+/// refuses the run, or `on_comment` leaves its one row empty, which
+/// `insert_comments` passes over.
+pub(crate) fn source_documents_nothing<B: WorkBudget>(
+    first: &Node<'_>,
+    last: &Node<'_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    Ok(source_detached_with_budget(last, code, budget)?
+        || (first.as_tree_sitter() == last.as_tree_sitter() && yard_empty_row(last, code, budget)?))
+}
+
+/// Whether `on_comment` reads `comment`'s row as empty: it strips one `#`
+/// run and then at most one blank (`^(#+)\s{0,1}`), and `chomp` the line
+/// end, so `#`, `#####` and `# ` leave nothing and `#  x` leaves ` x`.
+fn yard_empty_row<B: WorkBudget>(
+    comment: &Node<'_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let bytes = crate::lang_helpers::doc_comment::node_bytes(comment, code);
+    let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
+    let hashes = crate::documentation::byte_scan::position(bytes, |byte| byte != b'#', budget)?
+        .unwrap_or(bytes.len());
+    Ok(hashes > 0
+        && matches!(
+            &bytes[hashes..],
+            [] | [b' ' | b'\t' | b'\r' | b'\n' | 0x0B | 0x0C]
+        ))
+}
+
+/// The comment ending the block YARD's lookup finds for `statement` on the
+/// two rows above it. `insert_comments` passes over a block `on_comment`
+/// left empty or never stored, a magic comment, and asks the row above it.
+/// Code on the row above asked first and took whatever block it found,
+/// except one `add_comment` refused, which stays to be found.
+fn yard_lookup<'a, B: WorkBudget>(
+    statement: &Node<'a>,
+    ancestors: Ancestors<'a, '_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    let row = statement.start_row();
+    let mut before = ancestors
+        .siblings_before_with_budget(statement, budget)?
+        .peekable();
+    while let Some(above) = before.next() {
+        budget.step()?;
+        if !yard_reaches(above.end_row(), row) {
+            return Ok(None);
+        }
+        if !RubyCode::is_comment(&above) {
+            return refused_past_code(before.next(), row, code, budget);
+        }
+        let bytes = crate::lang_helpers::doc_comment::node_bytes(&above, code);
+        let unstored =
+            crate::lang_helpers::doc_text::ruby_magic_comment_with_budget(bytes, budget)?;
+        // A block of two rows is never empty: `on_comment` joins them with a
+        // line end.
+        let alone = before.peek().is_none_or(|prev| !yard_appends(prev, &above));
+        let passed_over = unstored || (alone && yard_empty_row(&above, code, budget)?);
+        if !passed_over {
+            return Ok(Some(above));
+        }
+    }
+    Ok(None)
+}
+
 /// The statement that takes `comment`, a lone comment trailing code on its
 /// row, with the statement's own chain. YARD's `insert_comments` asks each
 /// statement for a block ending on the row above it, then two rows above,
@@ -353,15 +449,9 @@ fn yard_block_above<'a, B: WorkBudget>(
             break known;
         }
         passed.push(statement);
-        let Some(above) = ancestors
-            .siblings_before_with_budget(&statement, budget)?
-            .next()
-        else {
+        let Some(above) = yard_lookup(&statement, ancestors, code, budget)? else {
             break false;
         };
-        if !RubyCode::is_comment(&above) || !yard_reaches(above.end_row(), statement.start_row()) {
-            break false;
-        }
         // A refused block stays where YARD found it, and blocks again.
         if source_detached_with_budget(&above, code, budget)? {
             break true;
