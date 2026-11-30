@@ -59,14 +59,21 @@ for historical reference.
     references such as `@fn`, and template and linkage wrappers.
   - Go: doc comment groups, struct fields and interface elements.
   - Ruby: YARD on methods, visibility-wrapped definitions and attribute
-    slots. Constants and aliases stay pending; the `rdoc` profile is
-    recognized but has no adapter yet.
+    slots. As YARD reads it, a block may end up to two rows above its
+    statement, a lone comment trailing a statement documents it, a block
+    ends where its column changes, each row loses its whole leading `#`
+    run, and a block whose last row is `#-` documents nothing. Constants
+    and aliases stay pending; the `rdoc` profile is recognized but has no
+    adapter yet.
   - Lua: LDoc runs and long comments on functions, assignments, returned
-    tables and table fields.
+    tables and table fields, attached across blank rows as LDoc does; a
+    long comment's closing row is never text.
   - Perl: POD blocks, as documentation of the file.
   - Elixir: `@moduledoc` and `@doc` on modules and clause groups.
   - Bash, Tcl and iRules: shdoc function comments, Ruff! procedure
-    documentation, and comments above iRules handlers and procedures.
+    documentation, and comments above iRules handlers and procedures. A
+    shdoc `##` row keeps its second `#`. Nested `#ruff` rows, TclOO method
+    bodies, namespace preambles and iRules body comments stay pending.
   - `Ccomment` and `Preproc` report that they have no declaration model.
 
 ### Changed
