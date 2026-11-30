@@ -191,7 +191,7 @@ class SelectedMakeTests(unittest.TestCase):
                 sentinel.write_text(f"#!{shutil.which('python3')}\nimport json, sys\nwith open({str(wrong)!r}, 'a') as log: log.write(json.dumps(sys.argv) + '\\n')\nsys.exit(86)\n")
                 sentinel.chmod(0o755)
             env = os.environ | {"PATH": str(root) + os.pathsep + os.environ["PATH"], "BCA_FUZZ_MAKE_SELECTION_CHILD": "1"}
-            for key in ["MAKE", "MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS", "MAKEFILES", "MAKEOVERRIDES", "MAKELEVEL"]:
+            for key in MAKE_VARIABLES:
                 env.pop(key, None)
             commands = [
                 ([str(selected), "--no-print-directory", "-f", str(ROOT / "Makefile"), "fuzz-make-test"], env),

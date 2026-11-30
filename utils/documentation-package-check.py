@@ -20,23 +20,27 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 PACKAGE = "big-code-analysis-ast"
-# The AST crate's path dependencies, from the root `[workspace.dependencies]`.
-GRAMMARS = [
-    "tree-sitter-ccomment",
-    "tree-sitter-mozcpp",
-    "tree-sitter-mozjs",
-    "tree-sitter-preproc",
-    "tree-sitter-tcl",
-]
 # Root manifest tables the member inherits through `workspace = true`.
 SHARED_TABLES = ("[workspace.package]", "[workspace.dependencies]", "[workspace.lints", "[profile")
 HELPER = "big-code-analysis-ast/src/test_support/documentation.rs"
 FIXTURES = "tests/fixtures/documentation"
 
 
-def workspace_manifest(root_manifest: str) -> str:
+def grammar_dirs(root_manifest: str) -> list[str]:
+    """The grammar crates the AST crate depends on by path: every path entry in
+    the root `[workspace.dependencies]`."""
+    dependencies = tomllib.loads(root_manifest)["workspace"]["dependencies"]
+    return sorted(
+        str(Path(dependency["path"]))
+        for dependency in dependencies.values()
+        if isinstance(dependency, dict) and "path" in dependency
+    )
+
+
+def workspace_manifest(root_manifest: str, grammars: list[str]) -> str:
     """Return a one-member workspace manifest carrying the root's shared tables."""
     kept, keep = [], False
     for line in root_manifest.splitlines():
@@ -50,7 +54,7 @@ def workspace_manifest(root_manifest: str) -> str:
             'resolver = "3"',
             f'members = ["{PACKAGE}"]',
             # Each grammar crate carries its own `[workspace]` table, as at the root.
-            "exclude = [" + ", ".join(f'"{grammar}"' for grammar in GRAMMARS) + "]",
+            "exclude = [" + ", ".join(f'"{grammar}"' for grammar in grammars) + "]",
             "",
             *kept,
             "",
@@ -58,10 +62,10 @@ def workspace_manifest(root_manifest: str) -> str:
     )
 
 
-def copy_tracked(root: Path, isolated: Path) -> None:
+def copy_tracked(root: Path, isolated: Path, grammars: list[str]) -> None:
     """Copy the tracked files of the package and its grammar dependencies."""
     files = subprocess.check_output(
-        ["git", "ls-files", "-z", "--", PACKAGE, *GRAMMARS, "Cargo.lock"], cwd=root
+        ["git", "ls-files", "-z", "--", PACKAGE, *grammars, "Cargo.lock"], cwd=root
     ).split(b"\0")
     for raw in files:
         if not raw:
@@ -82,8 +86,10 @@ def main() -> int:
     root = Path(__file__).resolve().parent.parent
     with tempfile.TemporaryDirectory(prefix="bca-documentation-package-") as directory:
         isolated = Path(directory)
-        copy_tracked(root, isolated)
-        (isolated / "Cargo.toml").write_text(workspace_manifest((root / "Cargo.toml").read_text()))
+        root_manifest = (root / "Cargo.toml").read_text()
+        grammars = grammar_dirs(root_manifest)
+        copy_tracked(root, isolated, grammars)
+        (isolated / "Cargo.toml").write_text(workspace_manifest(root_manifest, grammars))
         if (isolated / FIXTURES).exists():
             raise SystemExit(f"isolation copied {FIXTURES}")
         if args.baseline:
