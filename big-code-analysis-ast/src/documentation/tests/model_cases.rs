@@ -14,7 +14,7 @@ fn file_and_virtual_owners_retain_distinct_source_evidence() {
                 declaration: context.pieces(2..16).unwrap(),
             }),
         ],
-        ..Facts::default()
+        ..Facts::empty()
     };
     let owners: Vec<_> = facts.owners().collect();
     assert_eq!(owners.len(), 2);
@@ -159,7 +159,7 @@ fn independent_stores_have_distinct_handles_and_explicit_role_order() {
         DocumentRole::Inferred,
     ];
     let build = || {
-        let mut facts = Facts::default();
+        let mut facts = Facts::empty();
         facts.fragments.push(Fragment {
             source: context.pieces(0..4).unwrap(),
             node: None,

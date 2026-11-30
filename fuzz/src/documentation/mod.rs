@@ -72,13 +72,13 @@ struct Parsed<'s> {
 impl<'s> Parsed<'s> {
     fn collect(
         &self,
-        options: DocumentationOptions,
+        options: &DocumentationOptions,
     ) -> Result<DocumentationIndex<'s>, CollectionError> {
         let context = DocumentationContext::default();
         let result = if let Some(parser) = self.typed {
-            parser.documentation(&context, &options)
+            parser.documentation(&context, options)
         } else {
-            collect(self.language, self.tree, self.source, &context, &options)
+            collect(self.language, self.tree, self.source, &context, options)
         };
         observation::record(Event::Collection(
             result.as_ref().map(|_| ()).map_err(|error| *error),
@@ -106,7 +106,7 @@ pub fn check_ast(ast: &Ast) -> Result<Outcome, &'static str> {
             source: ast.source(),
             typed: None,
         },
-        DocumentationOptions::default(),
+        &DocumentationOptions::default(),
         false,
         false,
         |_, _| Ok(()),
@@ -164,7 +164,7 @@ fn exercise_with(
                 source: input.source,
                 typed: None,
             },
-            input.options,
+            &input.options,
             input.repeat,
             input.identity,
             inspect,
@@ -194,7 +194,7 @@ fn exercise_with(
         flag.cancel();
         require(
             matches!(
-                flag.run(|| parsed.collect(input.options)),
+                flag.run(|| parsed.collect(&input.options)),
                 Err(CollectionError::Cancelled)
             ),
             "active cancellation not propagated",
@@ -203,7 +203,7 @@ fn exercise_with(
     let check = || {
         check_parse(
             &parsed,
-            input.options,
+            &input.options,
             input.repeat,
             input.identity,
             inspect,
@@ -214,7 +214,7 @@ fn exercise_with(
         flag.run(|| {
             let outcome = check()?;
             #[cfg(test)]
-            observation::active_witness(&flag, &parsed, input.options)?;
+            observation::active_witness(&flag, &parsed, &input.options)?;
             Ok(outcome)
         })
     } else {
@@ -224,7 +224,7 @@ fn exercise_with(
 
 fn check_parse(
     parsed: &Parsed<'_>,
-    options: DocumentationOptions,
+    options: &DocumentationOptions,
     repeat: bool,
     identity: bool,
     inspect: impl FnOnce(Option<&DocumentationIndex<'_>>, &tree_sitter::Tree) -> Check,
@@ -235,8 +235,9 @@ fn check_parse(
         source,
         ..
     } = *parsed;
+    let expected_profile = expected_profile(language, options.profile());
     let result = parsed.collect(options);
-    let profile = match expected_profile(language, options.profile) {
+    let profile = match expected_profile {
         Ok(profile) => profile,
         Err(expected) => {
             require(

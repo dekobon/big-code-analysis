@@ -35,11 +35,21 @@ pub enum AssessmentAxis {
 pub struct Assessment<'s> {
     /// The unfinished decision, independent of other dimensions.
     pub axis: AssessmentAxis,
-    /// Source form or implementation limitation.
-    pub reason: &'static str,
+    pub(crate) reason: &'static str,
     /// Canonical evidence when a specific occurrence is known.
     pub node: Option<NodeEvidence<'s>>,
     pub(super) document: Option<DocumentId>,
+}
+
+impl Assessment<'_> {
+    /// The source form or implementation limitation, in English.
+    ///
+    /// The wording is diagnostic and may change in any release: branch on
+    /// [`Assessment::axis`], never on this text.
+    #[must_use]
+    pub fn reason(&self) -> &'static str {
+        self.reason
+    }
 }
 
 /// Retained nonselected source evidence, independently of pending assessments.
@@ -64,7 +74,6 @@ pub enum CandidateDisposition {
 }
 
 /// A caller-owned immutable index borrowing exactly one parse and source buffer.
-#[derive(Debug)]
 pub struct DocumentationIndex<'s> {
     pub(super) source: SourceContext<'s>,
     pub(super) facts: Facts<'s>,
@@ -105,6 +114,24 @@ pub struct NodeProjection<'i, 's> {
     id: super::canonical::NodeId,
     owners: &'i [OwnerId],
     pending: bool,
+}
+
+/// A summary: the full record set is reachable through the queries, and the
+/// arena behind it is not part of the result model.
+impl std::fmt::Debug for DocumentationIndex<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Lengths are read directly: the public iterators charge query counters.
+        f.debug_struct("DocumentationIndex")
+            .field("profile", &self.profile)
+            .field("capability", &self.capability)
+            .field("documents", &self.facts.documents.len())
+            .field("owners", &self.facts.owners.len())
+            .field("associations", &self.facts.associations.len())
+            .field("assessments", &self.assessments.len())
+            .field("evidence", &self.evidence.len())
+            .field("qualifications", &self.qualifications.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl std::fmt::Debug for OwnerAssociations<'_, '_> {
@@ -275,10 +302,69 @@ impl<'s> DocumentationIndex<'s> {
         &self.context
     }
 
+    /// The fragment at a composition position of `document`.
+    ///
+    /// # Errors
+    /// Rejects handles from another index and absent composition positions.
+    pub fn document_fragment(
+        &self,
+        document: FactRef<'_, Document<'s>>,
+        position: usize,
+    ) -> Result<FactRef<'_, Fragment<'s>>, FactError> {
+        self.facts.document_fragment(document, position)
+    }
+
+    /// The shared document an association refers to.
+    ///
+    /// # Errors
+    /// Rejects a handle from another index.
+    pub fn associated_document(
+        &self,
+        association: FactRef<'_, Association<'s>>,
+    ) -> Result<FactRef<'_, Document<'s>>, FactError> {
+        self.facts.associated_document(association)
+    }
+
+    /// One resolved owner or uncertain candidate, in the association's order.
+    /// Consult `resolution` before treating a candidate as an owner claim.
+    ///
+    /// # Errors
+    /// Rejects a handle from another index and an absent owner position.
+    pub fn associated_owner(
+        &self,
+        association: FactRef<'_, Association<'s>>,
+        position: usize,
+    ) -> Result<FactRef<'_, Owner<'s>>, FactError> {
+        self.facts.associated_owner(association, position)
+    }
+
+    /// A slot's enclosing semantic owner, distinct from its lexical scope.
+    ///
+    /// # Errors
+    /// Rejects a handle from another index and an owner that is not a slot.
+    pub fn slot_enclosing(
+        &self,
+        owner: FactRef<'_, Owner<'s>>,
+    ) -> Result<FactRef<'_, Owner<'s>>, FactError> {
+        self.facts.slot_enclosing(owner)
+    }
+
+    /// The opaque key [`DocumentationIndex::documents`] orders by, kept
+    /// separate from occurrence equality.
+    ///
+    /// # Errors
+    /// Rejects a handle from another index.
+    pub fn document_order(
+        &self,
+        document: FactRef<'_, Document<'s>>,
+    ) -> Result<DocumentOrder, FactError> {
+        self.facts.document_order(document)
+    }
+
     /// The selected collection options.
     #[must_use]
-    pub fn options(&self) -> DocumentationOptions {
-        self.options
+    pub fn options(&self) -> &DocumentationOptions {
+        &self.options
     }
 
     /// The resolved named profile, never `Default`.

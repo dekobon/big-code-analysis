@@ -10,14 +10,13 @@ fn collect_and_read() {
         Ast::parse(Source::new(LANG::Rust, b"/// audit\nfn f() {}")).expect("rust feature enabled");
     let index = ast
         .documentation(
-            &DocumentationContext::default(),
-            &DocumentationOptions::default(),
+            DocumentationContext::default(),
+            DocumentationOptions::default(),
         )
         .expect("Rust adapter available");
     assert_eq!(index.documents().len(), 1);
     let document = index.documents().next().expect("one document");
     let fragment = index
-        .facts()
         .document_fragment(document, 0)
         .expect("first fragment");
     assert_eq!(fragment.get().source().pieces()[0].bytes(), b"/// audit");
@@ -43,8 +42,8 @@ fn owners_and_origins() {
     .expect("rust feature enabled");
     let index = ast
         .documentation(
-            &DocumentationContext::default(),
-            &DocumentationOptions::default(),
+            DocumentationContext::default(),
+            DocumentationOptions::default(),
         )
         .expect("Rust adapter available");
     let document = index.documents().next().expect("one document");
@@ -78,14 +77,10 @@ fn owners_and_origins() {
     assert_eq!(association.get().resolution, Resolution::Resolved);
     assert_eq!(association.get().owner_count(), 1);
     assert_eq!(
-        index
-            .facts()
-            .associated_document(association)
-            .expect("same index"),
+        index.associated_document(association).expect("same index"),
         document
     );
     let owner = index
-        .facts()
         .associated_owner(association, 0)
         .expect("resolved owner");
     let Owner::Node(node) = owner.get() else {
@@ -109,14 +104,14 @@ fn empty_and_errors() {
     let context = DocumentationContext::default();
     let empty = Ast::parse(Source::new(LANG::Rust, b"")).expect("rust feature enabled");
     let index = empty
-        .documentation(&context, &DocumentationOptions::default())
+        .documentation(context.clone(), DocumentationOptions::default())
         .expect("empty but complete");
     assert_eq!(index.documents().len(), 0);
     let ast =
         Ast::parse(Source::new(LANG::Rust, b"/// audit\nfn f() {}")).expect("rust feature enabled");
     let wrong = DocumentationOptions::default().with_profile(Profile::Javadoc);
     assert!(matches!(
-        ast.documentation(&context, &wrong),
+        ast.documentation(context, wrong),
         Err(CollectionError::UnsupportedProfile {
             language: LANG::Rust,
             profile: Profile::Javadoc,
@@ -136,7 +131,7 @@ fn present_empty_and_unavailable() {
     let empty = Ast::parse(Source::new(LANG::Rust, b"#[doc = \"\"] fn f() {}"))
         .expect("rust feature enabled");
     let index = empty
-        .documentation(&context, &options)
+        .documentation(context.clone(), options.clone())
         .expect("Rust adapter available");
     assert_eq!(index.documents().len(), 1);
     let document = index.documents().next().expect("present document");
@@ -152,15 +147,12 @@ fn present_empty_and_unavailable() {
     let computed = Ast::parse(Source::new(LANG::Rust, br#"#[doc = b"\xff"] fn f() {}"#))
         .expect("rust feature enabled");
     let index = computed
-        .documentation(&context, &options)
+        .documentation(context, options)
         .expect("Rust adapter available");
     let document = index.documents().next().expect("present document");
     assert!(matches!(document.get().content(), Content::Unavailable(_)));
     assert!(index.complete_text(document).expect("same index").is_none());
-    let fragment = index
-        .facts()
-        .document_fragment(document, 0)
-        .expect("raw fragment");
+    let fragment = index.document_fragment(document, 0).expect("raw fragment");
     assert!(
         fragment.get().source().pieces()[0]
             .bytes()
@@ -182,17 +174,13 @@ fn normalized_path_coordinates() {
     assert_eq!(ast.source(), b"/// a\n/// b\nfn f() {}\n");
     let index = ast
         .documentation(
-            &DocumentationContext::default(),
-            &DocumentationOptions::default(),
+            DocumentationContext::default(),
+            DocumentationOptions::default(),
         )
         .expect("Rust adapter available");
-    assert_eq!(
-        index.context().logical_filename.as_deref(),
-        Some("example.rs")
-    );
+    assert_eq!(index.context().logical_filename(), Some("example.rs"));
     let document = index.documents().next().expect("one document");
     let second = index
-        .facts()
         .document_fragment(document, 1)
         .expect("second fragment");
     assert_eq!(second.get().source().pieces()[0].range(), 6..11);

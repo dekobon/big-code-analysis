@@ -258,12 +258,7 @@ impl<'i, 's> Prepared<'i, 's> {
                 .associations()
                 .last()
                 .ok_or_else(|| HarnessError("qualification association absent".into()))?;
-            Some(
-                index
-                    .facts()
-                    .associated_owner(association, 0)
-                    .map_err(failure)?,
-            )
+            Some(index.associated_owner(association, 0).map_err(failure)?)
         } else {
             None
         };

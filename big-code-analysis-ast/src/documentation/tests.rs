@@ -15,7 +15,7 @@ fn spelling_excludes_crlf_while_node_retains_it_and_equal_text_is_not_identity()
     let source = b"///same\r\n///same\r\nfn f() {}";
     let parser = AnyParser::parse(LANG::Rust, source.to_vec(), None, None).unwrap();
     let context = SourceContext::new(parser.ts_tree(), source);
-    let mut facts = Facts::default();
+    let mut facts = Facts::empty();
     for (node, range) in parser.root_node().children().take(2).zip([0..7, 9..16]) {
         facts.fragments.push(Fragment {
             source: context.pieces(range).unwrap(),
@@ -71,7 +71,7 @@ fn included_pieces_keep_raw_invalid_bytes_and_never_return_the_gap() {
     assert_eq!(pieces.pieces()[0].bytes(), b"///a\xff");
     assert_eq!(pieces.pieces()[1].range(), 6..10);
     assert_eq!(pieces.pieces()[1].bytes(), b"///b");
-    let mut facts = Facts::default();
+    let mut facts = Facts::empty();
     facts.fragments.push(Fragment {
         source: pieces,
         node: None,
@@ -96,10 +96,13 @@ fn included_pieces_keep_raw_invalid_bytes_and_never_return_the_gap() {
 
 #[test]
 fn debug_output_names_no_arena_ordinal() {
-    let mut facts = Facts::default();
-    for _ in 0..2 {
+    let mut facts = Facts::empty();
+    // The records differ only in the fragment ordinal they hold, so any
+    // ordinal in the output, of the record or of an id inside it, tells
+    // them apart.
+    for fragment in [0, 1] {
         facts.documents.push(Document {
-            fragments: vec![FragmentId(0)],
+            fragments: vec![FragmentId(fragment)],
             composition: Composition::Single,
             role: DocumentRole::LeadingComment,
             content: Content::Unavailable(UnavailableReason::ExcludedGap),
@@ -107,15 +110,71 @@ fn debug_output_names_no_arena_ordinal() {
     }
     let documents: Vec<_> = facts.documents().collect();
     assert_ne!(documents[0], documents[1]);
-    // Equal records at ordinals 0 and 1 must print alike; any printed
-    // ordinal would tell them apart.
     let printed = format!("{:?}", documents[1]);
     assert_eq!(format!("{:?}", documents[0]), printed);
     assert!(printed.starts_with("FactRef(Document {"), "{printed}");
+    assert!(printed.contains("fragments: [FragmentId(..)]"), "{printed}");
     assert_eq!(
         format!("{:?}", DocumentOrder::new(1, 2, 3, 4_242)),
         "DocumentOrder { start: 1, end: 2, rank: 3, .. }"
     );
+}
+
+/// expected: equal handles hash alike, so a set keyed by `FactRef` holds each
+/// of the two records once however many times both are inserted.
+#[test]
+fn fact_refs_key_hash_sets_by_record_identity() {
+    let mut facts = Facts::empty();
+    for fragment in [0, 1] {
+        facts.documents.push(Document {
+            fragments: vec![FragmentId(fragment)],
+            composition: Composition::Single,
+            role: DocumentRole::LeadingComment,
+            content: Content::Unavailable(UnavailableReason::ExcludedGap),
+        });
+    }
+    let set: std::collections::HashSet<_> = facts.documents().chain(facts.documents()).collect();
+    assert_eq!(set.len(), 2);
+}
+
+/// expected: every profile identifier is ASCII lowercase words joined by
+/// `-`, the format `Profile::name` documents and STABILITY.md promises.
+#[test]
+fn profile_names_are_lowercase_hyphenated_words() {
+    let profiles = [
+        Profile::Default,
+        Profile::Rust,
+        Profile::Python,
+        Profile::Javadoc,
+        Profile::Kdoc,
+        Profile::Groovydoc,
+        Profile::CsharpXml,
+        Profile::BcaPhpSource,
+        Profile::PhpDocumentor,
+        Profile::Jsdoc,
+        Profile::BcaTypescriptSource,
+        Profile::Doxygen,
+        Profile::GoDoc,
+        Profile::Yard,
+        Profile::Rdoc,
+        Profile::Ldoc,
+        Profile::Pod,
+        Profile::Elixir,
+        Profile::Shdoc,
+        Profile::Ruff,
+        Profile::Irules,
+        Profile::Helper,
+    ];
+    let mut names = std::collections::HashSet::new();
+    for profile in profiles {
+        let name = profile.name();
+        assert!(
+            name.split('-')
+                .all(|word| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_lowercase())),
+            "{name}"
+        );
+        assert!(names.insert(name), "{name} repeats");
+    }
 }
 
 #[cfg(feature = "perl")]
@@ -129,7 +188,7 @@ fn disjoint_pod_occurrences_can_share_one_opaque_node() {
         .preorder()
         .find(|node| node.kind() == "data_not_for_compiler")
         .unwrap();
-    let mut facts = Facts::default();
+    let mut facts = Facts::empty();
     for range in [8..25, 27..44] {
         facts.fragments.push(Fragment {
             source: context.pieces(range).unwrap(),
@@ -178,7 +237,7 @@ fn primary_additional_documents_differ_from_literal_concatenation() {
     let source = b"def f():\n    \"\"\n    \"extra\"\n    (\"@au\" # ordinary\n     \"dit\")\n";
     let parser = AnyParser::parse(LANG::Python, source.to_vec(), None, None).unwrap();
     let context = SourceContext::new(parser.ts_tree(), source);
-    let mut facts = Facts::default();
+    let mut facts = Facts::empty();
     for range in [13..15, 20..27, 33..38, 55..60] {
         facts.fragments.push(Fragment {
             source: context.pieces(range).unwrap(),
@@ -277,7 +336,7 @@ fn absent_disabled_metadata_empty_and_unavailable_have_physical_evidence() {
     let source = b"@doc false\n@doc nil\n@doc since: \"1\"\n@doc \"\"\n@doc \"a#{x}b\"";
     let parser = AnyParser::parse(LANG::Elixir, source.to_vec(), None, None).unwrap();
     let context = SourceContext::new(parser.ts_tree(), source);
-    let mut facts = Facts::default();
+    let mut facts = Facts::empty();
     let states = [
         Content::Disabled,
         Content::ExplicitAbsence,
@@ -327,5 +386,5 @@ fn absent_disabled_metadata_empty_and_unavailable_have_physical_evidence() {
             .bytes(),
         b"@doc \"a#{x}b\""
     );
-    assert_eq!(Facts::default().documents().len(), 0);
+    assert_eq!(Facts::empty().documents().len(), 0);
 }

@@ -254,18 +254,40 @@ pub enum FragmentForm {
     Preamble,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct FragmentId(pub(crate) usize);
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct DocumentId(pub(crate) usize);
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub(crate) struct OwnerId(pub(crate) usize);
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct AssessmentId(pub(crate) usize);
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct AssociationId(pub(crate) usize);
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct QualificationId(pub(crate) usize);
+
+/// Give arena ids a `Debug` that names the kind but not the ordinal, so the
+/// derived `Debug` of a public record that holds one exposes no ordinal.
+macro_rules! opaque_id_debug {
+    ($($id:ty),+ $(,)?) => {$(
+        impl std::fmt::Debug for $id {
+            fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str(concat!(stringify!($id), "(..)"))
+            }
+        }
+    )+};
+}
+pub(crate) use opaque_id_debug;
+
+opaque_id_debug!(
+    FragmentId,
+    DocumentId,
+    OwnerId,
+    AssessmentId,
+    AssociationId,
+    QualificationId,
+);
 
 /// One logical document, stored once regardless of owner fanout.
 #[derive(Debug)]
@@ -362,7 +384,7 @@ impl DocumentRole {
 
 /// Immutable record storage. Construction and indexed owner lookup belong to
 /// the collector; an empty store does not claim a completed collection.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Facts<'s> {
     scope: u8,
     pub(crate) fragments: Vec<Fragment<'s>>,
@@ -438,6 +460,13 @@ impl<T> PartialEq for FactRef<'_, T> {
     }
 }
 impl<T> Eq for FactRef<'_, T> {}
+/// Hashes what equality compares: the store's identity and the ordinal.
+impl<T> std::hash::Hash for FactRef<'_, T> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::ptr::hash(self.scope, state);
+        self.ordinal.hash(state);
+    }
+}
 impl<'i, T> FactRef<'i, T> {
     /// Borrow the retained record without reconstruction.
     #[must_use]
@@ -447,6 +476,17 @@ impl<'i, T> FactRef<'i, T> {
 }
 
 impl<'s> Facts<'s> {
+    /// An empty store; only the collector fills one.
+    pub(crate) fn empty() -> Self {
+        Self {
+            scope: 0,
+            fragments: Vec::new(),
+            documents: Vec::new(),
+            owners: Vec::new(),
+            associations: Vec::new(),
+        }
+    }
+
     fn reference<'i, T>(&'i self, records: &'i [T], ordinal: usize) -> Option<FactRef<'i, T>> {
         Some(FactRef {
             scope: &self.scope,
@@ -466,22 +506,29 @@ impl<'s> Facts<'s> {
         })
     }
 
-    /// Physical occurrences in retained order.
+    /// Physical occurrences in collection order.
+    ///
+    /// Collection order is the order the collector created records in: the same
+    /// for the same source, profile and options, but otherwise unspecified. Use
+    /// [`DocumentationIndex::documents`] and
+    /// [`DocumentationIndex::associations`] for source order.
     pub fn fragments(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Fragment<'s>>> {
         self.references(&self.fragments)
     }
 
-    /// Logical documents in retained order.
+    /// Logical documents in collection order (see [`Facts::fragments`]).
     pub fn documents(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Document<'s>>> {
         self.references(&self.documents)
     }
 
-    /// Semantic owners, independently of metric spaces.
+    /// Semantic owners in collection order (see [`Facts::fragments`]),
+    /// independently of metric spaces.
     pub fn owners(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Owner<'s>>> {
         self.references(&self.owners)
     }
 
-    /// Profile-qualified attachment records in retained order.
+    /// Profile-qualified attachment records in collection order (see
+    /// [`Facts::fragments`]).
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Association<'s>>> {
         self.references(&self.associations)
     }
@@ -490,7 +537,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects handles from another store and absent composition positions.
-    pub fn document_fragment(
+    pub(crate) fn document_fragment(
         &self,
         document: FactRef<'_, Document<'s>>,
         position: usize,
@@ -509,7 +556,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects foreign handles or an invalid internal document reference.
-    pub fn associated_document(
+    pub(crate) fn associated_document(
         &self,
         association: FactRef<'_, Association<'s>>,
     ) -> Result<FactRef<'_, Document<'s>>, FactError> {
@@ -523,7 +570,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects foreign handles or an absent owner position.
-    pub fn associated_owner(
+    pub(crate) fn associated_owner(
         &self,
         association: FactRef<'_, Association<'s>>,
         position: usize,
@@ -542,7 +589,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects a foreign handle, a non-slot owner or an invalid enclosure.
-    pub fn slot_enclosing(
+    pub(crate) fn slot_enclosing(
         &self,
         owner: FactRef<'_, Owner<'s>>,
     ) -> Result<FactRef<'_, Owner<'s>>, FactError> {
@@ -558,7 +605,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects foreign handles and a document without a physical fragment.
-    pub fn document_order(
+    pub(crate) fn document_order(
         &self,
         document: FactRef<'_, Document<'s>>,
     ) -> Result<DocumentOrder, FactError> {

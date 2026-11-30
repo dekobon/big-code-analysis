@@ -65,10 +65,10 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
     let mut builder = Builder {
         index: DocumentationIndex {
             source,
-            facts: Facts::default(),
+            facts: Facts::empty(),
             canonical,
             context: DocumentationContext { logical_filename },
-            options: *options,
+            options: options.clone(),
             profile,
             capability: if profile == Profile::Helper {
                 Capability::NoDeclarationModel

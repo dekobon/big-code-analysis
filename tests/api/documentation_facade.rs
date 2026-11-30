@@ -27,7 +27,7 @@ fn java_path_provenance_decides_package_publication_but_display_labels_do_not() 
         std::fs::write(&path, java_source).unwrap();
         let ast = JavaAst::from_path(&path).unwrap();
         let index = ast
-            .documentation(&JavaContext::default(), &JavaOptions::default())
+            .documentation(JavaContext::default(), JavaOptions::default())
             .unwrap();
         assert_eq!(index.documents().len(), 1);
         assert_eq!(
@@ -36,7 +36,7 @@ fn java_path_provenance_decides_package_publication_but_display_labels_do_not() 
         );
         let explicit = JavaContext::default().with_logical_filename("Other.java");
         assert_eq!(
-            ast.documentation(&explicit, &JavaOptions::default())
+            ast.documentation(explicit, JavaOptions::default())
                 .unwrap()
                 .associations()
                 .next()
@@ -51,7 +51,7 @@ fn java_path_provenance_decides_package_publication_but_display_labels_do_not() 
     )
     .unwrap();
     let index = labelled
-        .documentation(&JavaContext::default(), &JavaOptions::default())
+        .documentation(JavaContext::default(), JavaOptions::default())
         .unwrap();
     assert_eq!(index.documents().len(), 1);
     assert_eq!(
@@ -164,15 +164,15 @@ fn unbound() -> DocumentationOptions {
 #[cfg(feature = "rust")]
 fn collected(ast: &Ast) -> DocumentationIndex<'_> {
     ast.documentation(
-        &DocumentationContext::default(),
-        &DocumentationOptions::default(),
+        DocumentationContext::default(),
+        DocumentationOptions::default(),
     )
     .unwrap()
 }
 
 #[cfg(feature = "rust")]
 fn rust_logical_filename<'i>(index: &'i DocumentationIndex<'_>) -> Option<&'i str> {
-    index.context().logical_filename.as_deref()
+    index.context().logical_filename()
 }
 
 /// The one node of this kind and byte range.
@@ -215,7 +215,7 @@ fn owner_text<'s>(index: &DocumentationIndex<'s>, owner: FactRef<'_, Owner<'s>>)
             slot.role,
             slot.ordinal,
             spans(&slot.source),
-            owner_text(index, index.facts().slot_enclosing(owner).unwrap())
+            owner_text(index, index.slot_enclosing(owner).unwrap())
         ),
         other => format!("{other:?}"),
     }
@@ -248,7 +248,7 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
             record.composition()
         ));
         for at in 0..record.fragment_count() {
-            let fragment = facts.document_fragment(*document, at).unwrap();
+            let fragment = index.document_fragment(*document, at).unwrap();
             let fragment = fragment.get();
             lines.push(format!(
                 "  fragment {:?} gap {} {:?} {:?}",
@@ -271,11 +271,11 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
     for association in index.associations() {
         let record = association.get();
         let owners: Vec<_> = (0..record.owner_count())
-            .map(|at| owner_text(index, facts.associated_owner(association, at).unwrap()))
+            .map(|at| owner_text(index, index.associated_owner(association, at).unwrap()))
             .collect();
         lines.push(format!(
             "association {:?} {:?} {} {:?} binding {:?} scope {} owners {owners:?}",
-            position(facts.associated_document(association).unwrap()),
+            position(index.associated_document(association).unwrap()),
             record.resolution,
             record.convention.name(),
             record.publication,
@@ -288,7 +288,7 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
         lines.push(format!(
             "assessment {:?} {:?} {:?} {:?}",
             record.axis,
-            record.reason,
+            record.reason(),
             record.node.map(|assessed| spelled(assessed.node())),
             index
                 .assessed_document(assessment)
@@ -345,8 +345,8 @@ fn runs(complete: CompleteText<'_, '_>) -> Vec<Run> {
         .origins(0..complete.text().len())
         .unwrap()
         .map(|portion| match portion.origin {
-            OriginView::Copied(piece) => (portion.output, Some(piece.range())),
-            OriginView::Synthetic => (portion.output, None),
+            OriginView::Copied(piece) => (portion.output.range(), Some(piece.range())),
+            OriginView::Synthetic => (portion.output.range(), None),
             other => panic!("a copied or an inserted portion, found {other:?}"),
         })
         .collect();
@@ -361,14 +361,13 @@ fn runs(complete: CompleteText<'_, '_>) -> Vec<Run> {
 /// its lexical scope is the parent of the document's first comment.
 #[cfg(feature = "rust")]
 fn documented_functions(index: &DocumentationIndex<'_>) -> Vec<Doc> {
-    let facts = index.facts();
     assert_eq!(index.associations().len(), index.documents().len());
     let mut documents = Vec::new();
     for (document, association) in index.documents().zip(index.associations()) {
-        assert_eq!(facts.associated_document(association), Ok(document));
+        assert_eq!(index.associated_document(association), Ok(document));
         assert_eq!(association.get().resolution, Resolution::Resolved);
         assert_eq!(association.get().owner_count(), 1);
-        let owner = facts.associated_owner(association, 0).unwrap();
+        let owner = index.associated_owner(association, 0).unwrap();
         let Owner::Node(declared) = owner.get() else {
             panic!("a node owner, found {:?}", owner.get())
         };
@@ -379,7 +378,7 @@ fn documented_functions(index: &DocumentationIndex<'_>) -> Vec<Doc> {
             Some(function)
         );
         let fragments: Vec<_> = (0..document.get().fragment_count())
-            .map(|at| comment_span(facts.document_fragment(document, at).unwrap().get()))
+            .map(|at| comment_span(index.document_fragment(document, at).unwrap().get()))
             .collect();
         assert_eq!(
             Some(association.get().lexical_scope.node()),
@@ -644,7 +643,7 @@ fn an_explicit_logical_filename_always_wins() {
     ] {
         // A name with a directory is passed on whole, and an empty name is a name too.
         for explicit in ["other.rs", "nested/other.rs", ""] {
-            let index = ast.documentation(&named(explicit), &options).unwrap();
+            let index = ast.documentation(named(explicit), options.clone()).unwrap();
             assert_eq!(rust_logical_filename(&index), Some(explicit));
         }
     }
@@ -696,7 +695,7 @@ fn a_cancelled_parse_is_reported_after_its_scope_and_the_next_parse_collects() {
     let context = DocumentationContext::default();
     let options = DocumentationOptions::default();
     assert_eq!(
-        stopped.documentation(&context, &options).err(),
+        stopped.documentation(context, options).err(),
         Some(CollectionError::Cancelled)
     );
     // The next parse of the same bytes on this thread is complete.
@@ -718,7 +717,7 @@ fn an_empty_source_gives_an_empty_index() {
     for empty in [parsed(b""), under_flag] {
         assert_eq!(empty.as_tree_sitter().root_node().byte_range(), 0..0);
         let index = empty
-            .documentation(&DocumentationContext::default(), &unbound())
+            .documentation(DocumentationContext::default(), unbound())
             .unwrap();
         assert_eq!(index.documents().len(), 0);
         assert_eq!(index.associations().len(), 0);
@@ -736,14 +735,17 @@ fn a_collection_under_a_cancelled_flag_is_cancelled_and_the_parse_stays_complete
     let context = DocumentationContext::default();
     let options = DocumentationOptions::default();
     let documents = || {
-        ast.documentation(&context, &options)
+        ast.documentation(context, options)
             .map(|index| index.documents().len())
     };
     let cancel = ParseCancel::new();
     // A flag that is installed and not cancelled stops nothing.
-    assert_eq!(cancel.run(documents), Ok(1));
+    assert_eq!(cancel.run(documents.clone()), Ok(1));
     cancel.cancel();
-    assert_eq!(cancel.run(documents), Err(CollectionError::Cancelled));
+    assert_eq!(
+        cancel.run(documents.clone()),
+        Err(CollectionError::Cancelled)
+    );
     // Outside the scope the same `Ast` collects again.
     assert_eq!(documents(), Ok(1));
 }
@@ -762,7 +764,7 @@ fn a_file_read_from_a_path_is_cancelled_as_a_parsed_source_is() {
     // Every collection below is given the name the path supplies.
     assert_eq!(rust_logical_filename(&collected(&read)), Some("lib.rs"));
     let documents = || {
-        read.documentation(&context, &options)
+        read.documentation(context.clone(), options.clone())
             .map(|index| index.documents().len())
     };
     let cancel = ParseCancel::new();
@@ -778,12 +780,14 @@ fn a_file_read_from_a_path_is_cancelled_as_a_parsed_source_is() {
     assert_eq!(stopped.source(), source.as_bytes());
     assert_eq!(stopped.name(), Some(path.to_str().unwrap()));
     assert_eq!(
-        stopped.documentation(&context, &options).err(),
+        stopped
+            .documentation(context.clone(), options.clone())
+            .err(),
         Some(CollectionError::Cancelled)
     );
     let fresh = Ast::from_path(&path).unwrap();
-    let index = fresh.documentation(&context, &options).unwrap();
-    assert_eq!(index.context().logical_filename.as_deref(), Some("lib.rs"));
+    let index = fresh.documentation(context, options).unwrap();
+    assert_eq!(index.context().logical_filename(), Some("lib.rs"));
     assert_eq!(index.documents().len(), 200);
 }
 
@@ -848,7 +852,7 @@ fn an_adopted_tree_is_collected_as_given() {
     let gap = b"///x\n\nfn f() {}";
     let split = adopted(gap, &[0..4, 6..15], None);
     let context = DocumentationContext::default();
-    let index = split.documentation(&context, &unbound()).unwrap();
+    let index = split.documentation(context, unbound()).unwrap();
     assert_eq!(index.documents().len(), 0);
     assert_eq!(index.associations().len(), 0);
     // The comment token runs to the end of the tree, because nothing included ends
@@ -1009,7 +1013,14 @@ fn the_facade_publishes_what_the_collector_publishes_on_the_same_tree_and_bytes(
     // Each row: the `Ast`, the caller's context, the context the collector must
     // receive, the options, and how many documents and retained candidates there are.
     let rows = [
-        (parsed(ROSTER), &nothing, nothing.clone(), defaults, 1, 0),
+        (
+            parsed(ROSTER),
+            &nothing,
+            nothing.clone(),
+            defaults.clone(),
+            1,
+            0,
+        ),
         (parsed(DANGLING), &nothing, nothing.clone(), unbound(), 0, 2),
         (
             parsed(TESTS_AND_CODE),
@@ -1031,7 +1042,7 @@ fn the_facade_publishes_what_the_collector_publishes_on_the_same_tree_and_bytes(
         (read, &nothing, named("lib.rs"), defaults, 2, 0),
     ];
     for (ast, context, received, options, documents, retained) in rows {
-        let index = ast.documentation(context, &options).unwrap();
+        let index = ast.documentation(context.clone(), options.clone()).unwrap();
         let direct = collect(
             LANG::Rust,
             ast.as_tree_sitter(),
@@ -1058,12 +1069,12 @@ fn collection_options_reach_the_collector() {
     let directives = DocumentationOptions::default().with_directive_evidence(true);
     // Neither comment has an item to document, and neither is a directive.
     for options in [DocumentationOptions::default(), directives] {
-        let index = ast.documentation(&context, &options).unwrap();
+        let index = ast.documentation(context.clone(), options).unwrap();
         assert_eq!(index.documents().len(), 0);
         assert_eq!(candidates(&index), []);
     }
-    let index = ast.documentation(&context, &unbound()).unwrap();
-    assert!(index.options().retain_unbound);
+    let index = ast.documentation(context, unbound()).unwrap();
+    assert!(index.options().unbound_evidence());
     assert_eq!(index.documents().len(), 0);
     // Both are kept on request, in source order.
     assert_eq!(
@@ -1085,7 +1096,7 @@ fn collection_errors_come_back_unchanged() {
     for ast in [parsed(ROSTER), read] {
         // A profile of another language.
         assert!(matches!(
-            ast.documentation(&context, &profiled(Profile::Javadoc)),
+            ast.documentation(context.clone(), profiled(Profile::Javadoc)),
             Err(CollectionError::UnsupportedProfile {
                 language: LANG::Rust,
                 profile: Profile::Javadoc,
@@ -1094,7 +1105,9 @@ fn collection_errors_come_back_unchanged() {
         ));
         // The language's own profile, named or by default, resolves to itself.
         for profile in [Profile::Rust, Profile::Default] {
-            let index = ast.documentation(&context, &profiled(profile)).unwrap();
+            let index = ast
+                .documentation(context.clone(), profiled(profile))
+                .unwrap();
             assert_eq!(index.profile(), Profile::Rust);
         }
     }
@@ -1104,7 +1117,7 @@ fn collection_errors_come_back_unchanged() {
     let short = Ast::from_tree_sitter(LANG::Rust, tree, ROSTER[..8].to_vec(), None).unwrap();
     assert_eq!(
         short
-            .documentation(&context, &DocumentationOptions::default())
+            .documentation(context, DocumentationOptions::default())
             .err(),
         Some(CollectionError::SourceBounds)
     );
@@ -1117,12 +1130,12 @@ fn a_long_logical_filename_is_charged_to_the_collection() {
     let checkpoints = |context: &DocumentationContext| {
         let before = observations().polls;
         let index = ast
-            .documentation(context, &DocumentationOptions::default())
+            .documentation(context.clone(), DocumentationOptions::default())
             .unwrap();
         let after = observations().polls;
         (
             after - before,
-            index.context().logical_filename.as_ref().map(String::len),
+            index.context().logical_filename().map(str::len),
         )
     };
     let (unnamed, absent) = checkpoints(&DocumentationContext::default());
@@ -1155,14 +1168,11 @@ fn public_documentation_builders_and_error_traits_are_usable() {
         .with_profile(Profile::Rust)
         .with_unbound_evidence(true)
         .with_directive_evidence(true);
-    let index = ast.documentation(&context, &options).unwrap();
-    assert_eq!(
-        index.context().logical_filename.as_deref(),
-        Some("explicit.rs")
-    );
-    assert_eq!(index.options().profile, Profile::Rust);
-    assert!(index.options().retain_unbound);
-    assert!(index.options().retain_directives);
+    let index = ast.documentation(context, options).unwrap();
+    assert_eq!(index.context().logical_filename(), Some("explicit.rs"));
+    assert_eq!(index.options().profile(), Profile::Rust);
+    assert!(index.options().unbound_evidence());
+    assert!(index.options().directive_evidence());
     assert_eq!(index.documents().len(), 1);
     let _: big_code_analysis::documentation::Convention =
         index.associations().next().unwrap().get().convention;

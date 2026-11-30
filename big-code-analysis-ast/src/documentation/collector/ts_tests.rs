@@ -237,7 +237,7 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         .map(|association| {
             let attachment = association.get();
             assert_eq!(attachment.owner_count(), 1);
-            assert_eq!(attachment.convention.name(), "BcaTypescriptSource");
+            assert_eq!(attachment.convention.name(), "bca-typescript-source");
             assert_eq!(attachment.publication, Publication::Unknown);
             assert_eq!(attachment.resolution, Resolution::Resolved);
             let document = facts.associated_document(association).unwrap();

@@ -15,8 +15,8 @@
     {
       "name": "variants-every-error-is-reported-as-cancelled",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        self.inner\n            .documentation(context, options)\n            .map_err(|_| CollectionError::Cancelled)\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        self.inner\n            .documentation(&context, &options)\n            .map_err(|_| CollectionError::Cancelled)\n",
       "expect": [
         "documentation_variants::promised_form_fixtures_match_their_expected_outcomes"
       ]

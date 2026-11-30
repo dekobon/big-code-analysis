@@ -278,7 +278,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             }
             // The same for every association here, so no expected view states them. Each
             // document has one association, at the document's own position.
-            assert_eq!(attachment.convention.name(), "GoDoc");
+            assert_eq!(attachment.convention.name(), "godoc");
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             assert_eq!(index.documents().nth(position), Some(document));
@@ -355,6 +355,7 @@ fn clean(source: &[u8]) -> AnyParser {
 
 /// Both entry points over one parse: the typed parser's method, then `collect`.
 #[cfg(feature = "go")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
     let context = DocumentationContext::default();
     [
@@ -1335,7 +1336,7 @@ fn edges(index: &DocumentationIndex<'_>) -> Vec<Edge> {
         .associations()
         .map(|association| {
             let attachment = association.get();
-            assert_eq!(attachment.convention.name(), "GoDoc");
+            assert_eq!(attachment.convention.name(), "godoc");
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             let owners = (0..attachment.owner_count())
@@ -1607,7 +1608,7 @@ fn go_member_with_a_syntax_error_stays_a_pending_owner() {
             retain_unbound: true,
             ..DocumentationOptions::default()
         };
-        for index in &indexes(&parser, options) {
+        for index in &indexes(&parser, options.clone()) {
             assert_eq!(
                 texts(index),
                 [(vec![case.comment.clone()], case.text.to_owned())],
@@ -3234,7 +3235,7 @@ fn go_nested_members_are_read_on_their_own() {
     // outer field is the member Go reads.
     let source: &[u8] = b"package p\ntype S struct {\n// d\nA struct {\n// i\nX [2]\nint\n}\n}\n";
     let parser = clean(source);
-    for index in &indexes(&parser, options) {
+    for index in &indexes(&parser, options.clone()) {
         assert_eq!(
             texts(index),
             [
@@ -3272,7 +3273,7 @@ fn go_nested_members_are_read_on_their_own() {
     // interface as an embedded element; the method `N` inside is the member Go reads.
     let source: &[u8] = b"package p\ntype I interface {\n// d\nM() func() /* a\n b */ interface {\n// i\nN()\n}\n}\n";
     let parser = clean(source);
-    for index in &indexes(&parser, options) {
+    for index in &indexes(&parser, options.clone()) {
         assert_eq!(
             texts(index),
             [
@@ -3304,7 +3305,7 @@ fn go_nested_members_are_read_on_their_own() {
     // and no reading of Go. The outer field ends early and the inner field has its slot.
     let source: &[u8] = b"package p\ntype S struct {\n// d\nX [2]\nstruct {\n// i\nA int\n}\n}\n";
     let parser = clean(source);
-    for index in &indexes(&parser, options) {
+    for index in &indexes(&parser, options.clone()) {
         assert_eq!(
             edges(index),
             [(
@@ -3328,7 +3329,7 @@ fn go_nested_members_are_read_on_their_own() {
     let source: &[u8] =
         b"package p\ntype S struct {\n// d\nX interface {\n// i\nM /* a\n b */ ()\n}\n}\n";
     let parser = clean(source);
-    for index in &indexes(&parser, options) {
+    for index in &indexes(&parser, options.clone()) {
         assert_eq!(
             edges(index),
             [(
@@ -3439,7 +3440,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     let field = node_at(&parser, "field_declaration", 31..36);
     assert!(!field.has_error());
     assert_eq!(field.parent().map(site), Some(("ERROR", 10..37)));
-    for index in &indexes(&parser, unbound) {
+    for index in &indexes(&parser, unbound.clone()) {
         assert_eq!(texts(index), [(vec![26..30], "d".to_owned())]);
         assert_eq!(
             edges(index),
@@ -3460,7 +3461,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     let method = node_at(&parser, "method_elem", 34..37);
     assert!(!method.has_error());
     assert_eq!(method.parent().map(site), Some(("ERROR", 10..38)));
-    for index in &indexes(&parser, unbound) {
+    for index in &indexes(&parser, unbound.clone()) {
         assert_eq!(texts(index), [(vec![29..33], "m".to_owned())]);
         assert_eq!(
             edges(index),
@@ -3482,7 +3483,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     let list = ("field_declaration_list", 24..63);
     let broken = node_at(&parser, "field_declaration", 42..50);
     assert!(broken.has_error());
-    for index in &indexes(&parser, unbound) {
+    for index in &indexes(&parser, unbound.clone()) {
         assert_eq!(
             texts(index),
             [
@@ -3543,7 +3544,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     // have no error of their own and own their comments.
     let parser = parse(b"package p\ntype I interface {\n// m\nM() %%\n// e\nio.Reader\n}\n");
     assert!(node_at(&parser, "ERROR", 38..40).is_error());
-    for index in &indexes(&parser, unbound) {
+    for index in &indexes(&parser, unbound.clone()) {
         assert_eq!(
             edges(index),
             [
@@ -3578,7 +3579,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     let parser = parse(b"package p\ntype I interface {\n// m\nM(\n}\n");
     assert!(node_at(&parser, "ERROR", 35..36).is_error());
     assert!(!node_at(&parser, "type_elem", 34..35).has_error());
-    for index in &indexes(&parser, unbound) {
+    for index in &indexes(&parser, unbound.clone()) {
         assert_eq!(texts(index), [(vec![29..33], "m".to_owned())]);
         assert_eq!(
             edges(index),
@@ -3603,7 +3604,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     // `func` reaches no member.
     let parser = parse(b"package p\ntype S struct {\nX int\n// d\nfunc F() {}\n");
     assert!(node_at(&parser, "ERROR", 37..41).is_error());
-    for index in &indexes(&parser, unbound) {
+    for index in &indexes(&parser, unbound.clone()) {
         assert_eq!(texts(index), []);
         assert_eq!(edges(index), []);
         assert_eq!(kept(index), [(CandidateDisposition::Unattached, 32..36)]);

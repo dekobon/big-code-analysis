@@ -110,8 +110,8 @@ fn original_registry_ids_sizes_and_options_are_preserved() {
             }
         );
         let options = probe.options();
-        assert_eq!(options.profile, Profile::Default);
-        assert!(!options.retain_unbound && !options.retain_directives);
+        assert_eq!(options.profile(), Profile::Default);
+        assert!(!options.unbound_evidence() && !options.directive_evidence());
     }
     assert_eq!(REGISTRY.len() - 31, 27);
 }

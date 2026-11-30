@@ -216,7 +216,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
         .map(|association| {
             let attachment = association.get();
             assert_eq!(attachment.owner_count(), 1);
-            assert_eq!(attachment.convention.name(), "KDoc");
+            assert_eq!(attachment.convention.name(), "kdoc");
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             let first = facts.document_fragment(document, 0).unwrap();
@@ -290,6 +290,7 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "kotlin")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
     let context = DocumentationContext::default();
     [

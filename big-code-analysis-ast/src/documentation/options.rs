@@ -7,8 +7,7 @@ use crate::LANG;
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct DocumentationContext {
-    /// Explicit logical filename. Display labels are not substituted for it.
-    pub logical_filename: Option<String>,
+    pub(crate) logical_filename: Option<String>,
 }
 
 impl DocumentationContext {
@@ -17,6 +16,13 @@ impl DocumentationContext {
     pub fn with_logical_filename(mut self, filename: impl Into<String>) -> Self {
         self.logical_filename = Some(filename.into());
         self
+    }
+
+    /// The logical filename source attachment rules read. Display labels are
+    /// never substituted for it.
+    #[must_use]
+    pub fn logical_filename(&self) -> Option<&str> {
+        self.logical_filename.as_deref()
     }
 }
 
@@ -72,33 +78,34 @@ pub enum Profile {
 }
 
 impl Profile {
-    /// Stable convention identifier used in associations and errors.
+    /// Stable convention identifier used in associations and errors: ASCII
+    /// lowercase words joined by `-`, like `kdoc` or `csharp-xml`.
     #[must_use]
     pub const fn name(self) -> &'static str {
         // bca: suppress(cyclomatic) -- exhaustive profile identifier table.
         match self {
-            Self::Default => "Default",
-            Self::Rust => "Rust",
-            Self::Python => "Python",
-            Self::Javadoc => "Javadoc",
-            Self::Kdoc => "KDoc",
-            Self::Groovydoc => "Groovydoc",
-            Self::CsharpXml => "CsharpXml",
-            Self::BcaPhpSource => "BcaPhpSource",
-            Self::PhpDocumentor => "PhpDocumentor",
-            Self::Jsdoc => "JSDoc",
-            Self::BcaTypescriptSource => "BcaTypescriptSource",
-            Self::Doxygen => "Doxygen",
-            Self::GoDoc => "GoDoc",
-            Self::Yard => "YARD",
-            Self::Rdoc => "RDoc",
-            Self::Ldoc => "LDoc",
-            Self::Pod => "POD",
-            Self::Elixir => "Elixir",
+            Self::Default => "default",
+            Self::Rust => "rust",
+            Self::Python => "python",
+            Self::Javadoc => "javadoc",
+            Self::Kdoc => "kdoc",
+            Self::Groovydoc => "groovydoc",
+            Self::CsharpXml => "csharp-xml",
+            Self::BcaPhpSource => "bca-php-source",
+            Self::PhpDocumentor => "phpdocumentor",
+            Self::Jsdoc => "jsdoc",
+            Self::BcaTypescriptSource => "bca-typescript-source",
+            Self::Doxygen => "doxygen",
+            Self::GoDoc => "godoc",
+            Self::Yard => "yard",
+            Self::Rdoc => "rdoc",
+            Self::Ldoc => "ldoc",
+            Self::Pod => "pod",
+            Self::Elixir => "elixir",
             Self::Shdoc => "shdoc",
-            Self::Ruff => "Ruff",
-            Self::Irules => "Irules",
-            Self::Helper => "Helper",
+            Self::Ruff => "ruff",
+            Self::Irules => "irules",
+            Self::Helper => "helper",
         }
     }
 
@@ -141,15 +148,14 @@ impl Profile {
 }
 
 /// Immutable collection choices; pending assessments are always retained.
-#[derive(Clone, Copy, Debug, Default)]
+///
+/// Not `Copy`, so that a later option need not be: clone it to reuse it.
+#[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct DocumentationOptions {
-    /// One named attachment convention.
-    pub profile: Profile,
-    /// Preserve superseded and unattached candidate details.
-    pub retain_unbound: bool,
-    /// Preserve recognized non-prose directive occurrences.
-    pub retain_directives: bool,
+    pub(crate) profile: Profile,
+    pub(crate) retain_unbound: bool,
+    pub(crate) retain_directives: bool,
 }
 
 impl DocumentationOptions {
@@ -173,9 +179,30 @@ impl DocumentationOptions {
         self.retain_directives = retain;
         self
     }
+
+    /// The selected attachment convention.
+    #[must_use]
+    pub fn profile(&self) -> Profile {
+        self.profile
+    }
+
+    /// Whether superseded and unattached source candidates are retained.
+    #[must_use]
+    pub fn unbound_evidence(&self) -> bool {
+        self.retain_unbound
+    }
+
+    /// Whether recognized non-prose directives are retained.
+    #[must_use]
+    pub fn directive_evidence(&self) -> bool {
+        self.retain_directives
+    }
 }
 
 /// Failure before a complete immutable index can be returned.
+///
+/// `Copy` by design, like an error kind: variants carry only small identifiers
+/// such as a [`LANG`] or a [`Profile`], and a later variant keeps to that.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CollectionError {

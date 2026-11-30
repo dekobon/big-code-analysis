@@ -429,7 +429,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             // The same for every association here, so no expected view states them. A
             // body document has no binding, and its lexical scope is the body: the
             // `braced_word` that is the parent of its first row, or that carries it.
-            assert_eq!(attachment.convention.name(), "Ruff");
+            assert_eq!(attachment.convention.name(), "ruff");
             assert_eq!(attachment.publication, Publication::Unknown);
             assert!(attachment.binding.is_none());
             let body = body_of(facts.document_fragment(document, 0).unwrap().get());
@@ -4569,6 +4569,7 @@ fn tcl_owner_test_reads_the_file_once_however_many_procedures_it_holds() {
 /// Every run must end cancelled. The result is the number of runs for which `inside`
 /// holds.
 #[cfg(feature = "tcl")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn cancelled_where(
     parser: &AnyParser,
     options: DocumentationOptions,

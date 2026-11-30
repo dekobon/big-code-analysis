@@ -268,7 +268,7 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         .map(|association| {
             let attachment = association.get();
             // The same for every association here, so no expected view states them.
-            assert_eq!(attachment.convention.name(), "Doxygen");
+            assert_eq!(attachment.convention.name(), "doxygen");
             assert_eq!(attachment.publication, Publication::Unknown);
             // The lexical scope follows from the tree: it is the parent of the first
             // comment of the document.

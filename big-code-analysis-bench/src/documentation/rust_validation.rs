@@ -230,7 +230,7 @@ pub(super) fn late_map(
         .next()
         .ok_or_else(|| HarnessError("Rust late map absent".into()))?;
     require(
-        portion.output == (n - 1..n) && portions.next().is_none(),
+        portion.output.range() == (n - 1..n) && portions.next().is_none(),
         "Rust late map K/output",
     )?;
     let OriginView::Decoded(actual) = portion.origin else {
@@ -400,11 +400,7 @@ fn graph<'s>(
         .next()
         .ok_or_else(|| HarnessError("Rust association absent".into()))?;
     require(
-        index
-            .facts()
-            .associated_document(association)
-            .map_err(failure)?
-            == doc,
+        index.associated_document(association).map_err(failure)? == doc,
         "Rust association document identity",
     )?;
     let function = node_at(nodes, "function_item", expected.function.clone())?;
@@ -421,7 +417,7 @@ fn graph<'s>(
     require(
         fact.resolution == Resolution::Resolved
             && fact.publication == Publication::Unknown
-            && fact.convention.name() == "Rust"
+            && fact.convention.name() == "rust"
             && fact.owner_count() == 1,
         "Rust association disposition",
     )?;
@@ -431,10 +427,7 @@ fn graph<'s>(
             && evidence.matches(EvidenceRole::Scope, fact.lexical_scope, scope),
         "Rust binding/scope identity",
     )?;
-    let owner = index
-        .facts()
-        .associated_owner(association, 0)
-        .map_err(failure)?;
+    let owner = index.associated_owner(association, 0).map_err(failure)?;
     require(
         matches!(owner.get(), Owner::Node(node) if evidence.matches(EvidenceRole::FunctionOwner, *node, function)),
         "Rust canonical function owner",
@@ -502,7 +495,7 @@ fn publication<'s>(
         let node = node_at(nodes, "attribute_item", range.clone())?;
         require(
             assessment.get().axis == AssessmentAxis::Publication
-                && assessment.get().reason
+                && assessment.get().reason()
                     == "Rust documentation/publication metadata awaits interpretation"
                 && assessment
                     .get()
@@ -566,7 +559,7 @@ fn validate_with<'s>(
         "Rust unique fragment nodes",
     )?;
     for (at, (range, form)) in expected.fragments.iter().enumerate() {
-        let fragment_ref = index.facts().document_fragment(doc, at).map_err(failure)?;
+        let fragment_ref = index.document_fragment(doc, at).map_err(failure)?;
         require(
             retained.get(&fragment_ref.get().node().map(|n| n.node().id())) == Some(&fragment_ref),
             "Rust ordered fragment identity",

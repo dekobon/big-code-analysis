@@ -33,8 +33,8 @@ fn decoder_mode_table_is_independent() {
             (input.mode, input.repeat, input.identity),
             (mode, repeat, identity)
         );
-        assert_eq!(input.options.profile, Profile::Rust);
-        assert!(input.options.retain_unbound && input.options.retain_directives);
+        assert_eq!(input.options.profile(), Profile::Rust);
+        assert!(input.options.unbound_evidence() && input.options.directive_evidence());
         assert_eq!(input.source, &[0xff, b'\r']);
     }
     for (bytes, profile, language) in [
@@ -253,7 +253,6 @@ fn evidence_validation_rejects_same_id_changed_context_and_wrong_document() {
     let documents: Vec<_> = index.documents().collect();
     assert_eq!(documents.len(), 2);
     let node = index
-        .facts()
         .document_fragment(documents[0], 0)
         .unwrap()
         .get()
@@ -280,7 +279,6 @@ fn evidence_validation_rejects_same_id_changed_context_and_wrong_document() {
         .node(edited)
         .unwrap();
     let owner = index
-        .facts()
         .associated_owner(index.associations().next().unwrap(), 0)
         .unwrap();
     let Owner::Node(owner_node) = owner.get() else {
@@ -474,10 +472,19 @@ fn repeat_checks_nondefault_context_and_options() {
         .with_directive_evidence(true);
     let first = parser.documentation(&context, &options).unwrap();
     for (context, options) in [
-        (DocumentationContext::default(), options),
-        (context.clone(), options.with_profile(Profile::Default)),
-        (context.clone(), options.with_unbound_evidence(false)),
-        (context.clone(), options.with_directive_evidence(false)),
+        (DocumentationContext::default(), options.clone()),
+        (
+            context.clone(),
+            options.clone().with_profile(Profile::Default),
+        ),
+        (
+            context.clone(),
+            options.clone().with_unbound_evidence(false),
+        ),
+        (
+            context.clone(),
+            options.clone().with_directive_evidence(false),
+        ),
     ] {
         let second = parser.documentation(&context, &options).unwrap();
         assert_eq!(

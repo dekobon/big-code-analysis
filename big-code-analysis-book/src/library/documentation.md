@@ -23,11 +23,11 @@ use big_code_analysis::documentation::{DocumentationContext, DocumentationOption
 
 let ast = Ast::parse(Source::new(LANG::Rust, b"/// audit\nfn f() {}"))
     .expect("rust feature enabled");
-let index = ast.documentation(&DocumentationContext::default(), &DocumentationOptions::default())
+let index = ast.documentation(DocumentationContext::default(), DocumentationOptions::default())
     .expect("Rust adapter available");
 assert_eq!(index.documents().len(), 1);
 let document = index.documents().next().expect("one document");
-let fragment = index.facts().document_fragment(document, 0).expect("first fragment");
+let fragment = index.document_fragment(document, 0).expect("first fragment");
 assert_eq!(fragment.get().source().pieces()[0].bytes(), b"/// audit");
 let complete = index.complete_text(document).expect("same index").expect("complete text");
 assert_eq!(complete.text(), "audit");
@@ -52,7 +52,7 @@ use big_code_analysis::documentation::{DocumentationContext, DocumentationOption
 
 let ast = Ast::parse(Source::new(LANG::Rust, b"/// @audit\n#[doc = \"detail\"]\nfn f() {}"))
     .expect("rust feature enabled");
-let index = ast.documentation(&DocumentationContext::default(), &DocumentationOptions::default())
+let index = ast.documentation(DocumentationContext::default(), DocumentationOptions::default())
     .expect("Rust adapter available");
 let document = index.documents().next().expect("one document");
 assert_eq!(document.get().fragment_count(), 2);
@@ -71,8 +71,8 @@ assert!(all.iter().any(|portion| matches!(portion.origin, OriginView::Synthetic)
 let association = index.associations().next().expect("one association");
 assert_eq!(association.get().resolution, Resolution::Resolved);
 assert_eq!(association.get().owner_count(), 1);
-assert_eq!(index.facts().associated_document(association).expect("same index"), document);
-let owner = index.facts().associated_owner(association, 0).expect("resolved owner");
+assert_eq!(index.associated_document(association).expect("same index"), document);
+let owner = index.associated_owner(association, 0).expect("resolved owner");
 let Owner::Node(node) = owner.get() else { panic!("function owner") };
 assert_eq!(node.node().kind(), "function_item");
 let matches = index.node_associations(node.node()).expect("canonical node");
@@ -84,7 +84,7 @@ publication status. A `Resolved` association names actual owners; an unresolved 
 retains candidates, not owner claims. Owners can be `Owner::Node` for a declaration,
 `Owner::Slot` for a field or binding, `Owner::File` for a file, or `Owner::Group` for a
 multi-piece declaration. `Owner::Virtual` is also available for explicitly documented
-virtual targets. A slot can be inspected through `facts().slot_enclosing(owner)`; a group has
+virtual targets. A slot can be inspected through `index.slot_enclosing(owner)`; a group has
 ordered source pieces. Neither a semantic owner nor a lexical scope is necessarily a metric
 `FuncSpace`. Use `index.node_associations(node)` for a node from this exact tree; for wrappers
 with multiple owners, use `index.node_owners(node)` instead. Do not reuse a fact handle from
@@ -102,13 +102,13 @@ use big_code_analysis::documentation::{CollectionError, DocumentationContext, Do
 
 let context = DocumentationContext::default();
 let empty = Ast::parse(Source::new(LANG::Rust, b"")).expect("rust feature enabled");
-let index = empty.documentation(&context, &DocumentationOptions::default())
+let index = empty.documentation(context.clone(), DocumentationOptions::default())
     .expect("empty but complete");
 assert_eq!(index.documents().len(), 0);
 let ast = Ast::parse(Source::new(LANG::Rust, b"/// audit\nfn f() {}"))
     .expect("rust feature enabled");
 let wrong = DocumentationOptions::default().with_profile(Profile::Javadoc);
-assert!(matches!(ast.documentation(&context, &wrong),
+assert!(matches!(ast.documentation(context, wrong),
     Err(CollectionError::UnsupportedProfile {
         language: LANG::Rust, profile: Profile::Javadoc, ..
     })));
@@ -131,18 +131,18 @@ let context = DocumentationContext::default();
 let options = DocumentationOptions::default();
 let empty = Ast::parse(Source::new(LANG::Rust, b"#[doc = \"\"] fn f() {}"))
     .expect("rust feature enabled");
-let index = empty.documentation(&context, &options).expect("Rust adapter available");
+let index = empty.documentation(context.clone(), options.clone()).expect("Rust adapter available");
 assert_eq!(index.documents().len(), 1);
 let document = index.documents().next().expect("present document");
 assert_eq!(index.complete_text(document).expect("same index").expect("complete").text(), "");
 
 let computed = Ast::parse(Source::new(LANG::Rust, br#"#[doc = b"\xff"] fn f() {}"#))
     .expect("rust feature enabled");
-let index = computed.documentation(&context, &options).expect("Rust adapter available");
+let index = computed.documentation(context, options).expect("Rust adapter available");
 let document = index.documents().next().expect("present document");
 assert!(matches!(document.get().content(), Content::Unavailable(_)));
 assert!(index.complete_text(document).expect("same index").is_none());
-let fragment = index.facts().document_fragment(document, 0).expect("raw fragment");
+let fragment = index.document_fragment(document, 0).expect("raw fragment");
 assert!(fragment.get().source().pieces()[0].bytes().starts_with(b"#[doc ="));
 ```
 
@@ -174,11 +174,11 @@ let path = dir.path().join("example.rs");
 std::fs::write(&path, b"/// a\r\n/// b\r\nfn f() {}\r\n").expect("write source");
 let ast = Ast::from_path(&path).expect("read Rust source");
 assert_eq!(ast.source(), b"/// a\n/// b\nfn f() {}\n");
-let index = ast.documentation(&DocumentationContext::default(), &DocumentationOptions::default())
+let index = ast.documentation(DocumentationContext::default(), DocumentationOptions::default())
     .expect("Rust adapter available");
-assert_eq!(index.context().logical_filename.as_deref(), Some("example.rs"));
+assert_eq!(index.context().logical_filename(), Some("example.rs"));
 let document = index.documents().next().expect("one document");
-let second = index.facts().document_fragment(document, 1).expect("second fragment");
+let second = index.document_fragment(document, 1).expect("second fragment");
 assert_eq!(second.get().source().pieces()[0].range(), 6..11);
 assert_eq!(index.complete_text(document).expect("same index").expect("complete").text(), "a\nb");
 ```

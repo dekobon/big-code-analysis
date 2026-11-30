@@ -339,6 +339,7 @@ fn options(retain_unbound: bool, retain_directives: bool) -> DocumentationOption
 }
 
 #[cfg(feature = "bash")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
     let context = DocumentationContext::default();
     [

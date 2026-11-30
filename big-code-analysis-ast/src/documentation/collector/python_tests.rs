@@ -214,7 +214,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
         .associations()
         .map(|association| {
             let record = association.get();
-            assert_eq!(record.convention.name(), "Python");
+            assert_eq!(record.convention.name(), "python");
             assert_eq!(record.publication, Publication::Unknown);
             assert!(record.binding.is_none());
             let document = facts.associated_document(association).unwrap();

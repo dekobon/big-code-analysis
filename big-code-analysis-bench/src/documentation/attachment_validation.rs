@@ -53,7 +53,7 @@ fn comment_text<'s>(
         doc.get().fragment_count() == 1,
         "combined fixture fragment count",
     )?;
-    let fragment = index.facts().document_fragment(doc, 0).map_err(failure)?;
+    let fragment = index.document_fragment(doc, 0).map_err(failure)?;
     require(
         fragment.get().form() == FragmentForm::Comment,
         "combined fixture comment form",
@@ -161,11 +161,7 @@ pub(super) fn validate(
             "combined fixture leaf declaration spelling",
         )?;
         require(
-            index
-                .facts()
-                .associated_document(association)
-                .map_err(failure)?
-                == doc,
+            index.associated_document(association).map_err(failure)? == doc,
             "combined fixture document association identity",
         )?;
         let fact = association.get();
@@ -174,10 +170,7 @@ pub(super) fn validate(
                 && fact.lexical_scope.node() == scope,
             "combined fixture binding/scope identity",
         )?;
-        let owner = index
-            .facts()
-            .associated_owner(association, 0)
-            .map_err(failure)?;
+        let owner = index.associated_owner(association, 0).map_err(failure)?;
         if recovery {
             let Owner::Slot(slot) = owner.get() else {
                 return Err(HarnessError("recovery owner must be field slot".into()));
@@ -187,7 +180,7 @@ pub(super) fn validate(
                 "recovery field slot role/ordinal",
             )?;
             exact_piece(&slot.source, start + 15..start + 16, b"x")?;
-            let enclosing = index.facts().slot_enclosing(owner).map_err(failure)?;
+            let enclosing = index.slot_enclosing(owner).map_err(failure)?;
             require(
                 matches!(enclosing.get(), Owner::Node(n) if n.node() == declaration),
                 "recovery slot enclosure identity",

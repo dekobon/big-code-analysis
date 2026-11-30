@@ -210,7 +210,7 @@ fn associations(index: &DocumentationIndex<'_>) -> Vec<AssociationView> {
         .associations()
         .map(|association| {
             let edge = association.get();
-            assert_eq!(edge.convention.name(), "Irules");
+            assert_eq!(edge.convention.name(), "irules");
             assert_eq!(edge.publication, Publication::Unknown);
             AssociationView {
                 document: position(facts.associated_document(association).unwrap()).unwrap(),

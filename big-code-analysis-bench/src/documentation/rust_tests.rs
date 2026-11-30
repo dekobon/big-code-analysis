@@ -244,13 +244,13 @@ fn infrastructure_registry_preserves_every_original_cell_and_policy() {
                 p.class,
                 p.operation,
                 p.bound,
-                options.retain_unbound,
-                options.retain_directives,
+                options.unbound_evidence(),
+                options.directive_evidence(),
                 p.dimensions,
                 p.timing,
                 p.key,
                 p.policy,
-                options.profile,
+                options.profile(),
                 p.evidence,
                 source
             )
