@@ -7,12 +7,18 @@
 use super::*;
 use crate::Tcl;
 use crate::lang_helpers::tcl::{BODY_ROW_KINDS, ruff_row};
-use crate::lang_helpers::tcl_family::{BodyRow, BodyRows, braced_word_end};
+use crate::lang_helpers::tcl_family::{BodyRow, BodyRows, RowMark, braced_word_end};
 use crate::lang_helpers::tcl_scan::{Command, Listed};
 
 pub(super) use crate::lang_helpers::tcl_scan::CommandScan;
 
 const OBSCURED: &str = "Recovered Tcl body rows may hold Ruff documentation";
+const NESTED: &str = "Nested #ruff rows of a procedure body await source composition";
+
+/// A `proc` the walk is inside, and the first `#ruff` row it holds deeper
+/// than its body's own rows. Ruff! reads the rows of the body text, so it
+/// reads such a row, while this unit composes the body's own rows only.
+pub(super) type OpenProcedure<'s> = (NodeId, Option<NodeEvidence<'s>>);
 
 // A `proc` whose own words can be read, and its four children.
 pub(super) struct Slots {
@@ -214,6 +220,11 @@ impl Builder<'_> {
         if self.index.canonical.node(id).kind_id() != Tcl::Procedure as u16 {
             return Ok(());
         }
+        let opened = self.ruff_open.pop();
+        debug_assert_eq!(opened.map(|(procedure, _)| procedure), Some(id));
+        if let Some((_, Some(nested))) = opened {
+            self.pend(id, AssessmentAxis::Composition, NESTED, nested);
+        }
         // Pending until the procedure proves to be an owner.
         self.index.canonical.nodes[id.0].projection = Projection::Pending;
         let Some((slots, standing)) = read_procedure(&self.index, id, &mut self.tcl_scan, budget)?
@@ -312,4 +323,63 @@ impl Builder<'_> {
         }
         Ok(fragments)
     }
+
+    /// At a node's entry: opens a procedure, or notes a `#ruff` row that the
+    /// innermost open procedure holds deeper than its body's own rows.
+    pub(super) fn ruff_enter(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let node = self.index.canonical.node(id);
+        if node.kind_id() == Tcl::Procedure as u16 {
+            self.ruff_open.push((id, None));
+        } else if let Some(&(procedure, None)) = self.ruff_open.last()
+            && node.kind_id() == BODY_ROW_KINDS.comment
+            && let Some(script) = self.index.canonical.nodes[id.0].parent
+            && self.index.canonical.node(script).kind() == "braced_word"
+            && Some(&script) != self.index.canonical.children_of(procedure).last()
+            && opens_ruff_block(&self.index, node, budget)?
+        {
+            let evidence = self.index.canonical.nodes[id.0].evidence;
+            if let Some(open) = self.ruff_open.last_mut() {
+                open.1 = Some(evidence);
+            }
+        }
+        Ok(())
+    }
+
+}
+
+// Whether `comment` is a `#ruff` row as Ruff! reads one: it splits the body
+// text at LF and trims each line, so only blanks may stand before the marker.
+fn opens_ruff_block(
+    index: &DocumentationIndex<'_>,
+    comment: tree_sitter::Node<'_>,
+    budget: &CollectionBudget,
+) -> Result<bool, CollectionError> {
+    // bca: suppress(nexits) -- the marker test runs before the row scan, and each budgeted read can cancel.
+    let code = index.source.bytes();
+    if !index
+        .source
+        .covers_with_budget(comment.byte_range(), budget)?
+    {
+        return Ok(false);
+    }
+    let end = super::irules::spelling_end(index, comment, budget)?;
+    if ruff_row(&code[comment.start_byte()..end], budget)? != RowMark::Opens {
+        return Ok(false);
+    }
+    let line = crate::documentation::byte_scan::rposition(
+        &code[..comment.start_byte()],
+        |byte| byte == b'\n',
+        budget,
+    )?
+    .map_or(0, |lf| lf + 1);
+    Ok(index
+        .source
+        .covers_with_budget(line..comment.start_byte(), budget)?
+        && code[line..comment.start_byte()]
+            .iter()
+            .all(u8::is_ascii_whitespace))
 }

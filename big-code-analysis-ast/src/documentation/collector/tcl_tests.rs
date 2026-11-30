@@ -40,6 +40,8 @@ const PENDING_OWNER: &str = "Recognized declaration requires a semantic projecti
 const OBSCURED: &str = "Recovered Tcl body rows may hold Ruff documentation";
 #[cfg(feature = "tcl")]
 const EXCLUDED: &str = "Excluded bytes prevent complete native-carrier assessment";
+#[cfg(feature = "tcl")]
+const NESTED: &str = "Nested #ruff rows of a procedure body await source composition";
 
 /// The origin of one run of a document's text, with the source byte range it reads.
 #[cfg(feature = "tcl")]
@@ -1035,15 +1037,65 @@ fn tcl_comment_that_does_not_start_its_row_is_no_row() {
 #[test]
 fn tcl_rows_nested_in_a_command_are_not_read() {
     // Ruff! reads rows of the body text and finds both nested markers. This unit reads the
-    // direct children of the body only, which is a known difference and no final design.
+    // direct children of the body only, which is a known difference and no final design,
+    // so the first nested marker leaves a composition assessment on the procedure.
+    let nested = |node: Range<usize>| {
+        vec![pending(
+            AssessmentAxis::Composition,
+            NESTED,
+            Some(("comment", node)),
+            None,
+        )]
+    };
     assert_views([
+        // expected: `#ruff nested` is 29..41, inside the `if` body.
         (
             b"proc f {} {\n# lead\nif {$x} {\n#ruff nested\n}\nputs {\n#ruff string\n}\n}\n",
-            owned(rows([12..18], "lead", [(0..4, Copied(14..18))]), 0..67),
+            View {
+                assessments: nested(29..41),
+                ..owned(rows([12..18], "lead", [(0..4, Copied(14..18))]), 0..67)
+            },
         ),
+        // expected: `#ruff nested` is 22..34.
         (
             b"proc f {} {\nif {$x} {\n#ruff nested\n}\n}\n",
-            undocumented(0..38),
+            View {
+                assessments: nested(22..34),
+                ..undocumented(0..38)
+            },
+        ),
+    ]);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_nested_ruff_row_leaves_its_lead_text_incomplete() {
+    // The Ruff! manual's `sample::character_at` puts a `#ruff` block inside an `if` body.
+    // expected: `  # lead` puts the lead row at 14..20, copied from 16..20; `    #ruff` puts
+    // the nested marker at 36..41; the procedure is 0..60.
+    assert_views([
+        (
+            b"proc f {} {\n  # lead\n  if {1} {\n    #ruff\n    # nested\n  }\n}\n",
+            View {
+                assessments: vec![pending(
+                    AssessmentAxis::Composition,
+                    NESTED,
+                    Some(("comment", 36..41)),
+                    None,
+                )],
+                ..owned(rows([14..20], "lead", [(0..4, Copied(16..20))]), 0..60)
+            },
+        ),
+        // expected: a plain nested comment is no Ruff! row, so nothing is pending.
+        (
+            b"proc f {} {\n  # lead\n  if {1} {\n    # plain\n  }\n}\n",
+            owned(rows([14..20], "lead", [(0..4, Copied(16..20))]), 0..49),
+        ),
+        // expected: Ruff! trims the line `  if {1} {set y 1 ;#ruff x`, which starts with
+        // `if`, so a marker behind code on its line is no row either.
+        (
+            b"proc f {} {\n  # lead\n  if {1} {set y 1 ;#ruff x\n  }\n}\n",
+            owned(rows([14..20], "lead", [(0..4, Copied(16..20))]), 0..53),
         ),
     ]);
 }

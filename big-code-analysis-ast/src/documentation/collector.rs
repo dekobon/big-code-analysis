@@ -98,6 +98,7 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         pod_doubt: pod_doubt::Doubt::default(),
         pod_hidden: pod::Hidden::default(),
         tcl_scan: tcl::CommandScan::default(),
+        ruff_open: Vec::new(),
         shdoc: crate::lang_helpers::shdoc::Reading::default(),
     };
     let root_id = builder
@@ -149,6 +150,7 @@ struct Builder<'s> {
     pod_doubt: pod_doubt::Doubt,
     pod_hidden: pod::Hidden,
     tcl_scan: tcl::CommandScan<'s>,
+    ruff_open: Vec<tcl::OpenProcedure<'s>>,
     shdoc: crate::lang_helpers::shdoc::Reading<'s>,
 }
 
@@ -316,6 +318,9 @@ impl<'s> Builder<'s> {
                     let node = Node::from_tree_sitter(self.index.canonical.node(id));
                     bounds(node.as_tree_sitter(), self.index.source.bytes().len())?;
                     self.inherit_context(id, &node);
+                    if self.index.profile == Profile::Ruff {
+                        self.ruff_enter(id, budget)?;
+                    }
                     if self.index.profile == Profile::Shdoc {
                         if matches!(node.kind(), "command_substitution" | "process_substitution") {
                             substitutions += 1;
