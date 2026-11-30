@@ -50,6 +50,11 @@ pub(crate) trait SourceRules {
         false
     }
     fn start_row<B: WorkBudget>(node: &Node<'_>, budget: &B) -> Result<usize, B::Error>;
+    /// Whether a sibling whose `start_row` is `row` stands below a run that
+    /// ends on `end_row`, where the run can document it.
+    fn below(end_row: usize, row: usize) -> bool {
+        row == end_row.saturating_add(1)
+    }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error>;
 
     fn target<'s, B: WorkBudget>(
@@ -94,6 +99,14 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             crate::checker::ruby::start_row_with_budget(node, budget)
         } else {
             Ok(T::doc_target_start_row(node))
+        }
+    }
+    fn below(end_row: usize, row: usize) -> bool {
+        match T::lang() {
+            // LDoc's `parse_file` skips the whole space token after a block,
+            // blank rows included, before it asks `item_follows`.
+            crate::LANG::Lua => row > end_row,
+            _ => row == end_row.saturating_add(1),
         }
     }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {

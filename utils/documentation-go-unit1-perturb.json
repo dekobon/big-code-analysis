@@ -33,9 +33,9 @@
     },
     {
       "name": "blank-row-keeps-target-below",
-      "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
-      "old": "        && R::start_row(&next, budget)? == comment.end_row().saturating_add(1)",
-      "new": "        && R::start_row(&next, budget)? >= comment.end_row().saturating_add(1)",
+      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "old": "            _ => row == end_row.saturating_add(1),",
+      "new": "            _ => row >= end_row.saturating_add(1),",
       "expect": ["documentation::collector::go_tests::go_blank_source_row_detaches_a_run", "documentation::collector::go_tests::go_line_endings_and_the_end_of_the_file"]
     },
     {

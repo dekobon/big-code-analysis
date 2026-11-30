@@ -616,6 +616,27 @@ fn lua_blank_row_separates_two_blocks() {
 
 #[cfg(feature = "lua")]
 #[test]
+fn lua_blank_rows_before_an_item_do_not_detach_its_block() {
+    // LDoc's lexer gives a line comment its LF, and `parse_file` skips the space token
+    // that follows, blank rows and all, before it asks `item_follows`.
+    let sources: [(&[u8], Range<usize>); 2] = [
+        // expected: `--- a` is 12..17 and `\n\n` 17..19, so f starts at 19.
+        (b"module(\"m\")\n--- a\n\nfunction f() end", 19..35),
+        // expected: three blank rows put f two bytes later than one does.
+        (b"module(\"m\")\n--- a\n\n\n\nfunction f() end", 21..37),
+    ];
+    for (source, owner) in sources {
+        assert_eq!(
+            view(source),
+            function(comment(12..17, "a", [(0..1, Copied(16..17))]), owner),
+            "{}",
+            source.escape_ascii()
+        );
+    }
+}
+
+#[cfg(feature = "lua")]
+#[test]
 fn lua_rows_of_a_run_compose_one_document() {
     let sources: [(&[u8], Doc, Range<usize>); 4] = [
         (

@@ -303,6 +303,44 @@ fn ruby_yard_scope_uses_actual_wrapper_context() {
 
 #[cfg(feature = "lua")]
 #[test]
+fn lua_native_run_across_a_blank_row_still_ends_at_the_blank_row() {
+    use crate::documentation::budget::NoBudget;
+    use crate::documentation::recognition::NativeRules;
+    // The collector's rules attach an LDoc block across a blank row; the run still
+    // records that a blank row, not the item, ends it.
+    let parser = parse(LANG::Lua, b"module(\"m\")\n--- a\n\nfunction f() end");
+    let context = SourceContext::new(parser.ts_tree(), parser.code());
+    let mut result = Vec::new();
+    parser.root_node().act_on_node(&mut |node, ancestors| {
+        if crate::LuaCode::is_comment(node) {
+            source_comment_with_budget::<NativeRules<crate::LuaCode>, _>(
+                node,
+                ancestors,
+                &mut SourceRequest {
+                    context: &context,
+                    retain_unbound: false,
+                    retain_directives: false,
+                    sink: &mut |run| result.push(run),
+                },
+                &NoBudget,
+            )
+            .unwrap();
+        }
+    });
+    let [run] = &result[..] else {
+        panic!("one run, found {result:?}")
+    };
+    // expected: `--- a` (12..17) selects `function f() end` (19..35) two rows below.
+    assert_eq!(
+        run.selection,
+        RunSelection::Opener(OpenerReason::FollowingItem)
+    );
+    identity(run.target.unwrap(), "function_declaration", 19..35);
+    assert_eq!(run.end, RunEnd::BlankLine);
+}
+
+#[cfg(feature = "lua")]
+#[test]
 fn lua_long_terminator_and_body_notes_do_not_merge() {
     let parser = parse(LANG::Lua, b"--[[-audit]]\n-- note\nfunction f() end");
     let result = runs::<crate::LuaCode>(&parser, true, false);
