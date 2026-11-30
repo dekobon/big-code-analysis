@@ -282,6 +282,27 @@
       "old": "            && R::target(&node, source.bytes(), chain, budget)?",
       "new": "            && R::target(&node, source.bytes(), ancestors, budget)?",
       "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "ruff-inner-row-not-passed-up",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "                outer.note(held, false);",
+      "new": "",
+      "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
+    },
+    {
+      "name": "ruff-inner-row-passed-one-level",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "                outer.note(held, false);",
+      "new": "                outer.nested.get_or_insert(held);",
+      "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
+    },
+    {
+      "name": "ruff-own-row-never-held",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "            open.held.is_none() && self.ruff_open.len() > 1",
+      "new": "            false",
+      "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
     }
   ]
 }

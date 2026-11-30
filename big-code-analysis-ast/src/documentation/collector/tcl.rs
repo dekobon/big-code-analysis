@@ -17,10 +17,27 @@ const NESTED: &str = "Nested #ruff rows of a procedure body await source composi
 const TCLOO: &str = "TclOO method body documentation awaits source support";
 const PREAMBLE: &str = "Ruff namespace preamble awaits source documentation support";
 
-/// A `proc` the walk is inside, and the first `#ruff` row it holds deeper
-/// than its body's own rows. Ruff! reads the rows of the body text, so it
-/// reads such a row, while this unit composes the body's own rows only.
-pub(super) type OpenProcedure<'s> = (NodeId, Option<NodeEvidence<'s>>);
+/// A `proc` the walk is inside. Ruff! reads the rows of the body text, so it
+/// reads a `#ruff` row anywhere in it, an inner `proc`'s included, while this
+/// unit composes the body's own rows only.
+pub(super) struct OpenProcedure<'s> {
+    id: NodeId,
+    /// The first `#ruff` row deeper than the body's own rows.
+    nested: Option<NodeEvidence<'s>>,
+    /// The first `#ruff` row anywhere in the body: one more row the body of
+    /// an enclosing procedure holds deeper than its own.
+    held: Option<NodeEvidence<'s>>,
+}
+
+impl<'s> OpenProcedure<'s> {
+    /// Notes a `#ruff` row the body holds: one of its own rows, or deeper.
+    fn note(&mut self, row: NodeEvidence<'s>, own_row: bool) {
+        self.held.get_or_insert(row);
+        if !own_row {
+            self.nested.get_or_insert(row);
+        }
+    }
+}
 
 // A `proc` whose own words can be read, and its four children.
 pub(super) struct Slots {
@@ -223,9 +240,16 @@ impl Builder<'_> {
             return Ok(());
         }
         let opened = self.ruff_open.pop();
-        debug_assert_eq!(opened.map(|(procedure, _)| procedure), Some(id));
-        if let Some((_, Some(nested))) = opened {
-            self.pend(id, AssessmentAxis::Composition, NESTED, nested);
+        debug_assert_eq!(opened.as_ref().map(|open| open.id), Some(id));
+        if let Some(open) = opened {
+            if let Some(nested) = open.nested {
+                self.pend(id, AssessmentAxis::Composition, NESTED, nested);
+            }
+            if let Some(held) = open.held
+                && let Some(outer) = self.ruff_open.last_mut()
+            {
+                outer.note(held, false);
+            }
         }
         // Pending until the procedure proves to be an owner.
         self.index.canonical.nodes[id.0].projection = Projection::Pending;
@@ -327,7 +351,9 @@ impl Builder<'_> {
     }
 
     /// At a node's entry: opens a procedure, or notes a `#ruff` row that the
-    /// innermost open procedure holds deeper than its body's own rows.
+    /// innermost open procedure holds. The procedure passes its first row to
+    /// the enclosing one when it closes, so a row is noted once, not once per
+    /// open procedure.
     pub(super) fn ruff_enter(
         &mut self,
         id: NodeId,
@@ -335,15 +361,34 @@ impl Builder<'_> {
     ) -> Result<(), CollectionError> {
         let node = self.index.canonical.node(id);
         if node.kind_id() == Tcl::Procedure as u16 {
-            self.ruff_open.push((id, None));
-        } else if let Some((procedure, nested @ None)) = self.ruff_open.last_mut()
-            && node.kind_id() == BODY_ROW_KINDS.comment
-            && let Some(script) = self.index.canonical.nodes[id.0].parent
-            && self.index.canonical.node(script).kind_id() == Tcl::BracedWord as u16
-            && Some(&script) != self.index.canonical.children_of(*procedure).last()
-            && opens_ruff_block(&self.index, node, budget)?
-        {
-            *nested = Some(self.index.canonical.nodes[id.0].evidence);
+            self.ruff_open.push(OpenProcedure {
+                id,
+                nested: None,
+                held: None,
+            });
+            return Ok(());
+        }
+        let Some(open) = self.ruff_open.last() else {
+            return Ok(());
+        };
+        let Some(script) = self.index.canonical.nodes[id.0].parent.filter(|&script| {
+            node.kind_id() == BODY_ROW_KINDS.comment
+                && self.index.canonical.node(script).kind_id() == Tcl::BracedWord as u16
+        }) else {
+            return Ok(());
+        };
+        let own_row = Some(&script) == self.index.canonical.children_of(open.id).last();
+        // An own row is read already; it matters only to an enclosing body.
+        let unnoted = if own_row {
+            open.held.is_none() && self.ruff_open.len() > 1
+        } else {
+            open.nested.is_none()
+        };
+        if unnoted && opens_ruff_block(&self.index, node, budget)? {
+            let evidence = self.index.canonical.nodes[id.0].evidence;
+            if let Some(open) = self.ruff_open.last_mut() {
+                open.note(evidence, own_row);
+            }
         }
         Ok(())
     }

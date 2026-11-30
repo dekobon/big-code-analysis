@@ -313,9 +313,10 @@ lines are allowed; a blank source line or code ends the block. Later `#ruff`
 blocks append fragments to that procedure/method document. A bare `#ruff` line
 contributes a blank line; text following it contributes that text. Ruff! reads
 the rows of the body text, so it also reads a `#ruff` row nested in a braced
-command body, as the manual's `sample::character_at` example does. This delivery
-composes the body's own rows only: the first nested `#ruff` row that starts its
-line leaves a pending Composition assessment on the procedure. Preserve
+command body, as the manual's `sample::character_at` example does, or in an
+inner `proc`'s body. This delivery composes the body's own rows only: the first
+nested `#ruff` row that starts its line leaves a pending Composition assessment
+on the procedure, and on every procedure around it. Preserve
 `#ruffopt` as local source evidence without formatter-dependent filtering.
 Literal `_ruff_preamble` describes its namespace. Dynamic preambles and runtime
 `_ruffClassHook` evaluation have explicit unavailable content.
