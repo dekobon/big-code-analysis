@@ -1793,3 +1793,24 @@ fn python_value_with_a_syntax_error_is_one_fragment_without_text() {
         assert_eq!(fragment_kinds(index), ["string", "string"]);
     });
 }
+
+/// Sphinx `#:` comments document the binding they sit above, whose owner the
+/// adapter cannot project yet. expected: no document, and one pending owner
+/// assessment on the comment (0..8) instead of silence, as for an attribute
+/// docstring.
+#[cfg(feature = "python")]
+#[test]
+fn sphinx_attribute_comment_is_a_pending_owner() {
+    collected(b"#: audit\nx = 1\n", |index, _, view| {
+        assert_eq!(index.documents().len(), 0);
+        assert_eq!(
+            view.assessments,
+            vec![(
+                AssessmentAxis::Owner,
+                "Sphinx #: attribute comment awaits binding-owner projection",
+                Some(("comment", 0..8)),
+                None,
+            )]
+        );
+    });
+}
