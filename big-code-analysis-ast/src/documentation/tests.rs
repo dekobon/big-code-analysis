@@ -167,6 +167,32 @@ fn profile_names_are_lowercase_hyphenated_words() {
     ];
     let mut names = std::collections::HashSet::new();
     for profile in profiles {
+        // Exhaustive in this crate despite `#[non_exhaustive]`: a new variant
+        // stops this compiling until it is added to `profiles` above too.
+        match profile {
+            Profile::Default
+            | Profile::Rust
+            | Profile::Python
+            | Profile::Javadoc
+            | Profile::Kdoc
+            | Profile::Groovydoc
+            | Profile::CsharpXml
+            | Profile::BcaPhpSource
+            | Profile::PhpDocumentor
+            | Profile::Jsdoc
+            | Profile::BcaTypescriptSource
+            | Profile::Doxygen
+            | Profile::GoDoc
+            | Profile::Yard
+            | Profile::Rdoc
+            | Profile::Ldoc
+            | Profile::Pod
+            | Profile::Elixir
+            | Profile::Shdoc
+            | Profile::Ruff
+            | Profile::Irules
+            | Profile::Helper => {}
+        }
         let name = profile.name();
         assert!(
             name.split('-')
