@@ -72,7 +72,7 @@
       "name": "tcl-comments-nested-in-a-command-are-rows",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
       "old": "            BodyRow::Outside => {}\n",
-      "new": "            BodyRow::Outside => {\n                let mut nested = vec![child];\n                while let Some(at) = nested.pop() {\n                    for &inner in children(&index.canonical, at) {\n                        if read(&index.canonical, inner, Tcl::Comment as u16) {\n                            let end = node(&index.canonical, inner).end_byte();\n                            rows.members.push((inner, end));\n                        }\n                        nested.push(inner);\n                    }\n                }\n            }\n",
+      "new": "            BodyRow::Outside => {\n                let mut nested = vec![child];\n                while let Some(at) = nested.pop() {\n                    for &inner in index.canonical.children_of(at) {\n                        if read(&index.canonical, inner, Tcl::Comment as u16) {\n                            let end = index.canonical.node(inner).end_byte();\n                            rows.members.push((inner, end));\n                        }\n                        nested.push(inner);\n                    }\n                }\n            }\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_rows_nested_in_a_command_are_not_read",
         "documentation::collector::tcl_tests::tcl_recovery_among_the_rows_ends_a_block_as_a_command_does",
