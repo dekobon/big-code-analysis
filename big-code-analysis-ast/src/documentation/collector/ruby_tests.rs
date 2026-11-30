@@ -1686,6 +1686,25 @@ fn ruby_blank_row_splits_a_run() {
 
 #[cfg(feature = "ruby")]
 #[test]
+fn ruby_column_change_splits_a_run() {
+    // YARD's `on_comment` appends a row only at the previous row's column. Only the
+    // lower block documents the method.
+    // expected: `# old_call(x)` is 8..21 at column 0; `# Real doc.` is 24..35 at
+    // column 2, its text copied from 26..35; the method is 38..48.
+    assert_default_then_retained(
+        b"class C\n# old_call(x)\n  # Real doc.\n  def f; end\nend",
+        owned(
+            comment(24..35, "Real doc.", [(0..9, Copied(26..35))]),
+            "method",
+            38..48,
+        ),
+        Retain::Unbound,
+        &[(CandidateDisposition::Unattached, 8..21)],
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
 fn ruby_shebang_and_magic_comment_are_no_text() {
     assert_default_then_retained(
         b"#!/usr/bin/env ruby\n# frozen_string_literal: true\n# audit\ndef f; end\n",
