@@ -601,14 +601,18 @@ pub(crate) enum MemoQuestion {
     DocCoreTarget,
     /// Whether the wrapper-normalized Ruby candidate needs namespace scope.
     DocCoreNamespace,
+    /// Ruby source view: whether YARD finds a comment block for a statement
+    /// on the two rows above it, which a chain of trailing comments decides
+    /// for every statement of the chain at once.
+    YardLeading,
 }
 
 impl MemoQuestion {
     /// How many memos a [`FoldCache`] holds; one per variant above.
-    const COUNT: usize = 14;
+    const COUNT: usize = 15;
 }
 
-const _: () = assert!(MemoQuestion::DocCoreNamespace as usize + 1 == MemoQuestion::COUNT);
+const _: () = assert!(MemoQuestion::YardLeading as usize + 1 == MemoQuestion::COUNT);
 
 /// The per-node questions the metric crate memoises through
 /// [`Ancestors::memoised_answer`], one per [`MemoQuestion`] memo of the

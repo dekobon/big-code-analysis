@@ -253,10 +253,16 @@ directive rules. A YARD block joins comment rows on consecutive rows at one
 column, as `on_comment` appends them: a column change starts a new block.
 YARD also resets that column after `=end`, so a `#` row below an `=begin` block
 starts a block of its own; the source view still joins them, as the legacy run
-and its pinned LOC run counts do. Hidden source documents retain the appropriate publication
-state. An explicit
-virtual method does not become a concrete declaration merely because a same-name
-method exists later.
+and its pinned LOC run counts do. Following
+[`insert_comments`](https://github.com/lsegal/yard/blob/main/lib/yard/parser/ruby/ruby_parser.rb),
+a statement takes the block that ends on the row above it, else the one that ends
+two rows above it, else a lone comment that trails it on its own row. A statement
+with a block above leaves its trailing comment unattached; YARD may give that
+comment to a later node of its own tree, which the source view does not guess.
+`add_comment` refuses a block whose last row is `#-`: it documents nothing, not
+even through a directive. Hidden source documents retain the appropriate
+publication state. An explicit virtual method does not become a concrete
+declaration merely because a same-name method exists later.
 
 Python attribute strings follow the Sphinx target subset where it extends
 PEP 258: a string after `x = y = 1` describes x only, while Sphinx `#:` comments

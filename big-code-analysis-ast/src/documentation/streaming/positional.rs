@@ -45,7 +45,8 @@ pub enum OpenerReason {
 /// Selection of a positional run under the native source convention.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunSelection {
-    /// An ordinary run precedes a supported candidate.
+    /// An ordinary run documents a supported candidate: the sibling below it
+    /// or, for YARD, the statement whose row a lone trailing comment shares.
     FollowingTarget,
     /// The opener, rather than bare adjacency, makes this documentation.
     Opener(OpenerReason),
@@ -58,7 +59,9 @@ pub enum RunSelection {
 pub struct RunContext<'r, 't> {
     /// Complete ordered comment run, before directive filtering.
     pub members: &'r [Node<'t>],
-    /// Immediate next-row sibling, before candidate classification.
+    /// Next sibling where the run can document it, before candidate
+    /// classification: on the next row, on any later row for LDoc, and up to
+    /// two rows below for YARD.
     pub below: Option<Node<'t>>,
     /// Actual parsed buffer.
     pub code: &'r [u8],
@@ -86,8 +89,9 @@ pub struct SourceRun<'s> {
     pub members: Vec<RunMember<'s>>,
     /// Native selection reason, never a concrete owner assertion.
     pub selection: RunSelection,
-    /// Following supported candidate, even when an opener selects a virtual or
-    /// file document instead. Adapters must inspect `selection` before binding.
+    /// Supported candidate the run documents (see
+    /// [`RunSelection::FollowingTarget`]), even when an opener selects a virtual
+    /// or file document instead. Adapters must inspect `selection` before binding.
     pub target: Option<NodeEvidence<'s>>,
     /// Immediate following sibling, including a non-target or recovery token.
     pub following: Option<NodeEvidence<'s>>,
@@ -157,7 +161,7 @@ pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     else {
         return Ok(());
     };
-    let collected = SourceMembers::collect(&run, ancestors, request.context, budget)?;
+    let collected = SourceMembers::collect::<R, B>(&run, ancestors, request.context, budget)?;
     let decision =
         SourceDecision::new::<R, B>(&run, &collected, ancestors, request.context, budget)
             .map_err(Into::into)?;
@@ -193,10 +197,12 @@ struct SourceMembers<'t> {
     nodes: Vec<Node<'t>>,
     eligible_start: usize,
     prefix_placement_gap: bool,
+    /// The statement that a lone comment trailing it on its row documents.
+    trailing: Option<Node<'t>>,
 }
 
 impl<'t> SourceMembers<'t> {
-    fn collect<B: WorkBudget>(
+    fn collect<R: SourceRules, B: WorkBudget>(
         run: &PositionalRun<'t>,
         ancestors: Ancestors<'t, '_>,
         source: &SourceContext<'t>,
@@ -225,10 +231,20 @@ impl<'t> SourceMembers<'t> {
                 eligible_start += 1;
             }
         }
+        let trailing = match nodes.as_slice() {
+            [comment] if eligible_start == 1 && !run.prefix_gap => {
+                R::trailing(comment, ancestors, source.bytes(), budget).map_err(Into::into)?
+            }
+            _ => None,
+        };
+        if trailing.is_some() {
+            eligible_start = 0;
+        }
         Ok(Self {
             nodes,
             eligible_start,
             prefix_placement_gap,
+            trailing,
         })
     }
 }
@@ -272,7 +288,10 @@ impl<'t> SourceDecision<'t> {
             decision.uncertainty = Some(UnresolvedReason::ExcludedGap);
             return Ok(decision);
         }
-        if let Some(node) = run.below
+        if R::detached(&run.last, source.bytes(), budget)? {
+            return Ok(decision);
+        }
+        if let Some(node) = collected.trailing.or(run.below)
             && R::target(&node, source.bytes(), ancestors, budget)?
         {
             decision.target = Some(node);
