@@ -290,17 +290,19 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "kotlin")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
+fn indexes<'p>(
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
+        parser.documentation(&context, options).unwrap(),
         collect(
             LANG::Kotlin,
             parser.ts_tree(),
             parser.code(),
             &context,
-            &options,
+            options,
         )
         .unwrap(),
     ]
@@ -316,7 +318,7 @@ fn agreed(indexes: &[DocumentationIndex<'_>; 2]) -> View {
 #[cfg(feature = "kotlin")]
 fn view(source: &[u8]) -> View {
     let parser = clean(source);
-    agreed(&indexes(&parser, DocumentationOptions::default()))
+    agreed(&indexes(&parser, &DocumentationOptions::default()))
 }
 
 #[cfg(feature = "kotlin")]
@@ -326,7 +328,7 @@ fn retained(source: &[u8]) -> View {
         retain_unbound: true,
         ..DocumentationOptions::default()
     };
-    agreed(&indexes(&parser, options))
+    agreed(&indexes(&parser, &options))
 }
 
 #[cfg(feature = "kotlin")]
@@ -495,7 +497,7 @@ fn kotlin_kdoc_before_a_member_documents_the_member_not_the_class() {
         expected
     );
     let parser = clean(b"enum class E {\n    /** a */\n    A,\n    /** b */\n    B\n}\n");
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         View {
@@ -862,7 +864,7 @@ fn kotlin_property_slots_and_pending_parameters_are_distinct() {
     };
 
     let parser = clean(b"/** d */\nval x = 1\n");
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         property(comment(0..8, "d", [(0..1, Copied(4..5))]), 9..18, 13..14)
@@ -879,7 +881,7 @@ fn kotlin_property_slots_and_pending_parameters_are_distinct() {
     }
 
     let parser = clean(class_parameter);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(agreed(&both), class_expected);
     check_query(
         &both,
@@ -909,7 +911,7 @@ fn kotlin_property_slots_and_pending_parameters_are_distinct() {
     );
 
     let parser = clean(function_parameter);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(agreed(&both), function_expected);
     check_query(
         &both,
@@ -934,7 +936,7 @@ fn kotlin_property_slots_and_pending_parameters_are_distinct() {
 fn kotlin_two_properties_have_distinct_property_slots() {
     let source = b"/** a */\nval a = 1\n/** b */\nvar b: Int = 2\n";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         View {
@@ -1070,7 +1072,7 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
         }
     );
     let parser = clean(source);
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         let query = index
             .node_associations(node_at(&parser, "property_declaration", 9..26))
             .unwrap();
@@ -1079,7 +1081,7 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
     }
     let plain = b"/* plain */\nval p = 1\n";
     let parser = clean(plain);
-    let plain_indexes = indexes(&parser, DocumentationOptions::default());
+    let plain_indexes = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(agreed(&plain_indexes), View::default());
     for index in &plain_indexes {
         let node = node_at(&parser, "property_declaration", 12..21);
@@ -1106,7 +1108,7 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
     }
     let annotated = b"/** d */\nval @Ann p = 1\n";
     let parser = clean(annotated);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         View {
@@ -1454,7 +1456,7 @@ fn kotlin_broken_property_keeps_document_without_an_owner() {
     let source = b"/** d */\nval p: = 1\n";
     let parser = AnyParser::parse(LANG::Kotlin, source.to_vec(), None, None).unwrap();
     assert!(parser.ts_tree().root_node().has_error());
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         View {
@@ -1490,7 +1492,7 @@ fn kotlin_broken_property_keeps_document_without_an_owner() {
 fn kotlin_property_accessor_kdoc_does_not_document_the_property() {
     let source = b"class C {\n    val q: Int\n        /** g */\n        get() = 1\n}\n";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         View {
@@ -1657,7 +1659,7 @@ fn kotlin_kdoc_inside_a_declaration_is_a_document_with_pending_assessments() {
         ),
     ] {
         let parser = clean(source);
-        let both = indexes(&parser, DocumentationOptions::default());
+        let both = indexes(&parser, &DocumentationOptions::default());
         assert_eq!(agreed(&both), expected);
         for (kind, range, pending_owner, assessments) in queries {
             check_query(

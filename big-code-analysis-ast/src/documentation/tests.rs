@@ -94,12 +94,9 @@ fn included_pieces_keep_raw_invalid_bytes_and_never_return_the_gap() {
     }
 }
 
-#[test]
-fn debug_output_names_no_arena_ordinal() {
+/// Two documents equal but for the fragment ordinal each holds.
+fn two_documents() -> Facts<'static> {
     let mut facts = Facts::empty();
-    // The records differ only in the fragment ordinal they hold, so any
-    // ordinal in the output, of the record or of an id inside it, tells
-    // them apart.
     for fragment in [0, 1] {
         facts.documents.push(Document {
             fragments: vec![FragmentId(fragment)],
@@ -108,6 +105,15 @@ fn debug_output_names_no_arena_ordinal() {
             content: Content::Unavailable(UnavailableReason::ExcludedGap),
         });
     }
+    facts
+}
+
+#[test]
+fn debug_output_names_no_arena_ordinal() {
+    // The records differ only in the fragment ordinal they hold, so any
+    // ordinal in the output, of the record or of an id inside it, tells
+    // them apart.
+    let facts = two_documents();
     let documents: Vec<_> = facts.documents().collect();
     assert_ne!(documents[0], documents[1]);
     let printed = format!("{:?}", documents[1]);
@@ -124,15 +130,7 @@ fn debug_output_names_no_arena_ordinal() {
 /// of the two records once however many times both are inserted.
 #[test]
 fn fact_refs_key_hash_sets_by_record_identity() {
-    let mut facts = Facts::empty();
-    for fragment in [0, 1] {
-        facts.documents.push(Document {
-            fragments: vec![FragmentId(fragment)],
-            composition: Composition::Single,
-            role: DocumentRole::LeadingComment,
-            content: Content::Unavailable(UnavailableReason::ExcludedGap),
-        });
-    }
+    let facts = two_documents();
     let set: std::collections::HashSet<_> = facts.documents().chain(facts.documents()).collect();
     assert_eq!(set.len(), 2);
 }

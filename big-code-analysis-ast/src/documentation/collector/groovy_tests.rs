@@ -244,17 +244,19 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "groovy")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
+fn indexes<'p>(
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
+        parser.documentation(&context, options).unwrap(),
         collect(
             LANG::Groovy,
             parser.ts_tree(),
             parser.code(),
             &context,
-            &options,
+            options,
         )
         .unwrap(),
     ]
@@ -269,7 +271,7 @@ fn agreed(indexes: &[DocumentationIndex<'_>; 2]) -> View {
 
 #[cfg(feature = "groovy")]
 fn view(source: &[u8]) -> View {
-    agreed(&indexes(&clean(source), DocumentationOptions::default()))
+    agreed(&indexes(&clean(source), &DocumentationOptions::default()))
 }
 
 #[cfg(feature = "groovy")]
@@ -278,7 +280,7 @@ fn retained(source: &[u8]) -> View {
         retain_unbound: true,
         ..DocumentationOptions::default()
     };
-    agreed(&indexes(&clean(source), options))
+    agreed(&indexes(&clean(source), &options))
 }
 
 #[cfg(feature = "groovy")]
@@ -677,7 +679,7 @@ fn groovy_field_document_owns_its_name_slot() {
 fn groovy_spaces_fixture_resolves_all_five_documents() {
     let source = crate::test_support::documentation::source("groovy-spaces.groovy");
     let parser = clean(&source);
-    let index = indexes(&parser, DocumentationOptions::default());
+    let index = indexes(&parser, &DocumentationOptions::default());
     let actual = agreed(&index);
     assert_eq!(actual.documents.len(), 5);
     assert_eq!(actual.owners.len(), 5);
@@ -772,7 +774,7 @@ fn groovy_field_and_property_slots_cover_positive_forms() {
     ];
     for (source, declaration, names) in rows {
         let parser = clean(source);
-        let indices = indexes(&parser, DocumentationOptions::default());
+        let indices = indexes(&parser, &DocumentationOptions::default());
         let actual = agreed(&indices);
         assert_eq!(
             actual.documents,
@@ -873,7 +875,7 @@ fn groovy_comments_inside_fields_are_not_new_documents() {
 fn groovy_undocumented_field_still_gets_both_slots() {
     let source = b"class C { int a, b }";
     let parser = clean(source);
-    let indices = indexes(&parser, DocumentationOptions::default());
+    let indices = indexes(&parser, &DocumentationOptions::default());
     let actual = agreed(&indices);
     assert_eq!(actual, View::default());
     let field_node = parser
@@ -947,7 +949,7 @@ fn groovy_literal_and_comment_lines_do_not_make_field_documents() {
         ),
     ] {
         let parser = AnyParser::parse(LANG::Groovy, source.to_vec(), None, None).unwrap();
-        let indices = indexes(&parser, DocumentationOptions::default());
+        let indices = indexes(&parser, &DocumentationOptions::default());
         let actual = agreed(&indices);
         let pending = pending_nodes
             .iter()
@@ -994,7 +996,7 @@ fn groovy_literal_and_comment_lines_do_not_make_field_documents() {
         }
         let retained = agreed(&indexes(
             &parser,
-            DocumentationOptions {
+            &DocumentationOptions {
                 retain_unbound: true,
                 ..DocumentationOptions::default()
             },
@@ -1037,13 +1039,13 @@ fn groovy_literal_and_comment_lines_do_not_make_field_documents() {
         ..View::default()
     };
     assert_eq!(
-        agreed(&indexes(&parser, DocumentationOptions::default())),
+        agreed(&indexes(&parser, &DocumentationOptions::default())),
         expected
     );
     assert_eq!(
         agreed(&indexes(
             &parser,
-            DocumentationOptions {
+            &DocumentationOptions {
                 retain_unbound: true,
                 ..DocumentationOptions::default()
             }
@@ -1075,7 +1077,7 @@ fn groovy_local_variable_forms_are_not_field_targets() {
     ] {
         let parser = clean(source);
         assert_eq!(
-            agreed(&indexes(&parser, DocumentationOptions::default())),
+            agreed(&indexes(&parser, &DocumentationOptions::default())),
             View::default(),
             "{}",
             source.escape_ascii()
@@ -1087,7 +1089,7 @@ fn groovy_local_variable_forms_are_not_field_targets() {
         assert_eq!(
             agreed(&indexes(
                 &parser,
-                DocumentationOptions {
+                &DocumentationOptions {
                     retain_unbound: true,
                     ..DocumentationOptions::default()
                 }
@@ -1162,7 +1164,7 @@ fn groovy_field_declarator_scan_charges_each_child_once() {
         ),
     ] {
         let parser = clean(source);
-        let index = indexes(&parser, DocumentationOptions::default());
+        let index = indexes(&parser, &DocumentationOptions::default());
         let field_node = parser
             .root_node()
             .preorder()
@@ -1321,7 +1323,7 @@ fn groovy_field_excluded_bytes_remain_pending_and_gap_blocks_attachment() {
     let adopted = AnyParser::from_tree(LANG::Groovy, tree, source.to_vec()).unwrap();
     let indices = indexes(
         &adopted,
-        DocumentationOptions {
+        &DocumentationOptions {
             retain_unbound: true,
             ..DocumentationOptions::default()
         },
@@ -1340,7 +1342,7 @@ fn groovy_field_excluded_bytes_remain_pending_and_gap_blocks_attachment() {
     let adopted = AnyParser::from_tree(LANG::Groovy, tree, source.to_vec()).unwrap();
     let indices = indexes(
         &adopted,
-        DocumentationOptions {
+        &DocumentationOptions {
             retain_unbound: true,
             ..DocumentationOptions::default()
         },
@@ -1368,7 +1370,7 @@ fn groovy_same_row_field_block_is_unselected_but_the_field_has_a_slot() {
     let parser = clean(source);
     let indices = indexes(
         &parser,
-        DocumentationOptions {
+        &DocumentationOptions {
             retain_unbound: true,
             ..DocumentationOptions::default()
         },
@@ -1410,7 +1412,7 @@ fn groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_s
     let slashy = b"class C { def s = /\n  /** doc */\n  int x\n/ }\n";
     let parser = AnyParser::parse(LANG::Groovy, slashy.to_vec(), None, None).unwrap();
     assert!(parser.ts_tree().root_node().has_error());
-    let indices = indexes(&parser, DocumentationOptions::default());
+    let indices = indexes(&parser, &DocumentationOptions::default());
     let actual = agreed(&indices);
     let expected = View {
         pending: unordered([
@@ -1427,7 +1429,7 @@ fn groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_s
     assert_eq!(
         agreed(&indexes(
             &parser,
-            DocumentationOptions {
+            &DocumentationOptions {
                 retain_unbound: true,
                 ..DocumentationOptions::default()
             }
@@ -1446,7 +1448,7 @@ fn groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_s
     let source = b"class C {\n/**audit*/\nint x = ;\n}\n";
     let parser = AnyParser::parse(LANG::Groovy, source.to_vec(), None, None).unwrap();
     assert!(parser.ts_tree().root_node().has_error());
-    let indices = indexes(&parser, DocumentationOptions::default());
+    let indices = indexes(&parser, &DocumentationOptions::default());
     let actual = agreed(&indices);
     let expected = View {
         documents: vec![comment(10..20, "audit", [(0..5, Copied(13..18))])],
@@ -1458,7 +1460,7 @@ fn groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_s
     assert_eq!(
         agreed(&indexes(
             &parser,
-            DocumentationOptions {
+            &DocumentationOptions {
                 retain_unbound: true,
                 ..DocumentationOptions::default()
             }

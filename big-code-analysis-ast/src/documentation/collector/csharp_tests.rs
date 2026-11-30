@@ -273,17 +273,19 @@ fn clean(source: &[u8]) -> AnyParser {
 
 /// Both entry points over one parse: the typed parser's method, then `collect`.
 #[cfg(feature = "csharp")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
+fn indexes<'p>(
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
+        parser.documentation(&context, options).unwrap(),
         collect(
             LANG::Csharp,
             parser.ts_tree(),
             parser.code(),
             &context,
-            &options,
+            options,
         )
         .unwrap(),
     ]
@@ -300,7 +302,7 @@ fn agreed(indexes: &[DocumentationIndex<'_>; 2]) -> View {
 /// The view of an error-free parse under the default options.
 #[cfg(feature = "csharp")]
 fn view(source: &[u8]) -> View {
-    agreed(&indexes(&clean(source), DocumentationOptions::default()))
+    agreed(&indexes(&clean(source), &DocumentationOptions::default()))
 }
 
 /// The view of an error-free parse that also retains the candidates no document uses.
@@ -310,7 +312,7 @@ fn retained(source: &[u8]) -> View {
         retain_unbound: true,
         ..DocumentationOptions::default()
     };
-    agreed(&indexes(&clean(source), options))
+    agreed(&indexes(&clean(source), &options))
 }
 
 /// The one node of that kind and byte range.
@@ -435,7 +437,7 @@ fn csharp_expression_bodied_property_and_indexer_own_their_documentation() {
     for (source, kind, owner) in members {
         let parser = clean(source);
         let searches = crate::checker::csharp_accessor_searches::observed();
-        let both = indexes(&parser, DocumentationOptions::default());
+        let both = indexes(&parser, &DocumentationOptions::default());
         // expected: 0, because the accessor search belongs to the callable test of a
         // property or an indexer, and neither collection asks that test.
         assert_eq!(
@@ -696,7 +698,7 @@ fn csharp_type_with_primary_constructor_owns_its_documentation() {
         b"/// <summary>type</summary>\nclass C(int x) { int F() { return x + 1; } }\n"
     );
     let parser = clean(&source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         owned(
@@ -918,7 +920,7 @@ fn csharp_two_declarations_keep_document_and_association_order() {
     )
     .as_bytes();
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     let seen = agreed(&both);
     let first = owned(
         comment(10..18, "first", [(0..5, Copied(13..18))]),
@@ -1114,7 +1116,7 @@ fn csharp_two_unattached_fragments_keep_their_source_order() {
 fn csharp_field_and_event_documents_remain_distinct_in_one_class() {
     let source = b"class C {\n///first\nint a;\n///second\nevent System.Action B;\n}";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     let actual = agreed(&both);
     let first = field_document(
         10..18,
@@ -1169,7 +1171,7 @@ fn csharp_error_field_constant_and_event_declarations_stay_pending() {
         let parser = AnyParser::parse(LANG::Csharp, source.to_vec(), None, None).unwrap();
         let field = node_at(&parser, kind, range);
         assert!(field.has_error());
-        let both = indexes(&parser, DocumentationOptions::default());
+        let both = indexes(&parser, &DocumentationOptions::default());
         for index in &both {
             assert_eq!(index.documents().len(), 1);
             assert_eq!(index.associations().len(), 0);
@@ -1185,7 +1187,7 @@ fn csharp_error_field_constant_and_event_declarations_stay_pending() {
 fn csharp_broken_field_does_not_erase_the_next_documented_field() {
     let source = b"class C {\n///a\nint x = ;\n///b\nint y;\n}";
     let parser = AnyParser::parse(LANG::Csharp, source.to_vec(), None, None).unwrap();
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     for index in &both {
         assert_eq!(index.documents().len(), 2);
         assert_eq!(index.associations().len(), 1);
@@ -1232,7 +1234,7 @@ fn csharp_field_inside_conditional_keeps_conditional_uncertainty() {
 fn csharp_document_before_a_conditional_wrapper_stays_pending_while_field_has_slots() {
     let source = b"class C {\n///wrapper\n#if X\nint a;\n#endif\n}";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     for index in &both {
         assert_eq!(index.documents().len(), 1);
         assert_eq!(index.associations().len(), 0);
@@ -1271,7 +1273,7 @@ fn csharp_skipped_nested_class_field_keeps_the_existing_conditional_association(
         Resolution::Resolved,
     );
     assert_eq!(
-        agreed(&indexes(&parser, DocumentationOptions::default())),
+        agreed(&indexes(&parser, &DocumentationOptions::default())),
         View {
             documents: [first.documents[0].clone(), second.documents[0].clone()].into(),
             owners: [first.owners[0].clone(), second.owners[0].clone()].into(),
@@ -1313,7 +1315,7 @@ fn csharp_verbatim_backslash_does_not_swallow_the_following_field() {
         Resolution::Resolved,
     );
     assert_eq!(
-        agreed(&indexes(&parser, DocumentationOptions::default())),
+        agreed(&indexes(&parser, &DocumentationOptions::default())),
         View {
             documents: [first.documents[0].clone(), second.documents[0].clone()].into(),
             owners: [first.owners[0].clone(), second.owners[0].clone()].into(),
@@ -1329,7 +1331,7 @@ fn csharp_field_slot_and_declaration_queries_keep_distinct_owner_identities() {
     let source = b"class C {\n///both\nint a, b;\n}";
     let parser = clean(source);
     let declaration = node_at(&parser, "field_declaration", 18..27);
-    for index in indexes(&parser, DocumentationOptions::default()) {
+    for index in indexes(&parser, &DocumentationOptions::default()) {
         let association = index.associations().next().unwrap();
         let names: Vec<_> = (0..2)
             .map(|at| index.facts().associated_owner(association, at).unwrap())
@@ -1387,7 +1389,7 @@ fn csharp_undocumented_field_still_has_slots_without_a_document() {
     let source = b"class C { int a, b; }";
     let parser = clean(source);
     let field = node_at(&parser, "field_declaration", 10..19);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(agreed(&both), View::default());
     for index in &both {
         let projection = index.node_projection(field).unwrap();
@@ -1483,7 +1485,7 @@ fn csharp_error_beside_an_intact_field_does_not_erase_its_slot() {
     );
     expected.assessments = 1; // Only the containing class remains pending.
     assert_eq!(
-        agreed(&indexes(&parser, DocumentationOptions::default())),
+        agreed(&indexes(&parser, &DocumentationOptions::default())),
         expected
     );
 }
@@ -1496,7 +1498,7 @@ fn csharp_tuple_pattern_field_declarator_stays_pending_without_slots() {
     let declaration = node_at(&parser, "field_declaration", 18..38);
     let variables = node_at(&parser, "variable_declarator", 22..37);
     assert_eq!(variables.child(0).unwrap().kind(), "tuple_pattern");
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         View {
@@ -1586,7 +1588,7 @@ fn csharp_declarator_scan_charges_every_structural_child() {
         ),
     ] {
         let parser = clean(source);
-        let index = indexes(&parser, DocumentationOptions::default());
+        let index = indexes(&parser, &DocumentationOptions::default());
         let id = index[0]
             .canonical
             .lookup(node_at(&parser, "field_declaration", declaration))
@@ -1628,7 +1630,7 @@ fn csharp_field_width_has_linear_owner_and_name_work() {
         let source = wide_fields(width);
         let parser = clean(source.as_bytes());
         let before = observations();
-        let indexes = indexes(&parser, DocumentationOptions::default());
+        let indexes = indexes(&parser, &DocumentationOptions::default());
         let after = observations();
         let index = &indexes[0];
         let declaration = parser

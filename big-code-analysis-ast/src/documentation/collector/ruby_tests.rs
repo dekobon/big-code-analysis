@@ -407,7 +407,7 @@ fn complete_agreed(indexes: &[DocumentationIndex<'_>; 2], source: &[u8]) -> Comp
 #[cfg(feature = "ruby")]
 fn complete_view(source: &[u8]) -> CompleteView {
     let parser = clean(source);
-    complete_agreed(&indexes(&parser, DocumentationOptions::default()), source)
+    complete_agreed(&indexes(&parser, &DocumentationOptions::default()), source)
 }
 
 #[cfg(feature = "ruby")]
@@ -466,7 +466,7 @@ fn pending_call(call: Range<usize>) -> CompleteView {
 fn ruby_visibility_wrapped_methods_resolve_to_the_inner_method() {
     let source = b"class C\n# audit\nprivate def f; end\nend";
     let parser = clean(source);
-    let indexes = indexes(&parser, DocumentationOptions::default());
+    let indexes = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         complete_agreed(&indexes, source),
         CompleteView {
@@ -522,7 +522,7 @@ fn ruby_visibility_wrapped_methods_resolve_to_the_inner_method() {
 fn ruby_attribute_names_have_ordered_property_slots() {
     let source = b"# audit\nattr_accessor :a, :b";
     let parser = clean(source);
-    let indexes = indexes(&parser, DocumentationOptions::default());
+    let indexes = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         complete_agreed(&indexes, source),
         CompleteView {
@@ -590,7 +590,7 @@ fn ruby_dynamic_attribute_and_alias_stay_pending() {
     ] {
         assert_eq!(complete_view(source), pending_call(8..end));
         let parser = clean(source);
-        for index in indexes(&parser, DocumentationOptions::default()) {
+        for index in indexes(&parser, &DocumentationOptions::default()) {
             assert_eq!(index.documents().len(), 1);
             assert_eq!(index.associations().len(), 0);
             let call = parser
@@ -650,7 +650,7 @@ fn ruby_attribute_forms_and_visibility_variants_keep_their_owners() {
     };
     assert_eq!(complete_view(source), expected);
     let parser = clean(source);
-    for index in indexes(&parser, DocumentationOptions::default()) {
+    for index in indexes(&parser, &DocumentationOptions::default()) {
         assert_eq!(index.documents().len(), 4);
         assert_eq!(index.associations().len(), 4);
         let names = [
@@ -718,7 +718,7 @@ fn ruby_attribute_forms_and_visibility_variants_keep_their_owners() {
         }
     );
     let parser = clean(source);
-    for index in indexes(&parser, DocumentationOptions::default()) {
+    for index in indexes(&parser, &DocumentationOptions::default()) {
         assert_eq!(index.documents().len(), 4);
         let owners = [
             ("singleton_method", 19..34),
@@ -755,7 +755,7 @@ fn ruby_attribute_comment_is_not_a_name_and_bad_names_stay_pending() {
         }
     );
     let parser = clean(source);
-    for index in indexes(&parser, DocumentationOptions::default()) {
+    for index in indexes(&parser, &DocumentationOptions::default()) {
         assert_eq!(index.documents().len(), 1);
         let association = index.associations().next().unwrap();
         assert_eq!(association.get().owner_count(), 2);
@@ -776,7 +776,7 @@ fn ruby_attribute_comment_is_not_a_name_and_bad_names_stay_pending() {
     ] {
         assert_eq!(complete_view(source), pending_call(8..end));
         let parser = clean(source);
-        for index in indexes(&parser, DocumentationOptions::default()) {
+        for index in indexes(&parser, &DocumentationOptions::default()) {
             assert_eq!(index.documents().len(), 1);
             assert_eq!(index.associations().len(), 0);
             let call = parser
@@ -799,7 +799,7 @@ fn ruby_attribute_comment_is_not_a_name_and_bad_names_stay_pending() {
 fn ruby_visibility_receiver_does_not_project() {
     let source = b"class C\nx = 1\n# audit\nself.private def g; end\nend";
     let parser = clean(source);
-    let indexes = indexes(&parser, DocumentationOptions::default());
+    let indexes = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(complete_agreed(&indexes, source), CompleteView::default());
     // Selection rejects this call before projection. Force the same registered
     // pending shape to test the projection's independent receiver guard.
@@ -810,7 +810,7 @@ fn ruby_visibility_receiver_does_not_project() {
         ..DocumentationOptions::default()
     };
     assert_eq!(
-        complete_agreed(&self::indexes(&parser, retained), source),
+        complete_agreed(&self::indexes(&parser, &retained), source),
         CompleteView {
             evidence: vec![(CandidateDisposition::Unattached, 14..21)],
             ..CompleteView::default()
@@ -875,7 +875,7 @@ fn ruby_visibility_comment_is_not_a_method() {
         ruby_call_comment_cost(index, call, comment, &RubyWork::default()).unwrap(),
         1
     );
-    for index in indexes(&parser, DocumentationOptions::default()) {
+    for index in indexes(&parser, &DocumentationOptions::default()) {
         assert_eq!(index.documents().len(), 1);
         assert_eq!(index.associations().len(), 1);
         let call = parser
@@ -925,7 +925,7 @@ fn ruby_attribute_boolean_and_string_names_resolve() {
             }
         );
         let parser = clean(source);
-        for index in indexes(&parser, DocumentationOptions::default()) {
+        for index in indexes(&parser, &DocumentationOptions::default()) {
             assert_eq!(index.documents().len(), 1);
             let association = index.associations().next().unwrap();
             assert_eq!(association.get().owner_count(), 1);
@@ -990,7 +990,7 @@ fn ruby_visibility_and_attribute_deferred_spellings_are_characterized() {
     let source = b"class C\n# audit\nprivate attr_accessor :a, :b\nend\n";
     let parser = clean(source);
     assert_eq!(
-        complete_agreed(&indexes(&parser, DocumentationOptions::default()), source),
+        complete_agreed(&indexes(&parser, &DocumentationOptions::default()), source),
         CompleteView::default()
     );
     let retained = DocumentationOptions {
@@ -998,13 +998,13 @@ fn ruby_visibility_and_attribute_deferred_spellings_are_characterized() {
         ..DocumentationOptions::default()
     };
     assert_eq!(
-        complete_agreed(&indexes(&parser, retained), source),
+        complete_agreed(&indexes(&parser, &retained), source),
         CompleteView {
             evidence: vec![(CandidateDisposition::Unattached, 8..15)],
             ..CompleteView::default()
         }
     );
-    for index in indexes(&parser, DocumentationOptions::default()) {
+    for index in indexes(&parser, &DocumentationOptions::default()) {
         let inner = node_at(&parser, "call", 24..44);
         let projection = index.node_projection(inner).unwrap();
         assert!(!projection.pending());
@@ -1036,7 +1036,7 @@ fn ruby_visibility_and_attribute_deferred_spellings_are_characterized() {
     ] {
         let parser = AnyParser::parse(LANG::Ruby, source.to_vec(), None, None).unwrap();
         assert!(parser.root_node().has_error());
-        let result = complete_agreed(&indexes(&parser, DocumentationOptions::default()), source);
+        let result = complete_agreed(&indexes(&parser, &DocumentationOptions::default()), source);
         assert_eq!(result.documents, one_doc(0..7, "audit"));
         assert_eq!(
             result.associations,
@@ -1057,7 +1057,7 @@ fn ruby_visibility_error_forms_do_not_gain_owners() {
     let source = b"class C\nx = 1\n# audit\nprivate def f(a = ); end\nend";
     let parser = AnyParser::parse(LANG::Ruby, source.to_vec(), None, None).unwrap();
     assert!(parser.root_node().has_error());
-    let indexes = indexes(&parser, DocumentationOptions::default());
+    let indexes = indexes(&parser, &DocumentationOptions::default());
     let expected = CompleteView {
         documents: one_doc(14..21, "audit"),
         associations: vec![Edge {
@@ -1104,7 +1104,7 @@ fn ruby_visibility_error_forms_do_not_gain_owners() {
     let method = node_at(&parser, "method", 24..34);
     assert!(!method.has_error());
     let actual = complete_agreed(
-        &self::indexes(&parser, DocumentationOptions::default()),
+        &self::indexes(&parser, &DocumentationOptions::default()),
         source,
     );
     assert_eq!(actual.documents, one_doc(8..15, "audit"));
@@ -1163,7 +1163,7 @@ fn ruby_attribute_error_forms_do_not_gain_owners() {
     assert!(parser.root_node().has_error());
     assert_eq!(
         complete_agreed(
-            &self::indexes(&parser, DocumentationOptions::default()),
+            &self::indexes(&parser, &DocumentationOptions::default()),
             source
         ),
         CompleteView::default()
@@ -1187,7 +1187,7 @@ fn ruby_attribute_error_forms_do_not_gain_owners() {
             .count(),
         2
     );
-    let actual = complete_agreed(&indexes(&parser, DocumentationOptions::default()), source);
+    let actual = complete_agreed(&indexes(&parser, &DocumentationOptions::default()), source);
     assert_eq!(
         actual,
         CompleteView {
@@ -1490,17 +1490,19 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "ruby")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
+fn indexes<'p>(
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
+        parser.documentation(&context, options).unwrap(),
         collect(
             LANG::Ruby,
             parser.ts_tree(),
             parser.code(),
             &context,
-            &options,
+            options,
         )
         .unwrap(),
     ]
@@ -1516,7 +1518,7 @@ fn agreed(indexes: &[DocumentationIndex<'_>; 2], source: &[u8]) -> View {
 #[cfg(feature = "ruby")]
 fn view(source: &[u8]) -> View {
     let parser = clean(source);
-    agreed(&indexes(&parser, DocumentationOptions::default()), source)
+    agreed(&indexes(&parser, &DocumentationOptions::default()), source)
 }
 
 #[cfg(feature = "ruby")]
@@ -1527,7 +1529,7 @@ fn retained(source: &[u8], retain: Retain) -> View {
         retain_directives: matches!(retain, Retain::Directives),
         ..DocumentationOptions::default()
     };
-    agreed(&indexes(&parser, options), source)
+    agreed(&indexes(&parser, &options), source)
 }
 
 #[cfg(feature = "ruby")]

@@ -339,17 +339,19 @@ fn options(retain_unbound: bool, retain_directives: bool) -> DocumentationOption
 }
 
 #[cfg(feature = "bash")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
+fn indexes<'p>(
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
+        parser.documentation(&context, options).unwrap(),
         collect(
             LANG::Bash,
             parser.ts_tree(),
             parser.code(),
             &context,
-            &options,
+            options,
         )
         .unwrap(),
     ]
@@ -357,7 +359,7 @@ fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationI
 
 /// What both entry points publish for `parser` under `options`.
 #[cfg(feature = "bash")]
-fn agreed(parser: &AnyParser, options: DocumentationOptions) -> View {
+fn agreed(parser: &AnyParser, options: &DocumentationOptions) -> View {
     let [typed, raw] = indexes(parser, options).map(|index| published(&index));
     assert_eq!(typed, raw, "`AnyParser::documentation` and `collect`");
     typed
@@ -401,12 +403,12 @@ fn check(case: &Case) {
             ..case.view.clone()
         };
         assert_eq!(
-            agreed(&parser, options(unbound, directives)),
+            agreed(&parser, &options(unbound, directives)),
             expected,
             "{name} retain_unbound={unbound} retain_directives={directives}"
         );
     }
-    let [index, _] = indexes(&parser, DocumentationOptions::default());
+    let [index, _] = indexes(&parser, &DocumentationOptions::default());
     let mut listed = Vec::new();
     for range in &case.owners {
         let node = node_at(&parser, "function_definition", range.clone());
@@ -1879,7 +1881,7 @@ fn bash_functions_are_owners_without_documentation() {
     }] {
         check(&case);
         let parser = parsed(case.source);
-        let [index, _] = indexes(&parser, DocumentationOptions::default());
+        let [index, _] = indexes(&parser, &DocumentationOptions::default());
         // expected: the file and the two functions.
         assert_eq!(index.facts().owners().len(), 3);
         for range in &case.owners {
@@ -2946,7 +2948,7 @@ fn bash_functions_in_a_substitution_stay_pending() {
     // The substitution ancestor overrides that position at any depth.
     let source = b"o() { cat <(g() { i() { :; }; }); }\n";
     let parser = parsed(source);
-    let [index, _] = indexes(&parser, DocumentationOptions::default());
+    let [index, _] = indexes(&parser, &DocumentationOptions::default());
     let outer = node_at(&parser, "function_definition", 0..35);
     let nested = node_at(&parser, "function_definition", 18..28);
     assert_eq!(index.node_owners(outer).unwrap().count(), 1);
@@ -2961,7 +2963,7 @@ fn bash_functions_in_a_substitution_stay_pending() {
     let parser = parsed(b"f() { :; }\n");
     let function = node_at(&parser, "function_definition", 0..10);
     for (in_substitution, pending) in [(false, false), (true, true)] {
-        let [index, _] = indexes(&parser, DocumentationOptions::default());
+        let [index, _] = indexes(&parser, &DocumentationOptions::default());
         let id = index.canonical.lookup(function).unwrap();
         let mut builder = super::Builder {
             index,
@@ -4260,7 +4262,7 @@ fn bash_text_that_only_the_grammar_reads_gives_no_node_and_no_assessment() {
         assert_eq!(nodes_of(&parser, "comment").len(), 0);
         assert_eq!(nodes_of(&parser, "function_definition").len(), functions);
         for (unbound, directives) in [(false, false), (true, true)] {
-            let view = agreed(&parser, options(unbound, directives));
+            let view = agreed(&parser, &options(unbound, directives));
             assert_eq!(view, View::default(), "{}", source.escape_ascii());
         }
     }
@@ -4290,10 +4292,10 @@ fn bash_rows_inside_a_form_or_a_text_give_no_document_and_no_assessment() {
         }
         let parser = parsed(inside);
         for (unbound, directives) in [(false, false), (true, false), (false, true), (true, true)] {
-            let view = agreed(&parser, options(unbound, directives));
+            let view = agreed(&parser, &options(unbound, directives));
             assert_eq!(view, View::default(), "{}", inside.escape_ascii());
         }
-        let view = agreed(&parsed(outside), options(false, false));
+        let view = agreed(&parsed(outside), &options(false, false));
         assert_eq!(view.documents.len(), 1, "{}", outside.escape_ascii());
         assert_eq!(view.documents[0].text, "@file a");
     }
@@ -4876,7 +4878,7 @@ fn bash_excluded_ranges_are_barriers() {
         let name = case.name;
         // The control: with every byte included the run is the function's document,
         // unless Bash joins its row to the row above.
-        let whole = agreed(&parsed(case.source), options(false, false));
+        let whole = agreed(&parsed(case.source), &options(false, false));
         let resolved: Vec<_> = whole
             .associations
             .iter()

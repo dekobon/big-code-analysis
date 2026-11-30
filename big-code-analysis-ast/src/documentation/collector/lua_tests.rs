@@ -275,17 +275,19 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "lua")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
+fn indexes<'p>(
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
+        parser.documentation(&context, options).unwrap(),
         collect(
             LANG::Lua,
             parser.ts_tree(),
             parser.code(),
             &context,
-            &options,
+            options,
         )
         .unwrap(),
     ]
@@ -302,7 +304,7 @@ fn agreed(indexes: &[DocumentationIndex<'_>; 2], root: tree_sitter::Node<'_>) ->
 fn view(source: &[u8]) -> View {
     let parser = clean(source);
     agreed(
-        &indexes(&parser, DocumentationOptions::default()),
+        &indexes(&parser, &DocumentationOptions::default()),
         parser.ts_tree().root_node(),
     )
 }
@@ -314,7 +316,7 @@ fn retained(source: &[u8]) -> View {
         retain_unbound: true,
         ..DocumentationOptions::default()
     };
-    agreed(&indexes(&parser, options), parser.ts_tree().root_node())
+    agreed(&indexes(&parser, &options), parser.ts_tree().root_node())
 }
 
 #[cfg(feature = "lua")]
@@ -1187,7 +1189,7 @@ fn lua_unit2_field_has_one_named_slot_and_other_forms_remain_pending() {
         [(Resolution::Resolved, Holder::Slot(35..40, 35..54))]
     );
     let parser = clean(source);
-    let index = &indexes(&parser, DocumentationOptions::default())[0];
+    let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let field = node_at(&parser, "field", 35..44);
     let projection = index.node_projection(field).unwrap();
     assert!(!projection.pending());
@@ -1295,7 +1297,7 @@ fn lua_unit2_two_documents_keep_distinct_field_slots() {
     );
     assert_eq!(found.assessments.len(), 2);
     let parser = clean(source);
-    let indexes = indexes(&parser, DocumentationOptions::default());
+    let indexes = indexes(&parser, &DocumentationOptions::default());
     let first = indexes[0].associations().next().unwrap();
     let second = indexes[0].associations().nth(1).unwrap();
     assert_ne!(
@@ -1309,7 +1311,7 @@ fn lua_unit2_two_documents_keep_distinct_field_slots() {
 fn lua_unit2_nonroot_wrapper_binds_the_block_and_owns_the_first_statement() {
     let source = b"module(\"m\")\ndo\n--- audit\nx = 1\nend\n";
     let parser = clean(source);
-    let indexes = indexes(&parser, DocumentationOptions::default());
+    let indexes = indexes(&parser, &DocumentationOptions::default());
     let found = agreed(&indexes, parser.ts_tree().root_node());
     assert_eq!(
         found.documents,
@@ -1353,7 +1355,7 @@ fn lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved() {
     for (source, kind) in broken {
         let parser = AnyParser::parse(LANG::Lua, source.to_vec(), None, None).unwrap();
         assert!(parser.ts_tree().root_node().has_error());
-        let both = indexes(&parser, DocumentationOptions::default());
+        let both = indexes(&parser, &DocumentationOptions::default());
         let node = parser.ts_tree().root_node().named_child(2).unwrap();
         assert_eq!(node.kind(), kind);
         assert!(node.has_error());
@@ -1371,7 +1373,7 @@ fn lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved() {
     let broken_field = b"module(\"m\")\nlocal t = {\n--- detail\nalpha = (1\n}\n";
     let parser = AnyParser::parse(LANG::Lua, broken_field.to_vec(), None, None).unwrap();
     assert!(parser.ts_tree().root_node().has_error());
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     let field_node = parser
         .root_node()
         .preorder()
@@ -1396,7 +1398,7 @@ fn lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved() {
     let field = b"module(\"m\")\nlocal t = {\n--- detail\nalpha = 1,\n%%\n}\n";
     let parser = AnyParser::parse(LANG::Lua, field.to_vec(), None, None).unwrap();
     assert!(parser.ts_tree().root_node().has_error());
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     let clean_field = node_at(&parser, "field", 35..44);
     assert!(!clean_field.has_error());
     for index in &both {
@@ -1456,7 +1458,7 @@ impl WorkBudget for LuaCounting {
 fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
     let source = b"module(\"m\")\n--- audit\nlocal a = 1\n";
     let parser = clean(source);
-    let index = &indexes(&parser, DocumentationOptions::default())[0];
+    let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let decl = node_at(&parser, "variable_declaration", 22..33);
     let id = index.canonical.lookup(decl).unwrap();
     let budget = LuaCounting::default();
@@ -1501,7 +1503,7 @@ fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
     assert_eq!(budget.steps.get(), 4);
     let source = b"module(\"m\")\n--- audit\nlocal -- note\na = 1\n";
     let parser = clean(source);
-    let index = &indexes(&parser, DocumentationOptions::default())[0];
+    let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let decl = node_at(&parser, "variable_declaration", 22..41);
     let id = index.canonical.lookup(decl).unwrap();
     let budget = LuaCounting::default();
@@ -1689,7 +1691,7 @@ fn lua_unit2_field_slot_loop_observes_collection_budget_cancellation() {
 fn lua_unit2_field_name_scan_charges_and_skips_comment() {
     let source = b"module(\"m\")\nlocal t = {\n--- detail\nalpha = -- inline\n1,\n}\n";
     let parser = clean(source);
-    let indexes = indexes(&parser, DocumentationOptions::default());
+    let indexes = indexes(&parser, &DocumentationOptions::default());
     let field = node_at(&parser, "field", 35..54);
     let id = indexes[0].canonical.lookup(field).unwrap();
     let budget = LuaCounting::default();

@@ -263,17 +263,16 @@ fn parsed(source: &[u8]) -> AnyParser {
 
 // One view through both entry points.
 #[cfg(feature = "elixir")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn collected(source: &[u8], options: DocumentationOptions) -> View {
+fn collected(source: &[u8], options: &DocumentationOptions) -> View {
     let parser = parsed(source);
     let context = DocumentationContext::default();
-    let typed = published(&parser.documentation(&context, &options).unwrap());
+    let typed = published(&parser.documentation(&context, options).unwrap());
     let raw = collect(
         LANG::Elixir,
         parser.ts_tree(),
         parser.code(),
         &context,
-        &options,
+        options,
     )
     .unwrap();
     assert_eq!(typed, published(&raw));
@@ -282,7 +281,7 @@ fn collected(source: &[u8], options: DocumentationOptions) -> View {
 
 #[cfg(feature = "elixir")]
 fn view(source: &str) -> View {
-    collected(source.as_bytes(), DocumentationOptions::default())
+    collected(source.as_bytes(), &DocumentationOptions::default())
 }
 
 #[cfg(feature = "elixir")]
@@ -410,7 +409,7 @@ fn elixir_primary_fixture_documents_its_definition_group() {
         &[],
     ];
     let options = DocumentationOptions::default();
-    assert_eq!(collected(&source, options.clone()), expected(rows));
+    assert_eq!(collected(&source, &options), expected(rows));
     // expected: the unit retains no candidate, so no retention option changes the view.
     for (retain_unbound, retain_directives) in [(true, false), (false, true), (true, true)] {
         let options = DocumentationOptions {
@@ -418,7 +417,7 @@ fn elixir_primary_fixture_documents_its_definition_group() {
             retain_directives,
             ..options
         };
-        assert_eq!(collected(&source, options.clone()), expected(rows));
+        assert_eq!(collected(&source, &options), expected(rows));
     }
     // The independent primary requirement: the fragment, the owner's range and kind, the
     // text. The owner of a definition is a group, also with one clause.
@@ -1687,7 +1686,7 @@ fn elixir_plain_string_is_the_only_value_with_text() {
         &[],
     ];
     assert_eq!(
-        collected(source, DocumentationOptions::default()),
+        collected(source, &DocumentationOptions::default()),
         expected(rows)
     );
 }
