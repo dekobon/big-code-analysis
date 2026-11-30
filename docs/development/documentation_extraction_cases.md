@@ -104,6 +104,7 @@ Use module wrapper `defmodule M do\n` + body + `\nend` for every row.
 | tcl-dynamic-class | `oo::class create $name {\nmethod f {} {\n# audit\n}\n}` | raw source candidate; class/method association unresolved(dynamic name) |
 | irules-two-handlers | `# first\nwhen HTTP_REQUEST {}\n# second\nwhen HTTP_REQUEST priority 200 {}` | two docs -> separate handler occurrences, source order; priority not identity substitution |
 | irules-body | `when HTTP_REQUEST {\n# audit\n}` | one body-role doc audit -> handler occurrence |
+| irules-brace-row | `when HTTP_REQUEST {# audit\n}` | one body-role doc audit -> handler occurrence, as Tcl's lead block reads the brace row |
 | irules-separated | `# audit\n\nwhen HTTP_REQUEST {}` | no selected leading doc; candidate unattached under evidence option |
 
 ## Lua source contexts

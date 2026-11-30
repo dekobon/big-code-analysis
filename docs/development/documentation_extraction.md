@@ -322,8 +322,10 @@ the owner is that enclosing namespace occurrence. A qualified top-level
 
 For iRules, leading comment siblings occupy consecutive rows and end directly
 above the proc/when's first row. Initial body docs use the same blank-line
-boundary as Tcl's lead block. Leading and body docs remain two documents when
-both exist. Priority/modifiers do not change owner or body selection.
+boundary as Tcl's lead block, and like it start on the opening brace's row when
+a comment follows the brace there past blanks alone. Leading and body docs
+remain two documents when both exist. Priority/modifiers do not change owner or
+body selection.
 
 Generic leading-comment inference is opt-in only for Bash, Tcl, Lua and Perl.
 A contiguous ordinary run must immediately precede a statically named supported

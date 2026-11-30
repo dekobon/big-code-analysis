@@ -822,13 +822,24 @@ fn irules_continued_command_before_comment_is_not_documentation() {
 fn irules_body_blank_same_row_and_multirow_assessment() {
     for (source, pending, evidence) in [
         (b"when HTTP_REQUEST {\n\n# late\n}\n".as_slice(), 0, 1),
-        (b"when HTTP_REQUEST { # a\n}\n".as_slice(), 0, 1),
+        (b"when HTTP_REQUEST { # a\n}\n".as_slice(), 1, 0),
         (b"when HTTP_REQUEST {\n# a\n# b\n}\n".as_slice(), 1, 0),
     ] {
         let view = assert_behavior_view(source, true);
         assert_eq!(view.assessments.len(), pending);
         assert_eq!(view.evidence.len(), evidence);
     }
+}
+
+#[cfg(feature = "irules")]
+#[test]
+fn irules_body_comment_on_the_brace_row_opens_the_body_block() {
+    // Tcl's lead block (`proc f {} {# a\n# b\n}` gives `a\nb`) starts on the first row of
+    // the body text, which the opening brace's row holds; iRules body docs share that
+    // boundary, so both rows are the pending initial block and neither is unattached.
+    let view = assert_behavior_view(b"when HTTP_REQUEST {# a\n# b\n}\n", true);
+    assert_eq!(view.assessments.len(), 1);
+    assert_eq!(view.evidence, Vec::new());
 }
 
 #[cfg(feature = "irules")]
