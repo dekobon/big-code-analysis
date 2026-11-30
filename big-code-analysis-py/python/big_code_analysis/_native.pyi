@@ -252,8 +252,10 @@ class Ast:
 
     @property
     def source(self) -> bytes:
-        """The parsed source bytes, after EOL normalization. ``dump()`` span
-        byte offsets index into exactly these bytes.
+        """The parsed source bytes: those given to ``Ast.parse``, or those
+        ``Ast.from_path`` read after EOL normalization. Kotlin source with no
+        newline after its last ``@`` gains one, which the pinned grammar needs
+        to finish. ``dump()`` span byte offsets index into exactly these bytes.
         """
 
     def metrics(

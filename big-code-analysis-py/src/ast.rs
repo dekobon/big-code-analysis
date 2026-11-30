@@ -168,8 +168,11 @@ impl PyAst {
         self.inner.language().name()
     }
 
-    /// The parsed source bytes, after EOL normalization. Byte offsets in
-    /// `dump()` spans index into exactly these bytes.
+    /// The parsed source bytes: those given to `Ast.parse`, or those
+    /// `Ast.from_path` read after EOL normalization. Kotlin source with no
+    /// newline after its last `@` gains one, which the pinned grammar needs
+    /// to finish. Byte offsets in `dump()` spans index into exactly these
+    /// bytes.
     #[getter]
     fn source<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
         PyBytes::new(py, self.inner.source())

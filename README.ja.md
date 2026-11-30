@@ -121,7 +121,8 @@ big-code-analysis = "2"
 API リファレンスは [docs.rs](https://docs.rs/big-code-analysis) にあります。
 
 `Ast::documentation` は保持した構文木からソース文書、意味上の所有者、テキストからソースへの対応を抽出します。
-公開 API の `big_code_analysis::documentation` 型を使います。利用可能な範囲と例は
+公開 API の `big_code_analysis::documentation` 型を使います。これは Rust ライブラリ専用の API で、`bca`、`bca-web`、
+Python バインディングからは利用できません。例は
 [ソース文書の抽出](https://dekobon.github.io/big-code-analysis/ja/library/documentation.html)を参照してください。
 
 Python バインディング（[PyO3](https://pyo3.rs/)）は

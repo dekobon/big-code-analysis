@@ -96,11 +96,11 @@ pub enum Content<'s> {
         /// Ordered forward origins; empty for empty text.
         mappings: Vec<Mapping<'s>>,
     },
-    /// Explicit `false` or equivalent source suppression.
+    /// Explicit `false` or equivalent source suppression. Reserved: no adapter produces it yet.
     Disabled,
-    /// Explicit nil/absence value, retained as a source occurrence.
+    /// Explicit nil/absence value, retained as a source occurrence. Reserved: no adapter produces it yet.
     ExplicitAbsence,
-    /// Documentation metadata with no prose value.
+    /// Documentation metadata with no prose value. Reserved: no adapter produces it yet.
     MetadataOnly,
     /// A complete value cannot be provided; raw fragments are retained.
     Unavailable(UnavailableReason),
@@ -131,7 +131,9 @@ impl<'i, 's> CompleteText<'i, 's> {
 
     /// Query exact output coordinates in `O(log(S + 1) + K)` work without
     /// allocating, where S is the run count and K the returned origins.
-    /// Valid empty queries, including EOF, take constant time.
+    /// A valid empty range, including one at the end of the text, takes
+    /// constant time and yields no portions: map a caret offset through the
+    /// one-scalar range after it (or before it at the end).
     ///
     /// # Errors
     /// Rejects reversed/out-of-bounds coordinates and split UTF-8 scalars.
@@ -229,7 +231,8 @@ pub enum UnavailableReason {
     Dynamic,
     /// External or macro-expanded content would require evaluation.
     External,
-    /// Unsupported escape or semantic prelexing.
+    /// An escape, or a literal form that must be decoded before its text is
+    /// known, which the adapter does not decode.
     UnsupportedDecoding,
     /// Invalid source encoding or escape spelling.
     InvalidEncoding,
