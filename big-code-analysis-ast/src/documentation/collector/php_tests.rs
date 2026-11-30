@@ -299,17 +299,19 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "php")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
+fn indexes<'p>(
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
+        parser.documentation(&context, options).unwrap(),
         collect(
             LANG::Php,
             parser.ts_tree(),
             parser.code(),
             &context,
-            &options,
+            options,
         )
         .unwrap(),
     ]
@@ -326,7 +328,7 @@ fn agreed(indexes: &[DocumentationIndex<'_>; 2], root: tree_sitter::Node<'_>) ->
 fn view(source: &[u8]) -> View {
     let parser = clean(source);
     agreed(
-        &indexes(&parser, DocumentationOptions::default()),
+        &indexes(&parser, &DocumentationOptions::default()),
         parser.ts_tree().root_node(),
     )
 }
@@ -338,7 +340,7 @@ fn retained(source: &[u8]) -> View {
         retain_unbound: true,
         ..DocumentationOptions::default()
     };
-    agreed(&indexes(&parser, options), parser.ts_tree().root_node())
+    agreed(&indexes(&parser, &options), parser.ts_tree().root_node())
 }
 
 #[cfg(feature = "php")]
@@ -1133,7 +1135,7 @@ fn php_unit2_single_property_and_constant_slots() {
             .position(|part| part == spelling.as_bytes())
             .unwrap();
         let found = agreed(
-            &indexes(&parser, DocumentationOptions::default()),
+            &indexes(&parser, &DocumentationOptions::default()),
             parser.ts_tree().root_node(),
         );
         let comment_start = source
@@ -1276,7 +1278,7 @@ fn php_unit2_errors_keep_both_declaration_kinds_pending() {
         let parser = AnyParser::parse(LANG::Php, source.to_vec(), None, None).unwrap();
         assert!(parser.ts_tree().root_node().has_error());
         let result = agreed(
-            &indexes(&parser, DocumentationOptions::default()),
+            &indexes(&parser, &DocumentationOptions::default()),
             parser.ts_tree().root_node(),
         );
         let (kind, decl, class) = if source.windows(6).any(|w| w == b"public") {
@@ -1317,7 +1319,7 @@ fn php_unit2_errors_keep_both_declaration_kinds_pending() {
     assert!(parser.ts_tree().root_node().has_error());
     assert_eq!(
         agreed(
-            &indexes(&parser, DocumentationOptions::default()),
+            &indexes(&parser, &DocumentationOptions::default()),
             parser.ts_tree().root_node()
         ),
         View {
@@ -1352,7 +1354,7 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
     let source = b"<?php\nclass C {\n/** d */\npublic  $x = 1;\n}\n";
     let parser = clean(source);
     let declaration = node_at(&parser, "property_declaration", 25..40);
-    let index = &indexes(&parser, DocumentationOptions::default())[0];
+    let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let projected = index.node_projection(declaration).unwrap();
     assert!(!projected.pending());
     let names: Vec<_> = index.node_owners(declaration).unwrap().collect();
@@ -1366,7 +1368,7 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
     );
     assert_eq!(
         agreed(
-            &indexes(&parser, DocumentationOptions::default()),
+            &indexes(&parser, &DocumentationOptions::default()),
             parser.ts_tree().root_node()
         ),
         owned(
@@ -1385,7 +1387,7 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
 
     let undocumented = clean(b"<?php\nclass C {\npublic int $x;\n}\n");
     let property = node_at(&undocumented, "property_declaration", 16..30);
-    let index = &indexes(&undocumented, DocumentationOptions::default())[0];
+    let index = &indexes(&undocumented, &DocumentationOptions::default())[0];
     assert_eq!(index.documents().len(), 0);
     assert_eq!(index.associations().len(), 0);
     assert!(!index.node_projection(property).unwrap().pending());
@@ -1486,7 +1488,7 @@ fn php_unit2_name_scan_charges_and_ignores_comments() {
     let source = b"<?php\nclass C {\n/** d */\nconst /* middle */ K /* right */ = 1;\n}\n";
     let parser = clean(source);
     let declaration = node_at(&parser, "const_declaration", 25..62);
-    let index = &indexes(&parser, DocumentationOptions::default())[0];
+    let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let id = index.canonical.lookup(declaration).unwrap();
     let name = php_single_name(&index.canonical, id, false, &NoBudget)
         .unwrap()
@@ -1559,7 +1561,7 @@ fn php_unit2_child_budget_has_both_bounds() {
             .map(|n| n.as_tree_sitter())
             .find(|n| n.kind() == kind)
             .unwrap();
-        let index = &indexes(&parser, DocumentationOptions::default())[0];
+        let index = &indexes(&parser, &DocumentationOptions::default())[0];
         let id = index.canonical.lookup(declaration).unwrap();
         let outer = index.canonical.nodes[id.0].children.clone();
         let count_outer = outer.len();

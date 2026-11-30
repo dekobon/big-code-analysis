@@ -4672,21 +4672,20 @@ fn tcl_owner_test_reads_the_file_once_however_many_procedures_it_holds() {
 /// Every run must end cancelled. The result is the number of runs for which `inside`
 /// holds.
 #[cfg(feature = "tcl")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn cancelled_where(
     parser: &AnyParser,
-    options: DocumentationOptions,
+    options: &DocumentationOptions,
     inside: impl Fn(&Observations, &Observations) -> bool,
     past: impl Fn(&Observations, &Observations) -> bool,
 ) -> usize {
     let context = DocumentationContext::default();
     let before = observations();
-    parser.documentation(&context, &options).unwrap();
+    parser.documentation(&context, options).unwrap();
     let polls = observations().polls - before.polls;
     let mut count = 0;
     for checkpoint in 1..=polls {
         let before = observations();
-        let result = cancel_after(checkpoint, || parser.documentation(&context, &options));
+        let result = cancel_after(checkpoint, || parser.documentation(&context, options));
         let after = observations();
         assert!(
             matches!(result, Err(CollectionError::Cancelled)),
@@ -4697,7 +4696,7 @@ fn cancelled_where(
             break;
         }
     }
-    assert!(cancel_after(polls + 1, || parser.documentation(&context, &options)).is_ok());
+    assert!(cancel_after(polls + 1, || parser.documentation(&context, options)).is_ok());
     count
 }
 
@@ -4722,7 +4721,7 @@ fn tcl_collection_observes_cancellation_in_its_loops() {
     // body pass runs. The one intersection before it is that of the scan.
     let pass = cancelled_where(
         &parser,
-        DocumentationOptions::default(),
+        &DocumentationOptions::default(),
         |before, after| {
             after.visits - before.visits == nodes - 1
                 && after.owner_projections - before.owner_projections == 2
@@ -4742,7 +4741,7 @@ fn tcl_collection_observes_cancellation_in_its_loops() {
         let nodes = parser.root_node().preorder().count();
         cancelled_where(
             &parser,
-            DocumentationOptions::default(),
+            &DocumentationOptions::default(),
             |before, after| {
                 after.visits - before.visits == nodes - 1
                     && after.owner_projections - before.owner_projections == 1
@@ -4787,10 +4786,10 @@ fn tcl_collection_observes_cancellation_in_its_loops() {
     // first search or after the last.
     // A loop that charged more for a later row would hold more than 6.
     let parser = parsed(&tall(2048, "# row"));
-    let members = cancelled_where(&parser, DocumentationOptions::default(), rows, done);
+    let members = cancelled_where(&parser, &DocumentationOptions::default(), rows, done);
     assert!((5..=6).contains(&members), "{members}");
     let parser = parsed(&tall(2048, "#ruffopt a b"));
-    let directives = cancelled_where(&parser, options(Retain::Directives), rows, done);
+    let directives = cancelled_where(&parser, &options(Retain::Directives), rows, done);
     assert!((5..=6).contains(&directives), "{directives}");
     // A collection after a cancelled one is whole.
     let index = parser

@@ -272,23 +272,15 @@ fn clean(language: LANG, source: &[u8]) -> AnyParser {
 }
 
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(
+fn indexes<'p>(
     language: LANG,
-    parser: &AnyParser,
-    options: DocumentationOptions,
-) -> [DocumentationIndex<'_>; 2] {
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
-        collect(
-            language,
-            parser.ts_tree(),
-            parser.code(),
-            &context,
-            &options,
-        )
-        .unwrap(),
+        parser.documentation(&context, options).unwrap(),
+        collect(language, parser.ts_tree(), parser.code(), &context, options).unwrap(),
     ]
 }
 
@@ -303,7 +295,7 @@ fn agreed(indexes: &[DocumentationIndex<'_>; 2], root: tree_sitter::Node<'_>) ->
 fn view(language: LANG, source: &[u8]) -> View {
     let parser = clean(language, source);
     agreed(
-        &indexes(language, &parser, DocumentationOptions::default()),
+        &indexes(language, &parser, &DocumentationOptions::default()),
         parser.ts_tree().root_node(),
     )
 }
@@ -316,7 +308,7 @@ fn retained(language: LANG, source: &[u8]) -> View {
         ..DocumentationOptions::default()
     };
     agreed(
-        &indexes(language, &parser, options),
+        &indexes(language, &parser, &options),
         parser.ts_tree().root_node(),
     )
 }
@@ -410,7 +402,7 @@ fn variable_binding_owns_first_declarator(language: LANG) {
     ];
     for &(source, declaration_kind, name) in rows {
         let parser = clean(language, source);
-        let indexes = indexes(language, &parser, DocumentationOptions::default());
+        let indexes = indexes(language, &parser, &DocumentationOptions::default());
         let declaration = parser
             .root_node()
             .preorder()
@@ -445,7 +437,7 @@ fn variable_binding_owns_first_declarator(language: LANG) {
     }
     let source = b"function outer() {\n/**audit*/\nconst a = 1;\n}\n";
     let parser = clean(language, source);
-    let nested_pair = indexes(language, &parser, DocumentationOptions::default());
+    let nested_pair = indexes(language, &parser, &DocumentationOptions::default());
     let nested = node_at(&parser, "variable_declarator", 36..41);
     assert_eq!(
         agreed(&nested_pair, parser.ts_tree().root_node()),
@@ -457,7 +449,7 @@ fn variable_binding_owns_first_declarator(language: LANG) {
     );
     let source = b"/**first*/\nconst a = 1;\n/**second*/\nlet b = 2;\n";
     let parser = clean(language, source);
-    let pair = indexes(language, &parser, DocumentationOptions::default());
+    let pair = indexes(language, &parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&pair, parser.ts_tree().root_node()),
         View {
@@ -474,7 +466,7 @@ fn variable_binding_owns_first_declarator(language: LANG) {
     );
     let source = b"const x = 1;\n";
     let parser = clean(language, source);
-    let both = indexes(language, &parser, DocumentationOptions::default());
+    let both = indexes(language, &parser, &DocumentationOptions::default());
     assert_eq!(agreed(&both, parser.ts_tree().root_node()), View::default());
     let declaration = node_at(&parser, "lexical_declaration", 0..12);
     for index in &both {
@@ -533,7 +525,7 @@ fn variable_pattern_and_broken_initializer_never_get_an_owner(language: LANG) {
         ),
     ] {
         let parser = AnyParser::parse(language, source.to_vec(), None, None).unwrap();
-        let both = indexes(language, &parser, DocumentationOptions::default());
+        let both = indexes(language, &parser, &DocumentationOptions::default());
         assert_eq!(
             agreed(&both, parser.ts_tree().root_node()),
             View {
@@ -780,7 +772,7 @@ fn variable_child_scans_charge_each_child(language: LANG) {
     let inner = b"/**audit*/\nconst a /* c */ = 1;\n";
     for (source, bound) in [(outer.as_slice(), 7), (inner.as_slice(), 3)] {
         let parser = clean(language, source);
-        let index = indexes(language, &parser, DocumentationOptions::default());
+        let index = indexes(language, &parser, &DocumentationOptions::default());
         let declaration = parser
             .root_node()
             .preorder()
@@ -1025,7 +1017,7 @@ fn exported_declaration_owns_the_block_and_the_export_is_the_binding(language: L
     ];
     for (source, document, export, kind, owner) in exported {
         let parser = clean(language, source);
-        let both = indexes(language, &parser, DocumentationOptions::default());
+        let both = indexes(language, &parser, &DocumentationOptions::default());
         assert_eq!(
             agreed(&both, parser.ts_tree().root_node()),
             node_owner(document, kind, owner.clone()),
@@ -1401,7 +1393,7 @@ fn declarations_awaiting_an_owner_keep_their_pending_outcome(language: LANG) {
         [(b"/**audit*/\nx = 1;\n", "expression_statement", 11..17)];
     for (source, kind, range) in ordinary {
         let parser = clean(language, source);
-        let both = indexes(language, &parser, DocumentationOptions::default());
+        let both = indexes(language, &parser, &DocumentationOptions::default());
         assert_eq!(
             agreed(&both, parser.ts_tree().root_node()),
             View {
@@ -1423,7 +1415,7 @@ fn declarations_awaiting_an_owner_keep_their_pending_outcome(language: LANG) {
     ];
     for (source, range) in anonymous {
         let parser = clean(language, source);
-        let both = indexes(language, &parser, DocumentationOptions::default());
+        let both = indexes(language, &parser, &DocumentationOptions::default());
         assert_eq!(
             agreed(&both, parser.ts_tree().root_node()),
             View {

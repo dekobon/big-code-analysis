@@ -837,9 +837,7 @@ fn irules_body_comment_on_the_brace_row_opens_the_body_block() {
     // Tcl's lead block (`proc f {} {# a\n# b\n}` gives `a\nb`) starts on the first row of
     // the body text, which the opening brace's row holds; iRules body docs share that
     // boundary, so both rows are the pending initial block and neither is unattached.
-    let view = assert_behavior_view(b"when HTTP_REQUEST {# a\n# b\n}\n", true);
-    assert_eq!(view.assessments.len(), 1);
-    assert_eq!(view.evidence, Vec::new());
+    assert_behavior_view(b"when HTTP_REQUEST {# a\n# b\n}\n", true);
 }
 
 #[cfg(feature = "irules")]

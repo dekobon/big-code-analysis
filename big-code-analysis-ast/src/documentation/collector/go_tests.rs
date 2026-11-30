@@ -355,19 +355,14 @@ fn clean(source: &[u8]) -> AnyParser {
 
 /// Both entry points over one parse: the typed parser's method, then `collect`.
 #[cfg(feature = "go")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
-fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
+fn indexes<'p>(
+    parser: &'p AnyParser,
+    options: &DocumentationOptions,
+) -> [DocumentationIndex<'p>; 2] {
     let context = DocumentationContext::default();
     [
-        parser.documentation(&context, &options).unwrap(),
-        collect(
-            LANG::Go,
-            parser.ts_tree(),
-            parser.code(),
-            &context,
-            &options,
-        )
-        .unwrap(),
+        parser.documentation(&context, options).unwrap(),
+        collect(LANG::Go, parser.ts_tree(), parser.code(), &context, options).unwrap(),
     ]
 }
 
@@ -382,7 +377,7 @@ fn agreed(indexes: &[DocumentationIndex<'_>; 2]) -> View {
 /// The view of an error-free parse under the default options.
 #[cfg(feature = "go")]
 fn view(source: &[u8]) -> View {
-    agreed(&indexes(&clean(source), DocumentationOptions::default()))
+    agreed(&indexes(&clean(source), &DocumentationOptions::default()))
 }
 
 /// The view of an error-free parse that also keeps those candidates.
@@ -393,7 +388,7 @@ fn retained(source: &[u8], retain: Retain) -> View {
         retain_directives: matches!(retain, Retain::Directives | Retain::Both),
         ..DocumentationOptions::default()
     };
-    agreed(&indexes(&clean(source), options))
+    agreed(&indexes(&clean(source), &options))
 }
 
 /// Asserts the view under the default options, and that the retention adds exactly that
@@ -497,7 +492,7 @@ fn go_declaration_kinds_own_the_comment_above_them() {
     }
 
     let parser = clean(b"package p\n// audit\nvar x, y int\n");
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         owned(
@@ -793,7 +788,7 @@ fn go_trailing_comment_documents_nothing() {
 fn go_local_declaration_has_no_document_and_no_owner() {
     let first_in_body = b"package p\nfunc F() {\n// local\nvar x = 1\n}";
     let parser = clean(first_in_body);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     let mut expected = View::default();
     assert_eq!(agreed(&both), expected);
     let locals = [
@@ -840,7 +835,7 @@ fn go_local_declaration_has_no_document_and_no_owner() {
 fn go_import_has_no_document_and_no_owner() {
     let single = b"package p\n// not doc\nimport \"fmt\"";
     let parser = clean(single);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     let mut expected = View::default();
     assert_eq!(agreed(&both), expected);
     let imports = [
@@ -1435,7 +1430,7 @@ fn go_retained_candidates_stay_in_source_order() {
 fn assert_owns_nothing(source: &[u8], nodes: &[(&str, Range<usize>)], comments: &[Range<usize>]) {
     let name = source.escape_ascii();
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     let mut expected = View::default();
     assert_eq!(agreed(&both), expected, "{name}");
     for index in &both {
@@ -1608,7 +1603,7 @@ fn go_member_with_a_syntax_error_stays_a_pending_owner() {
             retain_unbound: true,
             ..DocumentationOptions::default()
         };
-        for index in &indexes(&parser, options.clone()) {
+        for index in &indexes(&parser, &options) {
             assert_eq!(
                 texts(index),
                 [(vec![case.comment.clone()], case.text.to_owned())],
@@ -2135,7 +2130,7 @@ fn go_names_of_a_field_declaration_each_own_a_field_slot() {
 
     // The slots are spelled by the names and by nothing else of the declaration.
     let parser = clean(b"package p\ntype S struct {\n// both\nX, Y int\n}\n");
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         let association = index.associations().next().unwrap();
         let spelled: Vec<_> = (0..association.get().owner_count())
             .map(|at| {
@@ -2161,7 +2156,7 @@ fn go_inventory_row_gives_one_document_to_both_names() {
     let parser = parsed(b"package p\ntype S struct {\n// both\nX, Y int\n}");
     assert!(parser.root_node().has_error());
     assert_eq!(
-        agreed(&indexes(&parser, DocumentationOptions::default())),
+        agreed(&indexes(&parser, &DocumentationOptions::default())),
         named(
             comment(26..33, "both", [(0..4, Copied(29..33))]),
             34..42,
@@ -2175,7 +2170,7 @@ fn go_inventory_row_gives_one_document_to_both_names() {
 fn go_field_queries_answer_per_slot_and_per_declaration() {
     let parser = clean(b"package p\ntype S struct {\n// audit\nX int\n}\n");
     let field = node_at(&parser, "field_declaration", 35..40);
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         let association = index.associations().next().unwrap();
         let owner = index.facts().associated_owner(association, 0).unwrap();
         let projection = index.node_projection(field).unwrap();
@@ -2217,7 +2212,7 @@ fn go_field_queries_answer_per_slot_and_per_declaration() {
 
     let parser = clean(b"package p\ntype S struct {\n// both\nX, Y int\n}\n");
     let field = node_at(&parser, "field_declaration", 34..42);
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         let association = index.associations().next().unwrap();
         let owners = [
             index.facts().associated_owner(association, 0).unwrap(),
@@ -2255,7 +2250,7 @@ fn go_fields_of_a_nested_struct_own_slots_in_their_own_declaration() {
     let source: &[u8] =
         b"package p\ntype S struct {\n// same\nN struct {\n// same\nX, Y int\n}\n}\n";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     // The two documents have equal text, and each keeps its own lexical scope: the
     // field list its comment is in, which `published` reads from the tree.
     assert_eq!(
@@ -2318,7 +2313,7 @@ fn go_embedded_field_owns_as_its_declaration() {
     let source: &[u8] =
         b"package p\ntype S struct {\n// a\nT\n// b\n*T\n// c\n*io.Reader\n// d\nG[int]\n// e\nT `json:\"t\"`\n}\n";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         owned_in_order(
@@ -2361,7 +2356,7 @@ fn go_embedded_field_owns_as_its_declaration() {
     // and `int` are two embedded fields, and the document belongs to the first.
     let source: &[u8] = b"package p\ntype S struct {\n// d\nX\nint\n}\n";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         owned(
@@ -2399,7 +2394,7 @@ fn go_interface_elements_own_as_their_nodes() {
         (CandidateDisposition::Unattached, 53..57),
     );
     let parser = clean(source);
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         for (kind, range) in [("method_elem", 34..37), ("type_elem", 43..52)] {
             let element = node_at(&parser, kind, range.clone());
             assert_eq!(
@@ -2433,7 +2428,7 @@ fn go_interface_elements_own_as_their_nodes() {
     // results, and a type with two arguments.
     let source: &[u8] = b"package p\ntype I interface {\n// a\nint | string\n// c\nG[int]\n// d\nE\n// f\nM(x int) (int, error)\n// g\nMap[string, int]\n}\n";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(
         agreed(&both),
         owned_in_order(
@@ -2559,7 +2554,7 @@ fn go_undocumented_members_have_owners_and_no_assessment() {
     let source: &[u8] =
         b"package p\ntype S struct {\nX int\nA, B string\nio.Reader\n}\ntype I interface {\nM()\nE\n}\n";
     let parser = clean(source);
-    let both = indexes(&parser, DocumentationOptions::default());
+    let both = indexes(&parser, &DocumentationOptions::default());
     // Nothing is published and nothing is pending.
     assert_eq!(agreed(&both), View::default());
     for index in &both {
@@ -2636,7 +2631,7 @@ fn go_comments_that_document_no_member_leave_it_its_owners() {
         (CandidateDisposition::Unattached, 32..36),
     );
     let parser = clean(trailing);
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         let field = node_at(&parser, "field_declaration", 26..31);
         assert_eq!(
             owners_of(index, field),
@@ -2659,7 +2654,7 @@ fn go_comments_that_document_no_member_leave_it_its_owners() {
     ]);
     assert_eq!(retained(detached, Retain::Unbound), expected);
     let parser = clean(detached);
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         for (field, name) in [(26..31, "26..27"), (47..52, "47..48")] {
             let text = format!(
                 "slot 0 {name} in field_declaration {}..{}",
@@ -2794,7 +2789,7 @@ fn go_member_with_a_comment_that_ends_a_line_stays_a_pending_owner() {
         );
         let parser = clean(source);
         let member = node_at(&parser, kind, range.clone());
-        for index in &indexes(&parser, DocumentationOptions::default()) {
+        for index in &indexes(&parser, &DocumentationOptions::default()) {
             assert_eq!(
                 pending(index, index.assessments()),
                 [
@@ -2846,7 +2841,7 @@ fn assert_stays_pending(
     assert_eq!(retained(source, Retain::Unbound), expected, "{name}");
     let parser = clean(source);
     let member = node_at(&parser, kind, range.clone());
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         assert_eq!(
             pending(index, index.assessments()),
             [
@@ -3211,7 +3206,7 @@ fn go_members_over_several_rows_keep_their_owners() {
     );
     // The second embedded field of `X [N]\nT` has its owner too.
     let parser = clean(b"package p\ntype S struct {\n// d\nX [N]\nT\n}\n");
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         assert_eq!(
             owners_of(index, node_at(&parser, "field_declaration", 37..38)),
             ["field_declaration 37..38"]
@@ -3235,7 +3230,7 @@ fn go_nested_members_are_read_on_their_own() {
     // outer field is the member Go reads.
     let source: &[u8] = b"package p\ntype S struct {\n// d\nA struct {\n// i\nX [2]\nint\n}\n}\n";
     let parser = clean(source);
-    for index in &indexes(&parser, options.clone()) {
+    for index in &indexes(&parser, &options) {
         assert_eq!(
             texts(index),
             [
@@ -3273,7 +3268,7 @@ fn go_nested_members_are_read_on_their_own() {
     // interface as an embedded element; the method `N` inside is the member Go reads.
     let source: &[u8] = b"package p\ntype I interface {\n// d\nM() func() /* a\n b */ interface {\n// i\nN()\n}\n}\n";
     let parser = clean(source);
-    for index in &indexes(&parser, options.clone()) {
+    for index in &indexes(&parser, &options) {
         assert_eq!(
             texts(index),
             [
@@ -3305,7 +3300,7 @@ fn go_nested_members_are_read_on_their_own() {
     // and no reading of Go. The outer field ends early and the inner field has its slot.
     let source: &[u8] = b"package p\ntype S struct {\n// d\nX [2]\nstruct {\n// i\nA int\n}\n}\n";
     let parser = clean(source);
-    for index in &indexes(&parser, options.clone()) {
+    for index in &indexes(&parser, &options) {
         assert_eq!(
             edges(index),
             [(
@@ -3329,7 +3324,7 @@ fn go_nested_members_are_read_on_their_own() {
     let source: &[u8] =
         b"package p\ntype S struct {\n// d\nX interface {\n// i\nM /* a\n b */ ()\n}\n}\n";
     let parser = clean(source);
-    for index in &indexes(&parser, options.clone()) {
+    for index in &indexes(&parser, &options) {
         assert_eq!(
             edges(index),
             [(
@@ -3440,7 +3435,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     let field = node_at(&parser, "field_declaration", 31..36);
     assert!(!field.has_error());
     assert_eq!(field.parent().map(site), Some(("ERROR", 10..37)));
-    for index in &indexes(&parser, unbound.clone()) {
+    for index in &indexes(&parser, &unbound) {
         assert_eq!(texts(index), [(vec![26..30], "d".to_owned())]);
         assert_eq!(
             edges(index),
@@ -3461,7 +3456,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     let method = node_at(&parser, "method_elem", 34..37);
     assert!(!method.has_error());
     assert_eq!(method.parent().map(site), Some(("ERROR", 10..38)));
-    for index in &indexes(&parser, unbound.clone()) {
+    for index in &indexes(&parser, &unbound) {
         assert_eq!(texts(index), [(vec![29..33], "m".to_owned())]);
         assert_eq!(
             edges(index),
@@ -3483,7 +3478,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     let list = ("field_declaration_list", 24..63);
     let broken = node_at(&parser, "field_declaration", 42..50);
     assert!(broken.has_error());
-    for index in &indexes(&parser, unbound.clone()) {
+    for index in &indexes(&parser, &unbound) {
         assert_eq!(
             texts(index),
             [
@@ -3544,7 +3539,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     // have no error of their own and own their comments.
     let parser = parse(b"package p\ntype I interface {\n// m\nM() %%\n// e\nio.Reader\n}\n");
     assert!(node_at(&parser, "ERROR", 38..40).is_error());
-    for index in &indexes(&parser, unbound.clone()) {
+    for index in &indexes(&parser, &unbound) {
         assert_eq!(
             edges(index),
             [
@@ -3579,7 +3574,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     let parser = parse(b"package p\ntype I interface {\n// m\nM(\n}\n");
     assert!(node_at(&parser, "ERROR", 35..36).is_error());
     assert!(!node_at(&parser, "type_elem", 34..35).has_error());
-    for index in &indexes(&parser, unbound.clone()) {
+    for index in &indexes(&parser, &unbound) {
         assert_eq!(texts(index), [(vec![29..33], "m".to_owned())]);
         assert_eq!(
             edges(index),
@@ -3604,7 +3599,7 @@ fn go_member_beside_recovery_keeps_its_owners() {
     // `func` reaches no member.
     let parser = parse(b"package p\ntype S struct {\nX int\n// d\nfunc F() {}\n");
     assert!(node_at(&parser, "ERROR", 37..41).is_error());
-    for index in &indexes(&parser, unbound.clone()) {
+    for index in &indexes(&parser, &unbound) {
         assert_eq!(texts(index), []);
         assert_eq!(edges(index), []);
         assert_eq!(kept(index), [(CandidateDisposition::Unattached, 32..36)]);
@@ -4546,7 +4541,7 @@ fn go_non_ascii_field_name_keeps_its_entire_slot() {
         )
     );
     let parser = clean(source);
-    for index in &indexes(&parser, DocumentationOptions::default()) {
+    for index in &indexes(&parser, &DocumentationOptions::default()) {
         let association = index.associations().next().unwrap();
         let slot = index.facts().associated_owner(association, 0).unwrap();
         let Owner::Slot(slot) = slot.get() else {

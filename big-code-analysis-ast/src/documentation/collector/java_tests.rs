@@ -183,29 +183,28 @@ fn node<'t>(root: tree_sitter::Node<'t>, kind: &str, range: Range<usize>) -> tre
 #[cfg(feature = "java")]
 fn both(
     source: &str,
-    options: DocumentationOptions,
+    options: &DocumentationOptions,
     check: impl Fn(tree_sitter::Node<'_>, &DocumentationIndex<'_>),
 ) {
     both_context(source, &DocumentationContext::default(), options, check);
 }
 
 #[cfg(feature = "java")]
-#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn both_context(
     source: &str,
     context: &DocumentationContext,
-    options: DocumentationOptions,
+    options: &DocumentationOptions,
     check: impl Fn(tree_sitter::Node<'_>, &DocumentationIndex<'_>),
 ) {
     let parser = AnyParser::parse(LANG::Java, source.as_bytes().to_vec(), None, None).unwrap();
     for index in [
-        parser.documentation(context, &options).unwrap(),
+        parser.documentation(context, options).unwrap(),
         collect(
             LANG::Java,
             parser.ts_tree(),
             parser.code(),
             context,
-            &options,
+            options,
         )
         .unwrap(),
     ] {
@@ -338,7 +337,7 @@ fn java_package_publication_depends_only_on_explicit_logical_filename() {
         both_context(
             source,
             &context,
-            DocumentationOptions::default(),
+            &DocumentationOptions::default(),
             |root, index| {
                 assert!(!root.has_error());
                 assert_eq!(documents(index), [(vec![0..8], Some(text.to_owned()))]);
@@ -373,7 +372,7 @@ fn java_unresolved_package_retains_filename_publication() {
     both_context(
         "/**p\\u0041*/\npackage p;\nclass C {}",
         &context,
-        DocumentationOptions::default(),
+        &DocumentationOptions::default(),
         |_root, index| {
             assert_eq!(index.documents().len(), 1);
             assert_eq!(index.associations().len(), 1);
@@ -411,7 +410,7 @@ fn java_two_documents_only_package_publication_depends_on_filename() {
         both_context(
             source,
             &context,
-            DocumentationOptions::default(),
+            &DocumentationOptions::default(),
             |root, index| {
                 assert_eq!(
                     documents(index),
@@ -469,7 +468,7 @@ fn java_broken_package_has_text_but_no_publication_edge() {
     let target = node(broken.ts_tree().root_node(), "package_declaration", 9..18);
     assert!(target.has_error());
     assert!(node(broken.ts_tree().root_node(), ";", 18..18).is_missing());
-    both_context("/**pkg*/\npackage p", &context, options, |root, index| {
+    both_context("/**pkg*/\npackage p", &context, &options, |root, index| {
         assert!(node(root, "package_declaration", 9..18).has_error());
         assert_eq!(documents(index), [(vec![0..8], Some("pkg".to_owned()))]);
         assert_eq!(index.associations().len(), 0);
@@ -678,7 +677,7 @@ fn java_forms_fixtures_and_four_star_document_keep_their_text() {
         ),
         ("/****/\nclass C {}", 0..6, 7..17, "*", None),
     ] {
-        both(source, unbound(), |root, index| {
+        both(source, &unbound(), |root, index| {
             assert_eq!(index.documents().len(), 1);
             let document = index.documents().next().unwrap();
             assert_eq!(
@@ -835,7 +834,7 @@ fn java_declarations_own_their_leading_documentation() {
             vec![("class_declaration", 0..65), ("method_declaration", 10..63)],
         ),
     ] {
-        both(source, DocumentationOptions::default(), |root, index| {
+        both(source, &DocumentationOptions::default(), |root, index| {
             assert!(!root.has_error(), "{source}");
             assert_eq!(
                 documents(index),
@@ -885,7 +884,7 @@ fn java_record_documentation_belongs_to_the_type() {
             Some(36..40),
         ),
     ] {
-        both(source, DocumentationOptions::default(), |root, index| {
+        both(source, &DocumentationOptions::default(), |root, index| {
             assert_eq!(
                 documents(index),
                 [(vec![0..17], Some("Record doc".to_owned()))]
@@ -952,14 +951,14 @@ fn java_comments_without_a_declaration_produce_no_document() {
             vec![24..30],
         ),
     ] {
-        both(source, DocumentationOptions::default(), |root, index| {
+        both(source, &DocumentationOptions::default(), |root, index| {
             assert!(!root.has_error(), "{source}");
             assert_eq!(documents(index), kept, "{source}");
             assert_eq!(index.associations().len(), kept.len(), "{source}");
             assert_eq!(evidence(index), [], "{source}");
             assert_eq!(assessments(index, index.assessments()), [], "{source}");
         });
-        both(source, unbound(), |_, index| {
+        both(source, &unbound(), |_, index| {
             assert_eq!(documents(index), kept, "{source}");
             assert_eq!(
                 evidence(index),
@@ -1087,7 +1086,7 @@ fn java_field_declarators_each_own_a_field_slot() {
             vec![45..46],
         ),
     ] {
-        both(source, DocumentationOptions::default(), |_, index| {
+        both(source, &DocumentationOptions::default(), |_, index| {
             assert_eq!(
                 documents(index),
                 [(vec![fragment.clone()], Some("audit".to_owned()))],
@@ -1134,7 +1133,7 @@ fn java_field_declarators_each_own_a_field_slot() {
 fn java_field_queries_answer_per_slot_and_per_declaration() {
     both(
         "class C { /**audit*/ int x; }",
-        DocumentationOptions::default(),
+        &DocumentationOptions::default(),
         |root, index| {
             let field = node(root, "field_declaration", 21..27);
             let association = index.associations().next().unwrap();
@@ -1185,7 +1184,7 @@ fn java_field_queries_answer_per_slot_and_per_declaration() {
     );
     both(
         "class C { /**audit*/ int a, b; }",
-        DocumentationOptions::default(),
+        &DocumentationOptions::default(),
         |root, index| {
             let field = node(root, "field_declaration", 21..30);
             let association = index.associations().next().unwrap();
@@ -1235,7 +1234,7 @@ fn java_constants_own_field_slots() {
             "annotation_type_body 13..38",
         ),
     ] {
-        both(source, DocumentationOptions::default(), |_, index| {
+        both(source, &DocumentationOptions::default(), |_, index| {
             assert_eq!(
                 documents(index),
                 [(vec![fragment.clone()], Some("audit".to_owned()))]
@@ -1260,7 +1259,7 @@ fn java_constants_own_field_slots() {
 fn java_enum_constants_and_enum_field_have_their_own_owners() {
     both(
         "enum E { /**a*/ A, /**b*/ B; /**f*/ int x; }",
-        DocumentationOptions::default(),
+        &DocumentationOptions::default(),
         |_, index| {
             assert_eq!(
                 documents(index),
@@ -1335,7 +1334,7 @@ fn java_fields_of_records_anonymous_and_local_classes_own_field_slots() {
             6,
         ),
     ] {
-        both(source, DocumentationOptions::default(), |_, index| {
+        both(source, &DocumentationOptions::default(), |_, index| {
             assert_eq!(
                 documents(index),
                 [(vec![fragment.clone()], Some("audit".to_owned()))]
@@ -1356,7 +1355,7 @@ fn java_fields_of_records_anonymous_and_local_classes_own_field_slots() {
     }
     both(
         "class C { Object o = new Object() { /**audit*/ int x; }; }",
-        DocumentationOptions::default(),
+        &DocumentationOptions::default(),
         |root, index| {
             let outer = index
                 .node_owners(node(root, "field_declaration", 10..56))
@@ -1377,7 +1376,7 @@ fn java_second_comment_inside_a_field_declaration_is_not_documentation() {
         (DocumentationOptions::default(), vec![]),
         (unbound(), vec![(CandidateDisposition::Unattached, 32..40)]),
     ] {
-        both(source, options, |_, index| {
+        both(source, &options, |_, index| {
             assert_eq!(documents(index), [(vec![12..20], Some("a".to_owned()))]);
             assert_eq!(
                 associations(index),
@@ -1401,7 +1400,7 @@ fn java_second_comment_inside_a_field_declaration_is_not_documentation() {
 #[cfg(feature = "java")]
 #[test]
 fn java_undocumented_fields_have_slots_and_no_assessment() {
-    both("class C { int x; int a, b; }", unbound(), |root, index| {
+    both("class C { int x; int a, b; }", &unbound(), |root, index| {
         assert_eq!(documents(index), []);
         assert_eq!(associations(index), []);
         assert_eq!(assessments(index, index.assessments()), []);
@@ -1460,7 +1459,7 @@ fn java_comment_inside_a_field_declaration_does_not_document_it() {
             21..27,
         ),
     ] {
-        both(source, unbound(), |root, index| {
+        both(source, &unbound(), |root, index| {
             assert_eq!(documents(index), []);
             assert_eq!(associations(index), []);
             assert_eq!(
@@ -1491,7 +1490,7 @@ fn java_field_with_a_syntax_error_stays_pending() {
     // The pinned grammar leaves an error in the first declaration, which stays pending.
     let source = "class C {\n/** d */\nint x\n/** e */\nint y;\n}\n";
     assert_eq!(source.len(), 43);
-    both(source, unbound(), |root, index| {
+    both(source, &unbound(), |root, index| {
         assert!(node(root, "field_declaration", 19..33).has_error());
         assert_eq!(documents(index), [(vec![10..18], Some("d".to_owned()))]);
         assert_eq!(associations(index), []);
@@ -1539,7 +1538,7 @@ fn java_field_with_a_syntax_error_stays_pending() {
         assert_eq!(index.facts().owners().len(), 3);
     });
     let source = "class C { /**audit*/ int x = ; }";
-    both(source, DocumentationOptions::default(), |root, index| {
+    both(source, &DocumentationOptions::default(), |root, index| {
         let field = node(root, "field_declaration", 21..30);
         assert!(field.has_error());
         assert_eq!(node(root, "ERROR", 27..28).parent().unwrap(), field);
@@ -1551,7 +1550,7 @@ fn java_field_with_a_syntax_error_stays_pending() {
     });
     // The same guard keeps a constant pending: `=` without a value is an `ERROR` child.
     let source = "interface I { /**audit*/ int K = ; }";
-    both(source, DocumentationOptions::default(), |root, index| {
+    both(source, &DocumentationOptions::default(), |root, index| {
         let constant = node(root, "constant_declaration", 25..34);
         assert!(constant.has_error());
         assert_eq!(node(root, "ERROR", 31..32).parent().unwrap(), constant);
@@ -1572,7 +1571,7 @@ fn java_field_with_an_unnamed_declarator_stays_pending_as_a_whole() {
         ("class C { /**audit*/ int a, _; }", 21..30),
         ("class C { /**audit*/ int _, a; }", 21..30),
     ] {
-        both(source, DocumentationOptions::default(), |root, index| {
+        both(source, &DocumentationOptions::default(), |root, index| {
             assert!(!root.has_error());
             let declaration = node(root, "field_declaration", field.clone());
             assert_eq!(documents(index), [(vec![10..20], Some("audit".to_owned()))]);
@@ -1609,7 +1608,7 @@ fn java_field_with_an_unnamed_declarator_stays_pending_as_a_whole() {
 #[test]
 fn java_field_beside_recovery_keeps_its_slots() {
     let source = "class C { /**audit*/ int x; static {";
-    both(source, DocumentationOptions::default(), |root, index| {
+    both(source, &DocumentationOptions::default(), |root, index| {
         assert!(root.is_error());
         assert!(!node(root, "field_declaration", 21..27).has_error());
         assert_eq!(documents(index), [(vec![10..20], Some("audit".to_owned()))]);
@@ -1626,7 +1625,7 @@ fn java_field_beside_recovery_keeps_its_slots() {
         assert_eq!(assessments(index, index.assessments()), []);
     });
     let source = "class C { /**audit*/ int x; ";
-    both(source, DocumentationOptions::default(), |root, index| {
+    both(source, &DocumentationOptions::default(), |root, index| {
         assert!(!root.is_error());
         assert!(node(root, "class_declaration", 0..27).has_error());
         assert!(!node(root, "field_declaration", 21..27).has_error());
@@ -1794,7 +1793,7 @@ fn java_field_comment_with_a_raw_unicode_escape_lists_its_slot_unresolved() {
     // javac translates the escape first and attaches `@audit ` to `x`.
     let source = r"class C { /** \u0040audit */ int x; }";
     assert_eq!(source.len(), 37);
-    both(source, DocumentationOptions::default(), |root, index| {
+    both(source, &DocumentationOptions::default(), |root, index| {
         assert!(!root.has_error());
         assert_eq!(documents(index), [(vec![10..28], None)]);
         assert!(matches!(
@@ -1829,7 +1828,7 @@ fn java_pending_field_comment_with_a_raw_unicode_escape_keeps_an_ownerless_assoc
     // association unresolved, so it exists without an owner.
     let source = r"class C { /** \u0040audit */ int a, _; }";
     assert_eq!(source.len(), 40);
-    both(source, DocumentationOptions::default(), |root, index| {
+    both(source, &DocumentationOptions::default(), |root, index| {
         assert!(!root.has_error());
         assert_eq!(documents(index), [(vec![10..28], None)]);
         assert!(matches!(
