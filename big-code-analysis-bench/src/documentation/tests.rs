@@ -61,7 +61,7 @@ fn recovery_and_conditional_semantics_reject_shape_preserving_substitutions() {
 fn original_registry_ids_sizes_and_options_are_preserved() {
     assert_eq!(
         crate::shapes::PROBES.len() + crate::vcs::VCS_PROBES.len(),
-        140
+        141
     );
     let expected = [
         "documentation/cold/depth",
