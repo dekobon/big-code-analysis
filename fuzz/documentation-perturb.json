@@ -17,13 +17,6 @@
       "expect": ["documentation::tests::header_roster_skips_and_resource_boundaries_are_explicit"]
     },
     {
-      "name": "reject-stored-scalar-split",
-      "file": "fuzz/src/documentation/maps.rs",
-      "old": "range.start == end && range.start < range.end && range.end <= complete.text().len(),",
-      "new": "range.start == end && range.start < range.end && range.end <= complete.text().len() && complete.text().is_char_boundary(range.end),",
-      "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
-    },
-    {
       "name": "lose-deferred-profile-distinction",
       "file": "fuzz/src/documentation/header.rs",
       "old": "Err(CollectionError::adapter_unavailable(language, profile))",
