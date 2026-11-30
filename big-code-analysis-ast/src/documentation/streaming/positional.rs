@@ -346,8 +346,11 @@ fn spelling_end<B: WorkBudget>(
     budget: &B,
 ) -> Result<usize, B::Error> {
     let bytes = doc_comment::node_bytes(node, context.bytes());
+    // A Ruby `=begin` block ends at the end of its `=end` row, as a line
+    // comment does, and its node keeps that row's CR.
     if bytes.starts_with(b"//")
         || bytes.starts_with(b"#")
+        || bytes.starts_with(b"=begin")
         || (bytes.starts_with(b"--")
             && !crate::lang_helpers::doc_text::lua_long_comment_with_budget(bytes, budget)?)
     {

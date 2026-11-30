@@ -108,7 +108,9 @@ cache.
 A line-comment fragment excludes its terminating LF/CRLF, even when the grammar
 includes that terminator in the optional syntax node. Its range need not equal
 that node's range. Block comments and literal fragments include their outer
-delimiters; attribute-form fragments include the entire attribute spelling,
+delimiters. A Ruby `=begin` block ends its `=end` row the way a line comment
+does, so its fragment also excludes that row's CR, which the grammar puts in
+the node; attribute-form fragments include the entire attribute spelling,
 not just its value literal. A Tcl preamble fragment is its value word, including
 braces or quotes. Included-range intersection applies to each of these spellings.
 
