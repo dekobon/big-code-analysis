@@ -85,18 +85,20 @@ def run(out, name, test, mutation):
         "--nocapture",
     ]
     env = os.environ.copy()
-    env.pop("BCA_FUZZ_PRODUCER_CASE", None)
     env.pop("BCA_FUZZ_PRODUCER_TOKEN", None)
+    # The case lives in a token file that exists only for this run, so the
+    # variable, if a shell keeps it exported, names nothing afterwards and
+    # cannot flip an ordinary run's expectations.
+    token = out / f"{name}.token"
     if mutation:
-        # The tests honour the case only beside a token file holding it, so an
-        # exported case name cannot flip an ordinary run's expectations.
-        token = out / f"{name}.token"
         token.write_text(mutation)
-        env["BCA_FUZZ_PRODUCER_CASE"] = mutation
         env["BCA_FUZZ_PRODUCER_TOKEN"] = str(token)
-    result = subprocess.run(
-        command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-    )
+    try:
+        result = subprocess.run(
+            command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        )
+    finally:
+        token.unlink(missing_ok=True)
     output = result.stdout.decode(errors="replace")
     (out / f"{name}.log").write_bytes(result.stdout)
     if "error[E" in output or "could not compile" in output:

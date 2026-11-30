@@ -1,6 +1,6 @@
 use big_code_analysis_ast::documentation::{
     Content, DocumentationIndex, FactError, Owner, OwnerError, QualificationSubject, SourceError,
-    SourcePiece, UnresolvedReason,
+    UnresolvedReason,
 };
 use std::collections::HashMap;
 
@@ -48,6 +48,9 @@ pub(super) fn check(
     let mut last = None;
     let mut mapped = None;
     let mut references = References::default();
+    // Every map origin must lie in its own document's fragments, or a mapping
+    // onto another document's identical bytes would pass.
+    let mut fragment_pieces = Vec::new();
     for document in index.documents() {
         let key = index
             .document_order(document)
@@ -62,15 +65,11 @@ pub(super) fn check(
             "document has no fragments",
         )?;
         let mut fragment_end = 0;
-        // Every map origin must lie in this document's own fragments, or a
-        // mapping onto another document's identical bytes would pass.
-        let mut owned = Vec::new();
         for at in 0..document.get().fragment_count() {
             let fragment = index
                 .document_fragment(document, at)
                 .map_err(|_| "document fragment navigation")?;
             let pieces = fragment.get().source().pieces();
-            owned.extend(pieces.iter().map(SourcePiece::range));
             if let Some(node) = fragment.get().node() {
                 references.insert(document, node);
             }
@@ -89,6 +88,7 @@ pub(super) fn check(
                 == Some(FactError::MissingRecord),
             "missing fragment accepted",
         )?;
+        maps::fragment_ranges(index, document, &mut fragment_pieces)?;
         let complete = index
             .complete_text(document)
             .map_err(|_| "same-index text handle rejected")?;
@@ -98,7 +98,7 @@ pub(super) fn check(
                     complete.text() == text && complete.mappings() == mappings,
                     "retained text differs",
                 )?;
-                maps::validate(complete, &coverage, &owned)?;
+                maps::validate(complete, &coverage, &fragment_pieces)?;
                 mapped = Some(complete);
             }
             (Content::Complete { .. }, None) => return Err("complete text unavailable"),
@@ -109,7 +109,7 @@ pub(super) fn check(
             .source_cleaned_text(document)
             .map_err(|_| "cleaned text handle")?
         {
-            maps::validate(cleaned, &coverage, &owned)?;
+            maps::validate(cleaned, &coverage, &fragment_pieces)?;
         }
     }
     if let Some(complete) = mapped {
