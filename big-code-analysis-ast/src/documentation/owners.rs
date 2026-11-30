@@ -15,6 +15,7 @@ pub enum Owner<'s> {
     /// One logical declaration with ordered recovered pieces or explicit clauses.
     Group(OwnerGroup<'s>),
     /// An explicitly documented virtual target, never a fabricated syntax node.
+    /// Reserved: no adapter produces it yet.
     Virtual(VirtualOwner<'s>),
 }
 

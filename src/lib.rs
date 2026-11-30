@@ -196,8 +196,33 @@ pub use crate::spaces::{Ast, CodeMetrics, FuncSpace, MetricsOptions, Source, Spa
 
 /// Source documentation from a borrowed [`Ast`], independent of metric walks.
 ///
-/// The result model is re-exported by name; collector plumbing remains in the
-/// AST crate. Node queries accept nodes from [`Ast::as_tree_sitter`].
+/// [`Ast::documentation`] finds each documentation comment, docstring or
+/// attribute in the parsed source, with its raw source fragments, its
+/// cleaned text where that is complete, and its association with the
+/// declaration it documents, under one named convention ([`Profile`](crate::documentation::Profile)) per
+/// language. The returned
+/// [`DocumentationIndex`](crate::documentation::DocumentationIndex) borrows the `Ast`.
+///
+/// ```
+/// use big_code_analysis::documentation::{DocumentationContext, DocumentationOptions};
+/// use big_code_analysis::{Ast, LANG, Source};
+///
+/// let ast = Ast::parse(Source::new(LANG::Rust, b"/// Adds one.\nfn inc() {}")).unwrap();
+/// let index = ast
+///     .documentation(DocumentationContext::default(), DocumentationOptions::default())
+///     .unwrap();
+/// let document = index.documents().next().unwrap();
+/// let text = index.complete_text(document).unwrap().unwrap();
+/// assert_eq!(text.text(), "Adds one.");
+/// ```
+///
+/// A completed index can still hold pending [`Assessment`](crate::documentation::Assessment)s for forms an
+/// adapter recognizes but does not yet resolve; check them before reading a
+/// missing association as an absence. Node queries accept nodes from
+/// [`Ast::as_tree_sitter`]. This is a Rust library API only: neither `bca`,
+/// `bca-web` nor the Python bindings expose it. The
+/// [book chapter](https://dekobon.github.io/big-code-analysis/library/documentation.html)
+/// walks through the model, and STABILITY.md states what is shape-stable.
 pub mod documentation {
     pub use big_code_analysis_ast::documentation::{
         Assessment, AssessmentAxis, Association, CandidateDisposition, CandidateEvidence,
@@ -381,7 +406,9 @@ pub(crate) use crate::metric_suite::MetricSuite;
 /// dependency that may drift out of pin.
 ///
 /// This is part of the value-not-stable surface: the underlying
-/// pin may bump in any minor release (see `STABILITY.md`). The inner
+/// pin may bump in any minor release (see `STABILITY.md`). The pinned
+/// Kotlin grammar never finishes parsing source with no `\n` after its
+/// last `@`; append one before parsing such input yourself. The inner
 /// node of a [`Node`] is reached the same way, through
 /// [`Node::as_tree_sitter`], and carries the same value-not-stable
 /// caveat.

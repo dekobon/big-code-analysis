@@ -9,7 +9,8 @@ see [Walking the AST directly](ast-traversal.md).
 `Ast::documentation` and its argument and result types are part of the public
 `big-code-analysis` library API. Import the types through
 `big_code_analysis::documentation`; a separate dependency on
-`big-code-analysis-ast` is not required. The examples below run in this
+`big-code-analysis-ast` is not required. It is a Rust library API only: `bca`,
+`bca-web` and the Python bindings do not expose it. The examples below run in this
 repository's integration tests with the `rust` Cargo feature enabled.
 
 ## Collect and read a document {#collect-and-read}
@@ -36,9 +37,10 @@ assert_eq!(complete.text(), "audit");
 A fragment holds raw included source spelling, including markers. A document combines one or
 more fragments and records its role and content state. `complete_text` gives cleaned local text,
 not rendered markup or generator-expanded output. `None` does **not** mean no document: inspect
-`document.get().content()` to distinguish unavailable, pending, disabled, explicit absence,
-and metadata-only content. No entry in `documents()` means that collection produced no selected
-document. Pending assessments remain visible in `index.assessments()`.
+`document.get().content()` to tell unavailable content from content pending an adapter. The
+`Disabled`, `ExplicitAbsence` and `MetadataOnly` states are reserved: no adapter produces them
+yet. No entry in `documents()` means that collection produced no selected document. Pending
+assessments remain visible in `index.assessments()`.
 
 ## Find an owner and map text to source {#owners-and-origins}
 
@@ -83,8 +85,8 @@ An association identifies a document, its attachment convention, its resolution 
 publication status. A `Resolved` association names actual owners; an unresolved association
 retains candidates, not owner claims. Owners can be `Owner::Node` for a declaration,
 `Owner::Slot` for a field or binding, `Owner::File` for a file, or `Owner::Group` for a
-multi-piece declaration. `Owner::Virtual` is also available for explicitly documented
-virtual targets. A slot can be inspected through `index.slot_enclosing(owner)`; a group has
+multi-piece declaration. `Owner::Virtual` is reserved for explicitly documented virtual
+targets; no adapter produces it yet. A slot can be inspected through `index.slot_enclosing(owner)`; a group has
 ordered source pieces. Neither a semantic owner nor a lexical scope is necessarily a metric
 `FuncSpace`. Use `index.node_associations(node)` for a node from this exact tree; for wrappers
 with multiple owners, use `index.node_owners(node)` instead. Do not reuse a fact handle from
@@ -149,7 +151,9 @@ assert!(fragment.get().source().pieces()[0].bytes().starts_with(b"#[doc ="));
 ## Choose source coordinates and a profile {#source-and-profiles}
 
 `Ast::parse` uses the supplied bytes (or, with explicit C-family preprocessor inputs, the
-expanded bytes). `Ast::from_path` reads a file and normalizes its end-of-line characters and
+expanded bytes), with one exception: Kotlin source with no `\n` after its last `@` gains one,
+because the pinned grammar never finishes such input without it. See
+[`Ast::source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct.Ast.html#method.source). `Ast::from_path` reads a file and normalizes its end-of-line characters and
 UTF-8 BOM before parsing. Every fragment and origin range indexes `index.source()`, which is
 the same buffer as `ast.source()`, **not** necessarily the file's original bytes. A path-backed
 `Ast` supplies its final path component as the default logical filename. A name set on an
@@ -197,9 +201,9 @@ documentation rows under metric policy. Extraction records source fragments, doc
 and semantic attachment, independently of metric selection and test pruning. A source
 document does not imply that the same line is charged to DLOC; a DLOC row does not establish
 an owner. For the contributor rules behind these paths, see the
-[extraction contract](../../../docs/development/documentation_extraction.md#recognition),
+[extraction contract](https://github.com/dekobon/big-code-analysis/blob/main/docs/development/documentation_extraction.md#recognition),
 [role tables](https://docs.rs/big-code-analysis-ast/*/big_code_analysis_ast/roles/index.html)
-and [grammar dispatch](../../../docs/development/grammar_dispatch.md).
+and [grammar dispatch](https://github.com/dekobon/big-code-analysis/blob/main/docs/development/grammar_dispatch.md).
 
 [Runnable copies of these examples](https://github.com/dekobon/big-code-analysis/blob/main/tests/api/book_documentation_examples.rs)
 guard the calls and expected values against API drift.

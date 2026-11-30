@@ -7,7 +7,8 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Capability {
-    /// Implemented source paths coexist with default-visible pending forms.
+    /// Some source forms are resolved and others are reported as pending
+    /// [`Assessment`]s, which every index includes.
     Partial,
     /// A helper grammar has no declaration model.
     NoDeclarationModel,
@@ -29,7 +30,8 @@ pub enum AssessmentAxis {
     Publication,
 }
 
-/// A default-visible pending implementation assessment.
+/// A source form the adapter recognized but has not resolved, reported in every
+/// index whatever the options.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Assessment<'s> {
@@ -296,7 +298,9 @@ impl<'s> DocumentationIndex<'s> {
         self.source.bytes()
     }
 
-    /// Copied caller metadata, with no inferred filesystem provenance.
+    /// The caller's context as collection used it. Through `Ast::documentation`,
+    /// a path-backed `Ast` fills in its final path component as the logical
+    /// filename when the caller set none; nothing else is inferred.
     #[must_use]
     pub fn context(&self) -> &DocumentationContext {
         &self.context
@@ -459,7 +463,8 @@ impl<'s> DocumentationIndex<'s> {
         })
     }
 
-    /// Source-cleaned spelling retained where semantic prelexing is unsupported.
+    /// The comment-cleaned spelling of a document whose literal content the
+    /// adapter cannot decode.
     /// This is explicitly not a complete decoded documentation value.
     ///
     /// # Errors
@@ -489,9 +494,15 @@ impl<'s> DocumentationIndex<'s> {
 
     /// Canonical-node convenience for a single-owner projection.
     ///
+    /// A node whose owner projection is still pending is not an error here: it
+    /// returns `Ok` with [`OwnerAssociations::projection_pending`] set and no
+    /// associations, so the pending scope's assessments stay reachable.
+    /// [`DocumentationIndex::node_owners`] reports the same node as
+    /// [`OwnerError::PendingOwner`].
+    ///
     /// # Errors
-    /// Distinguishes identity failures, unsupported and pending forms, and
-    /// wrappers projecting to several owners.
+    /// Distinguishes identity failures, unsupported forms, and wrappers
+    /// projecting to several owners.
     pub fn node_associations(
         &self,
         node: tree_sitter::Node<'_>,
@@ -517,7 +528,8 @@ impl<'s> DocumentationIndex<'s> {
     /// declarations. The projection is stored once during collection.
     ///
     /// # Errors
-    /// Rejects noncanonical/foreign nodes and unsupported or pending forms.
+    /// Rejects noncanonical/foreign nodes and unsupported forms, and reports a
+    /// pending projection as [`OwnerError::PendingOwner`].
     pub fn node_owners(
         &self,
         node: tree_sitter::Node<'_>,

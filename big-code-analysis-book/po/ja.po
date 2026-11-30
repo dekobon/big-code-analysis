@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: big-code-analysis Documentation\n"
-"POT-Creation-Date: 2026-11-29T14:24:55-08:00\n"
+"POT-Creation-Date: 2026-11-29T16:05:29-08:00\n"
 "PO-Revision-Date: 2026-07-21\n"
 "Last-Translator: big-code-analysis maintainers\n"
 "Language-Team: Japanese\n"
@@ -46,7 +46,7 @@ msgid "Metrics"
 msgstr "メトリクス"
 
 #: src/SUMMARY.md:10 src/SUMMARY.md:47 src/commands/vcs.md:1
-#: src/commands/rest.md:618 src/python/vcs.md:1
+#: src/commands/rest.md:619 src/python/vcs.md:1
 msgid "Change-history (VCS) metrics"
 msgstr "変更履歴（VCS）メトリクス"
 
@@ -562,237 +562,258 @@ msgstr "コードドキュメント"
 #: src/languages.md:111
 msgid ""
 "`DocumentationOptions::default()` selects the profile below for each `LANG` "
-"variant. The profile name is `Profile::name()`; a shared grammar can still "
-"have a distinct language variant. \"Unavailable\" means the default profile "
-"currently returns `CollectionError::AdapterUnavailable`, not that the source "
-"has no documentation. The implemented adapters have partial support: check "
-"pending assessments and content states rather than inferring that every form "
-"is supported. See [Extracting source documentation](library/documentation."
-"md)."
+"variant; the profile column is `Profile::name()`. The implemented adapters "
+"have partial support: check pending assessments and content states rather "
+"than inferring that every form is supported. See [Extracting source "
+"documentation](library/documentation.md)."
 msgstr ""
+"`DocumentationOptions::default()` は `LANG` バリアントごとに下表のプロファイ"
+"ルを選択します。プロファイルの列は `Profile::name()` の値です。実装済みのアダ"
+"プターの対応は部分的です。すべての形式に対応していると推測せず、保留中の評価"
+"と内容の状態を確認してください。[ソース文書の抽出](library/documentation.md)"
+"を参照してください。"
 
-#: src/languages.md:119
+#: src/languages.md:116
 msgid "`LANG` variant"
 msgstr ""
 
-#: src/languages.md:119
+#: src/languages.md:116
 msgid "Default `Profile::name()`"
 msgstr ""
 
-#: src/languages.md:119
+#: src/languages.md:116
 msgid "Adapter"
 msgstr ""
 
-#: src/languages.md:121
+#: src/languages.md:118
 #, fuzzy
 msgid "`Bash`"
 msgstr "`bash`"
 
-#: src/languages.md:121
+#: src/languages.md:118
 msgid "`shdoc`"
 msgstr ""
 
+#: src/languages.md:118 src/languages.md:119 src/languages.md:120
 #: src/languages.md:121 src/languages.md:122 src/languages.md:123
 #: src/languages.md:124 src/languages.md:125 src/languages.md:126
 #: src/languages.md:127 src/languages.md:128 src/languages.md:129
 #: src/languages.md:130 src/languages.md:131 src/languages.md:132
 #: src/languages.md:133 src/languages.md:134 src/languages.md:135
 #: src/languages.md:136 src/languages.md:137 src/languages.md:138
-#: src/languages.md:139 src/languages.md:140 src/languages.md:141
-#: src/languages.md:142 src/languages.md:143
+#: src/languages.md:139 src/languages.md:140
 #, fuzzy
 msgid "Partial"
 msgstr "artifacts"
 
-#: src/languages.md:122
+#: src/languages.md:119
 #, fuzzy
 msgid "`C`"
 msgstr "`0`"
 
-#: src/languages.md:122 src/languages.md:123 src/languages.md:133
-#: src/languages.md:135
-msgid "`Doxygen`"
-msgstr ""
+#: src/languages.md:119 src/languages.md:120 src/languages.md:130
+#: src/languages.md:132
+msgid "`doxygen`"
+msgstr "`doxygen`"
 
-#: src/languages.md:123
+#: src/languages.md:120
 msgid "`Cpp` (C++)"
 msgstr ""
 
-#: src/languages.md:124
+#: src/languages.md:121
 #, fuzzy
 msgid "`Csharp`"
 msgstr "`csharp`"
 
-#: src/languages.md:124
-#, fuzzy
-msgid "`CsharpXml`"
-msgstr "`csharp`"
+#: src/languages.md:121
+msgid "`csharp-xml`"
+msgstr "`csharp-xml`"
 
-#: src/languages.md:125
+#: src/languages.md:122
 #, fuzzy
 msgid "`Elixir`"
 msgstr "`elixir`"
 
-#: src/languages.md:126
+#: src/languages.md:122 src/library/cargo-features.md:47
+msgid "`elixir`"
+msgstr "`elixir`"
+
+#: src/languages.md:123
 msgid "`Go`"
 msgstr ""
 
-#: src/languages.md:126
-msgid "`GoDoc`"
-msgstr ""
+#: src/languages.md:123
+msgid "`godoc`"
+msgstr "`godoc`"
 
-#: src/languages.md:127
+#: src/languages.md:124
 #, fuzzy
 msgid "`Groovy`"
 msgstr "`groovy`"
 
-#: src/languages.md:127
-#, fuzzy
-msgid "`Groovydoc`"
-msgstr "`groovy`"
+#: src/languages.md:124
+msgid "`groovydoc`"
+msgstr "`groovydoc`"
 
-#: src/languages.md:128
+#: src/languages.md:125
 #, fuzzy
 msgid "`Irules`"
 msgstr "`irules`"
 
-#: src/languages.md:129
+#: src/languages.md:125 src/library/cargo-features.md:50
+msgid "`irules`"
+msgstr "`irules`"
+
+#: src/languages.md:126
 #, fuzzy
 msgid "`Java`"
 msgstr "`java`"
 
-#: src/languages.md:129
-#, fuzzy
-msgid "`Javadoc`"
-msgstr "Java"
+#: src/languages.md:126
+msgid "`javadoc`"
+msgstr "`javadoc`"
 
-#: src/languages.md:130
+#: src/languages.md:127
 #, fuzzy
 msgid "`Javascript`"
 msgstr "`javascript`"
 
-#: src/languages.md:130 src/languages.md:134
-msgid "`JSDoc`"
-msgstr ""
+#: src/languages.md:127 src/languages.md:131
+msgid "`jsdoc`"
+msgstr "`jsdoc`"
 
-#: src/languages.md:131
+#: src/languages.md:128
 #, fuzzy
 msgid "`Kotlin`"
 msgstr "`kotlin`"
 
-#: src/languages.md:131
-msgid "`KDoc`"
-msgstr ""
+#: src/languages.md:128
+msgid "`kdoc`"
+msgstr "`kdoc`"
 
-#: src/languages.md:132
+#: src/languages.md:129
 msgid "`Lua`"
 msgstr ""
 
-#: src/languages.md:132
-msgid "`LDoc`"
-msgstr ""
+#: src/languages.md:129
+msgid "`ldoc`"
+msgstr "`ldoc`"
 
-#: src/languages.md:133
+#: src/languages.md:130
 #, fuzzy
 msgid "`Mozcpp`"
 msgstr "`mozcpp`"
 
-#: src/languages.md:134
+#: src/languages.md:131
 #, fuzzy
 msgid "`Mozjs`"
 msgstr "`mozjs`"
 
-#: src/languages.md:135
+#: src/languages.md:132
 #, fuzzy
 msgid "`Objc`"
 msgstr "`objc`"
 
-#: src/languages.md:136
+#: src/languages.md:133
 #, fuzzy
 msgid "`Perl`"
 msgstr "`perl`"
 
-#: src/languages.md:136
-msgid "`POD`"
-msgstr ""
+#: src/languages.md:133
+msgid "`pod`"
+msgstr "`pod`"
 
-#: src/languages.md:137
+#: src/languages.md:134
 msgid "`Php`"
 msgstr ""
 
-#: src/languages.md:137
-#, fuzzy
-msgid "`BcaPhpSource`"
-msgstr "ソース"
+#: src/languages.md:134
+msgid "`bca-php-source`"
+msgstr "`bca-php-source`"
 
-#: src/languages.md:138
+#: src/languages.md:135
 #, fuzzy
 msgid "`Python`"
 msgstr "`python`"
 
-#: src/languages.md:139
+#: src/languages.md:135 src/library/cargo-features.md:60
+msgid "`python`"
+msgstr "`python`"
+
+#: src/languages.md:136
 #, fuzzy
 msgid "`Ruby`"
 msgstr "`ruby`"
 
-#: src/languages.md:139
-msgid "`YARD`"
-msgstr ""
+#: src/languages.md:136
+msgid "`yard`"
+msgstr "`yard`"
 
-#: src/languages.md:140
+#: src/languages.md:137
 #, fuzzy
 msgid "`Rust`"
 msgstr "`rust`"
 
-#: src/languages.md:141
+#: src/languages.md:137 src/library/cargo-features.md:62
+msgid "`rust`"
+msgstr "`rust`"
+
+#: src/languages.md:138
 msgid "`Tcl`"
 msgstr ""
 
-#: src/languages.md:141
-msgid "`Ruff`"
-msgstr ""
+#: src/languages.md:138
+msgid "`ruff`"
+msgstr "`ruff`"
 
-#: src/languages.md:142
+#: src/languages.md:139
 msgid "`Tsx`"
 msgstr ""
 
-#: src/languages.md:142 src/languages.md:143
-#, fuzzy
-msgid "`BcaTypescriptSource`"
-msgstr "`typescript`"
+#: src/languages.md:139 src/languages.md:140
+msgid "`bca-typescript-source`"
+msgstr "`bca-typescript-source`"
 
-#: src/languages.md:143
+#: src/languages.md:140
 #, fuzzy
 msgid "`Typescript`"
 msgstr "`typescript`"
 
-#: src/languages.md:144
+#: src/languages.md:141
 #, fuzzy
 msgid "`Ccomment`"
 msgstr "\"comment\""
 
-#: src/languages.md:144 src/languages.md:145
-msgid "`Helper`"
-msgstr ""
+#: src/languages.md:141 src/languages.md:142
+msgid "`helper`"
+msgstr "`helper`"
 
-#: src/languages.md:144 src/languages.md:145
+#: src/languages.md:141 src/languages.md:142
 msgid "No declaration model"
 msgstr ""
 
-#: src/languages.md:145
+#: src/languages.md:142
 msgid "`Preproc`"
 msgstr ""
 
-#: src/languages.md:147
+#: src/languages.md:144
 msgid ""
-"`PhpDocumentor` for `Php` and `RDoc` for `Ruby` are recognized alternate "
-"profiles but currently unavailable. A profile for another language returns "
-"`UnsupportedProfile`. The [form inventory](../../../docs/development/"
-"documentation_extraction_cases.md#ownership) lists required forms; it is not "
-"a claim that every adapter implements them."
+"The `phpdocumentor` profile for `Php` and `rdoc` for `Ruby` are recognized "
+"alternates that return `CollectionError::AdapterUnavailable`, which does not "
+"mean the source has no documentation. A profile for another language returns "
+"`UnsupportedProfile`. The [form inventory](https://github.com/dekobon/big-"
+"code-analysis/blob/main/docs/development/documentation_extraction_cases.md) "
+"lists required forms; it is not a claim that every adapter implements them."
 msgstr ""
+"`Php` の `phpdocumentor` プロファイルと `Ruby` の `rdoc` プロファイルは、認識"
+"される代替プロファイルですが `CollectionError::AdapterUnavailable` を返しま"
+"す。これはソースに文書がないことを意味しません。他の言語のプロファイルを指定"
+"すると `UnsupportedProfile` が返ります。[形式の一覧](https://github.com/"
+"dekobon/big-code-analysis/blob/main/docs/development/"
+"documentation_extraction_cases.md)は必要な形式を列挙したもので、すべてのアダ"
+"プターがそれらを実装しているという意味ではありません。"
 
-#: src/languages.md:152
+#: src/languages.md:150
 #, fuzzy
 msgid ""
 "**Note:** Since #720 the Mozilla/Gecko C++ dialect is exposed as the "
@@ -14310,7 +14331,7 @@ msgid "\"suppressed\""
 msgstr "\"suppressed\""
 
 #: src/commands/suppression.md:367 src/commands/suppression.md:371
-#: src/commands/rest.md:502 src/commands/rest.md:508
+#: src/commands/rest.md:503 src/commands/rest.md:509
 #: src/python/flat-records.md:111
 msgid "\"kind\""
 msgstr "\"kind\""
@@ -14323,8 +14344,8 @@ msgstr "\"all\""
 msgid "\"some\""
 msgstr "\"some\""
 
-#: src/commands/suppression.md:371 src/commands/rest.md:510
-#: src/commands/rest.md:517 src/python/index.md:15 src/python/quick-start.md:47
+#: src/commands/suppression.md:371 src/commands/rest.md:511
+#: src/commands/rest.md:518 src/python/index.md:15 src/python/quick-start.md:47
 #: src/python/quick-start.md:87 src/python/batch.md:49 src/python/metrics.md:27
 #: src/python/metrics.md:39 src/python/errors.md:234 src/python/async.md:95
 msgid "\"metrics\""
@@ -14334,7 +14355,7 @@ msgstr "\"metrics\""
 msgid "\"cognitive\""
 msgstr "\"cognitive\""
 
-#: src/commands/suppression.md:371 src/commands/rest.md:512
+#: src/commands/suppression.md:371 src/commands/rest.md:513
 #: src/python/quick-start.md:87 src/python/batch.md:49 src/python/metrics.md:22
 #: src/python/errors.md:234
 msgid "\"loc\""
@@ -14854,10 +14875,10 @@ msgstr "\"stable_machine_token\""
 
 #: src/commands/rest.md:93 src/commands/rest.md:261 src/commands/rest.md:277
 #: src/commands/rest.md:316 src/commands/rest.md:332 src/commands/rest.md:365
-#: src/commands/rest.md:390 src/commands/rest.md:464 src/commands/rest.md:496
-#: src/commands/rest.md:676 src/commands/rest.md:718 src/commands/rest.md:781
-#: src/commands/rest.md:815 src/commands/rest.md:829 src/commands/rest.md:836
-#: src/commands/rest.md:846 src/commands/rest.md:859
+#: src/commands/rest.md:390 src/commands/rest.md:465 src/commands/rest.md:497
+#: src/commands/rest.md:677 src/commands/rest.md:719 src/commands/rest.md:782
+#: src/commands/rest.md:816 src/commands/rest.md:830 src/commands/rest.md:837
+#: src/commands/rest.md:847 src/commands/rest.md:860
 msgid "\"id\""
 msgstr "\"id\""
 
@@ -15224,9 +15245,9 @@ msgid "Checks that the server is running."
 msgstr "サーバーが稼働しているかを確認します。"
 
 #: src/commands/rest.md:231 src/commands/rest.md:251 src/commands/rest.md:306
-#: src/commands/rest.md:355 src/commands/rest.md:454 src/commands/rest.md:545
-#: src/commands/rest.md:566 src/commands/rest.md:595 src/commands/rest.md:666
-#: src/commands/rest.md:760
+#: src/commands/rest.md:355 src/commands/rest.md:455 src/commands/rest.md:546
+#: src/commands/rest.md:567 src/commands/rest.md:596 src/commands/rest.md:667
+#: src/commands/rest.md:761
 msgid "**Request:**"
 msgstr "**リクエスト：**"
 
@@ -15241,8 +15262,8 @@ msgstr ""
 "```"
 
 #: src/commands/rest.md:237 src/commands/rest.md:328 src/commands/rest.md:386
-#: src/commands/rest.md:492 src/commands/rest.md:551 src/commands/rest.md:572
-#: src/commands/rest.md:601 src/commands/rest.md:714 src/commands/rest.md:777
+#: src/commands/rest.md:493 src/commands/rest.md:552 src/commands/rest.md:573
+#: src/commands/rest.md:602 src/commands/rest.md:715 src/commands/rest.md:778
 msgid "**Response:**"
 msgstr "**レスポンス：**"
 
@@ -15289,30 +15310,30 @@ msgstr ""
 "```"
 
 #: src/commands/rest.md:257 src/commands/rest.md:312 src/commands/rest.md:361
-#: src/commands/rest.md:460 src/commands/rest.md:672
+#: src/commands/rest.md:461 src/commands/rest.md:673
 msgid "**Payload:**"
 msgstr "**ペイロード：**"
 
 #: src/commands/rest.md:261 src/commands/rest.md:277 src/commands/rest.md:316
 #: src/commands/rest.md:332 src/commands/rest.md:365 src/commands/rest.md:390
-#: src/commands/rest.md:464 src/commands/rest.md:496 src/commands/rest.md:676
-#: src/commands/rest.md:718 src/commands/rest.md:781 src/commands/rest.md:815
-#: src/commands/rest.md:829 src/commands/rest.md:846 src/commands/rest.md:859
+#: src/commands/rest.md:465 src/commands/rest.md:497 src/commands/rest.md:677
+#: src/commands/rest.md:719 src/commands/rest.md:782 src/commands/rest.md:816
+#: src/commands/rest.md:830 src/commands/rest.md:847 src/commands/rest.md:860
 msgid "\"unique-id\""
 msgstr "\"unique-id\""
 
 #: src/commands/rest.md:262 src/commands/rest.md:317 src/commands/rest.md:366
-#: src/commands/rest.md:465
+#: src/commands/rest.md:466
 msgid "\"file_name\""
 msgstr "\"file_name\""
 
 #: src/commands/rest.md:262 src/commands/rest.md:317 src/commands/rest.md:366
-#: src/commands/rest.md:465
+#: src/commands/rest.md:466
 msgid "\"filename.ext\""
 msgstr "\"filename.ext\""
 
 #: src/commands/rest.md:263 src/commands/rest.md:279 src/commands/rest.md:318
-#: src/commands/rest.md:367 src/commands/rest.md:466
+#: src/commands/rest.md:367 src/commands/rest.md:467
 msgid "\"code\""
 msgstr "\"code\""
 
@@ -15320,7 +15341,7 @@ msgstr "\"code\""
 msgid "\"source code with comments\""
 msgstr "\"source code with comments\""
 
-#: src/commands/rest.md:267 src/commands/rest.md:322 src/commands/rest.md:471
+#: src/commands/rest.md:267 src/commands/rest.md:322 src/commands/rest.md:472
 msgid ""
 "`id`: a correlation identifier for the request. Optional (issue \\#645); "
 "omitting it defaults to an empty string (treated as \"no correlation id\")."
@@ -15341,11 +15362,11 @@ msgid "**Response (JSON variant):**"
 msgstr "**レスポンス（JSON バリアント）：**"
 
 #: src/commands/rest.md:278 src/commands/rest.md:333 src/commands/rest.md:391
-#: src/commands/rest.md:497
+#: src/commands/rest.md:498
 msgid "\"language\""
 msgstr "\"language\""
 
-#: src/commands/rest.md:278 src/commands/rest.md:333 src/commands/rest.md:577
+#: src/commands/rest.md:278 src/commands/rest.md:333 src/commands/rest.md:578
 msgid "\"cpp\""
 msgstr "\"cpp\""
 
@@ -15421,8 +15442,8 @@ msgstr "`code`: 関数を含むソースコードです。"
 msgid "\"spans\""
 msgstr "\"spans\""
 
-#: src/commands/rest.md:336 src/commands/rest.md:411 src/commands/rest.md:499
-#: src/commands/rest.md:505 src/commands/rest.md:577 src/commands/rest.md:578
+#: src/commands/rest.md:336 src/commands/rest.md:411 src/commands/rest.md:500
+#: src/commands/rest.md:506 src/commands/rest.md:578 src/commands/rest.md:579
 #: src/library/ast-traversal.md:248 src/python/traversal.md:66
 #: src/python/async.md:96
 msgid "\"name\""
@@ -15433,12 +15454,12 @@ msgid "\"function_name\""
 msgstr "\"function_name\""
 
 #: src/commands/rest.md:337 src/commands/rest.md:395 src/commands/rest.md:402
-#: src/commands/rest.md:409 src/commands/rest.md:500 src/commands/rest.md:506
+#: src/commands/rest.md:409 src/commands/rest.md:501 src/commands/rest.md:507
 msgid "\"start_line\""
 msgstr "\"start_line\""
 
 #: src/commands/rest.md:338 src/commands/rest.md:395 src/commands/rest.md:402
-#: src/commands/rest.md:409 src/commands/rest.md:501 src/commands/rest.md:507
+#: src/commands/rest.md:409 src/commands/rest.md:502 src/commands/rest.md:508
 msgid "\"end_line\""
 msgstr "\"end_line\""
 
@@ -15529,7 +15550,7 @@ msgstr ""
 "#645）。`file_name` と `code` は必須です。未知のキーは `400` で拒否されます"
 "（issue #633）。"
 
-#: src/commands/rest.md:391 src/commands/rest.md:497 src/commands/rest.md:578
+#: src/commands/rest.md:391 src/commands/rest.md:498 src/commands/rest.md:579
 #: src/library/ast-traversal.md:291 src/python/quick-start.md:86
 #: src/python/traversal.md:23 src/python/traversal.md:110
 #: src/developers/new-language.md:94 src/developers/new-language.md:97
@@ -15537,7 +15558,7 @@ msgstr ""
 msgid "\"rust\""
 msgstr "\"rust\""
 
-#: src/commands/rest.md:392 src/commands/rest.md:498
+#: src/commands/rest.md:392 src/commands/rest.md:499
 msgid "\"root\""
 msgstr "\"root\""
 
@@ -15555,7 +15576,7 @@ msgid "\"value\""
 msgstr "\"value\""
 
 #: src/commands/rest.md:394 src/commands/rest.md:401
-#: src/library/documentation.md:137
+#: src/library/documentation.md:138
 msgid "\"\""
 msgstr "\"\""
 
@@ -15584,7 +15605,7 @@ msgid "\"children\""
 msgstr "\"children\""
 
 #: src/commands/rest.md:400 src/library/ast-traversal.md:247
-#: src/library/documentation.md:77 src/python/traversal.md:65
+#: src/library/documentation.md:78 src/python/traversal.md:65
 msgid "\"function_item\""
 msgstr "\"function_item\""
 
@@ -15664,24 +15685,26 @@ msgid ""
 "One exception applies to `/v1/ast` and `/v1/comment` alike. Kotlin source "
 "with no newline after its last `@` is parsed with one `\\n` appended, "
 "because the pinned grammar never finishes such input without it. The root "
-"node's span can then end one byte past the submitted text, and comment "
+"node, and any node that ends at the end of the input (an `ERROR` node, say), "
+"can then end one byte and one line past the submitted text, and comment "
 "removal returns that byte too."
 msgstr ""
 "`/v1/ast` と `/v1/comment` のどちらにも、1 つだけ例外があります。最後の `@` "
 "の後に改行がない Kotlin ソースは、末尾に `\\n` を 1 つ追加してパースされま"
 "す。バージョンを固定している文法は、改行がないとこのような入力のパースを終え"
-"られないためです。この場合、ルートノードのスパンは送信されたテキストより 1 バ"
-"イト後ろで終わることがあり、コメント除去の結果にもそのバイトが含まれます。"
+"られないためです。この場合、ルートノードと、入力の末尾で終わるノード（たとえ"
+"ば `ERROR` ノード）は、送信されたテキストより 1 バイト、1 行後ろで終わること"
+"があり、コメント除去の結果にもそのバイトが含まれます。"
 
-#: src/commands/rest.md:450
+#: src/commands/rest.md:451
 msgid "5. Compute metrics"
 msgstr "5. メトリクスの計算"
 
-#: src/commands/rest.md:452
+#: src/commands/rest.md:453
 msgid "Computes the maintainability metrics for the submitted source."
 msgstr "送信されたソースの保守性メトリクスを計算します。"
 
-#: src/commands/rest.md:456
+#: src/commands/rest.md:457
 msgid ""
 "```http\n"
 "POST http://127.0.0.1:8080/v1/metrics\n"
@@ -15691,27 +15714,27 @@ msgstr ""
 "POST http://127.0.0.1:8080/v1/metrics\n"
 "```"
 
-#: src/commands/rest.md:466
+#: src/commands/rest.md:467
 msgid "\"source code for metrics\""
 msgstr "\"source code for metrics\""
 
-#: src/commands/rest.md:467
+#: src/commands/rest.md:468
 msgid "\"scope\""
 msgstr "\"scope\""
 
-#: src/commands/rest.md:467
+#: src/commands/rest.md:468
 msgid "\"full\""
 msgstr "\"full\""
 
-#: src/commands/rest.md:474
+#: src/commands/rest.md:475
 msgid "`file_name`: the filename of the source code file."
 msgstr "`file_name`: ソースコードファイルのファイル名です。"
 
-#: src/commands/rest.md:475
+#: src/commands/rest.md:476
 msgid "`code`: the source code to analyze."
 msgstr "`code`: 解析するソースコードです。"
 
-#: src/commands/rest.md:476
+#: src/commands/rest.md:477
 msgid ""
 "`scope`: how much of the space tree to return. `full` (the default) returns "
 "the complete nested space tree: the file-level root plus a recursive "
@@ -15727,7 +15750,7 @@ msgstr ""
 "ドは、2.0 より前のブール値の `unit` フラグを置き換えるものです（issue "
 "#638）。古い `unit` キーを送ると、現在は `400` で失敗します。"
 
-#: src/commands/rest.md:483
+#: src/commands/rest.md:484
 msgid ""
 "The payload is validated strictly: an unrecognised key (a typo, or the "
 "removed `unit`) is rejected with `400` and the uniform JSON error body, "
@@ -15737,7 +15760,7 @@ msgstr ""
 "`unit`）は `400` と統一 JSON エラーボディで拒否され、問題のフィールド名が示さ"
 "れます（issue #633）。"
 
-#: src/commands/rest.md:487
+#: src/commands/rest.md:488
 msgid ""
 "On the `application/octet-stream` variant, the source is the raw request "
 "body and `scope` is supplied as a **query parameter** (`?file_name=…"
@@ -15749,97 +15772,97 @@ msgstr ""
 "&scope=full`）。パラメータを省略するとデフォルトの `full` になり、認識されな"
 "い値は `400` で拒否されます。"
 
-#: src/commands/rest.md:499
+#: src/commands/rest.md:500
 msgid "\"sample.rs\""
 msgstr "\"sample.rs\""
 
-#: src/commands/rest.md:502
+#: src/commands/rest.md:503
 msgid "\"unit\""
 msgstr "\"unit\""
 
-#: src/commands/rest.md:503 src/commands/rest.md:509
+#: src/commands/rest.md:504 src/commands/rest.md:510
 msgid "\"spaces\""
 msgstr "\"spaces\""
 
-#: src/commands/rest.md:505
+#: src/commands/rest.md:506
 msgid "\"double\""
 msgstr "\"double\""
 
-#: src/commands/rest.md:508
+#: src/commands/rest.md:509
 msgid "\"function\""
 msgstr "\"function\""
 
-#: src/commands/rest.md:511 src/python/index.md:15 src/python/quick-start.md:47
+#: src/commands/rest.md:512 src/python/index.md:15 src/python/quick-start.md:47
 #: src/python/metrics.md:22 src/python/async.md:95
 msgid "\"cyclomatic\""
 msgstr "\"cyclomatic\""
 
-#: src/commands/rest.md:511 src/python/index.md:15 src/python/async.md:95
+#: src/commands/rest.md:512 src/python/index.md:15 src/python/async.md:95
 msgid "\"sum\""
 msgstr "\"sum\""
 
-#: src/commands/rest.md:511
+#: src/commands/rest.md:512
 msgid "\"average\""
 msgstr "\"average\""
 
-#: src/commands/rest.md:511
+#: src/commands/rest.md:512
 msgid "\"min\""
 msgstr "\"min\""
 
-#: src/commands/rest.md:511
+#: src/commands/rest.md:512
 msgid "\"max\""
 msgstr "\"max\""
 
-#: src/commands/rest.md:512 src/python/quick-start.md:87 src/python/batch.md:49
+#: src/commands/rest.md:513 src/python/quick-start.md:87 src/python/batch.md:49
 #: src/python/errors.md:234
 msgid "\"sloc\""
 msgstr "\"sloc\""
 
-#: src/commands/rest.md:512
+#: src/commands/rest.md:513
 msgid "\"ploc\""
 msgstr "\"ploc\""
 
-#: src/commands/rest.md:512
+#: src/commands/rest.md:513
 msgid "\"lloc\""
 msgstr "\"lloc\""
 
-#: src/commands/rest.md:512
+#: src/commands/rest.md:513
 msgid "\"cloc\""
 msgstr "\"cloc\""
 
-#: src/commands/rest.md:512
+#: src/commands/rest.md:513
 msgid "\"blank\""
 msgstr "\"blank\""
 
-#: src/commands/rest.md:512
+#: src/commands/rest.md:513
 msgid "\"dloc\""
 msgstr "\"dloc\""
 
-#: src/commands/rest.md:513
+#: src/commands/rest.md:514
 msgid "\"nom\""
 msgstr "\"nom\""
 
-#: src/commands/rest.md:513
+#: src/commands/rest.md:514
 msgid "\"functions\""
 msgstr "\"functions\""
 
-#: src/commands/rest.md:513
+#: src/commands/rest.md:514
 msgid "\"closures\""
 msgstr "\"closures\""
 
-#: src/commands/rest.md:513 src/python/batch.md:56
+#: src/commands/rest.md:514 src/python/batch.md:56
 msgid "\"total\""
 msgstr "\"total\""
 
-#: src/commands/rest.md:517 src/commands/rest.md:577 src/commands/rest.md:724
+#: src/commands/rest.md:518 src/commands/rest.md:578 src/commands/rest.md:725
 msgid "\"...\""
 msgstr "\"...\""
 
-#: src/commands/rest.md:517
+#: src/commands/rest.md:518
 msgid "\"the same metric block, aggregated over the file\""
 msgstr "\"the same metric block, aggregated over the file\""
 
-#: src/commands/rest.md:522
+#: src/commands/rest.md:523
 msgid ""
 "The response envelope reports `id`, the detected `language` slug, and "
 "`root`, the **single** file-level space object (issue #638 renamed this key "
@@ -15865,7 +15888,7 @@ msgstr ""
 "`npm`、`npa`）が、`bca` CLI が出力するのと同じネストしたフィールドとともに含"
 "まれます。`scope` が `file` の場合、`root.spaces` は空のリストです。"
 
-#: src/commands/rest.md:534
+#: src/commands/rest.md:535
 msgid ""
 "The `language` value is the **canonical lowercase slug** (`rust`, `cpp`, "
 "`csharp`, `tsx`), the same token the language vocabulary accepts, not a "
@@ -15879,11 +15902,11 @@ msgstr ""
 "がこの `language` フィールドを報告するため、クライアントはどの文法が選択され"
 "たかを確認できます。"
 
-#: src/commands/rest.md:540
+#: src/commands/rest.md:541
 msgid "6. Server and library version"
 msgstr "6. サーバーとライブラリのバージョン"
 
-#: src/commands/rest.md:542
+#: src/commands/rest.md:543
 msgid ""
 "Reports the running server version and the version of the `big-code-"
 "analysis` library it was built against."
@@ -15891,7 +15914,7 @@ msgstr ""
 "実行中のサーバーのバージョンと、そのビルドに使用された `big-code-analysis` ラ"
 "イブラリのバージョンを報告します。"
 
-#: src/commands/rest.md:547
+#: src/commands/rest.md:548
 msgid ""
 "```http\n"
 "GET http://127.0.0.1:8080/v1/version\n"
@@ -15901,24 +15924,24 @@ msgstr ""
 "GET http://127.0.0.1:8080/v1/version\n"
 "```"
 
-#: src/commands/rest.md:555
+#: src/commands/rest.md:556
 msgid "\"server\""
 msgstr "\"server\""
 
-#: src/commands/rest.md:555 src/commands/rest.md:556 src/commands/rest.md:606
+#: src/commands/rest.md:556 src/commands/rest.md:557 src/commands/rest.md:607
 #: src/recipes/ci.md:75
 msgid "\"2.6.0\""
 msgstr "\"2.6.0\""
 
-#: src/commands/rest.md:556
+#: src/commands/rest.md:557
 msgid "\"library\""
 msgstr "\"library\""
 
-#: src/commands/rest.md:560
+#: src/commands/rest.md:561
 msgid "7. Supported languages"
 msgstr "7. 対応言語"
 
-#: src/commands/rest.md:562
+#: src/commands/rest.md:563
 msgid ""
 "Lists the supported languages and their registered file extensions. The "
 "names are the canonical lowercase slugs; the list and extensions are sourced "
@@ -15928,7 +15951,7 @@ msgstr ""
 "スラッグです。一覧と拡張子はライブラリの言語テーブルから取得され、ハードコー"
 "ドされることはありません。"
 
-#: src/commands/rest.md:568
+#: src/commands/rest.md:569
 msgid ""
 "```http\n"
 "GET http://127.0.0.1:8080/v1/languages\n"
@@ -15938,27 +15961,27 @@ msgstr ""
 "GET http://127.0.0.1:8080/v1/languages\n"
 "```"
 
-#: src/commands/rest.md:576
+#: src/commands/rest.md:577
 msgid "\"languages\""
 msgstr "\"languages\""
 
-#: src/commands/rest.md:577 src/commands/rest.md:578
+#: src/commands/rest.md:578 src/commands/rest.md:579
 msgid "\"extensions\""
 msgstr "\"extensions\""
 
-#: src/commands/rest.md:577
+#: src/commands/rest.md:578
 msgid "\"cc\""
 msgstr "\"cc\""
 
-#: src/commands/rest.md:577
+#: src/commands/rest.md:578
 msgid "\"hpp\""
 msgstr "\"hpp\""
 
-#: src/commands/rest.md:578 src/python/vcs.md:172
+#: src/commands/rest.md:579 src/python/vcs.md:172
 msgid "\"rs\""
 msgstr "\"rs\""
 
-#: src/commands/rest.md:583
+#: src/commands/rest.md:584
 msgid ""
 "Like every endpoint, `/version` and `/languages` are served only under the `/"
 "v1` prefix; the unprefixed `1.x` aliases were removed in 2.0 (see [API "
@@ -15968,11 +15991,11 @@ msgstr ""
 "フィックスの下でのみ提供されます。プレフィックスなしの `1.x` エイリアスは "
 "2.0 で削除されました（[API バージョニング](#api-versioning)を参照）。"
 
-#: src/commands/rest.md:587
+#: src/commands/rest.md:588
 msgid "8. Route index"
 msgstr "8. ルートインデックス"
 
-#: src/commands/rest.md:589
+#: src/commands/rest.md:590
 msgid ""
 "Returns a machine-readable index of every registered route (its path, the "
 "HTTP methods it accepts, and a one-line description) so clients can discover "
@@ -15986,7 +16009,7 @@ msgstr ""
 "するのと同じルートテーブルから生成されるため、実際のルーティングとずれること"
 "はありません。"
 
-#: src/commands/rest.md:597
+#: src/commands/rest.md:598
 msgid ""
 "```http\n"
 "GET http://127.0.0.1:8080/v1\n"
@@ -15996,64 +16019,64 @@ msgstr ""
 "GET http://127.0.0.1:8080/v1\n"
 "```"
 
-#: src/commands/rest.md:605
+#: src/commands/rest.md:606
 msgid "\"service\""
 msgstr "\"service\""
 
-#: src/commands/rest.md:605
+#: src/commands/rest.md:606
 msgid "\"bca-web\""
 msgstr "\"bca-web\""
 
-#: src/commands/rest.md:606
+#: src/commands/rest.md:607
 msgid "\"version\""
 msgstr "\"version\""
 
-#: src/commands/rest.md:607
+#: src/commands/rest.md:608
 msgid "\"routes\""
 msgstr "\"routes\""
 
-#: src/commands/rest.md:608 src/commands/rest.md:609 src/commands/rest.md:727
+#: src/commands/rest.md:609 src/commands/rest.md:610 src/commands/rest.md:728
 msgid "\"path\""
 msgstr "\"path\""
 
-#: src/commands/rest.md:608
+#: src/commands/rest.md:609
 msgid "\"/v1\""
 msgstr "\"/v1\""
 
-#: src/commands/rest.md:608 src/commands/rest.md:609
+#: src/commands/rest.md:609 src/commands/rest.md:610
 msgid "\"methods\""
 msgstr "\"methods\""
 
-#: src/commands/rest.md:608
+#: src/commands/rest.md:609
 msgid "\"GET\""
 msgstr "\"GET\""
 
-#: src/commands/rest.md:608 src/commands/rest.md:817 src/python/vcs.md:17
+#: src/commands/rest.md:609 src/commands/rest.md:818 src/python/vcs.md:17
 #: src/python/vcs.md:83
 msgid "\"HEAD\""
 msgstr "\"HEAD\""
 
-#: src/commands/rest.md:608 src/commands/rest.md:609
+#: src/commands/rest.md:609 src/commands/rest.md:610
 msgid "\"description\""
 msgstr "\"description\""
 
-#: src/commands/rest.md:608
+#: src/commands/rest.md:609
 msgid "\"This route index.\""
 msgstr "\"This route index.\""
 
-#: src/commands/rest.md:609
+#: src/commands/rest.md:610
 msgid "\"/v1/metrics\""
 msgstr "\"/v1/metrics\""
 
-#: src/commands/rest.md:609
+#: src/commands/rest.md:610
 msgid "\"POST\""
 msgstr "\"POST\""
 
-#: src/commands/rest.md:609
+#: src/commands/rest.md:610
 msgid "\"Compute maintainability metrics for the source.\""
 msgstr "\"Compute maintainability metrics for the source.\""
 
-#: src/commands/rest.md:614
+#: src/commands/rest.md:615
 msgid ""
 "`service` is always `bca-web`; `version` matches the `server` field of `GET /"
 "v1/version`. The unprefixed root `/` that earlier releases served as this "
@@ -16063,7 +16086,7 @@ msgstr ""
 "フィールドと一致します。以前のリリースでこのエンドポイントのエイリアスとして"
 "提供されていたプレフィックスなしのルート `/` は、2.0 で削除されました。"
 
-#: src/commands/rest.md:620
+#: src/commands/rest.md:621
 msgid ""
 "Three endpoints expose the change-history (version-control) metrics, the "
 "same numbers `bca vcs` computes from the CLI. Unlike every other endpoint, "
@@ -16078,7 +16101,7 @@ msgstr ""
 "スはコミット履歴から導出されるものであり、コミット履歴はリクエスト内で表現で"
 "きないためです。"
 
-#: src/commands/rest.md:627
+#: src/commands/rest.md:628
 msgid ""
 "**Operator warning: `repo_path` is a trust boundary.** The `repo_path` field "
 "is a server-side filesystem path. These endpoints make the server walk _any_ "
@@ -16118,7 +16141,7 @@ msgstr ""
 "ます。各走査は、解析エンドポイントと同じパースタイムアウトとブロッキングプー"
 "ルのガードの下で実行されます。"
 
-#: src/commands/rest.md:647
+#: src/commands/rest.md:648
 msgid ""
 "All three endpoints are `POST`\\-only, accept `application/json`, echo the "
 "request `id`, and report errors with the uniform `{error, error_kind, id}` "
@@ -16146,11 +16169,11 @@ msgstr ""
 "最も多いクライアントの誤りなので、存在するもののリポジトリではないパスと同様"
 "に、`500` ではなく `400` を返します（issue 653）。"
 
-#: src/commands/rest.md:661
+#: src/commands/rest.md:662
 msgid "9. Rank files by risk: `/vcs`"
 msgstr "9. リスク順のファイルランキング：`/vcs`"
 
-#: src/commands/rest.md:663
+#: src/commands/rest.md:664
 msgid ""
 "Walks the repository's history once and returns its files ranked by a "
 "composite risk score (issue #328)."
@@ -16158,7 +16181,7 @@ msgstr ""
 "リポジトリの履歴を一度だけ走査し、複合リスクスコアでランク付けしたファイル一"
 "覧を返します（issue #328）。"
 
-#: src/commands/rest.md:668
+#: src/commands/rest.md:669
 msgid ""
 "```http\n"
 "POST http://127.0.0.1:8080/v1/vcs\n"
@@ -16168,15 +16191,15 @@ msgstr ""
 "POST http://127.0.0.1:8080/v1/vcs\n"
 "```"
 
-#: src/commands/rest.md:677 src/commands/rest.md:816
+#: src/commands/rest.md:678 src/commands/rest.md:817
 msgid "\"repo_path\""
 msgstr "\"repo_path\""
 
-#: src/commands/rest.md:677 src/commands/rest.md:816
+#: src/commands/rest.md:678 src/commands/rest.md:817
 msgid "\"/srv/repos/my-project\""
 msgstr "\"/srv/repos/my-project\""
 
-#: src/commands/rest.md:681
+#: src/commands/rest.md:682
 msgid ""
 "`repo_path` is required; every other field is optional and defaults to the "
 "`bca vcs` default. `id` is optional too (issue #645); omitting it defaults "
@@ -16187,7 +16210,7 @@ msgstr ""
 "字列になり、そのままエコーバックされます。省略可能なフィールドは次のとおりで"
 "す："
 
-#: src/commands/rest.md:686
+#: src/commands/rest.md:687
 msgid ""
 "`long_window` / `recent_window`: window specs such as `12mo` or `90d`. "
 "Defaults `12mo` / `90d`."
@@ -16195,7 +16218,7 @@ msgstr ""
 "`long_window` / `recent_window`: `12mo` や `90d` のようなウィンドウ指定です。"
 "デフォルトは `12mo` / `90d` です。"
 
-#: src/commands/rest.md:688
+#: src/commands/rest.md:689
 msgid ""
 "`top`: keep only the top _N_ files by risk. Absent defaults to `50` (the "
 "`bca vcs --top` default); an explicit `0` returns all files."
@@ -16204,15 +16227,15 @@ msgstr ""
 "は `50`（`bca vcs --top` のデフォルト）で、明示的に `0` を指定するとすべての"
 "ファイルを返します。"
 
-#: src/commands/rest.md:690
+#: src/commands/rest.md:691
 msgid "`ref`: revision to analyse (default `HEAD`)."
 msgstr "`ref`: 解析対象のリビジョンです（デフォルトは `HEAD`）。"
 
-#: src/commands/rest.md:691
+#: src/commands/rest.md:692
 msgid "`risk_formula`: `weighted` (default) or `percentile`."
 msgstr "`risk_formula`: `weighted`（デフォルト）または `percentile` です。"
 
-#: src/commands/rest.md:692
+#: src/commands/rest.md:693
 msgid ""
 "`file_types`: `metrics` (default: only files bca has metrics for), `all` "
 "(every tracked text file), or a comma-separated extension allow-list (`rs,"
@@ -16222,27 +16245,27 @@ msgstr ""
 "み）、`all`（追跡されているすべてのテキストファイル）、またはカンマ区切りの拡"
 "張子の許可リスト（`rs,py`）です。"
 
-#: src/commands/rest.md:695
+#: src/commands/rest.md:696
 msgid "`full_history`: walk the full DAG rather than first-parent only."
 msgstr "`full_history`: 第一親のみではなく、完全な DAG を走査します。"
 
-#: src/commands/rest.md:696
+#: src/commands/rest.md:697
 msgid "`include_merges`: include merge commits."
 msgstr "`include_merges`: マージコミットを含めます。"
 
-#: src/commands/rest.md:697
+#: src/commands/rest.md:698
 msgid "`follow_renames`: follow renames (default `true`)."
 msgstr "`follow_renames`: リネームを追跡します（デフォルト `true`）。"
 
-#: src/commands/rest.md:698
+#: src/commands/rest.md:699
 msgid "`exclude_bots`: exclude bot identities (default `true`)."
 msgstr "`exclude_bots`: ボットの識別情報を除外します（デフォルト `true`）。"
 
-#: src/commands/rest.md:699
+#: src/commands/rest.md:700
 msgid "`bot_pattern`: override the bot-author exclusion regex."
 msgstr "`bot_pattern`: ボット作者を除外する正規表現を上書きします。"
 
-#: src/commands/rest.md:700
+#: src/commands/rest.md:701
 msgid ""
 "`as_of`: reference \"now\" ([RFC 3339](https://www.rfc-editor.org/rfc/"
 "rfc3339) / `@unix` / git date) for snapshots."
@@ -16250,12 +16273,12 @@ msgstr ""
 "`as_of`: スナップショットの基準となる「現在」です（[RFC 3339](https://www."
 "rfc-editor.org/rfc/rfc3339) / `@unix` / git の日付形式）。"
 
-#: src/commands/rest.md:703
+#: src/commands/rest.md:704
 msgid "`emit_author_details`: emit SHA-256-hashed author identities."
 msgstr ""
 "`emit_author_details`: SHA-256 でハッシュ化した作者の識別情報を出力します。"
 
-#: src/commands/rest.md:704
+#: src/commands/rest.md:705
 msgid ""
 "`author_hash_key`: secret key that hardens `emit_author_details` into a "
 "keyed HMAC-SHA256 (requires `emit_author_details`; an empty key or one "
@@ -16265,11 +16288,11 @@ msgstr ""
 "鍵です（`emit_author_details` が必要です。空の鍵、またはフラグなしでの指定は "
 "`400` になります）。"
 
-#: src/commands/rest.md:707
+#: src/commands/rest.md:708
 msgid "`include_deleted`: include files deleted at the target ref."
 msgstr "`include_deleted`: 対象の ref で削除済みのファイルを含めます。"
 
-#: src/commands/rest.md:708
+#: src/commands/rest.md:709
 msgid ""
 "`bus_factor_threshold`: bus-factor coverage threshold in `(0, 1)` (default "
 "`0.5`)."
@@ -16277,7 +16300,7 @@ msgstr ""
 "`bus_factor_threshold`: `(0, 1)` の範囲で指定するバスファクターのカバレッジし"
 "きい値です（デフォルト `0.5`）。"
 
-#: src/commands/rest.md:710
+#: src/commands/rest.md:711
 msgid ""
 "`no_cache`: disable the persistent change-history cache for this request "
 "(default `false`)."
@@ -16285,79 +16308,79 @@ msgstr ""
 "`no_cache`: このリクエストで永続的な変更履歴キャッシュを無効にします（デフォ"
 "ルト `false`）。"
 
-#: src/commands/rest.md:712
+#: src/commands/rest.md:713
 msgid "`cache_dir`: override the server-side cache directory."
 msgstr "`cache_dir`: サーバー側のキャッシュディレクトリを上書きします。"
 
-#: src/commands/rest.md:719 src/commands/rest.md:783
+#: src/commands/rest.md:720 src/commands/rest.md:784
 msgid "\"vcs_schema_version\""
 msgstr "\"vcs_schema_version\""
 
-#: src/commands/rest.md:720 src/commands/rest.md:784
+#: src/commands/rest.md:721 src/commands/rest.md:785
 msgid "\"risk_score_version\""
 msgstr "\"risk_score_version\""
 
-#: src/commands/rest.md:721 src/commands/rest.md:785 src/commands/rest.md:833
+#: src/commands/rest.md:722 src/commands/rest.md:786 src/commands/rest.md:834
 msgid "\"long_window_days\""
 msgstr "\"long_window_days\""
 
-#: src/commands/rest.md:722 src/commands/rest.md:786 src/commands/rest.md:834
+#: src/commands/rest.md:723 src/commands/rest.md:787 src/commands/rest.md:835
 msgid "\"recent_window_days\""
 msgstr "\"recent_window_days\""
 
-#: src/commands/rest.md:723 src/commands/rest.md:787
+#: src/commands/rest.md:724 src/commands/rest.md:788
 msgid "\"truncated_shallow_clone\""
 msgstr "\"truncated_shallow_clone\""
 
-#: src/commands/rest.md:724 src/python/vcs.md:67
+#: src/commands/rest.md:725 src/python/vcs.md:67
 msgid "\"vcs_aggregate\""
 msgstr "\"vcs_aggregate\""
 
-#: src/commands/rest.md:724
+#: src/commands/rest.md:725
 msgid "\"directory- / repo-level bus factor\""
 msgstr "\"directory- / repo-level bus factor\""
 
-#: src/commands/rest.md:725 src/commands/rest.md:789 src/python/vcs.md:53
+#: src/commands/rest.md:726 src/commands/rest.md:790 src/python/vcs.md:53
 msgid "\"files\""
 msgstr "\"files\""
 
-#: src/commands/rest.md:727 src/commands/rest.md:790 src/python/index.md:13
+#: src/commands/rest.md:728 src/commands/rest.md:791 src/python/index.md:13
 msgid "\"src/main.rs\""
 msgstr "\"src/main.rs\""
 
-#: src/commands/rest.md:728 src/commands/rest.md:790 src/python/vcs.md:54
+#: src/commands/rest.md:729 src/commands/rest.md:791 src/python/vcs.md:54
 msgid "\"vcs\""
 msgstr "\"vcs\""
 
-#: src/commands/rest.md:729
+#: src/commands/rest.md:730
 msgid "\"commits_long\""
 msgstr "\"commits_long\""
 
-#: src/commands/rest.md:730
+#: src/commands/rest.md:731
 msgid "\"commits_recent\""
 msgstr "\"commits_recent\""
 
-#: src/commands/rest.md:731
+#: src/commands/rest.md:732
 msgid "\"churn_long\""
 msgstr "\"churn_long\""
 
-#: src/commands/rest.md:732
+#: src/commands/rest.md:733
 msgid "\"churn_recent\""
 msgstr "\"churn_recent\""
 
-#: src/commands/rest.md:733
+#: src/commands/rest.md:734
 msgid "\"authors_long\""
 msgstr "\"authors_long\""
 
-#: src/commands/rest.md:734
+#: src/commands/rest.md:735
 msgid "\"authors_recent\""
 msgstr "\"authors_recent\""
 
-#: src/commands/rest.md:735 src/commands/rest.md:790 src/commands/rest.md:835
+#: src/commands/rest.md:736 src/commands/rest.md:791 src/commands/rest.md:836
 msgid "\"risk_score\""
 msgstr "\"risk_score\""
 
-#: src/commands/rest.md:742
+#: src/commands/rest.md:743
 msgid ""
 "`files` is ordered by descending `vcs.risk_score`. Each entry carries the "
 "repository-relative `path` plus a nested `vcs` metric block (the same shape "
@@ -16383,11 +16406,11 @@ msgstr ""
 "とには現れません（issue #635）。`vcs_aggregate` はディレクトリレベルおよびリ"
 "ポジトリレベルのバスファクターを持ちます（issue #332）。"
 
-#: src/commands/rest.md:754
+#: src/commands/rest.md:755
 msgid "10. Historical trend: `/vcs/trend`"
 msgstr "10. 履歴トレンド：`/vcs/trend`"
 
-#: src/commands/rest.md:756
+#: src/commands/rest.md:757
 msgid ""
 "Samples the change-history metrics at several evenly-spaced points in time "
 "and returns the per-file time series (issue #333). Its response is a series, "
@@ -16397,7 +16420,7 @@ msgstr ""
 "返します（issue #333）。応答はランク付けされたスナップショットではなく系列で"
 "あるため、`/vcs` とは別のルートになっています。"
 
-#: src/commands/rest.md:762
+#: src/commands/rest.md:763
 msgid ""
 "```http\n"
 "POST http://127.0.0.1:8080/v1/vcs/trend\n"
@@ -16407,7 +16430,7 @@ msgstr ""
 "POST http://127.0.0.1:8080/v1/vcs/trend\n"
 "```"
 
-#: src/commands/rest.md:766
+#: src/commands/rest.md:767
 msgid ""
 "**Payload:** every `/vcs` field above **except the cache controls** "
 "(`no_cache` / `cache_dir`), plus the three below. Trend does not use the "
@@ -16419,7 +16442,7 @@ msgstr ""
 "ポイントは永続キャッシュを使わないため、どちらかのキャッシュフィールドを送る"
 "と、黙って無視されるのではなく `400` になります（issue #961）。"
 
-#: src/commands/rest.md:771
+#: src/commands/rest.md:772
 msgid ""
 "`points`: number of evenly-spaced sample points (`>= 2`). Defaults to `12` "
 "(the `bca vcs trend --points` default) when omitted."
@@ -16427,11 +16450,11 @@ msgstr ""
 "`points`: 等間隔のサンプル点の数（`>= 2`）。省略時は `12`（`bca vcs trend --"
 "points` のデフォルト）になります。"
 
-#: src/commands/rest.md:773
+#: src/commands/rest.md:774
 msgid "`span`: total look-back the points cover (default `12mo`)."
 msgstr "`span`: サンプル点全体がカバーする遡及期間（デフォルト `12mo`）。"
 
-#: src/commands/rest.md:774
+#: src/commands/rest.md:775
 msgid ""
 "`top_deltas`: top _N_ files per improving / regressing list. Absent defaults "
 "to `10`; an explicit `0` returns all."
@@ -16439,31 +16462,31 @@ msgstr ""
 "`top_deltas`: 改善 / 悪化それぞれのリストに載せる上位 _N_ ファイル数。未指定"
 "の場合は `10`、明示的な `0` は全件を返します。"
 
-#: src/commands/rest.md:782
+#: src/commands/rest.md:783
 msgid "\"trend_schema_version\""
 msgstr "\"trend_schema_version\""
 
-#: src/commands/rest.md:788 src/python/vcs.md:142
+#: src/commands/rest.md:789 src/python/vcs.md:142
 msgid "\"as_of_points\""
 msgstr "\"as_of_points\""
 
-#: src/commands/rest.md:790
+#: src/commands/rest.md:791
 msgid "\"as_of\""
 msgstr "\"as_of\""
 
-#: src/commands/rest.md:792 src/python/vcs.md:145
+#: src/commands/rest.md:793 src/python/vcs.md:145
 msgid "\"deltas\""
 msgstr "\"deltas\""
 
-#: src/commands/rest.md:792
+#: src/commands/rest.md:793
 msgid "\"improved\""
 msgstr "\"improved\""
 
-#: src/commands/rest.md:792 src/python/vcs.md:145
+#: src/commands/rest.md:793 src/python/vcs.md:145
 msgid "\"regressed\""
 msgstr "\"regressed\""
 
-#: src/commands/rest.md:796
+#: src/commands/rest.md:797
 msgid ""
 "`as_of_points` lists the sample timestamps oldest-first. Each file's array "
 "in `files` aligns to it 1:1, with a `null` element at a point where the file "
@@ -16481,11 +16504,11 @@ msgstr ""
 "は現れません（issue #635）。`deltas` は、系列全体でのリスクスコアの変動に基づ"
 "いて、最も改善したファイルと最も悪化したファイルをランク付けします。"
 
-#: src/commands/rest.md:805
+#: src/commands/rest.md:806
 msgid "11. Just-in-time risk: `/vcs/jit`"
 msgstr "11. ジャストインタイムリスク：`/vcs/jit`"
 
-#: src/commands/rest.md:807
+#: src/commands/rest.md:808
 msgid ""
 "Scores the just-in-time risk of a **single change**: either one commit on a "
 "server-side repository, or an arbitrary unified diff carried in the request "
@@ -16496,15 +16519,15 @@ msgstr ""
 "unified diff のどちらかです（issue #331 / #580）。この 2 つのモードは相互に排"
 "他的です。"
 
-#: src/commands/rest.md:811
+#: src/commands/rest.md:812
 msgid "**Commit mode** scores a commit on `repo_path`:"
 msgstr "**コミットモード**は `repo_path` 上のコミットをスコアリングします："
 
-#: src/commands/rest.md:817 src/commands/rest.md:832 src/commands/rest.md:836
+#: src/commands/rest.md:818 src/commands/rest.md:833 src/commands/rest.md:837
 msgid "\"commit\""
 msgstr "\"commit\""
 
-#: src/commands/rest.md:821
+#: src/commands/rest.md:822
 msgid ""
 "Commit mode also accepts the experience-window knobs `long_window`, "
 "`recent_window`, `full_history`, `include_merges`, `follow_renames`, and "
@@ -16517,74 +16540,74 @@ msgstr ""
 "応答は `source` が `\"commit\"` の完全なレポートで、その `risk_score` は 5 つ"
 "の特徴グループ（サイズ、拡散、履歴、経験、目的）すべてを織り込みます："
 
-#: src/commands/rest.md:830 src/commands/rest.md:860
+#: src/commands/rest.md:831 src/commands/rest.md:861
 msgid "\"jit_schema_version\""
 msgstr "\"jit_schema_version\""
 
-#: src/commands/rest.md:831 src/commands/rest.md:861
+#: src/commands/rest.md:832 src/commands/rest.md:862
 msgid "\"jit_score_version\""
 msgstr "\"jit_score_version\""
 
-#: src/commands/rest.md:832 src/commands/rest.md:862
+#: src/commands/rest.md:833 src/commands/rest.md:863
 msgid "\"source\""
 msgstr "\"source\""
 
-#: src/commands/rest.md:836 src/python/traversal.md:44
+#: src/commands/rest.md:837 src/python/traversal.md:44
 msgid "\"…\""
 msgstr "\"…\""
 
-#: src/commands/rest.md:836
+#: src/commands/rest.md:837
 msgid "\"parent_count\""
 msgstr "\"parent_count\""
 
-#: src/commands/rest.md:836
+#: src/commands/rest.md:837
 msgid "\"is_merge\""
 msgstr "\"is_merge\""
 
-#: src/commands/rest.md:836 src/commands/rest.md:838
+#: src/commands/rest.md:837 src/commands/rest.md:839
 msgid "\"purpose\""
 msgstr "\"purpose\""
 
-#: src/commands/rest.md:837 src/python/vcs.md:88
+#: src/commands/rest.md:838 src/python/vcs.md:88
 msgid "\"features\""
 msgstr "\"features\""
 
-#: src/commands/rest.md:837 src/commands/rest.md:838 src/commands/rest.md:864
-#: src/commands/rest.md:866 src/python/vcs.md:88
+#: src/commands/rest.md:838 src/commands/rest.md:839 src/commands/rest.md:865
+#: src/commands/rest.md:867 src/python/vcs.md:88
 msgid "\"size\""
 msgstr "\"size\""
 
-#: src/commands/rest.md:837 src/commands/rest.md:838 src/commands/rest.md:865
-#: src/commands/rest.md:866
+#: src/commands/rest.md:838 src/commands/rest.md:839 src/commands/rest.md:866
+#: src/commands/rest.md:867
 msgid "\"diffusion\""
 msgstr "\"diffusion\""
 
-#: src/commands/rest.md:837 src/commands/rest.md:838
+#: src/commands/rest.md:838 src/commands/rest.md:839
 msgid "\"history\""
 msgstr "\"history\""
 
-#: src/commands/rest.md:837 src/commands/rest.md:838
+#: src/commands/rest.md:838 src/commands/rest.md:839
 msgid "\"experience\""
 msgstr "\"experience\""
 
-#: src/commands/rest.md:838 src/commands/rest.md:866 src/python/vcs.md:93
+#: src/commands/rest.md:839 src/commands/rest.md:867 src/python/vcs.md:93
 msgid "\"contributions\""
 msgstr "\"contributions\""
 
-#: src/commands/rest.md:842
+#: src/commands/rest.md:843
 msgid "**Diff mode** scores an arbitrary unified diff with no repository:"
 msgstr ""
 "**diff モード**はリポジトリなしで任意の unified diff をスコアリングします："
 
-#: src/commands/rest.md:847 src/commands/rest.md:862 src/python/vcs.md:114
+#: src/commands/rest.md:848 src/commands/rest.md:863 src/python/vcs.md:114
 msgid "\"diff\""
 msgstr "\"diff\""
 
-#: src/commands/rest.md:847
+#: src/commands/rest.md:848
 msgid "\"--- a/x\\n+++ b/x\\n@@ -1 +1 @@\\n-old\\n+new\\n\""
 msgstr "\"--- a/x\\n+++ b/x\\n@@ -1 +1 @@\\n-old\\n+new\\n\""
 
-#: src/commands/rest.md:851
+#: src/commands/rest.md:852
 msgid ""
 "A bare diff carries no author, parent, or history, so only the _size_ and "
 "_diffusion_ groups are computable. The diff report's `source` is `\"diff\"` "
@@ -16596,11 +16619,11 @@ msgstr ""
 "`risk_score` では**なく** `partial_risk_score` を報告します。欠けているグルー"
 "プはボディから**完全に省かれ**、ゼロとして現れることは決してないためです："
 
-#: src/commands/rest.md:863
+#: src/commands/rest.md:864
 msgid "\"partial_risk_score\""
 msgstr "\"partial_risk_score\""
 
-#: src/commands/rest.md:870
+#: src/commands/rest.md:871
 msgid ""
 "Branch on the `source` discriminator (`\"commit\"` vs `\"diff\"`) to read "
 "the right score field. `partial_risk_score` sums only the size and diffusion "
@@ -16616,7 +16639,7 @@ msgstr ""
 "同じスケール上にもありません。diff は他の diff とだけ順位付けし、コミットのス"
 "コアとは決して比較しないでください。"
 
-#: src/commands/rest.md:877
+#: src/commands/rest.md:878
 msgid ""
 "**Mode conflict.** Supplying `diff` together with **any** commit-mode field "
 "(`repo_path`, `commit`, a window, history, rename, or `as_of` knob) is "
@@ -16630,7 +16653,7 @@ msgstr ""
 "す。2 つのモードは互いに比較できない別々の問いに答えるものなので、この組み合"
 "わせはクライアントの誤りとして扱われます（issue 632）。"
 
-#: src/commands/rest.md:884
+#: src/commands/rest.md:885
 msgid ""
 "**Non-diff `diff`.** A `diff` value that is not a git unified diff (the "
 "wrong field, an accidentally-mangled string, arbitrary text) is rejected "
@@ -26088,15 +26111,12 @@ msgid "API stability"
 msgstr "安定性"
 
 #: src/library/index.md:64
-#, fuzzy
 msgid ""
 "The library is on the `2.x` line and ships under a written [stability "
 "contract](stability.md): the shape of the public API is held stable across "
 "patch and minor bumps, and breaking changes are reserved for the next major "
 "bump. Every example in this section compiles against the current published "
-"crate and is expected to keep compiling across `2.x` without edits, except "
-"the documentation extraction example: it uses a hidden, unstable API that "
-"has no shape-stability promise."
+"crate and is expected to keep compiling across `2.x` without edits."
 msgstr ""
 "このライブラリは `2.x` 系にあり、明文化された[安定性契約](stability.md)のもと"
 "で提供されています。公開 API の形状はパッチおよびマイナーバンプの間で安定に保"
@@ -26104,7 +26124,7 @@ msgstr ""
 "の例は現在公開中のクレートに対してコンパイルでき、`2.x` の間は修正なしでコン"
 "パイルできることが期待されます。"
 
-#: src/library/index.md:72
+#: src/library/index.md:71
 #, fuzzy
 msgid ""
 "Metric _values_ may still drift across minor bumps when a grammar pin moves "
@@ -26677,10 +26697,10 @@ msgstr ""
 #: src/library/parse-once.md:150 src/library/ast-traversal.md:116
 #: src/library/ast-traversal.md:154 src/library/ast-traversal.md:190
 #: src/library/ast-traversal.md:203 src/library/ast-traversal.md:233
-#: src/library/ast-traversal.md:299 src/library/documentation.md:25
-#: src/library/documentation.md:54 src/library/documentation.md:104
-#: src/library/documentation.md:109 src/library/documentation.md:133
-#: src/library/documentation.md:140
+#: src/library/ast-traversal.md:299 src/library/documentation.md:26
+#: src/library/documentation.md:55 src/library/documentation.md:105
+#: src/library/documentation.md:110 src/library/documentation.md:134
+#: src/library/documentation.md:141
 msgid "\"rust feature enabled\""
 msgstr "\"rust feature enabled\""
 
@@ -27573,80 +27593,98 @@ msgid ""
 "`Ast::documentation` and its argument and result types are part of the "
 "public `big-code-analysis` library API. Import the types through "
 "`big_code_analysis::documentation`; a separate dependency on `big-code-"
-"analysis-ast` is not required. The examples below run in this repository's "
-"integration tests with the `rust` Cargo feature enabled."
+"analysis-ast` is not required. It is a Rust library API only: `bca`, `bca-"
+"web` and the Python bindings do not expose it. The examples below run in "
+"this repository's integration tests with the `rust` Cargo feature enabled."
 msgstr ""
+"`Ast::documentation` とその引数および結果の型は、`big-code-analysis` ライブラ"
+"リの公開 API の一部です。型は `big_code_analysis::documentation` からインポー"
+"トしてください。`big-code-analysis-ast` への別の依存は不要です。これは Rust "
+"ライブラリ専用の API で、`bca`、`bca-web`、Python バインディングからは利用で"
+"きません。以下の例は、`rust` Cargo フィーチャーを有効にした本リポジトリの統合"
+"テストで実行されます。"
 
-#: src/library/documentation.md:15
+#: src/library/documentation.md:16
 msgid "Collect and read a document"
 msgstr ""
 
-#: src/library/documentation.md:17
+#: src/library/documentation.md:18
 msgid ""
 "Parse once, then collect against that parse. An index borrows the `Ast`'s "
 "tree and source buffer; keep the `Ast` alive while reading the index. "
 "Default options select the language's profile."
 msgstr ""
 
-#: src/library/documentation.md:24 src/library/documentation.md:108
+#: src/library/documentation.md:25 src/library/documentation.md:109
 #, fuzzy
 msgid "b\"/// audit\\nfn f() {}\""
 msgstr "b\"fn f() {}\""
 
-#: src/library/documentation.md:27 src/library/documentation.md:56
-#: src/library/documentation.md:134 src/library/documentation.md:141
-#: src/library/documentation.md:178
+#: src/library/documentation.md:28 src/library/documentation.md:57
+#: src/library/documentation.md:135 src/library/documentation.md:142
+#: src/library/documentation.md:181
 #, fuzzy
 msgid "\"Rust adapter available\""
 msgstr "\"rust grammar compatible\""
 
-#: src/library/documentation.md:29 src/library/documentation.md:57
-#: src/library/documentation.md:180
+#: src/library/documentation.md:30 src/library/documentation.md:58
+#: src/library/documentation.md:183
 #, fuzzy
 msgid "\"one document\""
 msgstr "コードドキュメント"
 
-#: src/library/documentation.md:30
+#: src/library/documentation.md:31
 msgid "\"first fragment\""
 msgstr ""
 
-#: src/library/documentation.md:31
+#: src/library/documentation.md:32
 msgid "b\"/// audit\""
 msgstr ""
 
-#: src/library/documentation.md:32 src/library/documentation.md:59
-#: src/library/documentation.md:74 src/library/documentation.md:137
-#: src/library/documentation.md:144 src/library/documentation.md:183
+#: src/library/documentation.md:33 src/library/documentation.md:60
+#: src/library/documentation.md:75 src/library/documentation.md:138
+#: src/library/documentation.md:145 src/library/documentation.md:186
 #, fuzzy
 msgid "\"same index\""
 msgstr "\"This route index.\""
 
-#: src/library/documentation.md:32 src/library/documentation.md:59
+#: src/library/documentation.md:33 src/library/documentation.md:60
 msgid "\"complete text\""
 msgstr ""
 
-#: src/library/documentation.md:33
+#: src/library/documentation.md:34
 #, fuzzy
 msgid "\"audit\""
 msgstr "\"edit\""
 
-#: src/library/documentation.md:36
+#: src/library/documentation.md:37
 msgid ""
 "A fragment holds raw included source spelling, including markers. A document "
 "combines one or more fragments and records its role and content state. "
 "`complete_text` gives cleaned local text, not rendered markup or generator-"
 "expanded output. `None` does **not** mean no document: inspect `document."
-"get().content()` to distinguish unavailable, pending, disabled, explicit "
-"absence, and metadata-only content. No entry in `documents()` means that "
+"get().content()` to tell unavailable content from content pending an "
+"adapter. The `Disabled`, `ExplicitAbsence` and `MetadataOnly` states are "
+"reserved: no adapter produces them yet. No entry in `documents()` means that "
 "collection produced no selected document. Pending assessments remain visible "
 "in `index.assessments()`."
 msgstr ""
+"フラグメントは、マーカーを含む、取り込まれたソースの生の表記を保持します。ド"
+"キュメントは 1 つ以上のフラグメントを組み合わせ、その役割と内容の状態を記録し"
+"ます。`complete_text` はクリーンアップしたローカルのテキストを返し、レンダリ"
+"ングしたマークアップや生成ツールが展開した出力は返しません。`None` はドキュメ"
+"ントがないことを意味する**わけではありません**。`document.get().content()` を"
+"調べて、利用できない内容とアダプター待ちの内容を区別してください。"
+"`Disabled`、`ExplicitAbsence`、`MetadataOnly` の状態は予約済みで、まだどのア"
+"ダプターも生成しません。`documents()` にエントリがないことは、収集で選択され"
+"たドキュメントがなかったことを意味します。保留中の評価は `index."
+"assessments()` で引き続き確認できます。"
 
-#: src/library/documentation.md:43
+#: src/library/documentation.md:44
 msgid "Find an owner and map text to source"
 msgstr ""
 
-#: src/library/documentation.md:45
+#: src/library/documentation.md:46
 msgid ""
 "This example finds an `@audit` annotation in the cleaned text of a two-"
 "fragment Rust document. The newline inserted between its fragments has no "
@@ -27654,98 +27692,110 @@ msgid ""
 "portions; never assume one continuous source span."
 msgstr ""
 
-#: src/library/documentation.md:53
+#: src/library/documentation.md:54
 msgid "b\"/// @audit\\n#[doc = \\\"detail\\\"]\\nfn f() {}\""
 msgstr ""
 
-#: src/library/documentation.md:60
+#: src/library/documentation.md:61
 msgid "\"@audit\\ndetail\""
 msgstr ""
 
-#: src/library/documentation.md:61 src/library/documentation.md:62
+#: src/library/documentation.md:62 src/library/documentation.md:63
 #, fuzzy
 msgid "\"@audit\""
 msgstr "\"edit\""
 
-#: src/library/documentation.md:61
+#: src/library/documentation.md:62
 #, fuzzy
 msgid "\"annotation\""
 msgstr "\"function\""
 
-#: src/library/documentation.md:63
+#: src/library/documentation.md:64
 msgid "\"valid UTF-8 byte range\""
 msgstr ""
 
-#: src/library/documentation.md:65
+#: src/library/documentation.md:66
 msgid "\"copied annotation\""
 msgstr ""
 
-#: src/library/documentation.md:66
+#: src/library/documentation.md:67
 #, fuzzy
 msgid "b\"@audit\""
 msgstr "\"edit\""
 
-#: src/library/documentation.md:68
+#: src/library/documentation.md:69
 #, fuzzy
 msgid "\"valid range\""
 msgstr "\"value\""
 
-#: src/library/documentation.md:71
+#: src/library/documentation.md:72
 #, fuzzy
 msgid "\"one association\""
 msgstr "\"description\""
 
-#: src/library/documentation.md:75
+#: src/library/documentation.md:76
 msgid "\"resolved owner\""
 msgstr ""
 
-#: src/library/documentation.md:76
+#: src/library/documentation.md:77
 #, fuzzy
 msgid "\"function owner\""
 msgstr "\"function_name\""
 
-#: src/library/documentation.md:78
+#: src/library/documentation.md:79
 #, fuzzy
 msgid "\"canonical node\""
 msgstr "正規名"
 
-#: src/library/documentation.md:82
+#: src/library/documentation.md:83
 msgid ""
 "An association identifies a document, its attachment convention, its "
 "resolution and its publication status. A `Resolved` association names actual "
 "owners; an unresolved association retains candidates, not owner claims. "
 "Owners can be `Owner::Node` for a declaration, `Owner::Slot` for a field or "
 "binding, `Owner::File` for a file, or `Owner::Group` for a multi-piece "
-"declaration. `Owner::Virtual` is also available for explicitly documented "
-"virtual targets. A slot can be inspected through `facts()."
+"declaration. `Owner::Virtual` is reserved for explicitly documented virtual "
+"targets; no adapter produces it yet. A slot can be inspected through `index."
 "slot_enclosing(owner)`; a group has ordered source pieces. Neither a "
 "semantic owner nor a lexical scope is necessarily a metric `FuncSpace`. Use "
 "`index.node_associations(node)` for a node from this exact tree; for "
 "wrappers with multiple owners, use `index.node_owners(node)` instead. Do not "
 "reuse a fact handle from another index, even over the same tree."
 msgstr ""
+"関連付けは、ドキュメント、その付与の規約、その解決状態、公開状態を示します。"
+"`Resolved` の関連付けは実際の所有者を指し、未解決の関連付けは所有者の主張では"
+"なく候補を保持します。所有者には、宣言を表す `Owner::Node`、フィールドや束縛"
+"を表す `Owner::Slot`、ファイルを表す `Owner::File`、複数の部分からなる宣言を"
+"表す `Owner::Group` があります。`Owner::Virtual` は明示的に文書化された仮想の"
+"対象のために予約されており、まだどのアダプターも生成しません。スロットは "
+"`index.slot_enclosing(owner)` で調べられ、グループは順序付きのソースの部分を"
+"持ちます。意味上の所有者も字句上のスコープも、必ずしもメトリクスの "
+"`FuncSpace` ではありません。まさにこの構文木のノードには `index."
+"node_associations(node)` を使い、複数の所有者を持つラッパーには代わりに "
+"`index.node_owners(node)` を使ってください。同じ構文木に対するものであって"
+"も、別のインデックスのファクトハンドルを再利用しないでください。"
 
-#: src/library/documentation.md:93
+#: src/library/documentation.md:94
 msgid "Distinguish empty results from errors"
 msgstr ""
 
-#: src/library/documentation.md:95
+#: src/library/documentation.md:96
 msgid ""
 "An empty source can return a valid empty index. A cancelled collection does "
 "not return an index. Unsupported profiles and unavailable adapters are "
 "errors, not evidence that a file has no documentation."
 msgstr ""
 
-#: src/library/documentation.md:104
+#: src/library/documentation.md:105
 #, fuzzy
 msgid "b\"\""
 msgstr "\"\""
 
-#: src/library/documentation.md:106
+#: src/library/documentation.md:107
 msgid "\"empty but complete\""
 msgstr ""
 
-#: src/library/documentation.md:117
+#: src/library/documentation.md:118
 msgid ""
 "Handle `CollectionError::Cancelled`, `LanguageDisabled`, "
 "`UnsupportedProfile`, `AdapterUnavailable`, `GrammarMismatch`, "
@@ -27755,57 +27805,75 @@ msgid ""
 "association as a supported absence."
 msgstr ""
 
-#: src/library/documentation.md:123
+#: src/library/documentation.md:124
 msgid ""
 "A present document with empty complete text differs from no document. A byte-"
 "string attribute retains its raw fragment when its value cannot be decoded "
 "as prose:"
 msgstr ""
 
-#: src/library/documentation.md:132
+#: src/library/documentation.md:133
 #, fuzzy
 msgid "b\"#[doc = \\\"\\\"] fn f() {}\""
 msgstr "b\"fn f() {}\""
 
-#: src/library/documentation.md:136 src/library/documentation.md:142
+#: src/library/documentation.md:137 src/library/documentation.md:143
 msgid "\"present document\""
 msgstr ""
 
-#: src/library/documentation.md:137 src/library/documentation.md:183
+#: src/library/documentation.md:138 src/library/documentation.md:186
 #, fuzzy
 msgid "\"complete\""
 msgstr "\"comment\""
 
-#: src/library/documentation.md:139
+#: src/library/documentation.md:140
 msgid "br#\"#[doc = b\"\\xff\"] fn f() {}\"#"
 msgstr ""
 
-#: src/library/documentation.md:145
+#: src/library/documentation.md:146
 msgid "\"raw fragment\""
 msgstr ""
 
-#: src/library/documentation.md:146
+#: src/library/documentation.md:147
 msgid "b\"#[doc =\""
 msgstr ""
 
-#: src/library/documentation.md:149
+#: src/library/documentation.md:150
 msgid "Choose source coordinates and a profile"
 msgstr ""
 
-#: src/library/documentation.md:151
+#: src/library/documentation.md:152
 msgid ""
 "`Ast::parse` uses the supplied bytes (or, with explicit C-family "
-"preprocessor inputs, the expanded bytes). `Ast::from_path` reads a file and "
-"normalizes its end-of-line characters and UTF-8 BOM before parsing. Every "
-"fragment and origin range indexes `index.source()`, which is the same buffer "
-"as `ast.source()`, **not** necessarily the file's original bytes. A path-"
-"backed `Ast` supplies its final path component as the default logical "
-"filename. A name set on an in-memory `Source` is only a display label: use "
-"`DocumentationContext::default().with_logical_filename(name)` when a profile "
-"needs that filename. The caller's explicit filename takes precedence."
+"preprocessor inputs, the expanded bytes), with one exception: Kotlin source "
+"with no `\\n` after its last `@` gains one, because the pinned grammar never "
+"finishes such input without it. See [`Ast::source`](https://docs.rs/big-code-"
+"analysis/*/big_code_analysis/struct.Ast.html#method.source). `Ast::"
+"from_path` reads a file and normalizes its end-of-line characters and UTF-8 "
+"BOM before parsing. Every fragment and origin range indexes `index."
+"source()`, which is the same buffer as `ast.source()`, **not** necessarily "
+"the file's original bytes. A path-backed `Ast` supplies its final path "
+"component as the default logical filename. A name set on an in-memory "
+"`Source` is only a display label: use `DocumentationContext::default()."
+"with_logical_filename(name)` when a profile needs that filename. The "
+"caller's explicit filename takes precedence."
 msgstr ""
+"`Ast::parse` は渡されたバイト列（C 系言語のプリプロセッサ入力を明示した場合は"
+"展開後のバイト列）を使いますが、1 つだけ例外があります。最後の `@` の後に "
+"`\\n` がない Kotlin ソースには `\\n` が 1 つ追加されます。バージョンを固定し"
+"ている文法は、改行がないとこのような入力のパースを終えられないためです。"
+"[`Ast::source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct."
+"Ast.html#method.source) を参照してください。`Ast::from_path` はファイルを読み"
+"込み、パースの前に改行コードと UTF-8 BOM を正規化します。すべてのフラグメント"
+"と起点の範囲は `index.source()` を指します。これは `ast.source()` と同じバッ"
+"ファであり、必ずしもファイルの元のバイト列では**ありません**。パスから作った "
+"`Ast` は、パスの最後の要素を既定の論理ファイル名として提供します。メモリ上の "
+"`Source` に設定した名前は表示用のラベルにすぎません。プロファイルがそのファイ"
+"ル名を必要とする場合は `DocumentationContext::default()."
+"with_logical_filename(name)` を使ってください。呼び出し側が明示したファイル名"
+"が優先されます。"
 
-#: src/library/documentation.md:160
+#: src/library/documentation.md:163
 msgid ""
 "`Ast::from_tree_sitter` adopts the caller's tree and bytes. For a parse with "
 "included ranges, excluded gaps are not source text: fragments retain "
@@ -27815,51 +27883,51 @@ msgid ""
 "md#adopting-a-caller-built-tree)."
 msgstr ""
 
-#: src/library/documentation.md:165
+#: src/library/documentation.md:168
 msgid ""
 "Check source offsets against the buffer that was parsed, especially for a "
 "path read from a file with CRLF line endings:"
 msgstr ""
 
-#: src/library/documentation.md:172
+#: src/library/documentation.md:175
 #, fuzzy
 msgid "\"temporary directory\""
 msgstr "\"directory:\""
 
-#: src/library/documentation.md:173 src/library/documentation.md:179
+#: src/library/documentation.md:176 src/library/documentation.md:182
 #, fuzzy
 msgid "\"example.rs\""
 msgstr "\"sample.rs\""
 
-#: src/library/documentation.md:174
+#: src/library/documentation.md:177
 msgid "b\"/// a\\r\\n/// b\\r\\nfn f() {}\\r\\n\""
 msgstr ""
 
-#: src/library/documentation.md:174
+#: src/library/documentation.md:177
 #, fuzzy
 msgid "\"write source\""
 msgstr "\"source\""
 
-#: src/library/documentation.md:175
+#: src/library/documentation.md:178
 #, fuzzy
 msgid "\"read Rust source\""
 msgstr "\"source\""
 
-#: src/library/documentation.md:176
+#: src/library/documentation.md:179
 #, fuzzy
 msgid "b\"/// a\\n/// b\\nfn f() {}\\n\""
 msgstr "b\"fn f() {}\""
 
-#: src/library/documentation.md:181
+#: src/library/documentation.md:184
 #, fuzzy
 msgid "\"second fragment\""
 msgstr "\"comment\""
 
-#: src/library/documentation.md:183
+#: src/library/documentation.md:186
 msgid "\"a\\nb\""
 msgstr ""
 
-#: src/library/documentation.md:186
+#: src/library/documentation.md:189
 msgid ""
 "`DocumentationOptions::default()` selects the language's named profile. Use "
 "`with_profile` to choose another profile. The [language-profile table](../"
@@ -27871,7 +27939,7 @@ msgid ""
 "AdapterUnavailable`."
 msgstr ""
 
-#: src/library/documentation.md:194
+#: src/library/documentation.md:197
 msgid ""
 "Source extraction and [DLOC](../metrics.md#lines-of-code) answer different "
 "questions. DLOC and documentation-aware [MI](../metrics.md#maintainability-"
@@ -27880,13 +27948,26 @@ msgid ""
 "independently of metric selection and test pruning. A source document does "
 "not imply that the same line is charged to DLOC; a DLOC row does not "
 "establish an owner. For the contributor rules behind these paths, see the "
-"[extraction contract](../../../docs/development/documentation_extraction."
-"md#recognition), [role tables](https://docs.rs/big-code-analysis-ast/*/"
-"big_code_analysis_ast/roles/index.html) and [grammar dispatch](../../../docs/"
-"development/grammar_dispatch.md)."
+"[extraction contract](https://github.com/dekobon/big-code-analysis/blob/main/"
+"docs/development/documentation_extraction.md#recognition), [role tables]"
+"(https://docs.rs/big-code-analysis-ast/*/big_code_analysis_ast/roles/index."
+"html) and [grammar dispatch](https://github.com/dekobon/big-code-analysis/"
+"blob/main/docs/development/grammar_dispatch.md)."
 msgstr ""
+"ソースからの抽出と [DLOC](../metrics.md#lines-of-code) は、異なる問いに答えま"
+"す。DLOC と文書を考慮する [MI](../metrics.md#maintainability-index-mi) は、メ"
+"トリクスの方針に従って従来の文書行を数えます。抽出は、メトリクスの選択やテス"
+"トの除外とは無関係に、ソースのフラグメント、ドキュメントのテキスト、意味上の"
+"付与を記録します。ソースのドキュメントがあっても、同じ行が DLOC に計上される"
+"とは限りません。また、DLOC の行があっても所有者は確定しません。これらの処理の"
+"背後にある貢献者向けのルールは、[抽出の契約](https://github.com/dekobon/big-"
+"code-analysis/blob/main/docs/development/documentation_extraction."
+"md#recognition)、[ロールテーブル](https://docs.rs/big-code-analysis-ast/*/"
+"big_code_analysis_ast/roles/index.html)、[文法ディスパッチ](https://github."
+"com/dekobon/big-code-analysis/blob/main/docs/development/grammar_dispatch.md)"
+"を参照してください。"
 
-#: src/library/documentation.md:204
+#: src/library/documentation.md:207
 msgid ""
 "[Runnable copies of these examples](https://github.com/dekobon/big-code-"
 "analysis/blob/main/tests/api/book_documentation_examples.rs) guard the calls "
@@ -28303,10 +28384,6 @@ msgid "`tree-sitter-c-sharp`"
 msgstr "`tree-sitter-c-sharp`"
 
 #: src/library/cargo-features.md:47
-msgid "`elixir`"
-msgstr "`elixir`"
-
-#: src/library/cargo-features.md:47
 msgid "`tree-sitter-elixir`"
 msgstr "`tree-sitter-elixir`"
 
@@ -28325,10 +28402,6 @@ msgstr "`groovy`"
 #: src/library/cargo-features.md:49
 msgid "`dekobon-tree-sitter-groovy`"
 msgstr "`dekobon-tree-sitter-groovy`"
-
-#: src/library/cargo-features.md:50
-msgid "`irules`"
-msgstr "`irules`"
 
 #: src/library/cargo-features.md:50
 msgid "`tree-sitter-irules` (F5 iRules, a Tcl dialect)"
@@ -28416,10 +28489,6 @@ msgid "`tree-sitter-php`"
 msgstr "`tree-sitter-php`"
 
 #: src/library/cargo-features.md:60
-msgid "`python`"
-msgstr "`python`"
-
-#: src/library/cargo-features.md:60
 msgid "`tree-sitter-python`"
 msgstr "`tree-sitter-python`"
 
@@ -28430,10 +28499,6 @@ msgstr "`ruby`"
 #: src/library/cargo-features.md:61
 msgid "`tree-sitter-ruby`"
 msgstr "`tree-sitter-ruby`"
-
-#: src/library/cargo-features.md:62
-msgid "`rust`"
-msgstr "`rust`"
 
 #: src/library/cargo-features.md:62
 msgid "`tree-sitter-rust`"
@@ -33904,6 +33969,10 @@ msgid ""
 msgstr ""
 "上記スクリプトの実行が完了したら、文法の変更によって発生した失敗テストや問題"
 "があれば、それらをすべて修正する必要があります。"
+
+#, fuzzy
+#~ msgid "`CsharpXml`"
+#~ msgstr "`csharp`"
 
 #, fuzzy
 #~ msgid ""

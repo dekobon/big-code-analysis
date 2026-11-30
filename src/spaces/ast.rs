@@ -68,6 +68,11 @@ impl Ast {
     /// out of bounds and panics. Mismatches that stay in bounds yield
     /// nonsensical metric values instead.
     ///
+    /// The pinned Kotlin grammar never finishes parsing source with no
+    /// `\n` after its last `@`, and nothing can cancel it. [`Ast::parse`]
+    /// appends that `\n`; a caller building its own Kotlin tree must do
+    /// the same before parsing.
+    ///
     /// # Errors
     ///
     /// Returns [`MetricsError::LanguageDisabled`] when `lang`'s
@@ -172,9 +177,17 @@ impl Ast {
     ///
     /// # Errors
     ///
-    /// The error of the typed parser's documentation method, unchanged: a
-    /// cancelled parse or collection, a profile that does not belong to the
-    /// language or has no adapter, and the detectable faults of an adopted tree.
+    /// - [`CollectionError::Cancelled`]: the parse or the collection was
+    ///   cancelled through a [`crate::ParseCancel`] scope.
+    /// - [`CollectionError::LanguageDisabled`]: the language's Cargo feature
+    ///   is off in this build.
+    /// - [`CollectionError::UnsupportedProfile`]: the profile does not
+    ///   belong to the language.
+    /// - [`CollectionError::AdapterUnavailable`]: the profile is recognized
+    ///   but has no adapter yet.
+    /// - [`CollectionError::GrammarMismatch`], [`CollectionError::SourceBounds`]
+    ///   and [`CollectionError::Source`]: a tree adopted through
+    ///   [`Ast::from_tree_sitter`] does not match its grammar or its bytes.
     #[allow(clippy::needless_pass_by_value)] // By value, as `Ast::metrics` takes its options; the collector only borrows them.
     pub fn documentation(
         &self,

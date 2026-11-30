@@ -348,9 +348,9 @@ pub enum DocumentRole {
     Primary,
     /// A separate additional Python string expression.
     Additional,
-    /// A PEP 258 string describing a binding.
+    /// A PEP 258 string describing a binding. Reserved: no adapter produces it yet.
     AttributeBinding,
-    /// A Sphinx attribute comment.
+    /// A Sphinx attribute comment. Reserved: no adapter produces it yet.
     Sphinx,
     /// Documentation preceding a declaration.
     LeadingComment,
@@ -358,9 +358,10 @@ pub enum DocumentRole {
     BodyComment,
     /// File or package documentation.
     FilePackage,
-    /// Documentation declaring a virtual target.
+    /// Documentation declaring a virtual target. Reserved: no adapter produces it yet.
     Virtual,
-    /// Explicitly opted-in BCA inference.
+    /// Documentation the collector inferred rather than read from a
+    /// convention. Reserved: no adapter produces it yet. No option enables inference.
     Inferred,
 }
 

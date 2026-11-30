@@ -66,8 +66,7 @@ The library is on the `2.x` line and ships under a written
 held stable across patch and minor bumps, and breaking changes are
 reserved for the next major bump. Every example in this section
 compiles against the current published crate and is expected to keep
-compiling across `2.x` without edits, except the documentation extraction
-example: it uses a hidden, unstable API that has no shape-stability promise.
+compiling across `2.x` without edits.
 
 Metric *values* may still drift across minor bumps when a grammar pin
 moves or a metric definition is fixed; see
