@@ -61,28 +61,24 @@ fn main() -> ExitCode {
             Err(error) => return harness_error(&error.to_string(), None, mode),
         }
     };
-    let (source, abandoned) = if args.scope == Scope::Legacy {
-        (None, None)
+    let source = if args.scope == Scope::Legacy {
+        None
     } else {
         match runner::run(REGISTRY, args.rounds, mode) {
             Ok(report) => {
                 print!("{report}");
-                (Some(report), None)
+                Some(Ok(report))
             }
             // Over budget is the regression a gate exists to catch, as it is for
             // a legacy walk; only a verdict-bearing run may count it as one.
             Err(error) if mode == Mode::Gate && optimized && error.is_abandoned_cell() => {
                 eprintln!("{error}");
-                (None, Some(error))
+                Some(Err(error))
             }
             Err(error) => return harness_error(&error.to_string(), legacy, mode),
         }
     };
-    let report = CombinedReport {
-        legacy,
-        source,
-        abandoned,
-    };
+    let report = CombinedReport { legacy, source };
     let legacy_ids: Vec<_> = PROBES
         .iter()
         .map(|p| p.name)
@@ -103,7 +99,6 @@ fn harness_error(error: &str, legacy: Option<scaling::Report>, mode: Mode) -> Ex
         let measured = CombinedReport {
             legacy,
             source: None,
-            abandoned: None,
         };
         print!("{}", measured.final_summary(mode));
     }

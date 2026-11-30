@@ -5446,16 +5446,7 @@ mod tests {
     /// inside the growing token rather than a walk over more nodes.
     #[test]
     fn shapes_lengthen_a_token_in_a_fixed_tree() {
-        let count = |ast: &Ast| {
-            let mut stack = vec![ast.as_tree_sitter().root_node()];
-            let mut nodes = 0;
-            while let Some(node) = stack.pop() {
-                nodes += 1;
-                let mut cursor = node.walk();
-                stack.extend(node.children(&mut cursor));
-            }
-            nodes
-        };
+        let count = |ast: &Ast| ast.as_tree_sitter().root_node().descendant_count();
         for probe in probes_on(Axis::Length) {
             let (short, long) = (parse(probe, 16), parse(probe, 32));
             assert_eq!(count(&short), count(&long), "{}: the tree grew", probe.name);

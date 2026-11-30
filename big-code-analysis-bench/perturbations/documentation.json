@@ -57,8 +57,8 @@
     {
       "name": "omit source failures",
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
-      "old": "+ self.source.as_ref().map_or(0, |r| r.failures().len())",
-      "new": "+ self.source.as_ref().map_or(0, |_r| 0)",
+      "old": "                Some(Ok(report)) => report.failures().len(),",
+      "new": "                Some(Ok(_)) => 0,",
       "expect": ["documentation::combined::tests::combined_membership_and_source_failure_cannot_hide_behind_legacy_pass"]
     },
     {
@@ -120,8 +120,8 @@
     {
       "name": "abandoned source run is not a failure",
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
-      "old": "            + usize::from(self.abandoned.is_some())",
-      "new": "",
+      "old": "                Some(Err(_)) => 1,",
+      "new": "                Some(Err(_)) => 0,",
       "expect": ["documentation::combined::tests::abandoned_source_cell_is_a_gate_failure_beside_legacy"]
     }
   ]

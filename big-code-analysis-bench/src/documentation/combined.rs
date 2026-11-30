@@ -11,10 +11,10 @@ pub struct CombinedReport {
     /// Legacy exponents, preserving their library contract.
     pub legacy: Option<scaling::Report>,
     /// Typed source statistics.
-    pub source: Option<SourceReport>,
-    /// A source cell over its work budget, which ends the source run before it
-    /// has a report: a performance failure in a gate, like an abandoned legacy walk.
-    pub abandoned: Option<HarnessError>,
+    /// `Err` is a source cell over its work budget, which ends the source run
+    /// before it has a report: a performance failure in a gate, like an
+    /// abandoned legacy walk.
+    pub source: Option<Result<SourceReport, HarnessError>>,
 }
 
 impl CombinedReport {
@@ -33,12 +33,8 @@ impl CombinedReport {
             "legacy report scope mismatch",
         )?;
         require(
-            (self.source.is_some() || self.abandoned.is_some()) == (scope != Scope::Legacy),
+            self.source.is_some() == (scope != Scope::Legacy),
             "source report scope mismatch",
-        )?;
-        require(
-            !(self.source.is_some() && self.abandoned.is_some()),
-            "source report alongside an abandoned source run",
         )?;
         if let Some(report) = &self.legacy {
             require(
@@ -60,7 +56,7 @@ impl CombinedReport {
                 "legacy result membership mismatch",
             )?;
         }
-        if let Some(report) = &self.source {
+        if let Some(Ok(report)) = &self.source {
             require(
                 source_ids
                     .iter()
@@ -88,8 +84,11 @@ impl CombinedReport {
     #[must_use]
     pub fn failures(&self) -> usize {
         self.legacy.as_ref().map_or(0, |r| r.failures().len())
-            + self.source.as_ref().map_or(0, |r| r.failures().len())
-            + usize::from(self.abandoned.is_some())
+            + match &self.source {
+                Some(Ok(report)) => report.failures().len(),
+                Some(Err(_)) => 1,
+                None => 0,
+            }
     }
 
     /// [`GATE_FAILURE`] for a performance failure in gate mode, otherwise 0.
@@ -131,18 +130,21 @@ impl CombinedReport {
                 }
             }
         }
-        if let Some(report) = &self.source {
-            for result in report.failures() {
-                let _ = writeln!(
-                    output,
-                    "FAIL source {}: {} > bound {:.2}; policy: {}",
-                    result.id, result.statistic, result.bound, result.policy
-                );
+        match &self.source {
+            Some(Ok(report)) => {
+                for result in report.failures() {
+                    let _ = writeln!(
+                        output,
+                        "FAIL source {}: {} > bound {:.2}; policy: {}",
+                        result.id, result.statistic, result.bound, result.policy
+                    );
+                }
             }
-        }
-        if let Some(error) = &self.abandoned {
-            let cause = error.0.lines().next().unwrap_or_default();
-            let _ = writeln!(output, "FAIL source run abandoned: {cause}");
+            Some(Err(error)) => {
+                let cause = error.0.lines().next().unwrap_or_default();
+                let _ = writeln!(output, "FAIL source run abandoned: {cause}");
+            }
+            None => {}
         }
         let count = self.failures();
         if count > 0 {
@@ -255,12 +257,11 @@ mod tests {
             cell.batch_max = Duration::from_millis(2);
             let mut report = CombinedReport {
                 legacy: None,
-                source: Some(source),
-                abandoned: None,
+                source: Some(Ok(source)),
             };
             report.validate(Scope::Source, &[], &ids).unwrap();
 
-            let cell = &mut report.source.as_mut().unwrap().results[0].cells[0];
+            let cell = &mut report.source.as_mut().unwrap().as_mut().unwrap().results[0].cells[0];
             cell.batches[0].elapsed = Duration::from_nanos(2_000_001);
             cell.batch_max = Duration::from_nanos(2_000_001);
             assert_eq!(cell.batches[1].elapsed, Duration::from_micros(200));
@@ -336,13 +337,12 @@ mod tests {
         };
         let report = CombinedReport {
             legacy: Some(legacy),
-            source: Some(source),
-            abandoned: None,
+            source: Some(Ok(source)),
         };
         let full = format!(
             "{}{}{}",
             report.legacy.as_ref().unwrap(),
-            report.source.as_ref().unwrap(),
+            report.source.as_ref().unwrap().as_ref().unwrap(),
             report.final_summary(Mode::Gate)
         );
         let lines: Vec<_> = full.lines().collect();
@@ -377,8 +377,7 @@ mod tests {
         source.validate_data().unwrap();
         let report = CombinedReport {
             legacy: None,
-            source: Some(source),
-            abandoned: None,
+            source: Some(Ok(source)),
         };
         assert_eq!(
             report.final_summary(Mode::Gate),
@@ -412,7 +411,6 @@ mod tests {
         let report = CombinedReport {
             legacy: Some(legacy),
             source: None,
-            abandoned: None,
         };
         let full = report.final_summary(Mode::Gate);
         assert_eq!(
@@ -460,8 +458,7 @@ mod tests {
         assert!(!HarnessError("CalibrationUnresolved: probe".into()).is_abandoned_cell());
         let report = CombinedReport {
             legacy: Some(legacy),
-            source: None,
-            abandoned: Some(abandoned),
+            source: Some(Err(abandoned)),
         };
         report
             .validate(Scope::All, &["legacy"], &["probe"])
@@ -524,8 +521,7 @@ mod tests {
         };
         let mut report = CombinedReport {
             legacy: Some(legacy),
-            source: Some(source),
-            abandoned: None,
+            source: Some(Ok(source)),
         };
         assert!(
             report
@@ -546,7 +542,9 @@ mod tests {
                 .is_err()
         );
         assert!(report.validate(Scope::Legacy, &["legacy"], &[]).is_err());
-        report.source.as_mut().unwrap().results[0].cells.clear();
+        report.source.as_mut().unwrap().as_mut().unwrap().results[0]
+            .cells
+            .clear();
         assert!(
             report
                 .validate(Scope::All, &["legacy"], &["source"])
@@ -555,7 +553,6 @@ mod tests {
         let missing = CombinedReport {
             legacy: None,
             source: None,
-            abandoned: None,
         };
         assert!(missing.validate(Scope::All, &[], &[]).is_err());
     }
