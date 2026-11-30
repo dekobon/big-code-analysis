@@ -91,10 +91,11 @@ for historical reference.
 
 - **Kotlin source whose last line holds an annotation no longer hangs
   the parser.** The pinned grammar, tree-sitter-kotlin-ng 1.1.0, has
-  two scanner loops that stop at whitespace or a newline but never at
-  the end of input. `class C\n@Ann` with no final newline never finished
-  parsing, and neither a `bca-web` deadline nor `ParseCancel` could stop
-  it. `/v1/ast` and `/v1/comment` pass source through unnormalised, so
+  two scanner loops that never stop at the end of input, and inside
+  an annotation's parentheses one stops only at a newline.
+  `class C\n@Ann` with no final newline never finished parsing, and
+  neither a `bca-web` deadline nor `ParseCancel` could stop it.
+  `/v1/ast` and `/v1/comment` pass source through unnormalised, so
   each such request left a core spinning, and once `max(threads × 2, 4)`
   were stuck every request got `503` until restart. The parser now
   appends a `\n` to Kotlin source with no `\n` after its last `@`, and

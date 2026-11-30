@@ -286,7 +286,7 @@ impl std::error::Error for OwnerError {
 }
 
 impl<'s> DocumentationIndex<'s> {
-    /// Immutable physical records and association-navigation operations.
+    /// Immutable physical records. Navigating them is the index's job.
     #[must_use]
     pub fn facts(&self) -> &Facts<'s> {
         &self.facts
