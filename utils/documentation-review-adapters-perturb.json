@@ -152,7 +152,7 @@
     {
       "name": "hash-dash-attaches",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "        if R::detached(&run.last, source.bytes(), budget)? {",
+      "old": "        if R::detached(&run.first, &run.last, source.bytes(), budget)? {",
       "new": "        if false {",
       "expect": [
         "documentation::collector::ruby_tests::ruby_hash_dash_last_row_detaches_its_block"
@@ -303,6 +303,62 @@
       "old": "            open.held.is_none() && self.ruff_open.len() > 1",
       "new": "            false",
       "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
+    },
+    {
+      "name": "yard-empty-row-blocks",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        let passed_over = unstored || (alone && yard_empty_row(&above, code, budget)?);",
+      "new": "        let passed_over = unstored;",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-magic-row-blocks",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        let passed_over = unstored || (alone && yard_empty_row(&above, code, budget)?);",
+      "new": "        let passed_over = alone && yard_empty_row(&above, code, budget)?;",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-empty-row-documents",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        || (first.as_tree_sitter() == last.as_tree_sitter() && yard_empty_row(last, code, budget)?))",
+      "new": "        || false)",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-blank-row-not-empty",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            [] | [b' ' | b'\\t' | b'\\r' | b'\\n' | 0x0B | 0x0C]",
+      "new": "            []",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-joined-empty-rows-skipped",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        let alone = before.peek().is_none_or(|prev| !yard_appends(prev, &above));",
+      "new": "        let alone = true;",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-refused-behind-code-ignored",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            Ok(source_detached_with_budget(&block, code, budget)?.then_some(block))",
+      "new": "            Ok(None)",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-any-block-behind-code-blocks",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            Ok(source_detached_with_budget(&block, code, budget)?.then_some(block))",
+      "new": "            Ok(Some(block))",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-tab-is-no-blank",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "(profile == Profile::Yard && matches!(byte, b'\\t' | b'\\r' | 0x0B | 0x0C))",
+      "new": "false",
+      "expect": ["documentation::text::tests::comment_cleanup_preserves_markup_hard_breaks_and_phase_two_splices", "documentation::collector::ruby_tests::ruby_hash_marker_and_one_space_are_removed"]
     }
   ]
 }

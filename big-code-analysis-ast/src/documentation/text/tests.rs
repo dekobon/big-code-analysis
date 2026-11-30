@@ -186,6 +186,9 @@ fn comment_cleanup_preserves_markup_hard_breaks_and_phase_two_splices() {
         (Profile::CsharpXml, "///a\\\nb", "a\\\nb"),
         (Profile::Ldoc, "--[==[-audit]==]", "audit"),
         (Profile::Yard, "=begin\naudit\n=end", "audit"),
+        // `on_comment` strips `^(#+)\s{0,1}`: one blank of any kind, a tab included.
+        (Profile::Yard, "#\tx", "x"),
+        (Profile::Yard, "##\t x", " x"),
     ] {
         let parser = AnyParser::parse(LANG::Rust, source.as_bytes().to_vec(), None, None).unwrap();
         let context = SourceContext::new(parser.ts_tree(), source.as_bytes());

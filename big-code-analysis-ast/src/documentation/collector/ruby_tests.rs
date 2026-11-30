@@ -1864,6 +1864,93 @@ fn ruby_yard_gives_a_header_row_comment_to_its_statement() {
 
 #[cfg(feature = "ruby")]
 #[test]
+fn ruby_yard_lookup_passes_over_blocks_it_never_reads() {
+    // `insert_comments` takes a block only when `on_comment` left it non-empty, and
+    // `on_comment` strips one `#` run and at most one blank from each row.
+    // expected: the lone `#####` row (0..5) is empty, so `attr_reader :name` (6..23,
+    // its name 18..23) takes `# the name` (24..34).
+    assert_eq!(
+        complete_view(b"#####\nattr_reader :name # the name\n"),
+        CompleteView {
+            documents: one_doc(24..34, "the name"),
+            associations: vec![edge(
+                0,
+                ("call", 6..23),
+                ("program", 0..35),
+                vec![property(6..23, 0, 18..23)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: an empty block documents nothing either, `#####` (0..5) or a `#` with
+    // its one blank (0..2).
+    for (source, row) in [
+        (&b"#####\ndef m; end\n"[..], 0..5),
+        (b"# \ndef m; end\n", 0..2),
+    ] {
+        assert_default_then_retained(
+            source,
+            View::default(),
+            Retain::Unbound,
+            &[(CandidateDisposition::Unattached, row)],
+        );
+    }
+    // expected: two `#` rows (0..1, 2..3) are one block, which `on_comment` joins with a
+    // line end and so is not empty: `attr_reader :x` (4..18, its name 16..18) takes it
+    // and leaves `# doc`.
+    assert_eq!(
+        complete_view(b"#\n#\nattr_reader :x # doc\n"),
+        CompleteView {
+            documents: vec![run([0..1, 2..3], "", [])],
+            associations: vec![edge(
+                0,
+                ("call", 4..18),
+                ("program", 0..25),
+                vec![property(4..18, 0, 16..18)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: `on_comment` never stores a magic comment (0..29), so the statement
+    // (30..44, its name 42..44) takes `# doc` (45..50).
+    assert_eq!(
+        complete_view(b"# frozen_string_literal: true\nattr_reader :x # doc\n"),
+        CompleteView {
+            documents: one_doc(45..50, "doc"),
+            associations: vec![edge(
+                0,
+                ("call", 30..44),
+                ("program", 0..51),
+                vec![property(30..44, 0, 42..44)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: `add_comment` refuses `#-` (0..2) and leaves it, so `x = 1` passes it
+    // up and `def m; end` (9..19) finds it two rows above and takes no comment.
+    assert_eq!(
+        complete_view(b"#-\nx = 1\ndef m; end # t\n"),
+        CompleteView::default()
+    );
+    // expected: a block `x = 1` takes is gone, so the method (10..20) takes `# t`
+    // (21..24).
+    assert_eq!(
+        complete_view(b"# a\nx = 1\ndef m; end # t\n"),
+        CompleteView {
+            documents: one_doc(21..24, "t"),
+            associations: vec![edge(
+                0,
+                ("method", 10..20),
+                ("program", 0..25),
+                vec![Owned::Node("method", 10..20)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
 fn ruby_statement_with_a_block_above_leaves_its_trailing_comment() {
     // expected: `# a` (0..3) documents `def m; end` (4..14); `# b` (15..18) is left.
     assert_default_then_retained(
@@ -2116,9 +2203,11 @@ fn ruby_hash_marker_and_one_space_are_removed() {
             comment(0..8, " audit", [(0..6, Copied(2..8))]),
             9..19,
         ),
+        // expected: YARD's `\s{0,1}` takes the tab as the one blank, so `audit` is
+        // copied from 2..7.
         (
             b"#\taudit\ndef f; end\n",
-            comment(0..7, "\taudit", [(0..6, Copied(1..7))]),
+            comment(0..7, "audit", [(0..5, Copied(2..7))]),
             8..18,
         ),
         (

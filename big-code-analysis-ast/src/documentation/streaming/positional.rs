@@ -306,7 +306,7 @@ impl<'t, 'c> SourceDecision<'t, 'c> {
             decision.uncertainty = Some(UnresolvedReason::ExcludedGap);
             return Ok(decision);
         }
-        if R::detached(&run.last, source.bytes(), budget)? {
+        if R::detached(&run.first, &run.last, source.bytes(), budget)? {
             return Ok(decision);
         }
         if let Some((node, chain)) = collected

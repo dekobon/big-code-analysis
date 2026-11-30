@@ -350,6 +350,12 @@ metric = "nexits"
 value = 6.0
 
 [[entry]]
+path = "big-code-analysis-ast/src/checker/ruby.rs"
+qualified = "yard_lookup"
+metric = "nexits"
+value = 7.0
+
+[[entry]]
 path = "big-code-analysis-ast/src/documentation.rs"
 qualified = "collect"
 metric = "nargs"
@@ -1053,7 +1059,7 @@ value = 68507.84557116154
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/recognition.rs"
-qualified = "NativeRules<T>::target::<anon@L179>"
+qualified = "NativeRules<T>::target::<anon@L186>"
 metric = "cyclomatic"
 value = 16.0
 
@@ -1133,7 +1139,7 @@ value = 15.0
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
 qualified = "SourceDecision<'t, 'c>::new"
 metric = "halstead.effort"
-value = 78567.59342984926
+value = 80530.09145695144
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
@@ -1271,7 +1277,7 @@ value = 10.0
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 686.0
+value = 691.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
@@ -1415,7 +1421,7 @@ value = 28.0
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
 qualified = "prepare"
 metric = "halstead.effort"
-value = 179364.88498723932
+value = 180324.49186795903
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"

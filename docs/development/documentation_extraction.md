@@ -263,8 +263,11 @@ outermost, including one whose header holds the comment (`def m # c`). A stateme
 with a block above leaves its trailing comment unattached; YARD may give that
 comment to a later node of its own tree, which the source view does not guess.
 `add_comment` refuses a block whose last row is `#-`: it documents nothing, not
-even through a directive. Hidden source documents retain the appropriate
-publication state. An explicit virtual method does not become a concrete
+even through a directive, and it stays, so a statement one row of code below it
+still finds it and takes no comment. `insert_comments` passes over a one-row block
+that `on_comment` leaves empty (`#`, `#####`) and over a magic comment, which it
+never stores: neither documents anything, and a statement looks past both.
+Hidden source documents retain the appropriate publication state. An explicit virtual method does not become a concrete
 declaration merely because a same-name method exists later.
 
 Python attribute strings follow the Sphinx target subset where it extends
@@ -407,7 +410,7 @@ output. Freeze these transformations separately from attachment:
 | Forms | Local cleanup |
 | --- | --- |
 | Java Markdown | Remove each `///` and the minimum leading space/tab margin of nonblank lines across the selected run; preserve trailing spaces and remaining indentation |
-| C# XML lines, Doxygen lines, Go, Ruby, Bash, Tcl and iRules hash/line forms | Remove the exact recognized marker and at most one following ASCII space from each member; preserve the remaining whitespace. A YARD marker is the row's whole leading `#` run, as YARD's `on_comment` strips it; a shdoc, Ruff or iRules marker is one `#`, so `## Heading` keeps `# Heading` |
+| C# XML lines, Doxygen lines, Go, Ruby, Bash, Tcl and iRules hash/line forms | Remove the exact recognized marker and at most one following ASCII space from each member; preserve the remaining whitespace. A YARD marker is the row's whole leading `#` run and the blank after it may be a tab, as YARD's `on_comment` strips `^(#+)\s{0,1}`; a shdoc, Ruff or iRules marker is one `#`, so `## Heading` keeps `# Heading`. shdoc strips by section, every blank from a description row and none from an `@example` row, so one space approximates it |
 | LDoc lines | Remove the recognized `---` opener; continuation `--` lines lose their own marker; remove at most one following ASCII space |
 | Python Sphinx comments | Remove `#:` and at most one following ASCII space; do not apply string-literal decoding |
 | Go block comments | Remove `/*` and `*/` and at most one immediate interior ASCII space on either boundary; keep internal indentation and stars literally |
