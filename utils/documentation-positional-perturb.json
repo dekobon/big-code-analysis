@@ -21,7 +21,7 @@
       "name": "lua-prose-only-in-opener-member",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
       "old": "if !text.text {",
-      "new": "if !{ let mut first_text = LdocText::default(); first_text.read_with_budget(first, run.code, budget)?; first_text.text } {",
+      "new": "if !{ let mut first_text = LdocText::default(); first_text.read_with_budget(node_bytes(first, run.code), budget)?; first_text.text } {",
       "expect": ["documentation::streaming::positional::tests::lua_plain_marked_first_file_and_later_contexts"]
     },
     {
