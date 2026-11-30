@@ -31,7 +31,6 @@ enum Visit {
     Exit(NodeId, usize),
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref)]
 pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
     language: crate::LANG,
     tree: &'s tree_sitter::Tree,

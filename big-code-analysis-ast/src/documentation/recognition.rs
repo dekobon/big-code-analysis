@@ -131,7 +131,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             crate::LANG::Lua => row > end_row,
             // YARD's `insert_comments` asks a statement for a block that ends
             // on the row above it, then on the row above that.
-            crate::LANG::Ruby => (1..=2).contains(&row.saturating_sub(end_row)),
+            crate::LANG::Ruby => crate::checker::ruby::yard_reaches(end_row, row),
             _ => row == end_row.saturating_add(1),
         }
     }

@@ -24,16 +24,32 @@ pub(super) fn row(
     if node.kind_id() != COMMENT_KIND || node.is_missing() {
         return Ok(None);
     }
-    let start = node.start_byte();
-    let code = index.source.bytes();
-    let beginning = row_beginning(code, start, budget)?;
+    let beginning = row_beginning(index.source.bytes(), node.start_byte(), budget)?;
+    row_after(index, id, beginning, budget)
+}
+
+/// The spelling end of comment `id` when the source includes `from` through
+/// the comment and only blanks stand between them: [`row`]'s test, for a row
+/// whose text starts at `from`.
+pub(super) fn row_after(
+    index: &DocumentationIndex<'_>,
+    id: NodeId,
+    from: usize,
+    budget: &CollectionBudget,
+) -> Result<Option<usize>, CollectionError> {
+    let node = index.canonical.node(id);
+    if node.kind_id() != COMMENT_KIND || node.is_missing() {
+        return Ok(None);
+    }
     let covered = index
         .source
-        .covers_with_budget(beginning..node.end_byte(), budget)?;
-    let row_start = &code[beginning..start];
-    let horizontal =
-        crate::documentation::byte_scan::position(row_start, |byte| !tcl_blank(byte), budget)?
-            .is_none();
+        .covers_with_budget(from..node.end_byte(), budget)?;
+    let horizontal = crate::documentation::byte_scan::position(
+        &index.source.bytes()[from..node.start_byte()],
+        |byte| !tcl_blank(byte),
+        budget,
+    )?
+    .is_none();
     Ok(if covered && horizontal {
         Some(spelling_end(index, node, budget)?)
     } else {

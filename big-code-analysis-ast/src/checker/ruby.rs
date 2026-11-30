@@ -247,13 +247,31 @@ pub(crate) fn source_trailing_with_budget<'a, B: WorkBudget>(
     code: &[u8],
     budget: &B,
 ) -> Result<Option<Node<'a>>, B::Error> {
-    let Some(statement) = statement_before(comment, ancestors, budget)? else {
+    let Some(statement) = trailing_holder(comment, ancestors, budget)? else {
         return Ok(None);
     };
-    Ok((!RubyCode::is_comment(&statement)
-        && statement.start_row() == comment.start_row()
-        && !yard_block_above(&statement, ancestors, code, budget)?)
-    .then_some(statement))
+    Ok((!yard_block_above(&statement, ancestors, code, budget)?).then_some(statement))
+}
+
+/// Whether a YARD block that ends on `end_row` reaches a statement that starts
+/// on `start_row`: `insert_comments` asks for a block ending on the row above
+/// the statement, then on the row above that.
+pub(crate) fn yard_reaches(end_row: usize, start_row: usize) -> bool {
+    (1..=2).contains(&start_row.saturating_sub(end_row))
+}
+
+/// The code a lone comment trails on its row: the named sibling before it,
+/// when that sibling is no comment and starts on the comment's row.
+fn trailing_holder<'a, B: WorkBudget>(
+    comment: &Node<'a>,
+    ancestors: Ancestors<'a, '_>,
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    Ok(
+        statement_before(comment, ancestors, budget)?.filter(|holder| {
+            !RubyCode::is_comment(holder) && holder.start_row() == comment.start_row()
+        }),
+    )
 }
 
 /// The named sibling before `node`, past the `;` tokens that separate
@@ -304,9 +322,7 @@ fn yard_block_above<'a, B: WorkBudget>(
         else {
             break false;
         };
-        if !RubyCode::is_comment(&above)
-            || above.end_row().saturating_add(2) < statement.start_row()
-        {
+        if !RubyCode::is_comment(&above) || !yard_reaches(above.end_row(), statement.start_row()) {
             break false;
         }
         // A refused block stays where YARD found it, and blocks again.
@@ -314,13 +330,9 @@ fn yard_block_above<'a, B: WorkBudget>(
             break true;
         }
         // A holder that starts on the comment's row ends there too.
-        match statement_before(&above, ancestors, budget)? {
-            Some(holder)
-                if !RubyCode::is_comment(&holder) && holder.start_row() == above.start_row() =>
-            {
-                statement = holder;
-            }
-            _ => break true,
+        match trailing_holder(&above, ancestors, budget)? {
+            Some(holder) => statement = holder,
+            None => break true,
         }
     };
     // Each passed statement was charged a step when the walk reached it.

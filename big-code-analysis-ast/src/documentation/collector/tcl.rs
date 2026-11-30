@@ -336,17 +336,14 @@ impl Builder<'_> {
         let node = self.index.canonical.node(id);
         if node.kind_id() == Tcl::Procedure as u16 {
             self.ruff_open.push((id, None));
-        } else if let Some(&(procedure, None)) = self.ruff_open.last()
+        } else if let Some((procedure, nested @ None)) = self.ruff_open.last_mut()
             && node.kind_id() == BODY_ROW_KINDS.comment
             && let Some(script) = self.index.canonical.nodes[id.0].parent
-            && self.index.canonical.node(script).kind() == "braced_word"
-            && Some(&script) != self.index.canonical.children_of(procedure).last()
+            && self.index.canonical.node(script).kind_id() == Tcl::BracedWord as u16
+            && Some(&script) != self.index.canonical.children_of(*procedure).last()
             && opens_ruff_block(&self.index, node, budget)?
         {
-            let evidence = self.index.canonical.nodes[id.0].evidence;
-            if let Some(open) = self.ruff_open.last_mut() {
-                open.1 = Some(evidence);
-            }
+            *nested = Some(self.index.canonical.nodes[id.0].evidence);
         }
         Ok(())
     }
@@ -358,12 +355,26 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let carrier = match self.index.canonical.node(id).kind() {
-            "command" => match tcloo_body_row(&self.index, id, budget)? {
-                Some(row) => Some((TCLOO, row)),
-                None => preamble_value(&self.index, id, budget)?.map(|value| (PREAMBLE, value)),
+        let index = &self.index;
+        let carrier = match (
+            Tcl::from(index.canonical.node(id).kind_id()),
+            index.canonical.children_of(id),
+        ) {
+            // The first word is read once and picks the form it can open.
+            (Tcl::Command, &[name, words]) => match plain_word(index, name, budget)? {
+                Some(b"method" | b"constructor" | b"destructor") => {
+                    tcloo_body_row(index, id, words, budget)?.map(|row| (TCLOO, row))
+                }
+                Some(b"variable") => match *index.canonical.children_of(words) {
+                    [name, value, ..] => preamble_value(index, name, value, budget)?,
+                    _ => None,
+                }
+                .map(|value| (PREAMBLE, value)),
+                _ => None,
             },
-            "set" => preamble_value(&self.index, id, budget)?.map(|value| (PREAMBLE, value)),
+            (Tcl::Set, &[_, name, value]) => {
+                preamble_value(index, name, value, budget)?.map(|value| (PREAMBLE, value))
+            }
             _ => None,
         };
         if let Some((reason, node)) = carrier {
@@ -381,8 +392,10 @@ fn plain_word<'s, B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<&'s [u8]>, B::Error> {
     let node = index.canonical.node(id);
-    Ok((matches!(node.kind(), "simple_word" | "id")
-        && index.source.covers_with_budget(node.byte_range(), budget)?)
+    Ok((matches!(
+        Tcl::from(node.kind_id()),
+        Tcl::SimpleWord | Tcl::Id | Tcl::Id2
+    ) && index.source.covers_with_budget(node.byte_range(), budget)?)
     .then(|| &index.source.bytes()[node.byte_range()]))
 }
 
@@ -414,37 +427,30 @@ fn opens_ruff_block(
     Ok(index
         .source
         .covers_with_budget(line..comment.start_byte(), budget)?
-        && code[line..comment.start_byte()]
-            .iter()
-            .all(u8::is_ascii_whitespace))
+        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?
+            .is_empty())
 }
 
 // The first comment row of a TclOO `method`, `constructor` or `destructor`
-// command written directly in a literal class body: the static owners the
-// contract names.
+// command, whose name the caller read, written directly in a literal class
+// body: the static owners the contract names.
 fn tcloo_body_row<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
     command: NodeId,
+    words: NodeId,
     budget: &B,
 ) -> Result<Option<NodeId>, B::Error> {
     let canonical = &index.canonical;
-    let (&[name, words], Some(class_body)) = (
-        canonical.children_of(command),
-        canonical.nodes[command.0].parent,
-    ) else {
+    let Some(class_body) = canonical.nodes[command.0].parent else {
         return Ok(None);
     };
-    let method = matches!(
-        plain_word(index, name, budget)?,
-        Some(b"method" | b"constructor" | b"destructor")
-    );
-    if !method || !literal_class_body(index, class_body, budget)? {
+    if !literal_class_body(index, class_body, budget)? {
         return Ok(None);
     }
     Ok(canonical
         .children_of(words)
         .last()
-        .filter(|&&word| canonical.node(word).kind() == "braced_word")
+        .filter(|&&word| canonical.node(word).kind_id() == Tcl::BracedWord as u16)
         .and_then(|&word| {
             canonical
                 .children_of(word)
@@ -485,24 +491,15 @@ fn literal_class_body<B: WorkBudget>(
     )
 }
 
-// The value word of `variable _ruff_preamble VALUE` or `set _ruff_preamble
-// VALUE`, under any namespace qualification of the name.
+// `value` when `name`, of `variable _ruff_preamble VALUE` or `set
+// _ruff_preamble VALUE`, is the preamble variable under any namespace
+// qualification.
 fn preamble_value<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
-    command: NodeId,
+    name: NodeId,
+    value: NodeId,
     budget: &B,
 ) -> Result<Option<NodeId>, B::Error> {
-    let canonical = &index.canonical;
-    let (name, value) = match *canonical.children_of(command) {
-        [keyword, words] if plain_word(index, keyword, budget)? == Some(b"variable") => {
-            match *canonical.children_of(words) {
-                [name, value, ..] => (name, value),
-                _ => return Ok(None),
-            }
-        }
-        [_, name, value] if canonical.node(command).kind() == "set" => (name, value),
-        _ => return Ok(None),
-    };
     Ok(plain_word(index, name, budget)?
         .is_some_and(|name| name == b"_ruff_preamble" || name.ends_with(b"::_ruff_preamble"))
         .then_some(value))
