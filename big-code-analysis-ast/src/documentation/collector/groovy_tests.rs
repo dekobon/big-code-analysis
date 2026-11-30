@@ -166,7 +166,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
         .associations()
         .map(|association| {
             let attachment = association.get();
-            assert_eq!(attachment.convention.name(), "Groovydoc");
+            assert_eq!(attachment.convention.name(), "groovydoc");
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             let first = facts.document_fragment(document, 0).unwrap();
@@ -244,6 +244,7 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "groovy")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
     let context = DocumentationContext::default();
     [

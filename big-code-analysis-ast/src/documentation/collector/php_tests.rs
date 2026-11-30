@@ -212,7 +212,7 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         .map(|association| {
             let attachment = association.get();
             assert_eq!(attachment.owner_count(), 1);
-            assert_eq!(attachment.convention.name(), "BcaPhpSource");
+            assert_eq!(attachment.convention.name(), "bca-php-source");
             assert_eq!(attachment.publication, Publication::Unknown);
             assert_eq!(attachment.resolution, Resolution::Resolved);
             let document = facts.associated_document(association).unwrap();
@@ -299,6 +299,7 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "php")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
     let context = DocumentationContext::default();
     [

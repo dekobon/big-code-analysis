@@ -12,7 +12,7 @@ fn one_document_shared_by_two_owners_is_not_two_alternative_claims() {
         .children()
         .find(|node| node.kind() == "declaration")
         .unwrap();
-    let mut facts = Facts::default();
+    let mut facts = Facts::empty();
     facts.fragments.push(Fragment {
         source: context.pieces(0..9).unwrap(),
         node: None,
@@ -76,7 +76,7 @@ fn one_document_shared_by_two_owners_is_not_two_alternative_claims() {
             assert_eq!(node.node().byte_range(), expected);
         }
     }
-    let foreign = Facts::default();
+    let foreign = Facts::empty();
     assert_eq!(
         foreign.associated_document(associations[0]),
         Err(FactError::ForeignIndex)
@@ -111,7 +111,7 @@ fn export_binding_wrapper_is_distinct_from_semantic_owner_and_lexical_scope() {
         .find(|node| node.kind() == "export_statement")
         .unwrap();
     let owner = wrapper.child_by_field_name("declaration").unwrap();
-    let mut facts = Facts::default();
+    let mut facts = Facts::empty();
     for (ordinal, (range, text)) in [(0..8, "old"), (9..19, "audit")].into_iter().enumerate() {
         facts.fragments.push(Fragment {
             source: context.pieces(range).unwrap(),
@@ -175,7 +175,7 @@ fn slots_have_enclosing_owner_role_ordinal_and_source_without_fabricated_nodes()
     let parser = AnyParser::parse(LANG::Rust, source.to_vec(), None, None).unwrap();
     let context = SourceContext::new(parser.ts_tree(), source);
     let item = parser.root_node().children().next().unwrap();
-    let mut facts = Facts::default();
+    let mut facts = Facts::empty();
     facts.owners.push(Owner::File(
         context.node(parser.ts_tree().root_node()).unwrap(),
     ));

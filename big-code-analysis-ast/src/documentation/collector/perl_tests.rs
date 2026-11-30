@@ -393,7 +393,7 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         assert_eq!(attachment.resolution, Resolution::Resolved);
         assert_eq!(attachment.owner_count(), 1);
         assert_eq!(facts.associated_owner(association, 0).unwrap(), file);
-        assert_eq!(attachment.convention.name(), "POD");
+        assert_eq!(attachment.convention.name(), "pod");
         assert_eq!(attachment.publication, Publication::Unknown);
         assert!(attachment.binding.is_none());
         let block = facts.document_fragment(document, 0).unwrap();

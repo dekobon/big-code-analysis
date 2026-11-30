@@ -204,7 +204,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
     let mut associations = Vec::new();
     for association in index.associations() {
         let fact = association.get();
-        assert_eq!(fact.convention.name(), "Elixir");
+        assert_eq!(fact.convention.name(), "elixir");
         assert_eq!(fact.owner_count(), 1);
         let document = index.facts().associated_document(association).unwrap();
         let first = index.facts().document_fragment(document, 0).unwrap();
@@ -263,6 +263,7 @@ fn parsed(source: &[u8]) -> AnyParser {
 
 // One view through both entry points.
 #[cfg(feature = "elixir")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn collected(source: &[u8], options: DocumentationOptions) -> View {
     let parser = parsed(source);
     let context = DocumentationContext::default();
@@ -408,7 +409,7 @@ fn elixir_primary_fixture_documents_its_definition_group() {
         &[],
     ];
     let options = DocumentationOptions::default();
-    assert_eq!(collected(&source, options), expected(rows));
+    assert_eq!(collected(&source, options.clone()), expected(rows));
     // expected: the unit retains no candidate, so no retention option changes the view.
     for (retain_unbound, retain_directives) in [(true, false), (false, true), (true, true)] {
         let options = DocumentationOptions {
@@ -416,7 +417,7 @@ fn elixir_primary_fixture_documents_its_definition_group() {
             retain_directives,
             ..options
         };
-        assert_eq!(collected(&source, options), expected(rows));
+        assert_eq!(collected(&source, options.clone()), expected(rows));
     }
     // The independent primary requirement: the fragment, the owner's range and kind, the
     // text. The owner of a definition is a group, also with one clause.

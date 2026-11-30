@@ -23,10 +23,7 @@ pub(super) fn documents(
             association.get().owner_count() == owners,
             "owner edge count",
         )?;
-        let document = index
-            .facts()
-            .associated_document(association)
-            .map_err(failure)?;
+        let document = index.associated_document(association).map_err(failure)?;
         require(
             document.get().fragment_count() == fragments,
             "fragment count",
@@ -38,11 +35,11 @@ pub(super) fn documents(
         require(text.text() == expected, "complete text mismatch")?;
         let mut end = 0;
         for portion in text.origins(0..expected.len()).map_err(failure)? {
-            require(portion.output.start == end, "map coverage start")?;
-            end = portion.output.end;
+            require(portion.output.range().start == end, "map coverage start")?;
+            end = portion.output.range().end;
             if let OriginView::Copied(piece) = portion.origin {
                 require(
-                    piece.bytes() == &expected.as_bytes()[portion.output],
+                    piece.bytes() == &expected.as_bytes()[portion.output.range()],
                     "copied origin bytes",
                 )?;
             }
@@ -50,7 +47,6 @@ pub(super) fn documents(
         require(end == expected.len(), "map coverage end")?;
         for position in 0..owners {
             let owner = index
-                .facts()
                 .associated_owner(association, position)
                 .map_err(failure)?;
             let query = index.owner_associations(owner).map_err(failure)?;
@@ -172,7 +168,7 @@ fn additional_fixture(
             require(
                 index
                     .assessments()
-                    .filter(|a| a.get().reason == "Complex signature awaits exact named matching")
+                    .filter(|a| a.get().reason() == "Complex signature awaits exact named matching")
                     .count()
                     == size / 16,
                 "complex signature pending count",
@@ -188,10 +184,7 @@ fn additional_fixture(
             documents(index, size, 1, 1, "audit")?;
             require(count("enumerator") == size, "trailing enumerator width")?;
             for association in index.associations() {
-                let owner = index
-                    .facts()
-                    .associated_owner(association, 0)
-                    .map_err(failure)?;
+                let owner = index.associated_owner(association, 0).map_err(failure)?;
                 require(
                     matches!(owner.get(), Owner::Node(node) if node.node().kind() == "enumerator"),
                     "a trailing comment documents the enumerator before its comma",
@@ -324,10 +317,7 @@ fn qualifications(
             association.get().owner_count() == owners,
             "qualification edge count",
         )?;
-        let doc = index
-            .facts()
-            .associated_document(association)
-            .map_err(failure)?;
+        let doc = index.associated_document(association).map_err(failure)?;
         require(
             index.document_qualifications(doc).map_err(failure)?.len() == owners,
             "document qualification adjacency",
@@ -587,10 +577,7 @@ fn original_fixture(
                         && association.get().owner_count() == 1,
                     "named resolution",
                 )?;
-                let owner = index
-                    .facts()
-                    .associated_owner(association, 0)
-                    .map_err(failure)?;
+                let owner = index.associated_owner(association, 0).map_err(failure)?;
                 let Owner::Node(node) = owner.get() else {
                     return Err(HarnessError("named owner is not a node".into()));
                 };
@@ -599,10 +586,7 @@ fn original_fixture(
                         == format!("void f{ordinal}() {{}}").as_bytes(),
                     "named owner spelling",
                 )?;
-                let document = index
-                    .facts()
-                    .associated_document(association)
-                    .map_err(failure)?;
+                let document = index.associated_document(association).map_err(failure)?;
                 require(
                     index
                         .complete_text(document)

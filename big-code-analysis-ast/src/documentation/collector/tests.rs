@@ -298,7 +298,7 @@ fn rust_joint_smoke_pins_exact_composition_and_maps() {
     };
     assert_eq!(a.range(), 3..4);
     assert_eq!(portions[1].origin, OriginView::Synthetic);
-    assert_eq!(portions[1].output, 1..2);
+    assert_eq!(portions[1].output.range(), 1..2);
     let OriginView::Copied(b) = &portions[2].origin else {
         panic!("copied b")
     };

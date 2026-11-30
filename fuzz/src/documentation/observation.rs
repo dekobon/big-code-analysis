@@ -61,7 +61,7 @@ pub(super) fn observed<T>(event: Event, result: T) -> T {
 pub(super) fn active_witness(
     flag: &ParseCancel,
     parsed: &Parsed<'_>,
-    options: DocumentationOptions,
+    options: &DocumentationOptions,
 ) -> Check {
     if RECORDING.with_borrow(Option::is_some) {
         flag.cancel();
@@ -70,7 +70,7 @@ pub(super) fn active_witness(
             parsed.tree,
             parsed.source,
             &DocumentationContext::default(),
-            &options,
+            options,
         );
         super::require(
             result.err() == Some(CollectionError::Cancelled),

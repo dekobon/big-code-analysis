@@ -8,8 +8,10 @@ use super::budget::WorkBudget;
 use super::{AssessmentId, NodeEvidence, OwnerId, QualificationId, SourceContext, SourceError};
 use crate::Node;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct NodeId(pub(super) usize);
+
+super::opaque_id_debug!(NodeId);
 
 #[derive(Debug)]
 pub(super) enum Projection {

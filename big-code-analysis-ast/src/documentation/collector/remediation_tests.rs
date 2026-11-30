@@ -544,8 +544,8 @@ fn boundary_members(language: LANG, source: &str, expected: &str) {
     assert_eq!(text.text(), expected);
     let mut end = 0;
     for portion in text.origins(0..expected.len()).unwrap() {
-        assert_eq!(portion.output.start, end);
-        end = portion.output.end;
+        assert_eq!(portion.output.range().start, end);
+        end = portion.output.range().end;
     }
     assert_eq!(end, expected.len());
 }

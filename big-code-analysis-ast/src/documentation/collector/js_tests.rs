@@ -186,7 +186,7 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         .map(|(at, association)| {
             let attachment = association.get();
             assert_eq!(attachment.owner_count(), 1);
-            assert_eq!(attachment.convention.name(), "JSDoc");
+            assert_eq!(attachment.convention.name(), "jsdoc");
             assert_eq!(attachment.publication, Publication::Unknown);
             assert_eq!(attachment.resolution, Resolution::Resolved);
             let document = facts.associated_document(association).unwrap();
@@ -272,6 +272,7 @@ fn clean(language: LANG, source: &[u8]) -> AnyParser {
 }
 
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(
     language: LANG,
     parser: &AnyParser,

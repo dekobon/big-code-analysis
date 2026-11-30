@@ -226,7 +226,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             );
             let document = facts.associated_document(association).unwrap();
             assert_eq!(document, index.documents().nth(position).unwrap());
-            assert_eq!(attachment.convention.name(), "CsharpXml");
+            assert_eq!(attachment.convention.name(), "csharp-xml");
             assert_eq!(attachment.publication, Publication::Unknown);
             let first = facts.document_fragment(document, 0).unwrap();
             let first_comment = first.get().node().unwrap().node();
@@ -273,6 +273,7 @@ fn clean(source: &[u8]) -> AnyParser {
 
 /// Both entry points over one parse: the typed parser's method, then `collect`.
 #[cfg(feature = "csharp")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
     let context = DocumentationContext::default();
     [

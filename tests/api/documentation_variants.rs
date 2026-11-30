@@ -111,14 +111,13 @@ use big_code_analysis_ast::test_support::documentation::{
     feature = "c-family-helpers"
 ))]
 fn projection(index: &DocumentationIndex<'_>) -> serde_json::Value {
-    let facts = index.facts();
     serde_json::Value::Array(
         index
             .documents()
             .map(|document| {
                 let fragments: Vec<_> = (0..document.get().fragment_count())
                     .map(|at| {
-                        let fragment = facts.document_fragment(document, at).unwrap();
+                        let fragment = index.document_fragment(document, at).unwrap();
                         let [piece] = fragment.get().source().pieces() else {
                             panic!("one source piece per fragment")
                         };
@@ -133,7 +132,7 @@ fn projection(index: &DocumentationIndex<'_>) -> serde_json::Value {
                 let associations: Vec<_> = index
                     .associations()
                     .filter(|association| {
-                        facts.associated_document(*association).unwrap() == document
+                        index.associated_document(*association).unwrap() == document
                     })
                     .collect();
                 let [association] = associations.as_slice() else {
@@ -142,7 +141,7 @@ fn projection(index: &DocumentationIndex<'_>) -> serde_json::Value {
                 let node = if association.get().resolution == Resolution::Resolved
                     && association.get().owner_count() == 1
                 {
-                    match facts.associated_owner(*association, 0).unwrap().get() {
+                    match index.associated_owner(*association, 0).unwrap().get() {
                         Owner::Node(declared) => Some(declared.node()),
                         Owner::Group(group)
                             if index.profile() == Profile::Elixir && group.pieces.len() == 1 =>
@@ -244,7 +243,7 @@ fn check_file_document(index: &DocumentationIndex<'_>, lang: LANG) {
     };
     assert_eq!(association.get().resolution, Resolution::Resolved);
     assert_eq!(association.get().owner_count(), 1);
-    let owner = index.facts().associated_owner(*association, 0).unwrap();
+    let owner = index.associated_owner(*association, 0).unwrap();
     assert!(matches!(owner.get(), Owner::File(_)), "{lang}");
 }
 
@@ -275,8 +274,8 @@ fn check_file_document(index: &DocumentationIndex<'_>, lang: LANG) {
 ))]
 fn check_policy(ast: &Ast, lang: LANG, expected: Expectation, filename: Option<&str>) {
     let result = ast.documentation(
-        &DocumentationContext::default(),
-        &DocumentationOptions::default(),
+        DocumentationContext::default(),
+        DocumentationOptions::default(),
     );
     match expected {
         Expectation::Row(profile) | Expectation::FileDocument(profile) => {
@@ -284,11 +283,7 @@ fn check_policy(ast: &Ast, lang: LANG, expected: Expectation, filename: Option<&
             assert_eq!(index.profile(), profile, "{lang}");
             assert_eq!(index.capability(), Capability::Partial, "{lang}");
             assert_eq!(index.assessments().len(), 0, "{lang}");
-            assert_eq!(
-                index.context().logical_filename.as_deref(),
-                filename,
-                "{lang}"
-            );
+            assert_eq!(index.context().logical_filename(), filename, "{lang}");
             if matches!(expected, Expectation::Row(_)) {
                 assert_primary_extraction(lang, Ok(projection(&index)));
             } else {
@@ -402,15 +397,15 @@ fn irules_promised_leading_procedure_form_is_available() {
     let ast = Ast::parse(Source::new(LANG::Irules, &source)).unwrap();
     let index = ast
         .documentation(
-            &DocumentationContext::default(),
-            &DocumentationOptions::default(),
+            DocumentationContext::default(),
+            DocumentationOptions::default(),
         )
         .unwrap();
     assert_eq!(index.profile(), Profile::Irules);
     assert_eq!(index.capability(), Capability::Partial);
     let docs: Vec<_> = index.documents().collect();
     assert_eq!(docs.len(), 1);
-    let fragment = index.facts().document_fragment(docs[0], 0).unwrap();
+    let fragment = index.document_fragment(docs[0], 0).unwrap();
     assert_eq!(fragment.get().source().pieces()[0].range(), 0..7);
     assert_eq!(
         index.complete_text(docs[0]).unwrap().unwrap().text(),
@@ -419,7 +414,7 @@ fn irules_promised_leading_procedure_form_is_available() {
     let edges: Vec<_> = index.associations().collect();
     assert_eq!(edges.len(), 1);
     assert_eq!(edges[0].get().resolution, Resolution::Resolved);
-    let owner = index.facts().associated_owner(edges[0], 0).unwrap();
+    let owner = index.associated_owner(edges[0], 0).unwrap();
     let Owner::Node(owner) = owner.get() else {
         panic!("procedure owner")
     };
@@ -476,15 +471,15 @@ fn the_projection_tells_rust_results_apart() {
         let ast = Ast::parse(Source::new(LANG::Rust, bytes.as_bytes())).unwrap();
         let index = ast
             .documentation(
-                &DocumentationContext::default(),
-                &DocumentationOptions::default(),
+                DocumentationContext::default(),
+                DocumentationOptions::default(),
             )
             .unwrap();
         assert_eq!(projection(&index), expected, "{bytes}");
         if bytes.starts_with("//!") {
             let association = index.associations().next().unwrap();
             assert_eq!(association.get().resolution, Resolution::Resolved);
-            let owner = index.facts().associated_owner(association, 0).unwrap();
+            let owner = index.associated_owner(association, 0).unwrap();
             assert!(matches!(owner.get(), Owner::File(_)), "{bytes}");
         }
     }
@@ -508,8 +503,8 @@ fn the_projection_names_no_owner_for_an_unresolved_or_slot_association() {
         let ast = Ast::parse(Source::new(LANG::Cpp, bytes.as_bytes())).unwrap();
         let index = ast
             .documentation(
-                &DocumentationContext::default(),
-                &DocumentationOptions::default(),
+                DocumentationContext::default(),
+                DocumentationOptions::default(),
             )
             .unwrap();
         assert_eq!(projection(&index), expected, "{bytes}");
@@ -526,10 +521,7 @@ fn the_projection_names_no_owner_for_an_unresolved_or_slot_association() {
             assert_eq!(association.get().resolution, Resolution::Resolved);
             assert_eq!(association.get().owner_count(), 2);
             for ordinal in 0..2 {
-                let owner = index
-                    .facts()
-                    .associated_owner(*association, ordinal)
-                    .unwrap();
+                let owner = index.associated_owner(*association, ordinal).unwrap();
                 assert!(matches!(owner.get(), Owner::Slot(_)));
             }
         }
@@ -673,7 +665,7 @@ fn check_form_documents(
     for (doc, expected) in docs.into_iter().zip(promised) {
         let fragments: Vec<_> = (0..doc.get().fragment_count())
             .map(|at| {
-                let fragment = index.facts().document_fragment(doc, at).unwrap();
+                let fragment = index.document_fragment(doc, at).unwrap();
                 let pieces = fragment.get().source().pieces();
                 assert_eq!(pieces.len(), 1, "{path}");
                 let span = pieces[0].range();
@@ -708,7 +700,7 @@ fn check_form_documents(
         }
         let associations: Vec<_> = index
             .associations()
-            .filter(|association| index.facts().associated_document(*association).unwrap() == doc)
+            .filter(|association| index.associated_document(*association).unwrap() == doc)
             .collect();
         assert_eq!(associations.len(), 1, "{path}");
         let association = associations[0];
@@ -731,11 +723,11 @@ fn check_form_documents(
                 assert_eq!(association.get().owner_count(), 0, "{path}");
             } else if owner == "file" {
                 assert_eq!(association.get().owner_count(), 1, "{path}");
-                let binding = index.facts().associated_owner(association, 0).unwrap();
+                let binding = index.associated_owner(association, 0).unwrap();
                 assert!(matches!(binding.get(), Owner::File(_)), "{path}");
             } else if let Some(range) = owner.as_array() {
                 assert_eq!(association.get().owner_count(), 1, "{path}");
-                let node = index.facts().associated_owner(association, 0).unwrap();
+                let node = index.associated_owner(association, 0).unwrap();
                 let Owner::Node(node) = node.get() else {
                     panic!("{path}: expected node owner")
                 };
@@ -747,7 +739,7 @@ fn check_form_documents(
             } else {
                 assert_eq!(association.get().owner_count(), 1, "{path}");
                 let name = owner.as_str().unwrap();
-                let binding = index.facts().associated_owner(association, 0).unwrap();
+                let binding = index.associated_owner(association, 0).unwrap();
                 if path == "groovy-spaces.groovy" && name == "field C.x" {
                     let Owner::Slot(slot) = binding.get() else {
                         panic!("{path}: expected field slot")
@@ -758,8 +750,7 @@ fn check_form_documents(
                     );
                     assert_eq!(slot.ordinal, 0);
                     assert_eq!(slot.source.pieces()[0].range(), 107..108);
-                    let Owner::Node(declaration) =
-                        index.facts().slot_enclosing(binding).unwrap().get()
+                    let Owner::Node(declaration) = index.slot_enclosing(binding).unwrap().get()
                     else {
                         panic!("{path}: expected enclosing field declaration")
                     };
@@ -845,13 +836,13 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
             for language in languages.into_iter().filter(LANG::is_enabled) {
                 let ast = Ast::parse(Source::new(language, &bytes)).unwrap();
                 let options = DocumentationOptions::default().with_unbound_evidence(true);
-                let result = ast.documentation(&DocumentationContext::default(), &options);
+                let result = ast.documentation(DocumentationContext::default(), options);
                 let index = result.unwrap();
                 if path == "php-define.php" {
                     let alternate =
                         DocumentationOptions::default().with_profile(Profile::PhpDocumentor);
                     assert!(
-                        matches!(ast.documentation(&DocumentationContext::default(), &alternate),
+                        matches!(ast.documentation(DocumentationContext::default(), alternate),
                         Err(CollectionError::AdapterUnavailable {
                             language: got, profile: Profile::PhpDocumentor, ..
                         }) if got == language),
@@ -879,7 +870,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                             "{path}"
                         );
                         assert_eq!(
-                            assessment.get().reason,
+                            assessment.get().reason(),
                             "Python attribute docstring awaits binding-owner projection",
                             "{path}"
                         );
@@ -927,7 +918,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                                 "{path}"
                             );
                             assert_eq!(
-                                assessment.get().reason,
+                                assessment.get().reason(),
                                 "Python attribute docstring awaits binding-owner projection",
                                 "{path}"
                             );
@@ -944,7 +935,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         let [document] = documents.as_slice() else {
                             panic!("{path}: only the mixed POD block is selected")
                         };
-                        let fragment = index.facts().document_fragment(*document, 0).unwrap();
+                        let fragment = index.document_fragment(*document, 0).unwrap();
                         let [piece] = fragment.get().source().pieces() else {
                             panic!("{path}: one mixed POD fragment")
                         };
@@ -957,11 +948,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         assert_eq!(association.get().resolution, Resolution::Resolved, "{path}");
                         assert_eq!(association.get().owner_count(), 1, "{path}");
                         assert!(matches!(
-                            index
-                                .facts()
-                                .associated_owner(*association, 0)
-                                .unwrap()
-                                .get(),
+                            index.associated_owner(*association, 0).unwrap().get(),
                             Owner::File(_)
                         ));
                         let assessments: Vec<_> = index.assessments().collect();
@@ -1216,8 +1203,8 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
         };
         let before = metrics();
         let index = match ast.documentation(
-            &DocumentationContext::default(),
-            &DocumentationOptions::default(),
+            DocumentationContext::default(),
+            DocumentationOptions::default(),
         ) {
             Ok(index) => index,
             Err(CollectionError::AdapterUnavailable { .. }) => continue,
@@ -1225,11 +1212,10 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
         };
         assert_eq!(index.source(), ast.source());
         let len = ast.source().len();
-        let facts = index.facts();
         for document in index.documents() {
             assert!(document.get().fragment_count() > 0, "{}", path.display());
             for ordinal in 0..document.get().fragment_count() {
-                let fragment = facts.document_fragment(document, ordinal).unwrap();
+                let fragment = index.document_fragment(document, ordinal).unwrap();
                 for piece in fragment.get().source().pieces() {
                     let span = piece.range();
                     assert!(
@@ -1271,8 +1257,8 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
                 assert_eq!(end, complete.text().len(), "{}", path.display());
                 for portion in complete.origins(0..complete.text().len()).unwrap() {
                     assert!(
-                        portion.output.start <= portion.output.end
-                            && portion.output.end <= complete.text().len(),
+                        portion.output.range().start <= portion.output.range().end
+                            && portion.output.range().end <= complete.text().len(),
                         "{}",
                         path.display()
                     );
@@ -1310,7 +1296,7 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
                 );
             }
             for ordinal in 0..association.get().owner_count() {
-                let owner = facts.associated_owner(association, ordinal).unwrap();
+                let owner = index.associated_owner(association, ordinal).unwrap();
                 match owner.get() {
                     Owner::Node(n) | Owner::File(n) => {
                         let span = n.node().byte_range();

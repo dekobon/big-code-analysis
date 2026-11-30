@@ -15,8 +15,8 @@
     {
       "name": "java-facade-provenance-not-supplied",
       "file": "src/spaces/ast.rs",
-      "old": "            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {",
-      "new": "            Some(PathProvenance(filename)) if false && context.logical_filename.is_none() => {",
+      "old": "            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {",
+      "new": "            Some(PathProvenance(filename)) if false && context.logical_filename().is_none() => {",
       "expect": [
         "documentation_facade::java_path_provenance_decides_package_publication_but_display_labels_do_not"
       ]

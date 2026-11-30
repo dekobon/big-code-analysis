@@ -27,8 +27,8 @@
     {
       "name": "facade-provenance-not-supplied",
       "file": "src/spaces/ast.rs",
-      "old": "            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {",
-      "new": "            Some(PathProvenance(filename)) if false && context.logical_filename.is_none() => {",
+      "old": "            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {",
+      "new": "            Some(PathProvenance(filename)) if false && context.logical_filename().is_none() => {",
       "expect": [
         "documentation_facade::a_file_read_from_a_path_supplies_its_final_component",
         "documentation_facade::a_display_label_never_becomes_a_logical_filename",
@@ -39,8 +39,8 @@
     {
       "name": "facade-display-label-read-as-logical-filename",
       "file": "src/spaces/ast.rs",
-      "old": "        let filled;\n        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {\n                filled = context.clone().with_logical_filename(filename.as_str());\n                &filled\n            }\n            _ => context,\n        };\n",
-      "new": "        let label = DocumentationContext::default().with_logical_filename(\n            self.name.clone().unwrap_or_default(),\n        );\n        let context = match &self.provenance {\n            _ if context.logical_filename.is_none() => &label,\n            _ => context,\n        };\n",
+      "old": "        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {\n                context.with_logical_filename(filename.as_str())\n            }\n            _ => context,\n        };\n",
+      "new": "        let label = DocumentationContext::default().with_logical_filename(\n            self.name.clone().unwrap_or_default(),\n        );\n        let context = match &self.provenance {\n            _ if context.logical_filename().is_none() => label,\n            _ => context,\n        };\n",
       "expect": [
         "documentation_facade::a_file_read_from_a_path_supplies_its_final_component",
         "documentation_facade::a_display_label_never_becomes_a_logical_filename",
@@ -51,7 +51,7 @@
     {
       "name": "facade-provenance-overrides-explicit-context",
       "file": "src/spaces/ast.rs",
-      "old": "            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {",
+      "old": "            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {",
       "new": "            Some(PathProvenance(filename)) => {",
       "expect": [
         "documentation_facade::an_explicit_logical_filename_always_wins"
@@ -81,8 +81,8 @@
     {
       "name": "facade-default-options-passed",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        self.inner.documentation(context, &DocumentationOptions::default())\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        self.inner.documentation(&context, &DocumentationOptions::default())\n",
       "expect": [
         "documentation_facade::an_adopted_tree_is_collected_as_given",
         "documentation_facade::the_facade_publishes_what_the_collector_publishes_on_the_same_tree_and_bytes",
@@ -93,8 +93,8 @@
     {
       "name": "facade-default-context-passed",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        self.inner.documentation(&DocumentationContext::default(), options)\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        self.inner.documentation(&DocumentationContext::default(), &options)\n",
       "expect": [
         "documentation_facade::a_file_read_from_a_path_supplies_its_final_component",
         "documentation_facade::a_display_label_never_becomes_a_logical_filename",
@@ -106,8 +106,8 @@
     {
       "name": "facade-collects-through-the-raw-seam",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        big_code_analysis_ast::documentation::collect(\n            self.inner.language(),\n            self.inner.ts_tree(),\n            self.inner.code(),\n            context,\n            options,\n        )\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        big_code_analysis_ast::documentation::collect(\n            self.inner.language(),\n            self.inner.ts_tree(),\n            self.inner.code(),\n            &context,\n            &options,\n        )\n",
       "expect": [
         "documentation_facade::a_cancelled_parse_is_reported_after_its_scope_and_the_next_parse_collects"
       ]
@@ -115,8 +115,8 @@
     {
       "name": "facade-empty-root-reported-as-cancelled",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        if self.inner.ts_tree().root_node().end_byte() == 0 {\n            return Err(CollectionError::Cancelled);\n        }\n        self.inner.documentation(context, options)\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        if self.inner.ts_tree().root_node().end_byte() == 0 {\n            return Err(CollectionError::Cancelled);\n        }\n        self.inner.documentation(&context, &options)\n",
       "expect": [
         "documentation_facade::an_empty_source_gives_an_empty_index"
       ]
@@ -124,8 +124,8 @@
     {
       "name": "facade-shadows-the-installed-cancel-flag",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        crate::ParseCancel::new().run(|| self.inner.documentation(context, options))\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        crate::ParseCancel::new().run(|| self.inner.documentation(&context, &options))\n",
       "expect": [
         "documentation_facade::a_collection_under_a_cancelled_flag_is_cancelled_and_the_parse_stays_complete"
       ]
@@ -133,8 +133,8 @@
     {
       "name": "facade-refuses-an-adopted-tree",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        if self.inner.parse_completion() == big_code_analysis_ast::parser::ParseCompletion::Adopted {\n            return Err(CollectionError::Cancelled);\n        }\n        self.inner.documentation(context, options)\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        if self.inner.parse_completion() == big_code_analysis_ast::parser::ParseCompletion::Adopted {\n            return Err(CollectionError::Cancelled);\n        }\n        self.inner.documentation(&context, &options)\n",
       "expect": [
         "documentation_facade::a_display_label_never_becomes_a_logical_filename",
         "documentation_facade::an_explicit_logical_filename_always_wins",
@@ -146,8 +146,8 @@
     {
       "name": "facade-flattens-errors-to-cancelled",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        self.inner\n            .documentation(context, options)\n            .map_err(|_| CollectionError::Cancelled)\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        self.inner\n            .documentation(&context, &options)\n            .map_err(|_| CollectionError::Cancelled)\n",
       "expect": [
         "documentation_facade::collection_errors_come_back_unchanged"
       ]
@@ -305,8 +305,8 @@
     {
       "name": "facade-explicit-name-reduced-to-its-final-component",
       "file": "src/spaces/ast.rs",
-      "old": "        let filled;\n        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {\n                filled = context.clone().with_logical_filename(filename.as_str());\n                &filled\n            }\n            _ => context,\n        };\n",
-      "new": "        let filled;\n        let reduced = context\n            .logical_filename\n            .as_deref()\n            .and_then(|explicit| Path::new(explicit).file_name()?.to_str())\n            .map(|component| DocumentationContext::default().with_logical_filename(component));\n        let context = match (&self.provenance, &reduced) {\n            (_, Some(component)) => component,\n            (Some(PathProvenance(filename)), None) if context.logical_filename.is_none() => {\n                filled = context.clone().with_logical_filename(filename.as_str());\n                &filled\n            }\n            _ => context,\n        };\n",
+      "old": "        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {\n                context.with_logical_filename(filename.as_str())\n            }\n            _ => context,\n        };\n",
+      "new": "        let reduced = context\n            .logical_filename()\n            .and_then(|explicit| Path::new(explicit).file_name()?.to_str())\n            .map(|component| DocumentationContext::default().with_logical_filename(component));\n        let context = match (&self.provenance, reduced) {\n            (_, Some(component)) => component,\n            (Some(PathProvenance(filename)), None) if context.logical_filename().is_none() => {\n                context.with_logical_filename(filename.as_str())\n            }\n            _ => context,\n        };\n",
       "expect": [
         "documentation_facade::an_explicit_logical_filename_always_wins"
       ]
@@ -332,8 +332,8 @@
     {
       "name": "facade-provenance-supplied-once-per-display-name",
       "file": "src/spaces/ast.rs",
-      "old": "        let filled;\n        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {\n                filled = context.clone().with_logical_filename(filename.as_str());\n                &filled\n            }\n            _ => context,\n        };\n",
-      "new": "        static SUPPLIED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());\n        let repeated = self.name.as_ref().is_some_and(|name| {\n            SUPPLIED.lock().is_ok_and(|mut supplied| {\n                let known = supplied.contains(name);\n                if !known {\n                    supplied.push(name.clone());\n                }\n                known\n            })\n        });\n        let filled;\n        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if !repeated && context.logical_filename.is_none() => {\n                filled = context.clone().with_logical_filename(filename.as_str());\n                &filled\n            }\n            _ => context,\n        };\n",
+      "old": "        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {\n                context.with_logical_filename(filename.as_str())\n            }\n            _ => context,\n        };\n",
+      "new": "        static SUPPLIED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());\n        let repeated = self.name.as_ref().is_some_and(|name| {\n            SUPPLIED.lock().is_ok_and(|mut supplied| {\n                let known = supplied.contains(name);\n                if !known {\n                    supplied.push(name.clone());\n                }\n                known\n            })\n        });\n        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if !repeated && context.logical_filename().is_none() => {\n                context.with_logical_filename(filename.as_str())\n            }\n            _ => context,\n        };\n",
       "expect": [
         "documentation_facade::the_other_ast_operations_neither_collect_nor_change_what_is_collected"
       ]
@@ -368,8 +368,8 @@
     {
       "name": "facade-supplied-provenance-collects-through-the-raw-seam",
       "file": "src/spaces/ast.rs",
-      "old": "        let filled;\n        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {\n                filled = context.clone().with_logical_filename(filename.as_str());\n                &filled\n            }\n            _ => context,\n        };\n        self.inner.documentation(context, options)\n",
-      "new": "        match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {\n                big_code_analysis_ast::documentation::collect(\n                    self.inner.language(),\n                    self.inner.ts_tree(),\n                    self.inner.code(),\n                    &context.clone().with_logical_filename(filename.as_str()),\n                    options,\n                )\n            }\n            _ => self.inner.documentation(context, options),\n        }\n",
+      "old": "        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {\n                context.with_logical_filename(filename.as_str())\n            }\n            _ => context,\n        };\n        self.inner.documentation(&context, &options)",
+      "new": "        match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {\n                big_code_analysis_ast::documentation::collect(\n                    self.inner.language(),\n                    self.inner.ts_tree(),\n                    self.inner.code(),\n                    &context.with_logical_filename(filename.as_str()),\n                    &options,\n                )\n            }\n            _ => self.inner.documentation(&context, &options),\n        }",
       "expect": [
         "documentation_facade::a_file_read_from_a_path_is_cancelled_as_a_parsed_source_is"
       ]
@@ -377,8 +377,8 @@
     {
       "name": "facade-supplied-provenance-shadows-the-installed-cancel-flag",
       "file": "src/spaces/ast.rs",
-      "old": "        let filled;\n        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {\n                filled = context.clone().with_logical_filename(filename.as_str());\n                &filled\n            }\n            _ => context,\n        };\n        self.inner.documentation(context, options)\n",
-      "new": "        match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {\n                let filled = context.clone().with_logical_filename(filename.as_str());\n                crate::ParseCancel::new().run(|| self.inner.documentation(&filled, options))\n            }\n            _ => self.inner.documentation(context, options),\n        }\n",
+      "old": "        let context = match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {\n                context.with_logical_filename(filename.as_str())\n            }\n            _ => context,\n        };\n        self.inner.documentation(&context, &options)",
+      "new": "        match &self.provenance {\n            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {\n                let filled = context.with_logical_filename(filename.as_str());\n                crate::ParseCancel::new().run(|| self.inner.documentation(&filled, &options))\n            }\n            _ => self.inner.documentation(&context, &options),\n        }",
       "expect": [
         "documentation_facade::a_file_read_from_a_path_is_cancelled_as_a_parsed_source_is"
       ]

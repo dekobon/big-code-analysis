@@ -50,7 +50,6 @@ pub(super) fn check(
     let mut references = References::default();
     for document in index.documents() {
         let key = index
-            .facts()
             .document_order(document)
             .map_err(|_| "document order key")?;
         require(
@@ -68,7 +67,6 @@ pub(super) fn check(
         let mut owned = Vec::new();
         for at in 0..document.get().fragment_count() {
             let fragment = index
-                .facts()
                 .document_fragment(document, at)
                 .map_err(|_| "document fragment navigation")?;
             let pieces = fragment.get().source().pieces();
@@ -86,7 +84,6 @@ pub(super) fn check(
         }
         require(
             index
-                .facts()
                 .document_fragment(document, document.get().fragment_count())
                 .err()
                 == Some(FactError::MissingRecord),
@@ -122,10 +119,7 @@ pub(super) fn check(
         match owner.get() {
             Owner::Slot(slot) => {
                 coverage.pieces(slot.source.pieces())?;
-                index
-                    .facts()
-                    .slot_enclosing(owner)
-                    .map_err(|_| "slot enclosure")?;
+                index.slot_enclosing(owner).map_err(|_| "slot enclosure")?;
             }
             Owner::Group(group) => {
                 for piece in &group.pieces {
@@ -144,7 +138,7 @@ pub(super) fn check(
     qualifications(index, &references)?;
     for assessment in index.assessments() {
         require(
-            !assessment.get().reason.is_empty(),
+            !assessment.get().reason().is_empty(),
             "assessment reason absent",
         )?;
         index
@@ -174,11 +168,9 @@ fn associations(index: &DocumentationIndex<'_>) -> Check {
     let mut last = None;
     for association in index.associations() {
         let document = index
-            .facts()
             .associated_document(association)
             .map_err(|_| "association document navigation")?;
         let key = index
-            .facts()
             .document_order(document)
             .map_err(|_| "association document order")?;
         let anchor = if association.get().owner_count() == 0 {
@@ -186,7 +178,6 @@ fn associations(index: &DocumentationIndex<'_>) -> Check {
         } else {
             owner_anchor(
                 index
-                    .facts()
                     .associated_owner(association, 0)
                     .map_err(|_| "association owner navigation")?
                     .get(),
@@ -199,13 +190,11 @@ fn associations(index: &DocumentationIndex<'_>) -> Check {
         last = Some((key, anchor));
         for at in 0..association.get().owner_count() {
             index
-                .facts()
                 .associated_owner(association, at)
                 .map_err(|_| "association owner navigation")?;
         }
         require(
             index
-                .facts()
                 .associated_owner(association, association.get().owner_count())
                 .err()
                 == Some(FactError::MissingRecord),
@@ -246,7 +235,6 @@ fn qualifications<'s>(index: &DocumentationIndex<'s>, references: &References<'s
         };
         let key = (
             index
-                .facts()
                 .document_order(document)
                 .map_err(|_| "qualified document order")?,
             fact.node.node().start_byte(),
@@ -289,7 +277,6 @@ fn owner_queries(index: &DocumentationIndex<'_>, selector: u8) -> Check {
         for association in index.associations() {
             for position in 0..association.get().owner_count() {
                 if index
-                    .facts()
                     .associated_owner(association, position)
                     .map_err(|_| "owner membership")?
                     == owner
@@ -489,10 +476,10 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
         first.source() == second.source()
             && first.profile() == second.profile()
             && first.capability() == second.capability()
-            && first.context().logical_filename == second.context().logical_filename
-            && a.profile == b.profile
-            && a.retain_unbound == b.retain_unbound
-            && a.retain_directives == b.retain_directives,
+            && first.context().logical_filename() == second.context().logical_filename()
+            && a.profile() == b.profile()
+            && a.unbound_evidence() == b.unbound_evidence()
+            && a.directive_evidence() == b.directive_evidence(),
         "nondeterministic index context/options",
     )?;
     require(
@@ -532,11 +519,9 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
     for (left, right) in first.documents().zip(second.documents()) {
         require(
             first
-                .facts()
                 .document_order(left)
                 .map_err(|_| "first document order")?
                 == second
-                    .facts()
                     .document_order(right)
                     .map_err(|_| "second document order")?,
             "nondeterministic document order",
@@ -549,11 +534,9 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
         )?;
         for at in 0..left.get().fragment_count() {
             let a = first
-                .facts()
                 .document_fragment(left, at)
                 .map_err(|_| "first fragment")?;
             let b = second
-                .facts()
                 .document_fragment(right, at)
                 .map_err(|_| "second fragment")?;
             comparison::corresponding(a, b, &first_fragments, &second_fragments)?;
@@ -610,32 +593,26 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
             "nondeterministic association",
         )?;
         let a = first
-            .facts()
             .associated_document(left)
             .map_err(|_| "first associated document")?;
         let b = second
-            .facts()
             .associated_document(right)
             .map_err(|_| "second associated document")?;
         comparison::corresponding(a, b, &first_documents, &second_documents)?;
         require(
             first
-                .facts()
                 .document_order(a)
                 .map_err(|_| "first associated order")?
                 == second
-                    .facts()
                     .document_order(b)
                     .map_err(|_| "second associated order")?,
             "nondeterministic association document",
         )?;
         for position in 0..left.get().owner_count() {
             let a = first
-                .facts()
                 .associated_owner(left, position)
                 .map_err(|_| "first associated owner")?;
             let b = second
-                .facts()
                 .associated_owner(right, position)
                 .map_err(|_| "second associated owner")?;
             require(
@@ -644,7 +621,7 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
             )?;
         }
         require(
-            second.facts().associated_document(left).err() == Some(FactError::ForeignIndex),
+            second.associated_document(left).err() == Some(FactError::ForeignIndex),
             "foreign association accepted",
         )?;
     }
@@ -674,11 +651,9 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
         comparison::corresponding(a, b, &first_documents, &second_documents)?;
         require(
             first
-                .facts()
                 .document_order(a)
                 .map_err(|_| "first qualified order")?
                 == second
-                    .facts()
                     .document_order(b)
                     .map_err(|_| "second qualified order")?,
             "nondeterministic qualification document identity",
@@ -688,20 +663,20 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
         let a = left.get();
         let b = right.get();
         require(
-            a.axis == b.axis && a.reason == b.reason,
+            a.axis == b.axis && a.reason() == b.reason(),
             "nondeterministic assessments",
         )?;
         identity::evidence(a.node, b.node)?;
         let a = first
             .assessed_document(left)
             .map_err(|_| "first assessed document")?
-            .map(|document| first.facts().document_order(document))
+            .map(|document| first.document_order(document))
             .transpose()
             .map_err(|_| "first assessed order")?;
         let b = second
             .assessed_document(right)
             .map_err(|_| "second assessed document")?
-            .map(|document| second.facts().document_order(document))
+            .map(|document| second.document_order(document))
             .transpose()
             .map_err(|_| "second assessed order")?;
         require(a == b, "nondeterministic assessment document identity")?;

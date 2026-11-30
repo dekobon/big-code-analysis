@@ -188,7 +188,7 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         .map(|(at, association)| {
             let attachment = association.get();
             assert_eq!(attachment.owner_count(), 1);
-            assert_eq!(attachment.convention.name(), "LDoc");
+            assert_eq!(attachment.convention.name(), "ldoc");
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             assert_eq!(ordered.get(at), Some(&document));
@@ -275,6 +275,7 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "lua")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
     let context = DocumentationContext::default();
     [

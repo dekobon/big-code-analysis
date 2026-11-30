@@ -52,8 +52,8 @@
     {
       "name": "facade-changes-index-source",
       "file": "src/spaces/ast.rs",
-      "old": "        self.inner.documentation(context, options)\n",
-      "new": "        self.inner.documentation(context, &DocumentationOptions::default())\n",
+      "old": "        self.inner.documentation(&context, &options)\n",
+      "new": "        self.inner.documentation(&context, &DocumentationOptions::default())\n",
       "expect": [
         "documentation_facade::public_documentation_builders_and_error_traits_are_usable"
       ]

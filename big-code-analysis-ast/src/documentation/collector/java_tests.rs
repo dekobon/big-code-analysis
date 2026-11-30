@@ -94,7 +94,7 @@ fn associations(index: &DocumentationIndex<'_>) -> Vec<Edge> {
     index
         .associations()
         .map(|association| {
-            assert_eq!(association.get().convention.name(), "Javadoc");
+            assert_eq!(association.get().convention.name(), "javadoc");
             if !matches!(association.get().binding, Some(node) if node.node().kind() == "package_declaration") {
                 assert_eq!(association.get().publication, Publication::Unknown);
             }
@@ -190,6 +190,7 @@ fn both(
 }
 
 #[cfg(feature = "java")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn both_context(
     source: &str,
     context: &DocumentationContext,

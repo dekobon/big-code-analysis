@@ -151,7 +151,7 @@ impl Ast {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// use big_code_analysis::{Ast, LANG, Source, documentation::{DocumentationContext, DocumentationOptions}};
     /// let ast = Ast::parse(Source::new(LANG::Rust, b"///audit\nfn f() {}"))?;
-    /// let index = ast.documentation(&DocumentationContext::default(), &DocumentationOptions::default())?;
+    /// let index = ast.documentation(DocumentationContext::default(), DocumentationOptions::default())?;
     /// assert_eq!(index.source(), ast.source());
     /// assert_eq!(index.documents().len(), 1);
     /// let document = index.documents().next().ok_or("missing document")?;
@@ -165,7 +165,7 @@ impl Ast {
     /// ```compile_fail,E0505
     /// use big_code_analysis::{Ast, LANG, Source, documentation::{DocumentationContext, DocumentationOptions}};
     /// let ast = Ast::parse(Source::new(LANG::Rust, b"///audit\nfn f() {}")).unwrap();
-    /// let index = ast.documentation(&DocumentationContext::default(), &DocumentationOptions::default()).unwrap();
+    /// let index = ast.documentation(DocumentationContext::default(), DocumentationOptions::default()).unwrap();
     /// drop(ast); // the borrowed index must not outlive its Ast
     /// assert_eq!(index.documents().len(), 1);
     /// ```
@@ -175,23 +175,22 @@ impl Ast {
     /// The error of the typed parser's documentation method, unchanged: a
     /// cancelled parse or collection, a profile that does not belong to the
     /// language or has no adapter, and the detectable faults of an adopted tree.
+    #[allow(clippy::needless_pass_by_value)] // By value, as `Ast::metrics` takes its options; the collector only borrows them.
     pub fn documentation(
         &self,
-        context: &DocumentationContext,
-        options: &DocumentationOptions,
+        context: DocumentationContext,
+        options: DocumentationOptions,
     ) -> Result<DocumentationIndex<'_>, CollectionError> {
         // Only the missing filename is filled in: `DocumentationContext` is
         // `#[non_exhaustive]`, and any other field the caller set must reach
         // the collector unchanged.
-        let filled;
         let context = match &self.provenance {
-            Some(PathProvenance(filename)) if context.logical_filename.is_none() => {
-                filled = context.clone().with_logical_filename(filename.as_str());
-                &filled
+            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {
+                context.with_logical_filename(filename.as_str())
             }
             _ => context,
         };
-        self.inner.documentation(context, options)
+        self.inner.documentation(&context, &options)
     }
 
     /// Run the metric walker against the held parse. Safe to call

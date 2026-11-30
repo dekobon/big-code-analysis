@@ -175,8 +175,9 @@ pub enum OriginView<'i, 's> {
 #[derive(Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MappingPortion<'i, 's> {
-    /// Half-open UTF-8 byte coordinates in the complete text.
-    pub output: Range<usize>,
+    /// Half-open UTF-8 byte coordinates in the complete text, the same type
+    /// as [`Mapping::output`]; it never divides a scalar.
+    pub output: TextRange,
     /// The responsible source bytes or synthetic origin.
     pub origin: OriginView<'i, 's>,
 }
@@ -209,7 +210,12 @@ impl<'i, 's> Iterator for MappingPortions<'i, 's> {
             Origin::Expanded(pieces) => OriginView::Expanded(pieces.pieces()),
             Origin::Synthetic => OriginView::Synthetic,
         };
-        Some(MappingPortion { output, origin })
+        // Both bounds come from scalar-aligned ranges: a validated query and a
+        // mapping run, which never divides a scalar.
+        Some(MappingPortion {
+            output: TextRange(output),
+            origin,
+        })
     }
 }
 

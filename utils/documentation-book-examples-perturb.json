@@ -60,8 +60,8 @@
     {
       "name": "path-provenance-is-not-display-name",
       "file": "src/spaces/ast.rs",
-      "old": "self.inner.documentation(context, options)",
-      "new": "self.inner.documentation(&DocumentationContext::default(), options)",
+      "old": "self.inner.documentation(&context, &options)",
+      "new": "self.inner.documentation(&DocumentationContext::default(), &options)",
       "expect": [
         "book_documentation_examples::normalized_path_coordinates"
       ]

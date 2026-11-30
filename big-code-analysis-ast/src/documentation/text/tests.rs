@@ -42,7 +42,7 @@ fn copied_decoded_expanded_and_synthetic_origins_keep_exact_responsibility() {
     assert_eq!(view.text(), "abc@   \n");
     let portions: Vec<_> = view.origins(1..8).unwrap().collect();
     assert_eq!(portions.len(), 4);
-    assert_eq!(portions[0].output, 1..3);
+    assert_eq!(portions[0].output.range(), 1..3);
     let OriginView::Copied(piece) = &portions[0].origin else {
         panic!("copied origin")
     };
@@ -59,7 +59,7 @@ fn copied_decoded_expanded_and_synthetic_origins_keep_exact_responsibility() {
     assert_eq!(pieces[0].range(), 9..10);
     assert_eq!(pieces[0].bytes(), b"\t");
     assert_eq!(portions[3].origin, OriginView::Synthetic);
-    assert_eq!(portions[3].output, 7..8);
+    assert_eq!(portions[3].output.range(), 7..8);
 }
 
 #[cfg(feature = "rust")]
@@ -85,7 +85,7 @@ fn transformed_queries_return_every_disjoint_responsible_piece() {
     let view = complete(&content);
     for range in [0..2, 3..4] {
         let part = view.origins(range.clone()).unwrap().next().unwrap();
-        assert_eq!(part.output, range);
+        assert_eq!(part.output.range(), range);
         let (OriginView::Decoded(pieces) | OriginView::Expanded(pieces)) = part.origin else {
             panic!("transformed")
         };
@@ -135,7 +135,7 @@ fn late_and_empty_queries_do_not_scan_or_copy_preceding_runs() {
     let before = crate::documentation::content::map_searches::observed();
     let portions: Vec<_> = view.origins(4095..4096).unwrap().collect();
     assert_eq!(portions.len(), 1);
-    assert_eq!(portions[0].output, 4095..4096);
+    assert_eq!(portions[0].output.range(), 4095..4096);
     // expected: Rust slice::partition_point performs log2(4096) + 1 comparisons.
     assert_eq!(
         crate::documentation::content::map_searches::observed() - before,
@@ -200,10 +200,13 @@ fn comment_cleanup_preserves_markup_hard_breaks_and_phase_two_splices() {
         let portions: Vec<_> = view.origins(0..view.text().len()).unwrap().collect();
         let mut offset = 0;
         for portion in portions {
-            assert_eq!(portion.output.start, offset);
-            offset = portion.output.end;
+            assert_eq!(portion.output.range().start, offset);
+            offset = portion.output.range().end;
             if let OriginView::Copied(piece) = portion.origin {
-                assert_eq!(piece.bytes(), &view.text().as_bytes()[portion.output]);
+                assert_eq!(
+                    piece.bytes(),
+                    &view.text().as_bytes()[portion.output.range()]
+                );
                 assert_eq!(piece.bytes(), &source.as_bytes()[piece.range()]);
             }
         }
@@ -247,7 +250,7 @@ fn copied_utf8_scalar_can_cross_adjacent_included_pieces() {
     // One run names both pieces, so no output range ends inside the scalar.
     let portions: Vec<_> = view.origins(0..2).unwrap().collect();
     assert_eq!(portions.len(), 1);
-    assert_eq!(portions[0].output, 0..2);
+    assert_eq!(portions[0].output.range(), 0..2);
     let OriginView::Decoded(pieces) = &portions[0].origin else {
         panic!("one decoded run, found {:?}", portions[0].origin)
     };

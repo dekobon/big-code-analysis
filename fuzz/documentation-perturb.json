@@ -103,8 +103,8 @@
     {
       "name": "remove-active-scope-installation",
       "file": "fuzz/src/documentation/mod.rs",
-      "old": "flag.run(|| {\n            let outcome = check()?;\n            #[cfg(test)]\n            observation::active_witness(&flag, &parsed, input.options)?;\n            Ok(outcome)\n        })",
-      "new": "{\n            let outcome = check()?;\n            #[cfg(test)]\n            observation::active_witness(&flag, &parsed, input.options)?;\n            Ok(outcome)\n        }",
+      "old": "flag.run(|| {\n            let outcome = check()?;\n            #[cfg(test)]\n            observation::active_witness(&flag, &parsed, &input.options)?;\n            Ok(outcome)\n        })",
+      "new": "{\n            let outcome = check()?;\n            #[cfg(test)]\n            observation::active_witness(&flag, &parsed, &input.options)?;\n            Ok(outcome)\n        }",
       "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
     },
     {

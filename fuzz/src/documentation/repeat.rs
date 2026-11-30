@@ -60,11 +60,9 @@ pub(super) fn owners<'s>(
                 )?;
                 corresponding(
                     first
-                        .facts()
                         .slot_enclosing(left)
                         .map_err(|_| "first slot enclosure")?,
                     second
-                        .facts()
                         .slot_enclosing(right)
                         .map_err(|_| "second slot enclosure")?,
                     a,

@@ -150,7 +150,7 @@ pub(super) fn queries(complete: CompleteText<'_, '_>, selector: u8) -> Check {
                             continue;
                         }
                         let portion = actual.next().ok_or("missing map query portion")?;
-                        require(portion.output == intersection, "map query clipping")?;
+                        require(portion.output.range() == intersection, "map query clipping")?;
                         match (&mapping.origin, portion.origin) {
                             (Origin::Copied(source), OriginView::Copied(piece)) => {
                                 let start = source.range().start + intersection.start - range.start;

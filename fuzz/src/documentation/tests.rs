@@ -43,7 +43,7 @@ fn positive(index: &DocumentationIndex<'_>, row: &Value) {
     assert_eq!(index.documents().len(), 1);
     assert_eq!(index.associations().len(), 1);
     let document = index.documents().next().unwrap();
-    let fragment = index.facts().document_fragment(document, 0).unwrap();
+    let fragment = index.document_fragment(document, 0).unwrap();
     assert_eq!(document.get().fragment_count(), 1);
     assert_eq!(fragment.get().source().pieces().len(), 1);
     assert_eq!(
@@ -55,7 +55,7 @@ fn positive(index: &DocumentationIndex<'_>, row: &Value) {
     let association = index.associations().next().unwrap();
     assert_eq!(association.get().resolution, Resolution::Resolved);
     assert_eq!(association.get().owner_count(), 1);
-    let owner = index.facts().associated_owner(association, 0).unwrap();
+    let owner = index.associated_owner(association, 0).unwrap();
     let node = match (owner.get(), index.profile()) {
         // An Elixir definition is a group of its clauses, also with one clause.
         (Owner::Group(group), Profile::Elixir) if group.pieces.len() == 1 => {
@@ -93,7 +93,7 @@ fn file_document(index: &DocumentationIndex<'_>, row: &Value) {
     assert_eq!(index.documents().len(), 1);
     assert_eq!(index.associations().len(), 1);
     let document = index.documents().next().unwrap();
-    let fragment = index.facts().document_fragment(document, 0).unwrap();
+    let fragment = index.document_fragment(document, 0).unwrap();
     assert_eq!(document.get().fragment_count(), 1);
     assert_eq!(document.get().role(), DocumentRole::FilePackage);
     assert_eq!(fragment.get().source().pieces().len(), 1);
@@ -105,7 +105,7 @@ fn file_document(index: &DocumentationIndex<'_>, row: &Value) {
     let association = index.associations().next().unwrap();
     assert_eq!(association.get().resolution, Resolution::Resolved);
     assert_eq!(association.get().owner_count(), 1);
-    let owner = index.facts().associated_owner(association, 0).unwrap();
+    let owner = index.associated_owner(association, 0).unwrap();
     assert!(matches!(owner.get(), Owner::File(_)));
 }
 
@@ -306,7 +306,7 @@ fn rust_included_literal_seed(
     assert_eq!(document.get().fragment_count(), 1);
     assert_eq!(document.get().role(), DocumentRole::Primary);
     assert_eq!(document.get().composition(), Composition::AttributeSequence);
-    let fragment = index.facts().document_fragment(document, 0).unwrap();
+    let fragment = index.document_fragment(document, 0).unwrap();
     assert_eq!(fragment.get().form(), FragmentForm::Attribute);
     fragment.get().node().unwrap().validate(*attribute).unwrap();
     assert_eq!(fragment.get().source().has_excluded_gap(), gap);
@@ -328,10 +328,7 @@ fn rust_included_literal_seed(
         assert_eq!(piece.bytes(), &source[piece.range()]);
     }
     let association = index.associations().next().unwrap();
-    assert_eq!(
-        index.facts().associated_document(association).unwrap(),
-        document
-    );
+    assert_eq!(index.associated_document(association).unwrap(), document);
     assert_eq!(association.get().resolution, Resolution::Resolved);
     assert_eq!(association.get().publication, Publication::Unknown);
     association
@@ -346,7 +343,7 @@ fn rust_included_literal_seed(
         .validate(tree.root_node())
         .unwrap();
     assert_eq!(association.get().owner_count(), 1);
-    let owner = index.facts().associated_owner(association, 0).unwrap();
+    let owner = index.associated_owner(association, 0).unwrap();
     let Owner::Node(node) = owner.get() else {
         panic!("function owner")
     };
@@ -407,7 +404,7 @@ fn rust_included_literal_seed(
         assert_eq!(complete.mappings().len(), 3);
         assert_eq!(portions.len(), 3);
         for (at, portion) in portions.iter().enumerate() {
-            assert_eq!(portion.output, at..at + 1);
+            assert_eq!(portion.output.range(), at..at + 1);
         }
         for (at, span) in [(0, 10..11), (2, 13..14)] {
             let OriginView::Copied(piece) = &portions[at].origin else {
@@ -597,11 +594,8 @@ fn assert_rust_inner_binding(index: &DocumentationIndex<'_>, span: std::ops::Ran
         Some(span.clone())
     );
     let document = index.documents().next().unwrap();
-    assert_eq!(
-        index.facts().associated_document(association).unwrap(),
-        document
-    );
-    let owner = index.facts().associated_owner(association, 0).unwrap();
+    assert_eq!(index.associated_document(association).unwrap(), document);
+    let owner = index.associated_owner(association, 0).unwrap();
     let Owner::Node(node) = owner.get() else {
         panic!("function owner")
     };
@@ -687,10 +681,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(association.get().resolution, Resolution::Resolved);
             assert_eq!(association.get().owner_count(), 2);
             for position in 0..2 {
-                let owner = index
-                    .facts()
-                    .associated_owner(association, position)
-                    .unwrap();
+                let owner = index.associated_owner(association, position).unwrap();
                 let Owner::Slot(slot) = owner.get() else {
                     panic!("shared Field slot")
                 };
@@ -722,7 +713,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
                 association.get().owner_count(),
                 if candidate { 2 } else { 1 }
             );
-            let document = index.facts().associated_document(association).unwrap();
+            let document = index.associated_document(association).unwrap();
             let expected = if candidate {
                 vec![
                     UnresolvedReason::Conditional,
@@ -754,7 +745,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
                 assert_eq!(index.qualified_document(qualification).unwrap(), document);
                 let node = qualification.get().node.node();
                 if candidate {
-                    let owner = index.facts().associated_owner(association, 0).unwrap();
+                    let owner = index.associated_owner(association, 0).unwrap();
                     assert_eq!(
                         index.qualified_owner(qualification).unwrap(),
                         Some(owner),
@@ -865,7 +856,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             let assessment = index.assessments().next().unwrap();
             assert_eq!(assessment.get().axis, AssessmentAxis::Selection);
             assert_eq!(
-                assessment.get().reason,
+                assessment.get().reason(),
                 "Excluded bytes prevent complete native-carrier assessment"
             );
             let node = assessment.get().node.unwrap().node();
@@ -900,12 +891,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(text(index).text(), "neighbor");
             let association = index.associations().next().unwrap();
             assert_eq!(association.get().resolution, Resolution::Resolved);
-            let Owner::Node(owner) = index
-                .facts()
-                .associated_owner(association, 0)
-                .unwrap()
-                .get()
-            else {
+            let Owner::Node(owner) = index.associated_owner(association, 0).unwrap().get() else {
                 panic!("neighbor owner")
             };
             assert_eq!(
@@ -970,8 +956,8 @@ fn map_origins_must_lie_in_their_own_document() {
     .unwrap();
     let index = ast
         .documentation(
-            &big_code_analysis::documentation::DocumentationContext::default(),
-            &DocumentationOptions::default(),
+            big_code_analysis::documentation::DocumentationContext::default(),
+            DocumentationOptions::default(),
         )
         .unwrap();
     let coverage = super::maps::Coverage::new(ast.as_tree_sitter(), ast.source());
@@ -980,7 +966,7 @@ fn map_origins_must_lie_in_their_own_document() {
         .map(|document| {
             (0..document.get().fragment_count())
                 .flat_map(|at| {
-                    let fragment = index.facts().document_fragment(document, at).unwrap();
+                    let fragment = index.document_fragment(document, at).unwrap();
                     fragment
                         .get()
                         .source()
@@ -1161,8 +1147,8 @@ fn qualification_oracle_rejects_same_reasons_on_the_wrong_candidate() {
             "wrong-candidate setup resolution"
         );
         assert_eq!(association.get().owner_count(), 2);
-        let document = index.facts().associated_document(association).unwrap();
-        let owner = index.facts().associated_owner(association, 1).unwrap();
+        let document = index.associated_document(association).unwrap();
+        let owner = index.associated_owner(association, 1).unwrap();
         assert_eq!(
             index
                 .qualifications()

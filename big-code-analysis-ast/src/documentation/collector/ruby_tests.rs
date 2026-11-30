@@ -232,7 +232,7 @@ fn published(index: &DocumentationIndex<'_>, source: &[u8]) -> View {
         .map(|association| {
             let attachment = association.get();
             assert_eq!(attachment.owner_count(), 1);
-            assert_eq!(attachment.convention.name(), "YARD");
+            assert_eq!(attachment.convention.name(), "yard");
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             let first = facts.document_fragment(document, 0).unwrap();
@@ -326,7 +326,7 @@ fn complete(index: &DocumentationIndex<'_>, source: &[u8]) -> CompleteView {
         .associations()
         .map(|association| {
             let attachment = association.get();
-            assert_eq!(attachment.convention.name(), "YARD");
+            assert_eq!(attachment.convention.name(), "yard");
             assert_eq!(attachment.publication, Publication::Unknown);
             let owners = (0..attachment.owner_count())
                 .map(|at| {
@@ -485,7 +485,7 @@ fn ruby_visibility_wrapped_methods_resolve_to_the_inner_method() {
         assert_eq!(index.associations().len(), 1);
         let association = index.associations().next().unwrap();
         assert_eq!(association.get().resolution, Resolution::Resolved);
-        assert_eq!(association.get().convention.name(), "YARD");
+        assert_eq!(association.get().convention.name(), "yard");
         assert_eq!(association.get().publication, Publication::Unknown);
         assert_eq!(
             association.get().binding.unwrap().node().kind(),
@@ -543,7 +543,7 @@ fn ruby_attribute_names_have_ordered_property_slots() {
         assert_eq!(association.get().owner_count(), 2);
         assert_eq!(association.get().resolution, Resolution::Resolved);
         assert_eq!(association.get().publication, Publication::Unknown);
-        assert_eq!(association.get().convention.name(), "YARD");
+        assert_eq!(association.get().convention.name(), "yard");
         let call = parser
             .root_node()
             .preorder()
@@ -1490,6 +1490,7 @@ fn clean(source: &[u8]) -> AnyParser {
 }
 
 #[cfg(feature = "ruby")]
+#[allow(clippy::needless_pass_by_value)] // Each caller builds the options for this one call.
 fn indexes(parser: &AnyParser, options: DocumentationOptions) -> [DocumentationIndex<'_>; 2] {
     let context = DocumentationContext::default();
     [

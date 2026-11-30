@@ -121,6 +121,27 @@
       "old": "            .field(\"rank\", &self.rank)\n            .finish_non_exhaustive()",
       "new": "            .field(\"rank\", &self.rank)\n            .field(\"creation\", &self.creation)\n            .finish_non_exhaustive()",
       "expect": ["documentation::tests::debug_output_names_no_arena_ordinal"]
+    },
+    {
+      "name": "fragment-id-debug-prints-ordinal",
+      "file": "big-code-analysis-ast/src/documentation.rs",
+      "old": "                formatter.write_str(concat!(stringify!($id), \"(..)\"))",
+      "new": "                write!(formatter, \"{}({})\", stringify!($id), self.0)",
+      "expect": ["documentation::tests::debug_output_names_no_arena_ordinal"]
+    },
+    {
+      "name": "fact-ref-hash-by-handle-address",
+      "file": "big-code-analysis-ast/src/documentation.rs",
+      "old": "        std::ptr::hash(self.scope, state);\n        self.ordinal.hash(state);",
+      "new": "        std::ptr::hash(self, state);",
+      "expect": ["documentation::tests::fact_refs_key_hash_sets_by_record_identity"]
+    },
+    {
+      "name": "profile-name-keeps-tool-capitals",
+      "file": "big-code-analysis-ast/src/documentation/options.rs",
+      "old": "            Self::Kdoc => \"kdoc\",",
+      "new": "            Self::Kdoc => \"KDoc\",",
+      "expect": ["documentation::tests::profile_names_are_lowercase_hyphenated_words"]
     }
   ]
 }

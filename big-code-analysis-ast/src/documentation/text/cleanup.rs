@@ -443,7 +443,10 @@ mod tests {
             panic!("decoded newline")
         };
         assert_eq!(pieces[0].bytes(), b"\\n");
-        assert_eq!(view.origins(15..17).unwrap().next().unwrap().output, 15..17);
+        assert_eq!(
+            view.origins(15..17).unwrap().next().unwrap().output.range(),
+            15..17
+        );
     }
 
     #[test]
