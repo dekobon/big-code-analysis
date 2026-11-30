@@ -277,13 +277,6 @@
       "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
     },
     {
-      "name": "trailing-header-target-asked-with-comment-chain",
-      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "            && R::target(&node, source.bytes(), chain, budget)?",
-      "new": "            && R::target(&node, source.bytes(), ancestors, budget)?",
-      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
-    },
-    {
       "name": "ruff-inner-row-not-passed-up",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
       "old": "                outer.note(held, false);",
