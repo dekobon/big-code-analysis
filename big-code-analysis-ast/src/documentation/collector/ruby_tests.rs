@@ -1894,6 +1894,30 @@ fn ruby_crlf_line_endings_stay_out_of_fragments_and_text() {
     );
 }
 
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_crlf_begin_block_fragment_stops_before_the_carriage_return() {
+    // expected: `=begin\r\n` is 0..8, `a\r\n` 8..11 and `=end` 11..15; the CR at 15
+    // ends the `=end` row as it ends a line comment's, so the fragment is 0..15.
+    assert_eq!(
+        view(b"=begin\r\na\r\n=end\r\ndef f\r\nend\r\n"),
+        owned(
+            comment(0..15, "a", [(0..1, Copied(8..9))]),
+            "method",
+            17..27
+        )
+    );
+    // expected: the LF twin, `=begin\n` 0..7, `a\n` 7..9, `=end` 9..13.
+    assert_eq!(
+        view(b"=begin\na\n=end\ndef f\nend\n"),
+        owned(
+            comment(0..13, "a", [(0..1, Copied(7..8))]),
+            "method",
+            14..23
+        )
+    );
+}
+
 /// Pins today's pending forms; a later unit changes their owner projections on purpose.
 #[cfg(feature = "ruby")]
 #[test]
