@@ -160,6 +160,10 @@ else:
                     result = self.run_make(target)
                     self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertEqual(self.records(), [])
+                    # A failing list stops at its own command; a list that runs
+                    # but omits the target fails on that check, not by accident.
+                    if listed != "fail":
+                        self.assertIn("did not name the documentation target", result.stdout)
 
     def test_absent_symbolizer_fails_before_any_target(self):
         result = self.run_make("fuzz-replay", symbolizer="")
