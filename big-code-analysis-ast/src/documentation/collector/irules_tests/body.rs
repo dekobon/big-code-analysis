@@ -108,12 +108,32 @@ pub(super) fn expected(source: &[u8], retain: bool) -> Option<View> {
             evidence: vec![(CandidateDisposition::Unattached, 29..35)],
         }),
 
+        // expected: the body text starts after `{` at 18, so its first row is `# a` (20..23).
         (b"when HTTP_REQUEST { # a\n}\n", true) => Some(View {
             owners: vec![("source_file", 0..26), ("when_event", 0..25)],
             documents: vec![],
             associations: vec![],
-            assessments: vec![],
-            evidence: vec![(CandidateDisposition::Unattached, 20..23)],
+            assessments: vec![AssessmentView {
+                axis: AssessmentAxis::Occurrence,
+                reason: "Initial iRules body block awaits source documentation support",
+                node: Some(("comment", 20..23)),
+                document: None,
+            }],
+            evidence: vec![],
+        }),
+
+        // expected: `{` at 18, then `# a` (19..22) and `# b` (23..26) on the next row.
+        (b"when HTTP_REQUEST {# a\n# b\n}\n", true) => Some(View {
+            owners: vec![("source_file", 0..29), ("when_event", 0..28)],
+            documents: vec![],
+            associations: vec![],
+            assessments: vec![AssessmentView {
+                axis: AssessmentAxis::Occurrence,
+                reason: "Initial iRules body block awaits source documentation support",
+                node: Some(("comment", 19..22)),
+                document: None,
+            }],
+            evidence: vec![],
         }),
 
         _ => None,

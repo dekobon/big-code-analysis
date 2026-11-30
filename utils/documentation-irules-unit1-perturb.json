@@ -141,8 +141,8 @@
     {
       "name": "ignore-body-row-boundary",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "if !self.irules_next_body_row(body, open, above, child, budget)? {",
-      "new": "if false {",
+      "old": "Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => {",
+      "new": "Some(end) if true => {",
       "expect": [
         "documentation::collector::irules_tests::irules_body_blank_same_row_and_multirow_assessment"
       ]
@@ -250,8 +250,8 @@
     {
       "name": "lose-body-row-charge",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "budget.step()?;\n            let current = self.index.canonical.node(child);",
-      "new": "let current = self.index.canonical.node(child);",
+      "old": "budget.step()?;\n            if newline(&self.index, child) {",
+      "new": "if newline(&self.index, child) {",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]

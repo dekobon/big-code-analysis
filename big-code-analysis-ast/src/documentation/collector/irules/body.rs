@@ -34,22 +34,24 @@ impl Builder<'_> {
         let mut first = None;
         for &child in inside {
             budget.step()?;
-            let current = self.index.canonical.node(child);
             if newline(&self.index, child) {
                 continue;
             }
-            if let Some(end) = row(&self.index, child, budget)? {
-                if !self.irules_next_body_row(body, open, above, child, budget)? {
-                    break;
-                }
-                if first.is_none() {
-                    first = Some(child);
-                }
+            let accepted = match self.irules_brace_row(open, above, child, budget)? {
+                Some(end) => Some(end),
+                None => match row(&self.index, child, budget)? {
+                    Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => {
+                        Some(end)
+                    }
+                    Some(_) => break,
+                    None => None,
+                },
+            };
+            if let Some(end) = accepted {
+                first.get_or_insert(child);
                 self.irules_body_initial.insert(child);
                 above = Some((child, end));
-                continue;
-            }
-            if current.kind_id() != Irules::LBRACE as u16 {
+            } else if self.index.canonical.node(child).kind_id() != Irules::LBRACE as u16 {
                 break;
             }
         }
@@ -71,6 +73,44 @@ impl Builder<'_> {
         }
         let (prior, end) = above.unwrap_or((open, self.index.canonical.node(open).end_byte()));
         self.irules_body_row(prior, end, child, above.is_none(), budget)
+    }
+
+    // A comment that follows the opening brace on its row, past blanks alone,
+    // is the first row of the body text, as Tcl's lead block reads it.
+    fn irules_brace_row(
+        &self,
+        open: NodeId,
+        above: Option<(NodeId, usize)>,
+        child: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<Option<usize>, CollectionError> {
+        let (brace, comment) = (
+            self.index.canonical.node(open),
+            self.index.canonical.node(child),
+        );
+        if above.is_some()
+            || comment.kind_id() != COMMENT_KIND
+            || comment.is_missing()
+            || comment.start_position().row != brace.end_position().row
+        {
+            return Ok(None);
+        }
+        let between = brace.end_byte()..comment.start_byte();
+        let blank = self
+            .index
+            .source
+            .covers_with_budget(between.clone(), budget)?
+            && crate::documentation::byte_scan::position(
+                &self.index.source.bytes()[between],
+                |byte| !tcl_blank(byte),
+                budget,
+            )?
+            .is_none();
+        Ok(if blank {
+            Some(spelling_end(&self.index, comment, budget)?)
+        } else {
+            None
+        })
     }
 
     fn irules_mark_body_pending(&mut self, id: NodeId, comment: NodeId) {
