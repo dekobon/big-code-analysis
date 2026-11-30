@@ -232,14 +232,20 @@ value = 32.0
 [[entry]]
 path = "big-code-analysis-ast/src/checker/lua.rs"
 qualified = "lua_block_text_with_budget"
-metric = "nexits"
+metric = "nargs"
 value = 5.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/checker/lua.rs"
+qualified = "lua_block_text_with_budget"
+metric = "nexits"
+value = 6.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker/lua.rs"
 qualified = "lua_first_block_with_budget"
 metric = "abc"
-value = 45.48626166217664
+value = 46.411205543489174
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker/lua.rs"

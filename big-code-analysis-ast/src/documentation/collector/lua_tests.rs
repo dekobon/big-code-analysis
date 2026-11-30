@@ -522,7 +522,7 @@ fn lua_plain_comments_give_no_document() {
 #[test]
 fn lua_first_block_of_a_file_documents_the_file() {
     #[allow(clippy::type_complexity)]
-    let sources: [(&[u8], Range<usize>, Range<usize>, Range<usize>); 7] = [
+    let sources: [(&[u8], Range<usize>, Range<usize>, Range<usize>); 8] = [
         (b"---audit\nfunction f() end\n", 0..8, 3..8, 0..26),
         (b"---audit\n\nfunction f() end\n", 0..8, 3..8, 0..27),
         (b"---audit\n", 0..8, 3..8, 0..9),
@@ -549,6 +549,14 @@ fn lua_first_block_of_a_file_documents_the_file() {
             0..8,
             3..8,
             0..38,
+        ),
+        // expected: LDoc drops the long comment's closing row `summary ]]` (7..17),
+        // so the block above `---audit` (19..27) is empty and the file's first.
+        (
+            b"--[[--\nsummary ]]\n\n---audit\nfunction f() end\n",
+            19..27,
+            22..27,
+            0..45,
         ),
     ];
     for (source, fragment, text, root) in sources {
