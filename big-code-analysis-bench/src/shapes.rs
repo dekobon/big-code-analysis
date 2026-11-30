@@ -3228,11 +3228,11 @@ pub const PROBES: &[Probe] = &[
         max_exponent: LINEAR_BOUND,
         rationale: "One Doxygen comment line of `width` inline code spans. \
                     Released 2.6.1 found each span's closing backtick by \
-                    scanning to the line end, which `bca metrics` fits at \
-                    1.76 on this ladder (6.9 / 21.2 / 78.9 ms, release) \
-                    against 0.34 with the linear scan; the documentation \
-                    API's byte counters cannot see that form, so this guards \
-                    the LOC path. The reading is the comment's DLOC row.",
+                    scanning to the line end; with that scan restored this \
+                    probe fits 1.98 (3.0 / 11.8 / 46.9 ms, 7 rounds) against \
+                    0.98 with the linear scan. The documentation API's byte \
+                    counters cannot see that form, so this guards the LOC \
+                    path. The reading is the comment's DLOC row.",
     },
     Probe {
         name: "loc/python-long-bare-run",
