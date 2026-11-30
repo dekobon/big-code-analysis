@@ -249,7 +249,11 @@ evidence. An imported callee name is not proof that a call is builtin `define`.
 
 YARD and RDoc both read `=begin`/`=end` blocks. YARD handles `@!` virtual
 directives and its own scope/call rules; RDoc has separate `##` and visibility
-directive rules. Hidden source documents retain the appropriate publication
+directive rules. A YARD block joins comment rows on consecutive rows at one
+column, as `on_comment` appends them: a column change starts a new block.
+YARD also resets that column after `=end`, so a `#` row below an `=begin` block
+starts a block of its own; the source view still joins them, as the legacy run
+and its pinned LOC run counts do. Hidden source documents retain the appropriate publication
 state. An explicit
 virtual method does not become a concrete declaration merely because a same-name
 method exists later.

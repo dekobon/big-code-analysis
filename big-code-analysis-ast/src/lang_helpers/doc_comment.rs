@@ -1082,7 +1082,8 @@ pub(crate) fn run_continues_with_budget<R: SourceRules, B: WorkBudget>(
     Ok(R::Checker::is_comment(next)
         && (next.start_row() <= comment.end_row()
             || (next.start_row() == comment.end_row().saturating_add(1)
-                && !R::ends(comment, code, budget)?)))
+                && !R::ends(comment, code, budget)?))
+        && R::joins(comment, next))
 }
 
 /// Constant-sized boundaries from the completed positional run. Members stream

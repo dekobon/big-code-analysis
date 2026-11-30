@@ -55,6 +55,11 @@ pub(crate) trait SourceRules {
     fn below(end_row: usize, row: usize) -> bool {
         row == end_row.saturating_add(1)
     }
+    /// Whether comment `next`, which stands where it can continue the run of
+    /// comment `prev`, joins that run.
+    fn joins(_prev: &Node<'_>, _next: &Node<'_>) -> bool {
+        true
+    }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error>;
 
     fn target<'s, B: WorkBudget>(
@@ -108,6 +113,13 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             crate::LANG::Lua => row > end_row,
             _ => row == end_row.saturating_add(1),
         }
+    }
+    fn joins(prev: &Node<'_>, next: &Node<'_>) -> bool {
+        // YARD's `on_comment` appends a row to the block above only at the
+        // same column.
+        T::lang() != crate::LANG::Ruby
+            || prev.as_tree_sitter().start_position().column
+                == next.as_tree_sitter().start_position().column
     }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
         if T::lang() == crate::LANG::Rust && T::is_comment(node) {
