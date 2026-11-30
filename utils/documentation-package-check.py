@@ -97,8 +97,9 @@ def main() -> int:
             (isolated / HELPER).write_bytes(old)
         env = {**os.environ, "CARGO_TARGET_DIR": str(root / "target/documentation-package-check"),
                "RUSTDOCFLAGS": "-D warnings"}
-        # `--locked` would refuse the lock file a one-member workspace prunes;
-        # `--offline` still forbids any version the lock file does not hold.
+        # `--locked` would refuse the lock file a one-member workspace prunes. The
+        # versions stay the copied lock's, because the member's graph is a subset
+        # of it and cargo keeps locked entries; `--offline` only stops fetching.
         for action in ("check", "doc"):
             command = ["cargo", action, "--offline", "-p", PACKAGE, "--all-features"]
             command += ["--lib"] if action == "check" else ["--no-deps"]

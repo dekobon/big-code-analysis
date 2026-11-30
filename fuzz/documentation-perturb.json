@@ -137,6 +137,13 @@
       "old": "                inside(piece)?;",
       "new": "",
       "expect": ["documentation::tests::map_origins_must_lie_in_their_own_document"]
+    },
+    {
+      "name": "accept-decoded-origin-outside-its-document",
+      "file": "fuzz/src/documentation/maps.rs",
+      "old": "                pieces.pieces().iter().try_for_each(inside)?;",
+      "new": "",
+      "expect": ["documentation::tests::map_origins_must_lie_in_their_own_document"]
     }
   ]
 }

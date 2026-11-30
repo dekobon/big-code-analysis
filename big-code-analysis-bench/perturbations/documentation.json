@@ -123,6 +123,13 @@
       "old": "                Some(Err(_)) => 1,",
       "new": "                Some(Err(_)) => 0,",
       "expect": ["documentation::combined::tests::abandoned_source_cell_is_a_gate_failure_beside_legacy"]
+    },
+    {
+      "name": "abandoned cell is a verdict outside a gate",
+      "file": "big-code-analysis-bench/src/documentation/combined.rs",
+      "old": "        Err(error) if mode == Mode::Gate && optimized && error.is_abandoned_cell() => {",
+      "new": "        Err(error) if optimized && error.is_abandoned_cell() => {",
+      "expect": ["documentation::combined::tests::only_an_optimized_gate_counts_an_abandoned_cell"]
     }
   ]
 }

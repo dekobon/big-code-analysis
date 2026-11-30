@@ -12,9 +12,17 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
-# A parent make exports these; inherited, its command-line overrides (say
-# `make pre-commit FUZZ_RUNS=7`) would reach the child makes under test.
+# A parent make passes its command-line overrides (say `make pre-commit
+# FUZZ_RUNS=7`) to the child makes under test through these, and also exports
+# each overridden variable into the recipe environment, so the children see
+# FUZZ_* settings that way too; a shell can export them as well.
 MAKE_VARIABLES = ["MAKE", "MAKEFLAGS", "MFLAGS", "GNUMAKEFLAGS", "MAKEFILES", "MAKEOVERRIDES", "MAKELEVEL"]
+
+
+def scrubbed(environ):
+    """`environ` without what would override the recipes under test."""
+    return {key: value for key, value in environ.items()
+            if key not in MAKE_VARIABLES and not key.startswith("FUZZ_")}
 
 
 class FuzzMakeTests(unittest.TestCase):
@@ -33,8 +41,7 @@ class FuzzMakeTests(unittest.TestCase):
             path.mkdir(parents=True)
             (path / "seed").write_bytes(b"seed\x00bytes")
         self.before = self.inventory()
-        inherited = {key: value for key, value in os.environ.items() if key not in MAKE_VARIABLES}
-        self.env = inherited | {"PATH": str(self.bin), "RECORD": str(self.record)}
+        self.env = scrubbed(os.environ) | {"PATH": str(self.bin), "RECORD": str(self.record)}
         for name in ["grep", "sed", "mkdir", "cut", "bash"]:
             os.symlink(shutil.which(name), self.bin / name)
         self.command("rustup", "print('nightly-aarch64-unknown-linux-gnu')")
@@ -47,6 +54,9 @@ args = sys.argv[1:]
 if args == ['+nightly', 'fuzz', 'list']:
     listed = os.environ.get('FUZZ_LIST', 'documentation\\nparse_rust')
     if listed == 'fail':
+        sys.exit(1)
+    if listed == 'fail-after-listing':
+        print('documentation\\nparse_rust')
         sys.exit(1)
     print(listed)
 else:
@@ -153,16 +163,19 @@ else:
             self.check_call(record, target, ["-seed=1664001", "-runs=7", "-timeout=73"])
 
     def test_target_list_failure_or_omission_runs_nothing_and_fails(self):
-        for listed in ["fail", "", "parse_rust"]:
+        for listed in ["fail", "fail-after-listing", "", "parse_rust"]:
             for target in ["fuzz-replay", "fuzz-smoke"]:
                 with self.subTest(listed=listed, target=target):
                     self.env["FUZZ_LIST"] = listed
                     result = self.run_make(target)
                     self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertEqual(self.records(), [])
-                    # A failing list stops at its own command; a list that runs
-                    # but omits the target fails on that check, not by accident.
-                    if listed != "fail":
+                    # A failing list stops at its own command, even after printing
+                    # every name; a list that runs but omits the target fails on
+                    # that check, not by accident.
+                    if listed.startswith("fail"):
+                        self.assertNotIn("did not name the documentation target", result.stdout)
+                    else:
                         self.assertIn("did not name the documentation target", result.stdout)
 
     def test_absent_symbolizer_fails_before_any_target(self):
@@ -190,9 +203,7 @@ class SelectedMakeTests(unittest.TestCase):
                 sentinel = root / name
                 sentinel.write_text(f"#!{shutil.which('python3')}\nimport json, sys\nwith open({str(wrong)!r}, 'a') as log: log.write(json.dumps(sys.argv) + '\\n')\nsys.exit(86)\n")
                 sentinel.chmod(0o755)
-            env = os.environ | {"PATH": str(root) + os.pathsep + os.environ["PATH"], "BCA_FUZZ_MAKE_SELECTION_CHILD": "1"}
-            for key in MAKE_VARIABLES:
-                env.pop(key, None)
+            env = scrubbed(os.environ) | {"PATH": str(root) + os.pathsep + os.environ["PATH"], "BCA_FUZZ_MAKE_SELECTION_CHILD": "1"}
             commands = [
                 ([str(selected), "--no-print-directory", "-f", str(ROOT / "Makefile"), "fuzz-make-test"], env),
                 ([shutil.which("python3"), "-B", str(Path(__file__).resolve()), "FuzzMakeTests"], env | {"MAKE": str(selected)}),

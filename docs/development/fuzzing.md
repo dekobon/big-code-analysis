@@ -255,7 +255,10 @@ Three design points are load-bearing.
 
 **The bytes reach the parser unmodified.** Full-walk targets call
 `Source::from_bytes`, which applies no normalisation. The tagged documentation
-target passes its unchanged payload to `AnyParser` or a raw included-range parser.
+target passes its unchanged payload to `AnyParser` or a raw included-range parser,
+with one exception the parser itself makes: Kotlin with no `\n` after its last
+`@`, which the pinned grammar never finishes, gains one `\n` from `AnyParser`, and
+the included-range mode, which has nowhere to put it, skips that input.
 The file-reading
 path (`read_file`, `read_file_with_eol`, `normalize_eol`) runs
 `normalize_line_endings`, which guarantees a trailing newline. Tests
@@ -296,7 +299,8 @@ a map run describes one contiguous output range.
 
 The documentation target has a handwritten version-one three-byte header.
 The payload after byte 2 reaches the parser unchanged, including invalid
-encoding, NUL bytes, CRLF, and a missing final newline. Unknown tags,
+encoding, NUL bytes, CRLF, and a missing final newline (apart from the Kotlin
+final `\n` above). Unknown tags,
 reserved bits, and unknown profile selectors produce distinct skips before
 parsing. They never alias a supported language through a modulus.
 
@@ -381,7 +385,8 @@ The resource limits are harness policy:
 - Limit structured included-range inputs to 256 ranges. Each non-NUL payload
   byte becomes one included range, so adjacent ranges can divide a scalar.
   NUL bytes create excluded gaps. Zero included bytes, including empty and all-NUL payloads,
-  or more than 256 ranges skip the input. Parsing uses the original payload once.
+  or more than 256 ranges skip the input, as does Kotlin the grammar cannot finish
+  (`Skip::UnfinishedKotlin`). Parsing uses the original payload once.
 - Retain the existing `nested_depth` generator's 512-construct limit. The documentation
   operation accepts its generated source when it fits the 32 KiB cap; the 256 limit applies
   to newly constructed included ranges, not inherited nesting.

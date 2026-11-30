@@ -106,8 +106,9 @@ library's dependency rules.
 AST fixture readers require a repository checkout at runtime. The test-support feature still
 compiles without external fixtures. When unpublished grammar versions block package verification,
 run `python3 -B utils/documentation-package-check.py` for an isolated all-features build and rustdoc
-check. This preserves workspace manifests and local grammar sources; it does not verify registry
-resolution or the normalized package manifest. `--baseline REV` substitutes the helper from that
+check. It copies only the AST crate, its local grammar sources and the lock file, under a
+generated one-member workspace manifest; it does not verify registry resolution or the
+normalized package manifest. `--baseline REV` substitutes the helper from that
 revision to demonstrate the old compile-time dependency on the omitted fixture.
 
 To extend the fixtures, specify source outcomes from the contract or a versioned reference first.
