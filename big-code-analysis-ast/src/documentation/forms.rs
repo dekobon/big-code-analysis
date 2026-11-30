@@ -7,7 +7,10 @@ use crate::{Ancestors, Node};
 pub(super) enum CommentAssessment {
     Implemented,
     Ineligible,
+    /// A recognized carrier whose selection the adapter has not settled.
     Pending(&'static str),
+    /// Documentation of a binding whose owner the adapter cannot project yet.
+    PendingOwner(&'static str),
 }
 
 pub(super) fn assess<'s, B: super::budget::WorkBudget>(
@@ -78,6 +81,10 @@ pub(super) fn assess<'s, B: super::budget::WorkBudget>(
         {
             CommentAssessment::Pending("TypeScript parameter documentation awaits slot projection")
         }
+        // Sphinx `#:` comments document the binding they sit on or above.
+        Profile::Python if bytes.starts_with(b"#:") => CommentAssessment::PendingOwner(
+            "Sphinx #: attribute comment awaits binding-owner projection",
+        ),
         Profile::Ldoc if matches!(parent, Some("parameters" | "field" | "table_constructor")) => {
             CommentAssessment::Pending("Native LDoc parameter/table comment awaits adapter context")
         }

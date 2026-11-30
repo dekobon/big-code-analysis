@@ -240,6 +240,13 @@
       "expect": [
         "documentation::collector::tcl_tests::tcl_tcloo_and_preamble_carriers_are_pending"
       ]
+    },
+    {
+      "name": "python-sphinx-comment-is-silent",
+      "file": "big-code-analysis-ast/src/documentation/forms.rs",
+      "old": "        Profile::Python if bytes.starts_with(b\"#:\") => CommentAssessment::PendingOwner(",
+      "new": "        Profile::Python if false && bytes.starts_with(b\"#:\") => CommentAssessment::PendingOwner(",
+      "expect": ["documentation::collector::python_tests::sphinx_attribute_comment_is_a_pending_owner"]
     }
   ]
 }

@@ -884,7 +884,20 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         assert_eq!(promised.len(), 1, "{path}: Sphinx promise remains");
                         assert_eq!(index.documents().len(), 0, "{path}");
                         assert_eq!(index.associations().len(), 0, "{path}");
-                        assert_eq!(index.assessments().len(), 0, "{path}");
+                        // expected: the `#:` comment is reported, not dropped:
+                        // one pending owner for the binding it documents.
+                        let pending: Vec<_> = index.assessments().collect();
+                        assert_eq!(pending.len(), 1, "{path}");
+                        assert_eq!(
+                            pending[0].get().axis,
+                            big_code_analysis_ast::documentation::AssessmentAxis::Owner,
+                            "{path}"
+                        );
+                        assert_eq!(
+                            pending[0].get().node.map(|node| node.node().byte_range()),
+                            Some(0..8),
+                            "{path}"
+                        );
                     }
                     "python-runs.py"
                     | "python-extras.py"
@@ -908,23 +921,37 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         }
                         check_form_documents(&index, &bytes, &unit1, path);
                         if path == "python-runs.py" {
-                            let assessments: Vec<_> = index.assessments().collect();
-                            let [assessment] = assessments.as_slice() else {
-                                panic!("{path}: one pending attribute-run assessment")
-                            };
+                            // expected: one pending owner each for the `#: setting`
+                            // comment (86..96) and the string after `x = 1` (103..114).
+                            let mut pending: Vec<_> = index
+                                .assessments()
+                                .map(|assessment| {
+                                    let assessment = assessment.get();
+                                    assert_eq!(
+                                        assessment.axis,
+                                        big_code_analysis_ast::documentation::AssessmentAxis::Owner,
+                                        "{path}"
+                                    );
+                                    (
+                                        assessment.node.map(|node| node.node().byte_range()),
+                                        assessment.reason(),
+                                    )
+                                })
+                                .collect();
+                            pending
+                                .sort_by_key(|(range, _)| range.as_ref().map(|range| range.start));
                             assert_eq!(
-                                assessment.get().axis,
-                                big_code_analysis_ast::documentation::AssessmentAxis::Owner,
-                                "{path}"
-                            );
-                            assert_eq!(
-                                assessment.get().reason(),
-                                "Python attribute docstring awaits binding-owner projection",
-                                "{path}"
-                            );
-                            assert_eq!(
-                                assessment.get().node.map(|node| node.node().byte_range()),
-                                Some(103..114),
+                                pending,
+                                [
+                                    (
+                                        Some(86..96),
+                                        "Sphinx #: attribute comment awaits binding-owner projection"
+                                    ),
+                                    (
+                                        Some(103..114),
+                                        "Python attribute docstring awaits binding-owner projection"
+                                    ),
+                                ],
                                 "{path}"
                             );
                         }

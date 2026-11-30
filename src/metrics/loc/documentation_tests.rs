@@ -8593,32 +8593,34 @@ fn documentation_python_docstring_source_and_legacy_views_are_independent() {
         fixture: &'a str,
         // The text of each document in index order; `None` where it is unavailable.
         documents: &'a [(DocumentRole, Option<&'a str>)],
-        // The runs after an assignment, which give one pending assessment each.
-        attribute_runs: usize,
+        // The runs after an assignment and the Sphinx `#:` comments, which give
+        // one pending owner assessment each.
+        pending_owners: usize,
         loc: [u64; 6],
         dloc_rows: &'a [usize],
     }
     let rows = [
         // Rows 7 and 9, the `#:` comment and the string after `x = 1`, are legacy
         // documentation rows and no source documents in this unit.
+        // expected: 2 pending owners, the `#:` comment and the string after it.
         Row {
             fixture: "python-runs.py",
             documents: &[(Primary, Some("")), (Additional, Some("extra"))],
-            attribute_runs: 1,
+            pending_owners: 2,
             loc: [10, 5, 7, 4, 1, 4],
             dloc_rows: &[1, 2, 7, 9],
         },
         Row {
             fixture: "python-paren.py",
             documents: &[(Primary, Some("@audit"))],
-            attribute_runs: 0,
+            pending_owners: 0,
             loc: [3, 1, 1, 2, 0, 2],
             dloc_rows: &[1, 2],
         },
         Row {
             fixture: "python-extras.py",
             documents: &[(Primary, Some("doc"))],
-            attribute_runs: 0,
+            pending_owners: 0,
             loc: [6, 2, 2, 4, 0, 2],
             dloc_rows: &[1, 4],
         },
@@ -8626,14 +8628,14 @@ fn documentation_python_docstring_source_and_legacy_views_are_independent() {
         Row {
             fixture: "python-named.py",
             documents: &[(Primary, None)],
-            attribute_runs: 0,
+            pending_owners: 0,
             loc: [3, 2, 2, 1, 0, 1],
             dloc_rows: &[1],
         },
         Row {
             fixture: "python-continuation.py",
             documents: &[(Primary, Some("primary")), (Additional, Some("additional"))],
-            attribute_runs: 0,
+            pending_owners: 0,
             loc: [6, 2, 3, 2, 2, 2],
             dloc_rows: &[2, 4],
         },
@@ -8674,7 +8676,7 @@ fn documentation_python_docstring_source_and_legacy_views_are_independent() {
             .map(|(role, text)| (*role, text.map(str::to_owned)))
             .collect();
         assert_eq!(documents, expected, "{name}");
-        assert_eq!(index.assessments().len(), row.attribute_runs, "{name}");
+        assert_eq!(index.assessments().len(), row.pending_owners, "{name}");
         assert!(
             index
                 .assessments()
