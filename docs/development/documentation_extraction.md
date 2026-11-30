@@ -382,7 +382,7 @@ output. Freeze these transformations separately from attachment:
 | Forms | Local cleanup |
 | --- | --- |
 | Java Markdown | Remove each `///` and the minimum leading space/tab margin of nonblank lines across the selected run; preserve trailing spaces and remaining indentation |
-| C# XML lines, Doxygen lines, Go, Ruby, Bash, Tcl and iRules hash/line forms | Remove the exact recognized marker and at most one following ASCII space from each member; preserve the remaining whitespace |
+| C# XML lines, Doxygen lines, Go, Ruby, Bash, Tcl and iRules hash/line forms | Remove the exact recognized marker and at most one following ASCII space from each member; preserve the remaining whitespace. A YARD marker is the row's whole leading `#` run, as YARD's `on_comment` strips it; a shdoc, Ruff or iRules marker is one `#`, so `## Heading` keeps `# Heading` |
 | LDoc lines | Remove the recognized `---` opener; continuation `--` lines lose their own marker; remove at most one following ASCII space |
 | Python Sphinx comments | Remove `#:` and at most one following ASCII space; do not apply string-literal decoding |
 | Go block comments | Remove `/*` and `*/` and at most one immediate interior ASCII space on either boundary; keep internal indentation and stars literally |
