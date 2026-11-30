@@ -273,8 +273,8 @@
     {
       "name": "ruby-hash-marker-two-bytes",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "            if profile != Profile::Irules && raw.starts_with(b\"##\") && raw.get(2) != Some(&b'#') {\n                2\n            } else {\n                1\n            },",
-      "new": "            if profile != Profile::Irules && raw.starts_with(b\"##\") && raw.get(2) != Some(&b'#') {\n                2\n            } else {\n                2\n            },",
+      "old": "let mut prefix = 1;\n        while profile == Profile::Yard",
+      "new": "let mut prefix = 2;\n        while profile == Profile::Yard",
       "expect": [
         "documentation::collector::ruby_tests::ruby_hash_marker_and_one_space_are_removed"
       ]
@@ -282,8 +282,8 @@
     {
       "name": "ruby-double-hash-marker-one-byte",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "            if profile != Profile::Irules && raw.starts_with(b\"##\") && raw.get(2) != Some(&b'#') {\n                2\n            } else {\n                1\n            },",
-      "new": "            if profile != Profile::Irules && raw.starts_with(b\"##\") && raw.get(2) != Some(&b'#') {\n                1\n            } else {\n                1\n            },",
+      "old": "while profile == Profile::Yard && raw.get(prefix) == Some(&b'#') {",
+      "new": "while false && raw.get(prefix) == Some(&b'#') {",
       "expect": [
         "documentation::collector::ruby_tests::ruby_double_hash_rows_keep_their_outcome"
       ]

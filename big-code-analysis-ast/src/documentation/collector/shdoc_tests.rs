@@ -1806,6 +1806,35 @@ fn bash_rows_of_a_run_form_one_text() {
 
 #[cfg(feature = "bash")]
 #[test]
+fn bash_double_hash_row_keeps_its_second_hash() {
+    // expected: shdoc's description rule `sub(/^[[:space:]]*#[[:space:]]*/, "")` removes
+    // one `#`, so `## Heading` (23..33) keeps `# Heading`, copied from 24..33; the
+    // other rows lose `# ` as usual.
+    check(&Case {
+        name: "double_hash",
+        source: b"# @description Summary\n## Heading\n# body\nf() { :; }",
+        view: View {
+            documents: vec![rows(
+                [0..22, 23..33, 34..40],
+                "@description Summary\n# Heading\nbody",
+                [
+                    (0..20, Copied(2..22)),
+                    (20..21, Synthetic),
+                    (21..30, Copied(24..33)),
+                    (30..31, Synthetic),
+                    (31..35, Copied(36..40)),
+                ],
+            )],
+            associations: vec![owned(0, 41..51, top(0..51))],
+            ..View::default()
+        },
+        owners: vec![41..51],
+        ..Case::default()
+    });
+}
+
+#[cfg(feature = "bash")]
+#[test]
 fn bash_documents_follow_source_order_and_keep_their_scope() {
     for case in [
         Case {

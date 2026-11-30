@@ -1867,6 +1867,29 @@ fn ruby_double_hash_rows_keep_their_outcome() {
 
 #[cfg(feature = "ruby")]
 #[test]
+fn ruby_yard_strips_the_whole_leading_hash_run() {
+    // expected: YARD's `on_comment` strips `^(\#+)\s{0,1}`, so `### Heading` (10..21)
+    // loses `### ` and copies `Heading` from 14..21, as `# Summary` copies 2..9.
+    assert_eq!(
+        view(b"# Summary\n### Heading\ndef f\nend"),
+        owned(
+            run(
+                [0..9, 10..21],
+                "Summary\nHeading",
+                [
+                    (0..7, Copied(2..9)),
+                    (7..8, Synthetic),
+                    (8..15, Copied(14..21)),
+                ]
+            ),
+            "method",
+            22..31
+        )
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
 fn ruby_crlf_line_endings_stay_out_of_fragments_and_text() {
     assert_eq!(
         view(b"# audit\r\ndef f\r\nend\r\n"),

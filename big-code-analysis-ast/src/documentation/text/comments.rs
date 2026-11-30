@@ -144,15 +144,14 @@ fn delimiters<B: WorkBudget>(
         }
         (prefix, 0, false)
     } else if raw.starts_with(b"#") {
-        (
-            if profile != Profile::Irules && raw.starts_with(b"##") && raw.get(2) != Some(&b'#') {
-                2
-            } else {
-                1
-            },
-            0,
-            false,
-        )
+        // YARD strips the whole leading run (`^(#+)\s{0,1}`); shdoc and
+        // iRules read one `#` as the marker.
+        let mut prefix = 1;
+        while profile == Profile::Yard && raw.get(prefix) == Some(&b'#') {
+            charge(budget)?;
+            prefix += 1;
+        }
+        (prefix, 0, false)
     } else if raw.starts_with(b"=begin") {
         let mut first = 0;
         while first < raw.len() && raw[first] != b'\n' {

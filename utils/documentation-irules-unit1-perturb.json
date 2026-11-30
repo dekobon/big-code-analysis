@@ -36,8 +36,8 @@
     {
       "name": "lose-single-hash-render",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "profile != Profile::Irules && raw.starts_with(b\"##\")",
-      "new": "raw.starts_with(b\"##\")",
+      "old": "while profile == Profile::Yard && raw.get(prefix) == Some(&b'#') {",
+      "new": "while (profile == Profile::Yard || profile == Profile::Irules) && raw.get(prefix) == Some(&b'#') {",
       "expect": [
         "documentation::collector::irules_tests::irules_two_hash_markers_keep_the_second"
       ]
