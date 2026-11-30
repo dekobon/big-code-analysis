@@ -42,14 +42,18 @@ impl LdocText {
 
 fn lua_block_text<'a>(first: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> LdocText {
     infallible(lua_block_text_with_budget(
-        first, code, ancestors, &NoBudget,
+        first, code, ancestors, false, &NoBudget,
     ))
 }
 
+/// What the block that `first` opens holds. The source view reads each
+/// member as LDoc does, without a long comment's closing row; the legacy
+/// run reads every row, as its pinned LOC counts do.
 fn lua_block_text_with_budget<'a, B: WorkBudget>(
     first: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
+    source: bool,
     budget: &B,
 ) -> Result<LdocText, B::Error> {
     let mut found = LdocText::default();
@@ -57,7 +61,13 @@ fn lua_block_text_with_budget<'a, B: WorkBudget>(
     let mut after = ancestors.siblings_after_with_budget(first, budget)?;
     loop {
         budget.step()?;
-        found.read_with_budget(node_bytes(&member, code), budget)?;
+        let spelling = node_bytes(&member, code);
+        let spelling = if source {
+            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?
+        } else {
+            spelling
+        };
+        found.read_with_budget(spelling, budget)?;
         if let Some(next) = after.next()
             && crate::lang_helpers::doc_comment::run_continues_with_budget::<
                 crate::documentation::recognition::NativeRules<LuaCode>,
@@ -202,7 +212,7 @@ fn lua_first_block_with_budget<'a, B: WorkBudget>(
                 node_bytes(&sibling, code),
                 budget,
             )?
-            && lua_block_text_with_budget(&sibling, code, ancestors, budget)?.text
+            && lua_block_text_with_budget(&sibling, code, ancestors, source.is_some(), budget)?.text
         {
             return Ok(Ok(false));
         }

@@ -305,6 +305,13 @@
       "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
     },
     {
+      "name": "ldoc-earlier-block-read-raw",
+      "file": "big-code-analysis-ast/src/checker/lua.rs",
+      "old": "            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?\n        } else {",
+      "new": "            spelling\n        } else {",
+      "expect": ["documentation::collector::lua_tests::lua_first_block_of_a_file_documents_the_file"]
+    },
+    {
       "name": "yard-empty-row-blocks",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
       "old": "        let passed_over = unstored || (alone && yard_empty_row(&above, code, budget)?);",
