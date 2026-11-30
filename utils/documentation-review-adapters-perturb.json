@@ -86,18 +86,18 @@
     },
     {
       "name": "yard-window-one-row",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "            crate::LANG::Ruby => (1..=2).contains(&row.saturating_sub(end_row)),",
-      "new": "            crate::LANG::Ruby => row == end_row.saturating_add(1),",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "    (1..=2).contains(&start_row.saturating_sub(end_row))",
+      "new": "    start_row == end_row.saturating_add(1)",
       "expect": [
         "documentation::collector::ruby_tests::ruby_yard_reads_a_block_two_rows_above_a_statement"
       ]
     },
     {
       "name": "yard-window-three-rows",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "            crate::LANG::Ruby => (1..=2).contains(&row.saturating_sub(end_row)),",
-      "new": "            crate::LANG::Ruby => (1..=3).contains(&row.saturating_sub(end_row)),",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "    (1..=2).contains(&start_row.saturating_sub(end_row))",
+      "new": "    (1..=3).contains(&start_row.saturating_sub(end_row))",
       "expect": [
         "documentation::collector::ruby_tests::ruby_yard_reads_a_block_two_rows_above_a_statement"
       ]
@@ -125,8 +125,8 @@
     {
       "name": "trailing-chain-not-followed",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
-      "old": "                statement = holder;",
-      "new": "                break true;",
+      "old": "            Some(holder) => statement = holder,",
+      "new": "            Some(_) => break true,",
       "expect": [
         "documentation::collector::ruby_tests::ruby_statement_with_a_block_above_leaves_its_trailing_comment"
       ]
@@ -134,8 +134,8 @@
     {
       "name": "trailing-holder-any-row",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
-      "old": "if !RubyCode::is_comment(&holder) && holder.start_row() == above.start_row() =>",
-      "new": "if !RubyCode::is_comment(&holder) =>",
+      "old": "            !RubyCode::is_comment(holder) && holder.start_row() == comment.start_row()",
+      "new": "            !RubyCode::is_comment(holder)",
       "expect": [
         "documentation::collector::ruby_tests::ruby_statement_with_a_block_above_leaves_its_trailing_comment"
       ]
@@ -179,8 +179,8 @@
     {
       "name": "irules-brace-row-refused",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "        if above.is_some()\n            || comment.kind_id() != COMMENT_KIND",
-      "new": "        if true\n            || comment.kind_id() != COMMENT_KIND",
+      "old": "            let brace_row = if above.is_none() {",
+      "new": "            let brace_row = if false {",
       "expect": [
         "documentation::collector::irules_tests::irules_body_comment_on_the_brace_row_opens_the_body_block",
         "documentation::collector::irules_tests::irules_body_blank_same_row_and_multirow_assessment"
@@ -199,8 +199,8 @@
     {
       "name": "nested-ruff-behind-code",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "            .all(u8::is_ascii_whitespace))",
-      "new": "            .all(|_| true))",
+      "old": "        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?\n            .is_empty())",
+      "new": "        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?\n            .len() < usize::MAX)",
       "expect": [
         "documentation::collector::tcl_tests::tcl_nested_ruff_row_leaves_its_lead_text_incomplete"
       ]
@@ -208,7 +208,7 @@
     {
       "name": "nested-ruff-outside-a-script",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "            && self.index.canonical.node(script).kind() == \"braced_word\"\n",
+      "old": "            && self.index.canonical.node(script).kind_id() == Tcl::BracedWord as u16\n",
       "new": "",
       "expect": [
         "documentation::collector::tcl_tests::tcl_recovery_that_may_hold_rows_withholds_the_document"

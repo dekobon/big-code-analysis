@@ -376,8 +376,8 @@
     {
       "name": "kernel-irules-1",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "        .covers_with_budget(beginning..node.end_byte(), budget)?;",
-      "new": "        .covers_with_budget(beginning..node.end_byte(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?;",
+      "old": "        .covers_with_budget(from..node.end_byte(), budget)?;",
+      "new": "        .covers_with_budget(from..node.end_byte(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?;",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -385,8 +385,8 @@
     {
       "name": "kernel-irules-2",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "crate::documentation::byte_scan::position(row_start, |byte| !tcl_blank(byte), budget)?",
-      "new": "crate::documentation::byte_scan::position(row_start, |byte| !tcl_blank(byte), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "old": "        |byte| !tcl_blank(byte),\n        budget,\n    )?\n    .is_none();",
+      "new": "        |byte| !tcl_blank(byte),\n        &crate::documentation::budget::NoBudget,\n    ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?\n    .is_none();",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -610,8 +610,8 @@
     {
       "name": "reject-tcl-horizontal-blanks-in-row-prefix",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "|byte| !tcl_blank(byte), budget)?",
-      "new": "|byte| !matches!(byte, b' ' | b'\\t'), budget)?",
+      "old": "        |byte| !tcl_blank(byte),\n        budget,",
+      "new": "        |byte| !matches!(byte, b' ' | b'\\t'),\n        budget,",
       "expect": [
         "documentation::collector::irules_tests::irules_tcl_horizontal_blank_bytes_keep_leading_rows_and_command_gaps"
       ]

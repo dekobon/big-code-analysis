@@ -37,7 +37,12 @@ impl Builder<'_> {
             if newline(&self.index, child) {
                 continue;
             }
-            let accepted = match self.irules_brace_row(open, above, child, budget)? {
+            let brace_row = if above.is_none() {
+                self.irules_brace_row(open, child, budget)?
+            } else {
+                None
+            };
+            let accepted = match brace_row {
                 Some(end) => Some(end),
                 None => match row(&self.index, child, budget)? {
                     Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => {
@@ -80,37 +85,14 @@ impl Builder<'_> {
     fn irules_brace_row(
         &self,
         open: NodeId,
-        above: Option<(NodeId, usize)>,
         child: NodeId,
         budget: &CollectionBudget,
     ) -> Result<Option<usize>, CollectionError> {
-        let (brace, comment) = (
-            self.index.canonical.node(open),
-            self.index.canonical.node(child),
-        );
-        if above.is_some()
-            || comment.kind_id() != COMMENT_KIND
-            || comment.is_missing()
-            || comment.start_position().row != brace.end_position().row
-        {
+        let brace = self.index.canonical.node(open);
+        if self.index.canonical.node(child).start_position().row != brace.end_position().row {
             return Ok(None);
         }
-        let between = brace.end_byte()..comment.start_byte();
-        let blank = self
-            .index
-            .source
-            .covers_with_budget(between.clone(), budget)?
-            && crate::documentation::byte_scan::position(
-                &self.index.source.bytes()[between],
-                |byte| !tcl_blank(byte),
-                budget,
-            )?
-            .is_none();
-        Ok(if blank {
-            Some(spelling_end(&self.index, comment, budget)?)
-        } else {
-            None
-        })
+        super::row_after(&self.index, child, brace.end_byte(), budget)
     }
 
     fn irules_mark_body_pending(&mut self, id: NodeId, comment: NodeId) {
