@@ -188,6 +188,10 @@ grammar that accepts the spelling; ObjC-specific method case is separate.
 | go-multi-field | `package p\ntype S struct {\n// both\nX, Y int\n}` | one doc both -> X and Y field slots |
 | go-directive | `package p\n// audit\n//go:generate tool\nfunc F() {}` | one doc -> F with text audit; directive retained as non-prose evidence |
 | ruby-attribute | `# audit\nattr_reader :x` | YARD one source doc -> x attribute slot |
+| ruby-blank-row | `# audit\n\ndef f; end` | YARD one doc audit -> f; a second blank row leaves it unattached |
+| ruby-trailing | `attr_reader :x # audit` | YARD one source doc -> x attribute slot; a block above the call keeps the trailing comment unattached |
+| ruby-hash-dash | `# audit\n#-\ndef f; end` | no selected doc; both rows unattached evidence |
+| ruby-column | `class C\n# old\n  # audit\n  def f; end\nend` | YARD one doc audit -> f; `# old` unattached |
 | ruby-visibility | `class C\n# audit\nprivate def f; end\nend` | source doc -> f; private publication disposition retained |
 | ruby-virtual | `# @!method ghost\n#   audit\n` | YARD virtual ghost, text `@!method ghost\n  audit`; RDoc no YARD virtual owner |
 | perl-default-pod | `=head2 f\n\nAudit\n\n=cut\n\nsub f {}` | default file doc, text `=head2 f\n\nAudit`, no f edge; unique-heading option yields inferred f edge |

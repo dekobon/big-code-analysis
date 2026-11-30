@@ -60,6 +60,24 @@ pub(crate) trait SourceRules {
     fn joins(_prev: &Node<'_>, _next: &Node<'_>) -> bool {
         true
     }
+    /// Whether the run that `last` ends documents nothing, whatever follows.
+    fn detached<B: WorkBudget>(
+        _last: &Node<'_>,
+        _code: &[u8],
+        _budget: &B,
+    ) -> Result<bool, B::Error> {
+        Ok(false)
+    }
+    /// The statement before `comment`, a lone comment that trails code on its
+    /// row, which the comment documents.
+    fn trailing<'s, B: WorkBudget>(
+        _comment: &Node<'s>,
+        _ancestors: Ancestors<'s, '_>,
+        _code: &[u8],
+        _budget: &B,
+    ) -> Result<Option<Node<'s>>, B::Error> {
+        Ok(None)
+    }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error>;
 
     fn target<'s, B: WorkBudget>(
@@ -111,7 +129,29 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             // LDoc's `parse_file` skips the whole space token after a block,
             // blank rows included, before it asks `item_follows`.
             crate::LANG::Lua => row > end_row,
+            // YARD's `insert_comments` asks a statement for a block that ends
+            // on the row above it, then on the row above that.
+            crate::LANG::Ruby => (1..=2).contains(&row.saturating_sub(end_row)),
             _ => row == end_row.saturating_add(1),
+        }
+    }
+    fn detached<B: WorkBudget>(last: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
+        if T::lang() == crate::LANG::Ruby {
+            crate::checker::ruby::source_detached_with_budget(last, code, budget)
+        } else {
+            Ok(false)
+        }
+    }
+    fn trailing<'s, B: WorkBudget>(
+        comment: &Node<'s>,
+        ancestors: Ancestors<'s, '_>,
+        code: &[u8],
+        budget: &B,
+    ) -> Result<Option<Node<'s>>, B::Error> {
+        if T::lang() == crate::LANG::Ruby {
+            crate::checker::ruby::source_trailing_with_budget(comment, ancestors, code, budget)
+        } else {
+            Ok(None)
         }
     }
     fn joins(prev: &Node<'_>, next: &Node<'_>) -> bool {

@@ -223,6 +223,115 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     .then_some(crate::documentation::streaming::positional::OpenerReason::Explicit))
 }
 
+/// Whether YARD refuses the block that `last` ends: `add_comment` returns
+/// before it attaches a block whose last line is `#-`, so the block documents
+/// nothing, not even through a directive.
+pub(crate) fn source_detached_with_budget<B: WorkBudget>(
+    last: &Node<'_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let bytes = crate::lang_helpers::doc_comment::node_bytes(last, code);
+    Ok(crate::documentation::byte_scan::trim_end(bytes, budget)? == b"#-")
+}
+
+/// The statement that takes `comment`, a lone comment trailing code on its
+/// row. YARD's `insert_comments` asks each statement for a block ending on
+/// the row above it, then two rows above, and only then on its own row, so
+/// the statement that starts on the comment's row takes it unless it has a
+/// block above. A comment it leaves may go to a later node, which YARD picks
+/// by its own tree; the source view does not guess that node.
+pub(crate) fn source_trailing_with_budget<'a, B: WorkBudget>(
+    comment: &Node<'a>,
+    ancestors: Ancestors<'a, '_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    let Some(statement) = statement_before(comment, ancestors, budget)? else {
+        return Ok(None);
+    };
+    Ok((!RubyCode::is_comment(&statement)
+        && statement.start_row() == comment.start_row()
+        && !yard_block_above(&statement, ancestors, code, budget)?)
+    .then_some(statement))
+}
+
+/// The named sibling before `node`, past the `;` tokens that separate
+/// statements on one row.
+fn statement_before<'a, B: WorkBudget>(
+    node: &Node<'a>,
+    ancestors: Ancestors<'a, '_>,
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    for sibling in ancestors.siblings_before_with_budget(node, budget)? {
+        budget.step()?;
+        if sibling.is_named() {
+            return Ok(Some(sibling));
+        }
+    }
+    Ok(None)
+}
+
+// Counts the statements `yard_block_above` reaches: a chain of trailing
+// comments decides its answer once, which no published fact shows.
+crate::observation::counter!(yard_block_steps);
+
+/// Whether YARD finds a block for `statement` on the two rows above it. A
+/// comment that trails an earlier statement on its own row is there only
+/// when that statement found a block above itself and left the comment, so
+/// a chain of such statements has one answer. The walk records it for every
+/// statement it passes, which makes a chain cost one walk in all.
+fn yard_block_above<'a, B: WorkBudget>(
+    statement: &Node<'a>,
+    ancestors: Ancestors<'a, '_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    // bca: suppress(cognitive, halstead) -- one backward walk decides a whole trailing-comment chain and records it.
+    let memo = ancestors.node_memo(crate::node::MemoQuestion::YardLeading);
+    let mut passed = Vec::new();
+    let mut statement = *statement;
+    let found = loop {
+        budget.step()?;
+        yard_block_steps::record();
+        if let Some(known) = memo.and_then(|memo| memo.get(&statement)) {
+            break known;
+        }
+        passed.push(statement);
+        let Some(above) = ancestors
+            .siblings_before_with_budget(&statement, budget)?
+            .next()
+        else {
+            break false;
+        };
+        if !RubyCode::is_comment(&above)
+            || above.end_row().saturating_add(2) < statement.start_row()
+        {
+            break false;
+        }
+        // A refused block stays where YARD found it, and blocks again.
+        if source_detached_with_budget(&above, code, budget)? {
+            break true;
+        }
+        // A holder that starts on the comment's row ends there too.
+        match statement_before(&above, ancestors, budget)? {
+            Some(holder)
+                if !RubyCode::is_comment(&holder) && holder.start_row() == above.start_row() =>
+            {
+                statement = holder;
+            }
+            _ => break true,
+        }
+    };
+    // Each passed statement was charged a step when the walk reached it.
+    if let Some(memo) = memo {
+        for statement in &passed {
+            memo.set(statement, found);
+        }
+    }
+    Ok(found)
+}
+
 impl Checker for RubyCode {
     const SOURCE_POSITIONAL_DOCS: bool = true;
     const SOURCE_POSITIONAL_TARGETS: bool = true;

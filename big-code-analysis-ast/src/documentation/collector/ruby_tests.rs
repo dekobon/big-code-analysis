@@ -1705,6 +1705,191 @@ fn ruby_column_change_splits_a_run() {
 
 #[cfg(feature = "ruby")]
 #[test]
+fn ruby_yard_reads_a_block_two_rows_above_a_statement() {
+    // YARD's `insert_comments` asks a statement for a block that ends on the row above
+    // it, then on the row above that. expected: `# a` is 0..3 and the method 5..15.
+    assert_eq!(
+        view(b"# a\n\ndef f; end"),
+        owned(comment(0..3, "a", [(0..1, Copied(2..3))]), "method", 5..15)
+    );
+    // expected: a second blank row puts the block three rows above, out of reach.
+    assert_default_then_retained(
+        b"# a\n\n\ndef f; end",
+        View::default(),
+        Retain::Unbound,
+        &[(CandidateDisposition::Unattached, 0..3)],
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_yard_gives_a_trailing_comment_to_the_statement_on_its_row() {
+    // YARD asks a statement for a block on its own row last of all.
+    // expected: `def m; end` is 10..20 in the class body and the comment 21..35.
+    assert_eq!(
+        complete_view(b"class C\n  def m; end # trailing doc\nend"),
+        CompleteView {
+            documents: one_doc(21..35, "trailing doc"),
+            associations: vec![edge(
+                0,
+                ("method", 10..20),
+                ("body_statement", 10..35),
+                vec![Owned::Node("method", 10..20)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: `attr_reader :x` is 0..14 with its name at 12..14, the comment 15..22.
+    assert_eq!(
+        complete_view(b"attr_reader :x # the x"),
+        CompleteView {
+            documents: one_doc(15..22, "the x"),
+            associations: vec![edge(
+                0,
+                ("call", 0..14),
+                ("program", 0..22),
+                vec![property(0..14, 0, 12..14)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_statement_with_a_block_above_leaves_its_trailing_comment() {
+    // expected: `# a` (0..3) documents `def m; end` (4..14); `# b` (15..18) is left.
+    assert_default_then_retained(
+        b"# a\ndef m; end # b\n",
+        owned(comment(0..3, "a", [(0..1, Copied(2..3))]), "method", 4..14),
+        Retain::Unbound,
+        &[(CandidateDisposition::Unattached, 15..18)],
+    );
+    // expected: `# a` (6..9) has its own row, so the code above it (0..5) holds no
+    // trailing comment and m (10..20) keeps `# a`, leaving `# b` (21..24).
+    assert_default_then_retained(
+        b"x = 1\n# a\ndef m; end # b\n",
+        owned(comment(6..9, "a", [(0..1, Copied(8..9))]), "method", 10..20),
+        Retain::Unbound,
+        &[(CandidateDisposition::Unattached, 21..24)],
+    );
+    // expected: `def a; end` 0..10 takes `# ta` 11..15, and `def b; end` 16..26 takes
+    // `# tb` 27..31: the only block above b is `# ta`, which a took.
+    assert_eq!(
+        complete_view(b"def a; end # ta\ndef b; end # tb\n"),
+        CompleteView {
+            documents: vec![
+                comment(11..15, "ta", [(0..2, Copied(13..15))]),
+                comment(27..31, "tb", [(0..2, Copied(29..31))]),
+            ],
+            associations: vec![
+                edge(
+                    0,
+                    ("method", 0..10),
+                    ("program", 0..32),
+                    vec![Owned::Node("method", 0..10)],
+                ),
+                edge(
+                    1,
+                    ("method", 16..26),
+                    ("program", 0..32),
+                    vec![Owned::Node("method", 16..26)],
+                ),
+            ],
+            ..CompleteView::default()
+        }
+    );
+    // expected: `# lead` (0..6) documents a (7..17), so a leaves `# ta` (18..22) on the
+    // row above b (23..33), and b leaves `# tb` (34..38). YARD gives `# ta` to b, which
+    // the source view leaves unattached rather than guess YARD's later node.
+    assert_default_then_retained(
+        b"# lead\ndef a; end # ta\ndef b; end # tb\n",
+        owned(
+            comment(0..6, "lead", [(0..4, Copied(2..6))]),
+            "method",
+            7..17,
+        ),
+        Retain::Unbound,
+        &[
+            (CandidateDisposition::Unattached, 18..22),
+            (CandidateDisposition::Unattached, 34..38),
+        ],
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_trailing_comment_chain_is_walked_once() {
+    use crate::checker::ruby::yard_block_steps;
+    use std::fmt::Write as _;
+    for size in [16, 64, 256] {
+        let mut source = String::new();
+        for at in 0..size {
+            writeln!(source, "def m{at}; end # t{at}").unwrap();
+        }
+        let parser = clean(source.as_bytes());
+        let before = yard_block_steps::observed();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        // expected: every method takes the comment on its own row.
+        assert_eq!(index.documents().len(), size);
+        assert_eq!(index.associations().len(), size);
+        // expected: the first method has no sibling above it, one step; each later
+        // one misses the memo and finds its predecessor's answer there, two steps.
+        assert_eq!(yard_block_steps::observed() - before, 2 * size - 1);
+    }
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_hash_dash_last_row_detaches_its_block() {
+    // YARD's `add_comment` refuses a block whose last line is `#-`.
+    // expected: `# a` (0..3) and `#-` (4..6) form one block at column 0.
+    assert_default_then_retained(
+        b"# a\n#-\ndef f; end",
+        View::default(),
+        Retain::Unbound,
+        &[
+            (CandidateDisposition::Unattached, 0..3),
+            (CandidateDisposition::Unattached, 4..6),
+        ],
+    );
+    // expected: a refused `#-` (11..13) trailing a stays where YARD found it, so b still
+    // finds a block above and leaves `# tb` (25..29) as well.
+    assert_default_then_retained(
+        b"def a; end #-\ndef b; end # tb\n",
+        View::default(),
+        Retain::Unbound,
+        &[
+            (CandidateDisposition::Unattached, 11..13),
+            (CandidateDisposition::Unattached, 25..29),
+        ],
+    );
+    // expected: a `#-` row that is not the last stays text: `-` copies 1..2, `a` 5..6.
+    assert_eq!(
+        view(b"#-\n# a\ndef f; end"),
+        owned(
+            run(
+                [0..2, 3..6],
+                "-\na",
+                [
+                    (0..1, Copied(1..2)),
+                    (1..2, Synthetic),
+                    (2..3, Copied(5..6)),
+                ]
+            ),
+            "method",
+            7..17
+        )
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
 fn ruby_shebang_and_magic_comment_are_no_text() {
     assert_default_then_retained(
         b"#!/usr/bin/env ruby\n# frozen_string_literal: true\n# audit\ndef f; end\n",
