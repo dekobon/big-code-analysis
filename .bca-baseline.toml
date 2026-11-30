@@ -890,6 +890,18 @@ metric = "nexits"
 value = 5.0
 
 [[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/tcl.rs"
+qualified = "Builder<'_>::ruff_enter"
+metric = "halstead.effort"
+value = 51537.0401723912
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/tcl.rs"
+qualified = "Builder<'_>::ruff_procedure"
+metric = "halstead.effort"
+value = 55087.166889506625
+
+[[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/tests.rs"
 qualified = "assert_positive"
 metric = "halstead.effort"

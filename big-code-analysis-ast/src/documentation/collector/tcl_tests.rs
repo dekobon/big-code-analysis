@@ -1106,6 +1106,60 @@ fn tcl_nested_ruff_row_leaves_its_lead_text_incomplete() {
 
 #[cfg(feature = "tcl")]
 #[test]
+fn tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete() {
+    // Ruff! reads `outer`'s body text, inner procedures included, so it finds `#ruff x`
+    // for `outer` too. expected: `outer` is 0..50 and owns `# lead` (16..22, copied from
+    // 18..22); `inner` is 23..48 and its own row `#ruff x` (39..46) stays pending, as
+    // a procedure inside a body awaits projection; `#ruff x` also leaves `outer`'s
+    // text incomplete.
+    let lead = rows([16..22], "lead", [(0..4, Copied(18..22))]);
+    let x = rows([39..46], "x", [(0..1, Copied(45..46))]);
+    let mut expected = owned(lead, 0..50);
+    expected.documents.push(x);
+    expected.assessments = vec![
+        pending(
+            AssessmentAxis::Composition,
+            NESTED,
+            Some(("comment", 39..46)),
+            None,
+        ),
+        pending(
+            AssessmentAxis::Owner,
+            "Recognized declaration requires a semantic projection",
+            Some(("procedure", 23..48)),
+            None,
+        ),
+        pending(
+            AssessmentAxis::Owner,
+            "Selected local or wrapper form awaits owner projection",
+            None,
+            Some(1),
+        ),
+    ];
+    assert_views([(
+        b"proc outer {} {\n# lead\nproc inner {} {\n#ruff x\n}\n}\n",
+        expected,
+    )]);
+    // expected: `#ruff x` (36..43) is `c`'s own row, inside `b`, inside `a`, so both `b`
+    // and `a` get the composition assessment.
+    let nested: Vec<_> = view(b"proc a {} {\nproc b {} {\nproc c {} {\n#ruff x\n}\n}\n}\n")
+        .assessments
+        .into_iter()
+        .filter(|assessment| assessment.reason == NESTED)
+        .collect();
+    let row = || {
+        pending(
+            AssessmentAxis::Composition,
+            NESTED,
+            Some(("comment", 36..43)),
+            None,
+        )
+    };
+    assert_eq!(nested, [row(), row()]);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
 fn tcl_tcloo_and_preamble_carriers_are_pending() {
     let occurrence = |reason, node: (&'static str, Range<usize>)| View {
         assessments: vec![pending(
