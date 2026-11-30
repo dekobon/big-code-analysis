@@ -3,7 +3,11 @@
 use std::process::ExitCode;
 
 use big_code_analysis_bench::cli::{Action, HARNESS_ERROR, Mode, Scope, USAGE, parse_args};
-use big_code_analysis_bench::documentation::{REGISTRY, combined::CombinedReport, runner};
+use big_code_analysis_bench::documentation::{
+    REGISTRY,
+    combined::{CombinedReport, source_outcome},
+    runner,
+};
 use big_code_analysis_bench::{
     scaling,
     shapes::PROBES,
@@ -64,16 +68,14 @@ fn main() -> ExitCode {
     let source = if args.scope == Scope::Legacy {
         None
     } else {
-        match runner::run(REGISTRY, args.rounds, mode) {
-            Ok(report) => {
+        match source_outcome(runner::run(REGISTRY, args.rounds, mode), mode, optimized) {
+            Ok(Ok(report)) => {
                 print!("{report}");
                 Some(Ok(report))
             }
-            // Over budget is the regression a gate exists to catch, as it is for
-            // a legacy walk; only a verdict-bearing run may count it as one.
-            Err(error) if mode == Mode::Gate && optimized && error.is_abandoned_cell() => {
-                eprintln!("{error}");
-                Some(Err(error))
+            Ok(Err(abandoned)) => {
+                eprintln!("{abandoned}");
+                Some(Err(abandoned))
             }
             Err(error) => return harness_error(&error.to_string(), legacy, mode),
         }

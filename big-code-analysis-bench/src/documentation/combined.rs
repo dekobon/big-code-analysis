@@ -17,6 +17,27 @@ pub struct CombinedReport {
     pub source: Option<Result<SourceReport, HarnessError>>,
 }
 
+/// What a scaling gate makes of a source run: its report, an abandoned run that
+/// counts as one performance failure, or a harness error. A cell over its work
+/// budget is a verdict only in an optimized gate run, as for a legacy walk;
+/// anywhere else it stays a harness error, like every other source failure.
+///
+/// # Errors
+/// Returns the run's error unless it is a gate's abandoned cell.
+pub fn source_outcome(
+    result: Result<SourceReport, HarnessError>,
+    mode: Mode,
+    optimized: bool,
+) -> Result<Result<SourceReport, HarnessError>, HarnessError> {
+    match result {
+        Ok(report) => Ok(Ok(report)),
+        Err(error) if mode == Mode::Gate && optimized && error.is_abandoned_cell() => {
+            Ok(Err(error))
+        }
+        Err(error) => Err(error),
+    }
+}
+
 impl CombinedReport {
     /// Validate selected registry membership and count both kinds of failures.
     ///
@@ -471,6 +492,44 @@ mod tests {
             "FAIL source run abandoned: source probe size 32: AbandonedCell: probe size 32"
         ));
         assert!(summary.ends_with("combined gate: 1 performance failures\n"));
+    }
+
+    /// expected: only an optimized gate turns an abandoned cell into a
+    /// verdict; smoke, report-only and debug runs, and any other source error,
+    /// stay harness errors (exit 2).
+    #[test]
+    fn only_an_optimized_gate_counts_an_abandoned_cell() {
+        use std::time::Duration;
+
+        let abandoned = || {
+            super::super::runner::check_budget(
+                "probe",
+                32,
+                Duration::from_nanos(1),
+                1,
+                Duration::ZERO,
+            )
+            .unwrap_err()
+        };
+        assert!(matches!(
+            source_outcome(Err(abandoned()), Mode::Gate, true),
+            Ok(Err(error)) if error.is_abandoned_cell()
+        ));
+        for (mode, optimized) in [
+            (Mode::Gate, false),
+            (Mode::ReportOnly, true),
+            (Mode::Smoke, true),
+        ] {
+            assert!(
+                matches!(source_outcome(Err(abandoned()), mode, optimized), Err(error) if error.is_abandoned_cell()),
+                "{mode:?} optimized={optimized}"
+            );
+        }
+        let unresolved = HarnessError("CalibrationUnresolved: probe".into());
+        assert!(matches!(
+            source_outcome(Err(unresolved), Mode::Gate, true),
+            Err(error) if !error.is_abandoned_cell()
+        ));
     }
 
     #[test]

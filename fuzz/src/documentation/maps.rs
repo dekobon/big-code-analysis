@@ -95,7 +95,7 @@ pub(super) fn validate(
         require(
             owned
                 .get(at)
-                .is_some_and(|fragment| fragment.start <= range.start),
+                .is_some_and(|fragment| fragment.start <= range.start && range.end <= fragment.end),
             "map origin outside the document's fragments",
         )
     };

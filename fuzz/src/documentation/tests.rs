@@ -948,41 +948,56 @@ fn header_roster_skips_and_resource_boundaries_are_explicit() {
 /// origin pointed at another document cannot pass as in-bounds source.
 #[test]
 fn map_origins_must_lie_in_their_own_document() {
-    let source = b"/// same\nfn f() {}\n/// same\nfn g() {}\n";
-    let ast = Ast::parse(big_code_analysis::Source::from_bytes(
-        LANG::Rust,
-        source.to_vec(),
-    ))
-    .unwrap();
-    let index = ast
-        .documentation(
-            big_code_analysis::documentation::DocumentationContext::default(),
-            DocumentationOptions::default(),
-        )
+    // A copied origin (`/// same`) and a decoded one (the `\u{41}` escape).
+    for (source, decoded) in [
+        (&b"/// same\nfn f() {}\n/// same\nfn g() {}\n"[..], false),
+        (
+            b"#[doc = \"\\u{41}\"]\nfn f() {}\n#[doc = \"\\u{41}\"]\nfn g() {}\n",
+            true,
+        ),
+    ] {
+        let ast = Ast::parse(big_code_analysis::Source::from_bytes(
+            LANG::Rust,
+            source.to_vec(),
+        ))
         .unwrap();
-    let coverage = super::maps::Coverage::new(ast.as_tree_sitter(), ast.source());
-    let owned: Vec<Vec<std::ops::Range<usize>>> = index
-        .documents()
-        .map(|document| {
-            let mut owned = Vec::new();
-            super::maps::fragment_ranges(&index, document, &mut owned).unwrap();
-            owned
-        })
-        .collect();
-    let texts: Vec<_> = index
-        .documents()
-        .map(|document| index.complete_text(document).unwrap().unwrap())
-        .collect();
-    assert_eq!(texts.len(), 2);
-    for (mine, theirs) in [(0, 1), (1, 0)] {
+        let index = ast
+            .documentation(
+                big_code_analysis::documentation::DocumentationContext::default(),
+                DocumentationOptions::default(),
+            )
+            .unwrap();
+        let coverage = super::maps::Coverage::new(ast.as_tree_sitter(), ast.source());
+        let owned: Vec<Vec<std::ops::Range<usize>>> = index
+            .documents()
+            .map(|document| {
+                let mut owned = Vec::new();
+                super::maps::fragment_ranges(&index, document, &mut owned).unwrap();
+                owned
+            })
+            .collect();
+        let texts: Vec<_> = index
+            .documents()
+            .map(|document| index.complete_text(document).unwrap().unwrap())
+            .collect();
+        assert_eq!(texts.len(), 2);
         assert_eq!(
-            super::maps::validate(texts[mine], &coverage, &owned[mine]),
-            Ok(())
+            texts[0]
+                .mappings()
+                .iter()
+                .any(|mapping| matches!(mapping.origin, Origin::Decoded(_))),
+            decoded
         );
-        assert_eq!(
-            super::maps::validate(texts[mine], &coverage, &owned[theirs]),
-            Err("map origin outside the document's fragments")
-        );
+        for (mine, theirs) in [(0, 1), (1, 0)] {
+            assert_eq!(
+                super::maps::validate(texts[mine], &coverage, &owned[mine]),
+                Ok(())
+            );
+            assert_eq!(
+                super::maps::validate(texts[mine], &coverage, &owned[theirs]),
+                Err("map origin outside the document's fragments")
+            );
+        }
     }
 }
 

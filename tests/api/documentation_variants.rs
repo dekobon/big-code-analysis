@@ -557,19 +557,39 @@ fn every_perturbation_manifest_anchor_matches_uniquely() {
     let mut cases = 0;
     // A manifest is any JSON object whose `cases` rows carry an `old` anchor,
     // wherever it lives and whatever it is named; results records hold
-    // `sweeps` and fixtures hold other rows, so neither matches.
+    // `sweeps` and fixtures hold other rows, so neither matches. A file that
+    // fails to parse would drop its rows silently, so only the two JSONC files
+    // the check-json hook exempts may, and a file named like a manifest must
+    // be one.
+    let jsonc = [
+        root.join("enums/templates/json.json"),
+        root.join("big-code-analysis-py/pyrightconfig.json"),
+    ];
     for path in files {
-        let Ok(manifest) =
-            serde_json::from_slice::<serde_json::Value>(&std::fs::read(&path).unwrap())
+        let relative = path
+            .strip_prefix(root)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_owned();
+        let parsed = serde_json::from_slice::<serde_json::Value>(&std::fs::read(&path).unwrap());
+        let manifest = match parsed {
+            Ok(manifest) => manifest,
+            Err(_) if jsonc.contains(&path) => continue,
+            Err(error) => panic!("{relative}: {error}"),
+        };
+        let named = relative.contains("perturb") && !relative.contains("-results-");
+        let Some(rows) = manifest
+            .get("cases")
+            .and_then(serde_json::Value::as_array)
+            .filter(|rows| rows.first().is_some_and(|row| row.get("old").is_some()))
         else {
+            assert!(
+                !named,
+                "{relative} is named like a manifest but has no anchored cases"
+            );
             continue;
         };
-        let Some(rows) = manifest.get("cases").and_then(serde_json::Value::as_array) else {
-            continue;
-        };
-        if rows.first().is_none_or(|row| row.get("old").is_none()) {
-            continue;
-        }
         let manifest_root = root.join(
             manifest
                 .get("cwd")

@@ -300,7 +300,9 @@ pub fn run(
 /// This cannot interrupt the first operation; an external campaign deadline is separate.
 ///
 /// # Errors
-/// As [`run`], including every abandoned cell as a harness failure.
+/// As [`run`], including every abandoned cell, which this returns as an error in
+/// every mode; the scaling gate's [`super::combined::source_outcome`] then counts
+/// it as a performance failure in an optimized gate run.
 #[allow(clippy::too_many_lines)] // Parse, index and prepared borrows must remain in separate ordered lifetime layers.
 pub fn run_with_budget(
     probes: &[SourceProbe],
@@ -849,6 +851,8 @@ mod tests {
         assert!(check_budget("probe", 32, Duration::from_nanos(1), 1, Duration::ZERO).is_err());
     }
 
+    /// The runner reports an abandoned cell as an error in every mode; whether
+    /// the gate counts it as a verdict is `combined::source_outcome`'s decision.
     #[test]
     fn abandoned_source_operation_is_a_harness_error_in_all_modes() {
         let probe = SourceProbe {
