@@ -236,21 +236,22 @@ pub(crate) fn source_detached_with_budget<B: WorkBudget>(
 }
 
 /// The statement that takes `comment`, a lone comment trailing code on its
-/// row. YARD's `insert_comments` asks each statement for a block ending on
-/// the row above it, then two rows above, and only then on its own row, so
-/// the statement that starts on the comment's row takes it unless it has a
-/// block above. A comment it leaves may go to a later node, which YARD picks
-/// by its own tree; the source view does not guess that node.
-pub(crate) fn source_trailing_with_budget<'a, B: WorkBudget>(
+/// row, with the statement's own chain. YARD's `insert_comments` asks each
+/// statement for a block ending on the row above it, then two rows above,
+/// and only then on its own row, so the statement that starts on the
+/// comment's row takes it unless it has a block above. A comment it leaves
+/// may go to a later node, which YARD picks by its own tree; the source view
+/// does not guess that node.
+pub(crate) fn source_trailing_with_budget<'a, 'c, B: WorkBudget>(
     comment: &Node<'a>,
-    ancestors: Ancestors<'a, '_>,
+    ancestors: Ancestors<'a, 'c>,
     code: &[u8],
     budget: &B,
-) -> Result<Option<Node<'a>>, B::Error> {
-    let Some(statement) = trailing_holder(comment, ancestors, budget)? else {
+) -> Result<Option<(Node<'a>, Ancestors<'a, 'c>)>, B::Error> {
+    let Some((statement, chain)) = trailing_holder(comment, ancestors, budget)? else {
         return Ok(None);
     };
-    Ok((!yard_block_above(&statement, ancestors, code, budget)?).then_some(statement))
+    Ok((!yard_block_above(&statement, chain, code, budget)?).then_some((statement, chain)))
 }
 
 /// Whether a YARD block that ends on `end_row` reaches a statement that starts
@@ -260,17 +261,52 @@ pub(crate) fn yard_reaches(end_row: usize, start_row: usize) -> bool {
     (1..=2).contains(&start_row.saturating_sub(end_row))
 }
 
-/// The code a lone comment trails on its row: the named sibling before it,
-/// when that sibling is no comment and starts on the comment's row.
-fn trailing_holder<'a, B: WorkBudget>(
+/// The code a lone comment trails on its row, with its own chain. YARD walks
+/// statements in pre-order, so the first one asked is the outermost that
+/// starts on the row: an ancestor whose header holds the comment
+/// (`def m # c`, `class C < B # c`), else the named sibling before the
+/// comment, when that is no comment and starts on the row.
+fn trailing_holder<'a, 'c, B: WorkBudget>(
     comment: &Node<'a>,
-    ancestors: Ancestors<'a, '_>,
+    ancestors: Ancestors<'a, 'c>,
     budget: &B,
-) -> Result<Option<Node<'a>>, B::Error> {
-    Ok(
-        statement_before(comment, ancestors, budget)?.filter(|holder| {
-            !RubyCode::is_comment(holder) && holder.start_row() == comment.start_row()
-        }),
+) -> Result<Option<(Node<'a>, Ancestors<'a, 'c>)>, B::Error> {
+    let row = comment.start_row();
+    let mut header = None;
+    for (ancestor, chain) in ancestors.iter(comment) {
+        budget.step()?;
+        if ancestor.start_row() != row {
+            break;
+        }
+        if !lists_statements(&ancestor) {
+            header = Some((ancestor, chain));
+        }
+    }
+    if header.is_some() {
+        return Ok(header);
+    }
+    Ok(statement_before(comment, ancestors, budget)?
+        .filter(|holder| !RubyCode::is_comment(holder) && holder.start_row() == row)
+        .map(|holder| (holder, ancestors)))
+}
+
+/// Whether `node` only lists statements, so YARD asks its children, never it.
+fn lists_statements(node: &Node<'_>) -> bool {
+    // role-bypass: allow(Container) — which nodes YARD reads as a statement
+    // list, not whether one opens a space: a class opens one and is a statement
+    matches!(
+        node.kind_id().into(),
+        Ruby::Program
+            | Ruby::BodyStatement
+            | Ruby::BodyStatement2
+            | Ruby::BlockBody
+            | Ruby::Then
+            | Ruby::Else
+            | Ruby::Do
+            | Ruby::Ensure
+            | Ruby::BeginBlock
+            | Ruby::EndBlock
+            | Ruby::ParenthesizedStatements
     )
 }
 
@@ -309,6 +345,7 @@ fn yard_block_above<'a, B: WorkBudget>(
     let memo = ancestors.node_memo(crate::node::MemoQuestion::YardLeading);
     let mut passed = Vec::new();
     let mut statement = *statement;
+    let mut ancestors = ancestors;
     let found = loop {
         budget.step()?;
         yard_block_steps::record();
@@ -331,7 +368,7 @@ fn yard_block_above<'a, B: WorkBudget>(
         }
         // A holder that starts on the comment's row ends there too.
         match trailing_holder(&above, ancestors, budget)? {
-            Some(holder) => statement = holder,
+            Some((holder, chain)) => (statement, ancestors) = (holder, chain),
             None => break true,
         }
     };

@@ -116,8 +116,8 @@
     {
       "name": "trailing-comment-targets-below",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "collected.trailing.or(run.below)",
-      "new": "run.below",
+      "old": "            .trailing\n            .or_else(|| run.below.map(|below| (below, ancestors)))",
+      "new": "            .trailing\n            .filter(|_| false)\n            .or_else(|| run.below.map(|below| (below, ancestors)))",
       "expect": [
         "documentation::collector::ruby_tests::ruby_yard_gives_a_trailing_comment_to_the_statement_on_its_row"
       ]
@@ -125,7 +125,7 @@
     {
       "name": "trailing-chain-not-followed",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
-      "old": "            Some(holder) => statement = holder,",
+      "old": "            Some((holder, chain)) => (statement, ancestors) = (holder, chain),",
       "new": "            Some(_) => break true,",
       "expect": [
         "documentation::collector::ruby_tests::ruby_statement_with_a_block_above_leaves_its_trailing_comment"
@@ -134,8 +134,8 @@
     {
       "name": "trailing-holder-any-row",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
-      "old": "            !RubyCode::is_comment(holder) && holder.start_row() == comment.start_row()",
-      "new": "            !RubyCode::is_comment(holder)",
+      "old": "        .filter(|holder| !RubyCode::is_comment(holder) && holder.start_row() == row)",
+      "new": "        .filter(|holder| !RubyCode::is_comment(holder))",
       "expect": [
         "documentation::collector::ruby_tests::ruby_statement_with_a_block_above_leaves_its_trailing_comment"
       ]
@@ -247,6 +247,41 @@
       "old": "        Profile::Python if bytes.starts_with(b\"#:\") => CommentAssessment::PendingOwner(",
       "new": "        Profile::Python if false && bytes.starts_with(b\"#:\") => CommentAssessment::PendingOwner(",
       "expect": ["documentation::collector::python_tests::sphinx_attribute_comment_is_a_pending_owner"]
+    },
+    {
+      "name": "trailing-header-ignored",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        if !lists_statements(&ancestor) {",
+      "new": "        if false && !lists_statements(&ancestor) {",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "trailing-header-innermost",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            header = Some((ancestor, chain));",
+      "new": "            header = header.or(Some((ancestor, chain)));",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "trailing-header-lists-are-statements",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        if !lists_statements(&ancestor) {",
+      "new": "        if true {",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "trailing-header-scoped-by-comment",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "            Some((target, chain)) => chain.parent(&target),",
+      "new": "            Some(_) => ancestors.parent(comment),",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "trailing-header-target-asked-with-comment-chain",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "            && R::target(&node, source.bytes(), chain, budget)?",
+      "new": "            && R::target(&node, source.bytes(), ancestors, budget)?",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
     }
   ]
 }

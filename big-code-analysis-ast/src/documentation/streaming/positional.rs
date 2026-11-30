@@ -174,9 +174,15 @@ pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
         (request.sink)(SourceRun {
             members,
             selection: decision.selection,
-            target: decision.target.map(canonical).transpose()?,
+            target: decision
+                .target
+                .map(|(target, _)| canonical(target))
+                .transpose()?,
             following: run.next.map(canonical).transpose()?,
-            containing: ancestors.parent(comment).map(canonical).transpose()?,
+            containing: decision
+                .scope(comment, ancestors)
+                .map(canonical)
+                .transpose()?,
             code_before: run.code_before.map(canonical).transpose()?,
             prefix_gap: run.prefix_gap,
             suffix_gap: run.suffix_gap,
@@ -187,24 +193,26 @@ pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     Ok(())
 }
 
-struct SourceDecision<'t> {
+struct SourceDecision<'t, 'c> {
     selection: RunSelection,
-    target: Option<Node<'t>>,
+    /// The documented node, with its own chain.
+    target: Option<(Node<'t>, Ancestors<'t, 'c>)>,
     uncertainty: Option<UnresolvedReason>,
 }
 
-struct SourceMembers<'t> {
+struct SourceMembers<'t, 'c> {
     nodes: Vec<Node<'t>>,
     eligible_start: usize,
     prefix_placement_gap: bool,
-    /// The statement that a lone comment trailing it on its row documents.
-    trailing: Option<Node<'t>>,
+    /// The statement that a lone comment trailing it on its row documents,
+    /// with the statement's own chain.
+    trailing: Option<(Node<'t>, Ancestors<'t, 'c>)>,
 }
 
-impl<'t> SourceMembers<'t> {
+impl<'t, 'c> SourceMembers<'t, 'c> {
     fn collect<R: SourceRules, B: WorkBudget>(
         run: &PositionalRun<'t>,
-        ancestors: Ancestors<'t, '_>,
+        ancestors: Ancestors<'t, 'c>,
         source: &SourceContext<'t>,
         budget: &B,
     ) -> Result<Self, SourceError> {
@@ -268,11 +276,21 @@ fn complete_row_prefix<B: WorkBudget>(
     )
 }
 
-impl<'t> SourceDecision<'t> {
+impl<'t, 'c> SourceDecision<'t, 'c> {
+    /// The node that scopes the run: the target's parent, for a target that
+    /// is the comment's sibling or an ancestor whose header holds it, else
+    /// the comment's.
+    fn scope(&self, comment: &Node<'t>, ancestors: Ancestors<'t, 'c>) -> Option<Node<'t>> {
+        match self.target {
+            Some((target, chain)) => chain.parent(&target),
+            None => ancestors.parent(comment),
+        }
+    }
+
     fn new<R: SourceRules, B: WorkBudget>(
         run: &PositionalRun<'t>,
-        collected: &SourceMembers<'t>,
-        ancestors: Ancestors<'t, '_>,
+        collected: &SourceMembers<'t, 'c>,
+        ancestors: Ancestors<'t, 'c>,
         source: &SourceContext<'t>,
         budget: &B,
     ) -> Result<Self, B::Error> {
@@ -291,10 +309,12 @@ impl<'t> SourceDecision<'t> {
         if R::detached(&run.last, source.bytes(), budget)? {
             return Ok(decision);
         }
-        if let Some(node) = collected.trailing.or(run.below)
-            && R::target(&node, source.bytes(), ancestors, budget)?
+        if let Some((node, chain)) = collected
+            .trailing
+            .or_else(|| run.below.map(|below| (below, ancestors)))
+            && R::target(&node, source.bytes(), chain, budget)?
         {
-            decision.target = Some(node);
+            decision.target = Some((node, chain));
         }
         if decision.uncertainty.is_none() {
             decision.uncertainty = run
@@ -324,7 +344,7 @@ impl<'t> SourceDecision<'t> {
 }
 
 fn source_members<'s, R: SourceRules, B: WorkBudget>(
-    collected: &SourceMembers<'s>,
+    collected: &SourceMembers<'s, '_>,
     selection: RunSelection,
     request: &SourceRequest<'_, 's>,
     budget: &B,

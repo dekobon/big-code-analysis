@@ -68,14 +68,14 @@ pub(crate) trait SourceRules {
     ) -> Result<bool, B::Error> {
         Ok(false)
     }
-    /// The statement before `comment`, a lone comment that trails code on its
-    /// row, which the comment documents.
-    fn trailing<'s, B: WorkBudget>(
+    /// The statement that `comment`, a lone comment trailing code on its row,
+    /// documents, with the statement's own chain.
+    fn trailing<'s, 'c, B: WorkBudget>(
         _comment: &Node<'s>,
-        _ancestors: Ancestors<'s, '_>,
+        _ancestors: Ancestors<'s, 'c>,
         _code: &[u8],
         _budget: &B,
-    ) -> Result<Option<Node<'s>>, B::Error> {
+    ) -> Result<Option<(Node<'s>, Ancestors<'s, 'c>)>, B::Error> {
         Ok(None)
     }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error>;
@@ -142,12 +142,12 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             Ok(false)
         }
     }
-    fn trailing<'s, B: WorkBudget>(
+    fn trailing<'s, 'c, B: WorkBudget>(
         comment: &Node<'s>,
-        ancestors: Ancestors<'s, '_>,
+        ancestors: Ancestors<'s, 'c>,
         code: &[u8],
         budget: &B,
-    ) -> Result<Option<Node<'s>>, B::Error> {
+    ) -> Result<Option<(Node<'s>, Ancestors<'s, 'c>)>, B::Error> {
         if T::lang() == crate::LANG::Ruby {
             crate::checker::ruby::source_trailing_with_budget(comment, ancestors, code, budget)
         } else {
