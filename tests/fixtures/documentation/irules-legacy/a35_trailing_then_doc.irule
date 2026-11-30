@@ -1,0 +1,3 @@
+set x 1 ;# trailing
+# doc
+when HTTP_REQUEST {}

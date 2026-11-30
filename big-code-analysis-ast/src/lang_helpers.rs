@@ -39,12 +39,18 @@ pub mod python;
 // Crate-private: YARD's scope and call-form rules, read by this crate's
 // `Checker` impl and the Ruby role rows only (#1699).
 pub(crate) mod ruby;
+// Crate-private: shdoc's run and target rules and the scan of a Bash source
+// by Bash's quoting rules, read by the documentation collector only.
+pub(crate) mod shdoc;
 pub mod tcl;
 // Crate-private for the same reason as `irules` above: the braced-word
 // slot rule is read by this crate's three classifiers and by nothing
 // outside it. The one exception is re-exported below rather than by
 // widening the module, which would publish the slot tables too.
 pub(crate) mod tcl_family;
+// Crate-private: one scan of a script's bytes by Tcl's rules for commands
+// and words, read by the documentation collector only.
+pub(crate) mod tcl_scan;
 
 /// Re-exported because both dialects' metrics need it and the module
 /// holding it is crate-private: iRules' nexits and ABC walkers resolve a
@@ -65,11 +71,6 @@ pub use case_arms::tcl_switch_arm_list;
 #[doc(hidden)]
 pub use tcl_family::argument_slot_scans;
 
-/// Re-exported because the LOC metric bills documentation through them —
-/// Go, Ruby and Lua runs by position, and the doc comments a bound
-/// language's tool attaches — while the predicates beside them stay
-/// crate-private.
-pub use doc_comment::{
-    DocBinding, KeptDocs, bound_doc_run, documents_unbound, documents_where_it_sits,
-    leading_doc_run,
-};
+/// Public because `Checker::DOC_BINDING` names them; the LOC metric reads
+/// documentation runs through the documentation streaming events instead.
+pub use doc_comment::{DocBinding, KeptDocs};

@@ -23,6 +23,8 @@ on:
       - 'src/**'
       - 'big-code-analysis-ast/**'
       - 'fuzz/**'
+      # The documentation seeds are byte copies of these fixtures.
+      - 'tests/fixtures/documentation/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'tree-sitter-*/**'

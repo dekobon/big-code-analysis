@@ -1815,6 +1815,64 @@ async fn test_web_ast_accepts_json_charset_suffix() {
     assert_eq!(parsed["root"]["type"], json!("translation_unit"));
 }
 
+/// Kotlin whose last line holds an annotation, sent with no final newline,
+/// once spun the pinned grammar's scanner forever. Past the deadline the
+/// request got `504`, its orphan never ended, and enough of them made every
+/// endpoint answer `503`. expected: `200`, because the parser appends the
+/// `\n` both scanner loops stop at. The server runs on a thread of its
+/// own: a runtime waits for its blocking tasks when it shuts down, so a test
+/// on the runtime that holds a parse that never ends hangs instead of
+/// failing.
+#[core::prelude::v1::test]
+fn test_web_ast_kotlin_ending_in_an_annotation_line_answers() {
+    // How long the server lets a parse run before it answers `504`.
+    const PARSE_DEADLINE: Duration = Duration::from_secs(10);
+    // Twice the parse deadline, so a regression's `504` arrives and is what
+    // the test reports.
+    const ANSWER_DEADLINE: Duration = Duration::from_secs(20);
+    let codes = ["class C\n@Ann", "val p = 1\n@A(x y"];
+    let (sender, answers) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        actix_rt::System::new().block_on(async move {
+            let app = test::init_service(
+                App::new()
+                    .app_data(test_config_with_timeout(PARSE_DEADLINE))
+                    .configure(configure_routes),
+            )
+            .await;
+            for code in codes {
+                let req = test::TestRequest::post()
+                    .uri("/v1/ast")
+                    .insert_header(("content-type", "application/json"))
+                    .set_payload(
+                        json!({
+                            "id": "kt",
+                            "file_name": "a.kt",
+                            "code": code,
+                            "comment": false,
+                            "span": false
+                        })
+                        .to_string(),
+                    )
+                    .to_request();
+                let resp = test::call_service(&app, req).await;
+                let status = resp.status();
+                if sender.send((status, test::read_body(resp).await)).is_err() {
+                    return;
+                }
+            }
+        });
+    });
+    for code in codes {
+        let (status, body) = answers
+            .recv_timeout(ANSWER_DEADLINE)
+            .unwrap_or_else(|error| panic!("{code:?}: the server did not answer: {error}"));
+        assert_eq!(status, StatusCode::OK, "{code:?}");
+        let parsed: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(parsed["root"]["type"], json!("source_file"), "{code:?}");
+    }
+}
+
 #[actix_rt::test]
 async fn test_web_ast_accepts_uppercase_content_type() {
     let app = test::init_service(

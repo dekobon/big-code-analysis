@@ -1,0 +1,551 @@
+//! Static Ruff! documentation of a Tcl `proc`: the lead block of its body and
+//! the later `#ruff` blocks, read once when the walk leaves the procedure.
+//!
+//! The free functions read the canonical tree and the source. The `Builder`
+//! methods record what they found.
+
+use super::*;
+use crate::Tcl;
+use crate::lang_helpers::tcl::{BODY_ROW_KINDS, ruff_row};
+use crate::lang_helpers::tcl_family::{BodyRow, BodyRows, RowMark, braced_word_end};
+use crate::lang_helpers::tcl_scan::{Command, Listed};
+
+pub(super) use crate::lang_helpers::tcl_scan::CommandScan;
+
+const OBSCURED: &str = "Recovered Tcl body rows may hold Ruff documentation";
+const NESTED: &str = "Nested #ruff rows of a procedure body await source composition";
+const TCLOO: &str = "TclOO method body documentation awaits source support";
+const PREAMBLE: &str = "Ruff namespace preamble awaits source documentation support";
+
+/// A `proc` the walk is inside. Ruff! reads the rows of the body text, so it
+/// reads a `#ruff` row anywhere in it, an inner `proc`'s included, while this
+/// unit composes the body's own rows only.
+pub(super) struct OpenProcedure<'s> {
+    id: NodeId,
+    /// The first `#ruff` row deeper than the body's own rows.
+    nested: Option<NodeEvidence<'s>>,
+    /// The first `#ruff` row anywhere in the body: one more row the body of
+    /// an enclosing procedure holds deeper than its own.
+    held: Option<NodeEvidence<'s>>,
+}
+
+impl<'s> OpenProcedure<'s> {
+    /// Notes a `#ruff` row the body holds: one of its own rows, or deeper.
+    fn note(&mut self, row: NodeEvidence<'s>, own_row: bool) {
+        self.held.get_or_insert(row);
+        if !own_row {
+            self.nested.get_or_insert(row);
+        }
+    }
+}
+
+// A `proc` whose own words can be read, and its four children.
+pub(super) struct Slots {
+    procedure: NodeId,
+    keyword: NodeId,
+    name: NodeId,
+    arguments: NodeId,
+    pub(super) body: NodeId,
+}
+
+// The documentation rows among a body's direct children, each with the end
+// of its spelling.
+#[derive(Default)]
+pub(super) struct Rows {
+    pub(super) members: Vec<(NodeId, usize)>,
+    pub(super) directives: Vec<(NodeId, usize)>,
+    pub(super) obscured: Option<NodeId>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Standing {
+    Owner,
+    Pending,
+    Uncertain(UnresolvedReason),
+    // Tcl ends a braced word of the procedure elsewhere than the grammar
+    // does: no owner, and the rows are not known to be rows of Tcl's body.
+    Parted,
+}
+
+// A token of that kind that the parser read and did not invent.
+fn read(canonical: &CanonicalNodes<'_>, id: NodeId, kind: u16) -> bool {
+    let node = canonical.node(id);
+    node.kind_id() == kind && node.start_byte() < node.end_byte()
+}
+
+// The words of a `proc` that can be read: the name and the parameter list
+// hold no recovery node, and the body is a braced word. With four children
+// the grammar leaves no other order than `proc`, one name word, `arguments`
+// and one body word, and only a `braced_word` starts and ends with a brace.
+// A recovery node deeper in the body does not count: `has_error()` of the
+// procedure is not asked.
+fn procedure_slots(canonical: &CanonicalNodes<'_>, procedure: NodeId) -> Option<Slots> {
+    let &[keyword, name, arguments, body] = canonical.children_of(procedure) else {
+        return None;
+    };
+    let braces = canonical.children_of(body);
+    let (&open, &close) = braces.first().zip(braces.last())?;
+    (!canonical.node(name).has_error()
+        && !canonical.node(arguments).has_error()
+        && read(canonical, open, Tcl::LBRACE as u16)
+        && read(canonical, close, Tcl::RBRACE as u16))
+    .then_some(Slots {
+        procedure,
+        keyword,
+        name,
+        arguments,
+        body,
+    })
+}
+
+pub(super) fn body_rows<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    body: NodeId,
+    budget: &B,
+) -> Result<Rows, B::Error> {
+    let between = index.canonical.children_of(body);
+    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, budget);
+    let mut rows = Rows::default();
+    // `procedure_slots` has shown that the first and the last child are the braces.
+    for &child in &between[1..between.len() - 1] {
+        budget.step()?;
+        match reader.read(index.canonical.node(child), ruff_row)? {
+            BodyRow::Outside => {}
+            BodyRow::Member(end) => rows.members.push((child, end)),
+            BodyRow::Directive(end) => rows.directives.push((child, end)),
+            BodyRow::Obscured => {
+                rows.obscured = Some(child);
+                break;
+            }
+        }
+    }
+    Ok(rows)
+}
+
+// Whether Tcl ends a braced word of the procedure elsewhere than its node
+// ends. Tcl counts braces and nothing else; the grammar reads a comment, a
+// quoted word and a bracket first, and can end the node before or after.
+// The count stops at the end of the node: an end behind it is elsewhere too.
+fn parted<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    slots: &Slots,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let canonical = &index.canonical;
+    for word in [slots.arguments, slots.body] {
+        budget.step()?;
+        let (start, end) = (
+            canonical.node(word).start_byte(),
+            canonical.node(word).end_byte(),
+        );
+        let braced = canonical
+            .children_of(word)
+            .first()
+            .is_some_and(|&open| read(canonical, open, Tcl::LBRACE as u16));
+        if braced && braced_word_end(&index.source.bytes()[..end], start, budget)? != Some(end) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+// Why the procedure is not the `proc` command Tcl would run, if it is not.
+// It is that command if the scan of the file lists a command of the file's
+// own level that starts where the node starts and has the node's four
+// children as its four words, none of them expanded. Excluded bytes that
+// hide the answer are a reason of their own.
+fn unlisted<'s, B: WorkBudget>(
+    index: &DocumentationIndex<'s>,
+    slots: &Slots,
+    commands: &mut CommandScan<'s>,
+    budget: &B,
+) -> Result<Option<UnresolvedReason>, SourceError> {
+    let canonical = &index.canonical;
+    let span = |id: NodeId| {
+        (
+            canonical.node(id).start_byte(),
+            canonical.node(id).end_byte(),
+        )
+    };
+    let command = Command {
+        start: span(slots.procedure).0,
+        words: [slots.keyword, slots.name, slots.arguments, slots.body].map(span),
+        count: 4,
+        expands: false,
+    };
+    Ok(
+        match commands.command_at(&index.source, command.start, budget)? {
+            Listed::Unknown => Some(UnresolvedReason::ExcludedGap),
+            Listed::Command(listed) if listed == command => None,
+            Listed::Command(_) | Listed::Nothing => Some(UnresolvedReason::GrammarBoundary),
+        },
+    )
+}
+
+// Whether the procedure is an owner this unit can name. Scopes other than
+// the file are a later unit's.
+fn standing<'s, B: WorkBudget>(
+    index: &DocumentationIndex<'s>,
+    slots: &Slots,
+    commands: &mut CommandScan<'s>,
+    budget: &B,
+) -> Result<Standing, SourceError> {
+    let canonical = &index.canonical;
+    Ok(
+        if canonical.nodes[slots.procedure.0].parent != Some(NodeId(0)) {
+            Standing::Pending
+        } else if parted(index, slots, budget).map_err(Into::into)? {
+            Standing::Parted
+        } else if let Some(reason) = unlisted(index, slots, commands, budget)? {
+            Standing::Uncertain(reason)
+        } else {
+            match Tcl::from(canonical.node(slots.name).kind_id()) {
+                Tcl::SimpleWord => Standing::Owner,
+                Tcl::VariableSubstitution | Tcl::CommandSubstitution => {
+                    Standing::Uncertain(UnresolvedReason::Dynamic)
+                }
+                _ => Standing::Pending,
+            }
+        },
+    )
+}
+
+// A procedure whose bytes are all included and whose words can be read:
+// its words, and whether it is an owner.
+pub(super) fn read_procedure<'s, B: WorkBudget>(
+    index: &DocumentationIndex<'s>,
+    procedure: NodeId,
+    commands: &mut CommandScan<'s>,
+    budget: &B,
+) -> Result<Option<(Slots, Standing)>, SourceError> {
+    let span = index.canonical.node(procedure).byte_range();
+    let included = index
+        .source
+        .covers_with_budget(span, budget)
+        .map_err(Into::into)?;
+    let Some(slots) = procedure_slots(&index.canonical, procedure).filter(|_| included) else {
+        return Ok(None);
+    };
+    let standing = standing(index, &slots, commands, budget)?;
+    Ok(Some((slots, standing)))
+}
+
+impl Builder<'_> {
+    pub(super) fn ruff_procedure(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        if self.index.canonical.node(id).kind_id() != Tcl::Procedure as u16 {
+            return Ok(());
+        }
+        let opened = self.ruff_open.pop();
+        debug_assert_eq!(opened.as_ref().map(|open| open.id), Some(id));
+        if let Some(open) = opened {
+            if let Some(nested) = open.nested {
+                self.pend(id, AssessmentAxis::Composition, NESTED, nested);
+            }
+            if let Some(held) = open.held
+                && let Some(outer) = self.ruff_open.last_mut()
+            {
+                outer.note(held, false);
+            }
+        }
+        // Pending until the procedure proves to be an owner.
+        self.index.canonical.nodes[id.0].projection = Projection::Pending;
+        let Some((slots, standing)) = read_procedure(&self.index, id, &mut self.tcl_scan, budget)?
+        else {
+            return Ok(());
+        };
+        let unresolved = match standing {
+            Standing::Owner => {
+                self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
+                None
+            }
+            Standing::Pending => None,
+            Standing::Uncertain(reason) => Some(reason),
+            Standing::Parted => Some(UnresolvedReason::GrammarBoundary),
+        };
+        // In a body that Tcl ends elsewhere, a comment node is no evidence
+        // of a comment: the body word carries the rows, and they get no text.
+        let carrier = (standing == Standing::Parted).then_some(slots.body);
+        self.ruff_document(&slots, unresolved, carrier, budget)
+    }
+
+    // Reads the body, and files one document for its rows if it has any.
+    fn ruff_document(
+        &mut self,
+        slots: &Slots,
+        unresolved: Option<UnresolvedReason>,
+        carrier: Option<NodeId>,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let (procedure, body) = (slots.procedure, slots.body);
+        let rows = body_rows(&self.index, body, budget)?;
+        if let Some(recovery) = rows.obscured {
+            let evidence = self.index.canonical.nodes[recovery.0].evidence;
+            self.pend(procedure, AssessmentAxis::Selection, OBSCURED, evidence);
+            return Ok(());
+        }
+        if self.index.options.retain_directives {
+            self.ruff_directives(&rows.directives, carrier, budget)?;
+        }
+        let fragments = self.ruff_members(&rows.members, carrier, budget)?;
+        if !fragments.is_empty() {
+            self.drafts.push(Draft {
+                fragments,
+                target: Some(procedure),
+                scope: body,
+                binding: None,
+                role: DocumentRole::BodyComment,
+                unresolved,
+                pending: false,
+                gap: false,
+            });
+        }
+        Ok(())
+    }
+
+    fn ruff_fragment(
+        &mut self,
+        (comment, end): (NodeId, usize),
+        carrier: Option<NodeId>,
+        budget: &CollectionBudget,
+    ) -> Result<FragmentId, CollectionError> {
+        let nodes = &self.index.canonical.nodes;
+        let start = nodes[comment.0].evidence.node().start_byte();
+        let evidence = nodes[carrier.unwrap_or(comment).0].evidence;
+        let source = self.index.source.pieces_with_budget(start..end, budget)?;
+        Ok(self.fragment(source, evidence, FragmentForm::Comment))
+    }
+
+    fn ruff_directives(
+        &mut self,
+        rows: &[(NodeId, usize)],
+        carrier: Option<NodeId>,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        for &row in rows {
+            budget.step()?;
+            let fragment = self.ruff_fragment(row, carrier, budget)?;
+            self.index.evidence.push(CandidateEvidence {
+                fragment,
+                disposition: CandidateDisposition::Directive,
+            });
+        }
+        Ok(())
+    }
+
+    fn ruff_members(
+        &mut self,
+        rows: &[(NodeId, usize)],
+        carrier: Option<NodeId>,
+        budget: &CollectionBudget,
+    ) -> Result<Vec<FragmentId>, CollectionError> {
+        let mut fragments = Vec::new();
+        for &row in rows {
+            budget.step()?;
+            fragments.push(self.ruff_fragment(row, carrier, budget)?);
+        }
+        Ok(fragments)
+    }
+
+    /// At a node's entry: opens a procedure, or notes a `#ruff` row that the
+    /// innermost open procedure holds. The procedure passes its first row to
+    /// the enclosing one when it closes, so a row is noted once, not once per
+    /// open procedure.
+    pub(super) fn ruff_enter(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let node = self.index.canonical.node(id);
+        if node.kind_id() == Tcl::Procedure as u16 {
+            self.ruff_open.push(OpenProcedure {
+                id,
+                nested: None,
+                held: None,
+            });
+            return Ok(());
+        }
+        let Some(open) = self.ruff_open.last() else {
+            return Ok(());
+        };
+        let Some(script) = self.index.canonical.nodes[id.0].parent.filter(|&script| {
+            node.kind_id() == BODY_ROW_KINDS.comment
+                && self.index.canonical.node(script).kind_id() == Tcl::BracedWord as u16
+        }) else {
+            return Ok(());
+        };
+        let own_row = Some(&script) == self.index.canonical.children_of(open.id).last();
+        // An own row is read already; it matters only to an enclosing body.
+        let unnoted = if own_row {
+            open.held.is_none() && self.ruff_open.len() > 1
+        } else {
+            open.nested.is_none()
+        };
+        if unnoted && opens_ruff_block(&self.index, node, budget)? {
+            let evidence = self.index.canonical.nodes[id.0].evidence;
+            if let Some(open) = self.ruff_open.last_mut() {
+                open.note(evidence, own_row);
+            }
+        }
+        Ok(())
+    }
+
+    /// At a node's exit: a TclOO method body or a namespace preamble, whose
+    /// Ruff! documentation this unit does not read yet, is pending evidence.
+    pub(super) fn ruff_pending_forms(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let index = &self.index;
+        let carrier = match (
+            Tcl::from(index.canonical.node(id).kind_id()),
+            index.canonical.children_of(id),
+        ) {
+            // The first word is read once and picks the form it can open.
+            (Tcl::Command, &[name, words]) => match plain_word(index, name, budget)? {
+                Some(b"method" | b"constructor" | b"destructor") => {
+                    tcloo_body_row(index, id, words, budget)?.map(|row| (TCLOO, row))
+                }
+                Some(b"variable") => match *index.canonical.children_of(words) {
+                    [name, value, ..] => preamble_value(index, name, value, budget)?,
+                    _ => None,
+                }
+                .map(|value| (PREAMBLE, value)),
+                _ => None,
+            },
+            (Tcl::Set, &[_, name, value]) => {
+                preamble_value(index, name, value, budget)?.map(|value| (PREAMBLE, value))
+            }
+            _ => None,
+        };
+        if let Some((reason, node)) = carrier {
+            let evidence = self.index.canonical.nodes[node.0].evidence;
+            self.pend(id, AssessmentAxis::Occurrence, reason, evidence);
+        }
+        Ok(())
+    }
+}
+
+// The bytes of a `simple_word` (or `set`'s `id`) that the source includes.
+fn plain_word<'s, B: WorkBudget>(
+    index: &DocumentationIndex<'s>,
+    id: NodeId,
+    budget: &B,
+) -> Result<Option<&'s [u8]>, B::Error> {
+    let node = index.canonical.node(id);
+    Ok((matches!(
+        Tcl::from(node.kind_id()),
+        Tcl::SimpleWord | Tcl::Id | Tcl::Id2
+    ) && index.source.covers_with_budget(node.byte_range(), budget)?)
+    .then(|| &index.source.bytes()[node.byte_range()]))
+}
+
+// Whether `comment` is a `#ruff` row as Ruff! reads one: it splits the body
+// text at LF and trims each line, so only blanks may stand before the marker.
+fn opens_ruff_block(
+    index: &DocumentationIndex<'_>,
+    comment: tree_sitter::Node<'_>,
+    budget: &CollectionBudget,
+) -> Result<bool, CollectionError> {
+    // bca: suppress(nexits) -- the marker test runs before the row scan, and each budgeted read can cancel.
+    let code = index.source.bytes();
+    if !index
+        .source
+        .covers_with_budget(comment.byte_range(), budget)?
+    {
+        return Ok(false);
+    }
+    let end = super::irules::spelling_end(index, comment, budget)?;
+    if ruff_row(&code[comment.start_byte()..end], budget)? != RowMark::Opens {
+        return Ok(false);
+    }
+    let line = crate::documentation::byte_scan::rposition(
+        &code[..comment.start_byte()],
+        |byte| byte == b'\n',
+        budget,
+    )?
+    .map_or(0, |lf| lf + 1);
+    Ok(index
+        .source
+        .covers_with_budget(line..comment.start_byte(), budget)?
+        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?
+            .is_empty())
+}
+
+// The first comment row of a TclOO `method`, `constructor` or `destructor`
+// command, whose name the caller read, written directly in a literal class
+// body: the static owners the contract names.
+fn tcloo_body_row<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    command: NodeId,
+    words: NodeId,
+    budget: &B,
+) -> Result<Option<NodeId>, B::Error> {
+    let canonical = &index.canonical;
+    let Some(class_body) = canonical.nodes[command.0].parent else {
+        return Ok(None);
+    };
+    if !literal_class_body(index, class_body, budget)? {
+        return Ok(None);
+    }
+    Ok(canonical
+        .children_of(words)
+        .last()
+        .filter(|&&word| canonical.node(word).kind_id() == Tcl::BracedWord as u16)
+        .and_then(|&word| {
+            canonical
+                .children_of(word)
+                .iter()
+                .copied()
+                .find(|&child| canonical.node(child).kind_id() == BODY_ROW_KINDS.comment)
+        }))
+}
+
+// Whether `body` is the last word of a literal `oo::class create NAME {…}`
+// or `oo::define NAME {…}` command.
+fn literal_class_body<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    body: NodeId,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let canonical = &index.canonical;
+    let Some((words, class)) = canonical.nodes[body.0]
+        .parent
+        .and_then(|words| canonical.nodes[words.0].parent.map(|class| (words, class)))
+    else {
+        return Ok(false);
+    };
+    let Some(&name) = canonical.children_of(class).first() else {
+        return Ok(false);
+    };
+    Ok(
+        match (
+            plain_word(index, name, budget)?,
+            canonical.children_of(words),
+        ) {
+            (Some(b"oo::class"), &[create, _, last]) => {
+                last == body && plain_word(index, create, budget)? == Some(b"create")
+            }
+            (Some(b"oo::define"), &[_, last]) => last == body,
+            _ => false,
+        },
+    )
+}
+
+// `value` when `name`, of `variable _ruff_preamble VALUE` or `set
+// _ruff_preamble VALUE`, is the preamble variable under any namespace
+// qualification.
+fn preamble_value<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    name: NodeId,
+    value: NodeId,
+    budget: &B,
+) -> Result<Option<NodeId>, B::Error> {
+    Ok(plain_word(index, name, budget)?
+        .is_some_and(|name| name == b"_ruff_preamble" || name.ends_with(b"::_ruff_preamble"))
+        .then_some(value))
+}

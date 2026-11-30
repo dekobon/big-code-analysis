@@ -2,7 +2,8 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::lang_helpers::ruby::{YardScope, ruby_yard_reads};
+use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
+use crate::lang_helpers::ruby::YardScope;
 
 /// The statement a comment run directly above `node` documents: `node`
 /// itself, or the statement a wrapper stands for. A statement modifier
@@ -25,22 +26,29 @@ use crate::lang_helpers::ruby::{YardScope, ruby_yard_reads};
 /// was an `O(depth)` copy before #1805, which a documented statement at
 /// each nesting level made quadratic (`loc/ruby-nested-doc-constants`);
 /// it is one small allocation now.
-fn ruby_documented_core<'a, 'c>(
+fn ruby_documented_core<'a, 'c, B: WorkBudget>(
     node: &Node<'a>,
     ancestors: Ancestors<'a, 'c>,
-) -> Option<(Node<'a>, Option<ChildAncestors<'a, 'c>>)> {
+    budget: &B,
+    mut visit: impl FnMut(Node<'a>),
+) -> Result<Option<(Node<'a>, Option<ChildAncestors<'a, 'c>>)>, B::Error> {
     let mut node = *node;
     let mut chain: Option<ChildAncestors<'a, 'c>> = None;
     loop {
+        budget.step()?;
+        visit(node);
         let inner = match node.kind_id().into() {
             // role-bypass: allow(Branch) — the modifier's body is the
             // documented item; doc attachment, not membership
             // The `?`s are defensive: the grammar requires a modifier's
             // `body`, and an empty body is no node at all rather than an
             // empty wrapper, so neither arm's `None` has a spelling.
-            Ruby::IfModifier | Ruby::UnlessModifier => node.child_by_field_name("body")?,
-            Ruby::BodyStatement | Ruby::BodyStatement2 | Ruby::BlockBody => node.child(0)?,
-            _ => return Some((node, chain)),
+            Ruby::IfModifier | Ruby::UnlessModifier => node.child_by_field_name("body"),
+            Ruby::BodyStatement | Ruby::BodyStatement2 | Ruby::BlockBody => node.child(0),
+            _ => return Ok(Some((node, chain))),
+        };
+        let Some(inner) = inner else {
+            return Ok(None);
         };
         match &mut chain {
             Some(chain) => chain.descend(&node),
@@ -53,12 +61,439 @@ fn ruby_documented_core<'a, 'c>(
 /// The first statement of a `then` wrapper (`Then`, 243 — `Then2`, 55, is
 /// the keyword token, never a wrapper), or `None` for any other node.
 fn ruby_then_first_statement<'a>(node: &Node<'a>) -> Option<Node<'a>> {
-    (node.kind_id() == Ruby::Then)
-        .then(|| node.children().find(Node::is_named))
-        .flatten()
+    infallible(ruby_then_with_budget(node, &NoBudget))
+}
+
+pub(crate) fn start_row_with_budget<B: WorkBudget>(
+    node: &Node<'_>,
+    budget: &B,
+) -> Result<usize, B::Error> {
+    Ok(ruby_then_with_budget(node, budget)?
+        .unwrap_or(*node)
+        .start_row())
+}
+
+fn ruby_then_with_budget<'a, B: WorkBudget>(
+    node: &Node<'a>,
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    if node.kind_id() == Ruby::Then {
+        crate::documentation::budget::child(node, Node::is_named, budget)
+    } else {
+        Ok(None)
+    }
+}
+
+fn ruby_doc_target<'a>(
+    node: &Node<'a>,
+    code: &[u8],
+    ancestors: Ancestors<'a, '_>,
+    source: bool,
+) -> bool {
+    infallible(ruby_doc_target_with_budget(
+        node, code, ancestors, source, &NoBudget,
+    ))
+}
+
+#[allow(clippy::similar_names)]
+pub(crate) fn ruby_doc_target_with_budget<'a, B: WorkBudget>(
+    node: &Node<'a>,
+    code: &[u8],
+    ancestors: Ancestors<'a, '_>,
+    source: bool,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let (target, namespace) = ruby_core_answer(node, code, ancestors, source, budget)?;
+    Ok(target
+        && crate::lang_helpers::ruby::yard_reads_with_budget(
+            if namespace {
+                YardScope::Namespace
+            } else {
+                YardScope::DefBody
+            },
+            node,
+            ancestors,
+            source,
+            budget,
+        )?)
+}
+
+#[allow(clippy::similar_names)]
+fn ruby_core_answer<'a, B: WorkBudget>(
+    node: &Node<'a>,
+    code: &[u8],
+    ancestors: Ancestors<'a, '_>,
+    source: bool,
+    budget: &B,
+) -> Result<(bool, bool), B::Error> {
+    use crate::node::MemoQuestion;
+    let target_memo = source
+        .then(|| ancestors.node_memo(MemoQuestion::DocCoreTarget))
+        .flatten();
+    let namespace_memo = source
+        .then(|| ancestors.node_memo(MemoQuestion::DocCoreNamespace))
+        .flatten();
+    if let Some(target) = target_memo.and_then(|memo| memo.get(node)) {
+        return Ok((
+            target,
+            namespace_memo
+                .and_then(|memo| memo.get(node))
+                .unwrap_or(false),
+        ));
+    }
+    let (statement, chain) = match ruby_then_with_budget(node, budget)? {
+        Some(first) => (first, Some(ancestors.of_children(node))),
+        None => (*node, None),
+    };
+    let statement_chain = chain.as_ref().map_or(ancestors, ChildAncestors::get);
+    let mut wrappers = Vec::new();
+    let Some((core, core_chain)) =
+        ruby_documented_core(&statement, statement_chain, budget, |visited| {
+            if source && visited.id() != node.id() {
+                wrappers.push(visited);
+            }
+        })?
+    else {
+        return Ok((false, false));
+    };
+    let core_chain = core_chain
+        .as_ref()
+        .map_or(statement_chain, ChildAncestors::get);
+    let target = if crate::roles::ruby::call::lists_kind(core.kind_id()) {
+        crate::lang_helpers::ruby::ruby_documented_call_with_budget(&core, code, budget)?
+    } else {
+        crate::roles::ruby::doc_target::owns(&core, code, core_chain)
+    };
+    let namespace = matches!(YardScope::of(&core), YardScope::Namespace);
+    if let Some(memo) = target_memo {
+        memo.set(node, target);
+    }
+    if let Some(memo) = namespace_memo {
+        memo.set(node, namespace);
+    }
+    for wrapper in wrappers {
+        budget.step()?;
+        if let Some(memo) = target_memo {
+            memo.set(&wrapper, target);
+        }
+        if let Some(memo) = namespace_memo {
+            memo.set(&wrapper, namespace);
+        }
+    }
+    Ok((target, namespace))
+}
+
+pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
+    run: &crate::documentation::streaming::positional::RunContext<'_, 'a>,
+    ancestors: Ancestors<'a, '_>,
+    budget: &B,
+) -> Result<Option<crate::documentation::streaming::positional::OpenerReason>, B::Error> {
+    let Some(first) = run.members.first() else {
+        return Ok(None);
+    };
+    let mut opens = crate::lang_helpers::doc_text::ruby_directive_opener_with_budget(
+        crate::lang_helpers::doc_comment::node_bytes(first, run.code),
+        budget,
+    )? && crate::lang_helpers::ruby::yard_reads_with_budget(
+        YardScope::Namespace,
+        first,
+        ancestors,
+        false,
+        budget,
+    )?;
+    if !opens {
+        for member in run.members.iter().skip(1) {
+            budget.step()?;
+            if crate::lang_helpers::ruby::source_yard_directive_with_budget(
+                member, run.code, budget,
+            )? {
+                opens = true;
+                break;
+            }
+        }
+    }
+    Ok((opens
+        && crate::lang_helpers::ruby::yard_reads_with_budget(
+            YardScope::Namespace,
+            first,
+            ancestors,
+            true,
+            budget,
+        )?)
+    .then_some(crate::documentation::streaming::positional::OpenerReason::Explicit))
+}
+
+/// Whether YARD refuses the block that `last` ends: `add_comment` returns
+/// before it attaches a block whose last line is `#-`, so the block documents
+/// nothing, not even through a directive.
+pub(crate) fn source_detached_with_budget<B: WorkBudget>(
+    last: &Node<'_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let bytes = crate::lang_helpers::doc_comment::node_bytes(last, code);
+    Ok(crate::documentation::byte_scan::trim_end(bytes, budget)? == b"#-")
+}
+
+/// The block YARD still finds for a statement on `row` past a row of code,
+/// given `block`, the sibling before that code. The code asked first and
+/// took any block it found, except one `add_comment` refused; a block in
+/// reach past code ends on the row before it.
+fn refused_past_code<'a, B: WorkBudget>(
+    block: Option<Node<'a>>,
+    row: usize,
+    code: &[u8],
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    match block {
+        Some(block) if RubyCode::is_comment(&block) && yard_reaches(block.end_row(), row) => {
+            Ok(source_detached_with_budget(&block, code, budget)?.then_some(block))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Whether `on_comment` appends `next`'s row to the block `prev` ends: a
+/// comment on the row above, at the same column.
+fn yard_appends(prev: &Node<'_>, next: &Node<'_>) -> bool {
+    RubyCode::is_comment(prev)
+        && prev.end_row() + 1 == next.start_row()
+        && prev.as_tree_sitter().start_position().column
+            == next.as_tree_sitter().start_position().column
+}
+
+/// Whether YARD gives the run from `first` to `last` to no statement: it
+/// refuses the run, or `on_comment` leaves its one row empty, which
+/// `insert_comments` passes over.
+pub(crate) fn source_documents_nothing<B: WorkBudget>(
+    first: &Node<'_>,
+    last: &Node<'_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    Ok(source_detached_with_budget(last, code, budget)?
+        || (first.as_tree_sitter() == last.as_tree_sitter() && yard_empty_row(last, code, budget)?))
+}
+
+/// Whether `on_comment` reads `comment`'s row as empty: it strips one `#`
+/// run and then at most one blank (`^(#+)\s{0,1}`), and `chomp` the line
+/// end, so `#`, `#####` and `# ` leave nothing and `#  x` leaves ` x`.
+fn yard_empty_row<B: WorkBudget>(
+    comment: &Node<'_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let bytes = crate::lang_helpers::doc_comment::node_bytes(comment, code);
+    let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
+    let hashes = crate::documentation::byte_scan::position(bytes, |byte| byte != b'#', budget)?
+        .unwrap_or(bytes.len());
+    Ok(hashes > 0
+        && matches!(
+            &bytes[hashes..],
+            [] | [b' ' | b'\t' | b'\r' | b'\n' | 0x0B | 0x0C]
+        ))
+}
+
+/// The comment ending the block YARD's lookup finds for `statement` on the
+/// two rows above it. `insert_comments` passes over a block `on_comment`
+/// left empty or never stored, a magic comment, and asks the row above it.
+/// Code on the row above asked first and took whatever block it found,
+/// except one `add_comment` refused, which stays to be found.
+fn yard_lookup<'a, B: WorkBudget>(
+    statement: &Node<'a>,
+    ancestors: Ancestors<'a, '_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    let row = statement.start_row();
+    let mut before = ancestors
+        .siblings_before_with_budget(statement, budget)?
+        .peekable();
+    while let Some(above) = before.next() {
+        budget.step()?;
+        if !yard_reaches(above.end_row(), row) {
+            return Ok(None);
+        }
+        if !RubyCode::is_comment(&above) {
+            return refused_past_code(before.next(), row, code, budget);
+        }
+        let bytes = crate::lang_helpers::doc_comment::node_bytes(&above, code);
+        let unstored =
+            crate::lang_helpers::doc_text::ruby_magic_comment_with_budget(bytes, budget)?;
+        // A block of two rows is never empty: `on_comment` joins them with a
+        // line end.
+        let alone = before.peek().is_none_or(|prev| !yard_appends(prev, &above));
+        let passed_over = unstored || (alone && yard_empty_row(&above, code, budget)?);
+        if !passed_over {
+            return Ok(Some(above));
+        }
+    }
+    Ok(None)
+}
+
+/// The statement that takes `comment`, a lone comment trailing code on its
+/// row, with the statement's own chain. YARD's `insert_comments` asks each
+/// statement for a block ending on the row above it, then two rows above,
+/// and only then on its own row, so the statement that starts on the
+/// comment's row takes it unless it has a block above. A comment it leaves
+/// may go to a later node, which YARD picks by its own tree; the source view
+/// does not guess that node.
+pub(crate) fn source_trailing_with_budget<'a, 'c, B: WorkBudget>(
+    comment: &Node<'a>,
+    ancestors: Ancestors<'a, 'c>,
+    code: &[u8],
+    budget: &B,
+) -> Result<Option<(Node<'a>, Ancestors<'a, 'c>)>, B::Error> {
+    let Some((statement, chain)) = trailing_holder(comment, ancestors, budget)? else {
+        return Ok(None);
+    };
+    Ok((!yard_block_above(&statement, chain, code, budget)?).then_some((statement, chain)))
+}
+
+/// Whether a YARD block that ends on `end_row` reaches a statement that starts
+/// on `start_row`: `insert_comments` asks for a block ending on the row above
+/// the statement, then on the row above that.
+pub(crate) fn yard_reaches(end_row: usize, start_row: usize) -> bool {
+    (1..=2).contains(&start_row.saturating_sub(end_row))
+}
+
+/// The code a lone comment trails on its row, with its own chain. YARD walks
+/// statements in pre-order, so the first one asked is the outermost that
+/// starts on the row: an ancestor whose header holds the comment
+/// (`def m # c`, `class C < B # c`), else the named sibling before the
+/// comment, when that is no comment and starts on the row.
+fn trailing_holder<'a, 'c, B: WorkBudget>(
+    comment: &Node<'a>,
+    ancestors: Ancestors<'a, 'c>,
+    budget: &B,
+) -> Result<Option<(Node<'a>, Ancestors<'a, 'c>)>, B::Error> {
+    let row = comment.start_row();
+    let mut header = None;
+    for (ancestor, chain) in ancestors.iter(comment) {
+        budget.step()?;
+        if ancestor.start_row() != row {
+            break;
+        }
+        if !lists_statements(&ancestor) {
+            header = Some((ancestor, chain));
+        }
+    }
+    if header.is_some() {
+        return Ok(header);
+    }
+    Ok(statement_before(comment, ancestors, budget)?
+        .filter(|holder| !RubyCode::is_comment(holder) && holder.start_row() == row)
+        .map(|holder| (holder, ancestors)))
+}
+
+/// Whether `node` only lists statements, so YARD asks its children, never it.
+fn lists_statements(node: &Node<'_>) -> bool {
+    // role-bypass: allow(Container) — which nodes YARD reads as a statement
+    // list, not whether one opens a space: a class opens one and is a statement
+    matches!(
+        node.kind_id().into(),
+        Ruby::Program
+            | Ruby::BodyStatement
+            | Ruby::BodyStatement2
+            | Ruby::BlockBody
+            | Ruby::Then
+            | Ruby::Else
+            | Ruby::Do
+            | Ruby::Ensure
+            | Ruby::BeginBlock
+            | Ruby::EndBlock
+            | Ruby::ParenthesizedStatements
+    )
+}
+
+/// The named sibling before `node`, past the `;` tokens that separate
+/// statements on one row.
+fn statement_before<'a, B: WorkBudget>(
+    node: &Node<'a>,
+    ancestors: Ancestors<'a, '_>,
+    budget: &B,
+) -> Result<Option<Node<'a>>, B::Error> {
+    for sibling in ancestors.siblings_before_with_budget(node, budget)? {
+        budget.step()?;
+        if sibling.is_named() {
+            return Ok(Some(sibling));
+        }
+    }
+    Ok(None)
+}
+
+// Counts the statements `yard_block_above` reaches: a chain of trailing
+// comments decides its answer once, which no published fact shows.
+crate::observation::counter!(yard_block_steps);
+
+/// Whether YARD finds a block for `statement` on the two rows above it. A
+/// comment that trails an earlier statement on its own row is there only
+/// when that statement found a block above itself and left the comment, so
+/// a chain of such statements has one answer. The walk records it for every
+/// statement it passes, which makes a chain cost one walk in all.
+fn yard_block_above<'a, B: WorkBudget>(
+    statement: &Node<'a>,
+    ancestors: Ancestors<'a, '_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    // bca: suppress(cognitive, halstead) -- one backward walk decides a whole trailing-comment chain and records it.
+    let memo = ancestors.node_memo(crate::node::MemoQuestion::YardLeading);
+    let mut passed = Vec::new();
+    let mut statement = *statement;
+    let mut ancestors = ancestors;
+    let found = loop {
+        budget.step()?;
+        yard_block_steps::record();
+        if let Some(known) = memo.and_then(|memo| memo.get(&statement)) {
+            break known;
+        }
+        passed.push(statement);
+        let Some(above) = yard_lookup(&statement, ancestors, code, budget)? else {
+            break false;
+        };
+        // A refused block stays where YARD found it, and blocks again.
+        if source_detached_with_budget(&above, code, budget)? {
+            break true;
+        }
+        // A holder that starts on the comment's row ends there too.
+        match trailing_holder(&above, ancestors, budget)? {
+            Some((holder, chain)) => (statement, ancestors) = (holder, chain),
+            None => break true,
+        }
+    };
+    // Each passed statement was charged a step when the walk reached it.
+    if let Some(memo) = memo {
+        for statement in &passed {
+            memo.set(statement, found);
+        }
+    }
+    Ok(found)
 }
 
 impl Checker for RubyCode {
+    const SOURCE_POSITIONAL_DOCS: bool = true;
+    const SOURCE_POSITIONAL_TARGETS: bool = true;
+
+    fn is_source_doc_target<'a>(
+        node: &Node<'a>,
+        code: &[u8],
+        ancestors: Ancestors<'a, '_>,
+    ) -> bool {
+        ruby_doc_target(node, code, ancestors, true)
+    }
+
+    fn source_doc_run_opener<'a>(
+        run: &crate::documentation::streaming::positional::RunContext<'_, 'a>,
+        ancestors: Ancestors<'a, '_>,
+    ) -> Result<
+        Option<crate::documentation::streaming::positional::OpenerReason>,
+        crate::documentation::UnresolvedReason,
+    > {
+        Ok(infallible(source_opener_with_budget(
+            run, ancestors, &NoBudget,
+        )))
+    }
     // The `Comment` row of `roles/ruby.rs` (#1699); no `DocComment`.
     impl_comment_from_rows!(ruby);
 
@@ -74,18 +509,7 @@ impl Checker for RubyCode {
     // node's chain, where the comment sits. The candidate test goes
     // first, so the scope fold runs only for one.
     fn is_doc_target<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
-        let (statement, chain) = match ruby_then_first_statement(node) {
-            Some(first) => (first, Some(ancestors.of_children(node))),
-            None => (*node, None),
-        };
-        let statement_chain = chain.as_ref().map_or(ancestors, ChildAncestors::get);
-        ruby_documented_core(&statement, statement_chain).is_some_and(|(core, core_chain)| {
-            let core_chain = core_chain
-                .as_ref()
-                .map_or(statement_chain, ChildAncestors::get);
-            crate::roles::ruby::doc_target::owns(&core, code, core_chain)
-                && ruby_yard_reads(YardScope::of(&core), node, ancestors)
-        })
+        ruby_doc_target(node, code, ancestors, false)
     }
 
     fn doc_target_start_row(node: &Node) -> usize {
@@ -196,7 +620,12 @@ mod tests {
                 None => (*node, None),
             };
             let statement_chain = then_chain.as_ref().map_or(ancestors, ChildAncestors::get);
-            let Some((core, core_chain)) = ruby_documented_core(&statement, statement_chain) else {
+            let Some((core, core_chain)) = infallible(ruby_documented_core(
+                &statement,
+                statement_chain,
+                &NoBudget,
+                |_| {},
+            )) else {
                 return;
             };
             let asked = core_chain

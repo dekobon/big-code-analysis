@@ -7,6 +7,10 @@
 
 use super::*;
 
+use big_code_analysis_ast::documentation::{
+    CollectionError, DocumentationContext, DocumentationIndex, DocumentationOptions,
+};
+
 use crate::langs::AnyParser;
 use crate::macros::with_any_parser;
 use crate::ops::ops_inner;
@@ -44,7 +48,11 @@ impl Ast {
             preproc,
         } = source;
         let inner = AnyParser::parse(lang, code.into_owned(), preproc_path, preproc)?;
-        Ok(Self { inner, name })
+        Ok(Self {
+            inner,
+            name,
+            provenance: None,
+        })
     }
 
     /// Adopt a caller-built [`tree_sitter::Tree`], reusing it instead of
@@ -60,6 +68,11 @@ impl Ast {
     /// out of bounds and panics. Mismatches that stay in bounds yield
     /// nonsensical metric values instead.
     ///
+    /// The pinned Kotlin grammar never finishes parsing source with no
+    /// `\n` after its last `@`, and nothing can cancel it. [`Ast::parse`]
+    /// appends that `\n`; a caller building its own Kotlin tree must do
+    /// the same before parsing.
+    ///
     /// # Errors
     ///
     /// Returns [`MetricsError::LanguageDisabled`] when `lang`'s
@@ -71,7 +84,11 @@ impl Ast {
         name: Option<String>,
     ) -> Result<Self, MetricsError> {
         let inner = AnyParser::from_tree(lang, tree, code)?;
-        Ok(Self { inner, name })
+        Ok(Self {
+            inner,
+            name,
+            provenance: None,
+        })
     }
 
     /// Read `path`, detect its language, and parse it into a reusable
@@ -109,15 +126,84 @@ impl Ast {
         // lossy conversion rather than corrupting it, matching `analyze`'s
         // strict default.
         let name = path.to_str().ok_or(FromPathError::NonUtf8Path)?.to_owned();
+        let provenance = PathProvenance::of(&name);
         let code = crate::read_file_with_eol_classified(path)
             .map_err(FromPathError::Io)?
             .map_err(FromPathError::Skipped)?;
         let lang = crate::guess_language(&code, path)
             .0
             .ok_or(FromPathError::UnknownLanguage)?;
-        Ok(Self::parse(
-            Source::from_bytes(lang, code).with_name(Some(name)),
-        )?)
+        let mut ast = Self::parse(Source::from_bytes(lang, code).with_name(Some(name)))?;
+        ast.provenance = provenance;
+        Ok(ast)
+    }
+
+    /// Collect source documentation from the held parse.
+    ///
+    /// The index borrows this `Ast`, and its offsets refer to [`Ast::source`]. A
+    /// `context` that names a logical filename is passed on as it is. One that
+    /// names none receives the final component of the path [`Ast::from_path`]
+    /// read this `Ast` from. An `Ast` built any other way has no such path, and
+    /// its display name is never used in its place.
+    ///
+    /// Excluded parse ranges are not part of the returned source spelling. The
+    /// selected profile may report pending assessments or an unavailable adapter.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # #[cfg(feature = "rust")]
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// use big_code_analysis::{Ast, LANG, Source, documentation::{DocumentationContext, DocumentationOptions}};
+    /// let ast = Ast::parse(Source::new(LANG::Rust, b"///audit\nfn f() {}"))?;
+    /// let index = ast.documentation(DocumentationContext::default(), DocumentationOptions::default())?;
+    /// assert_eq!(index.source(), ast.source());
+    /// assert_eq!(index.documents().len(), 1);
+    /// let document = index.documents().next().ok_or("missing document")?;
+    /// assert_eq!(index.complete_text(document)?.ok_or("missing text")?.text(), "audit");
+    /// # Ok(())
+    /// # }
+    /// # #[cfg(not(feature = "rust"))]
+    /// # fn main() {}
+    /// ```
+    ///
+    /// ```compile_fail,E0505
+    /// use big_code_analysis::{Ast, LANG, Source, documentation::{DocumentationContext, DocumentationOptions}};
+    /// let ast = Ast::parse(Source::new(LANG::Rust, b"///audit\nfn f() {}")).unwrap();
+    /// let index = ast.documentation(DocumentationContext::default(), DocumentationOptions::default()).unwrap();
+    /// drop(ast); // the borrowed index must not outlive its Ast
+    /// assert_eq!(index.documents().len(), 1);
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// - [`CollectionError::Cancelled`]: the parse or the collection was
+    ///   cancelled through a [`crate::ParseCancel`] scope.
+    /// - [`CollectionError::LanguageDisabled`]: the language's Cargo feature
+    ///   is off in this build.
+    /// - [`CollectionError::UnsupportedProfile`]: the profile does not
+    ///   belong to the language.
+    /// - [`CollectionError::AdapterUnavailable`]: the profile is recognized
+    ///   but has no adapter yet.
+    /// - [`CollectionError::GrammarMismatch`], [`CollectionError::SourceBounds`]
+    ///   and [`CollectionError::Source`]: a tree adopted through
+    ///   [`Ast::from_tree_sitter`] does not match its grammar or its bytes.
+    #[allow(clippy::needless_pass_by_value)] // By value, as `Ast::metrics` takes its options; the collector only borrows them.
+    pub fn documentation(
+        &self,
+        context: DocumentationContext,
+        options: DocumentationOptions,
+    ) -> Result<DocumentationIndex<'_>, CollectionError> {
+        // Only the missing filename is filled in: `DocumentationContext` is
+        // `#[non_exhaustive]`, and any other field the caller set must reach
+        // the collector unchanged.
+        let context = match &self.provenance {
+            Some(PathProvenance(filename)) if context.logical_filename().is_none() => {
+                context.with_logical_filename(filename.as_str())
+            }
+            _ => context,
+        };
+        self.inner.documentation(&context, &options)
     }
 
     /// Run the metric walker against the held parse. Safe to call
@@ -184,7 +270,10 @@ impl Ast {
 
     /// Source bytes the held tree was parsed from. For [`LANG::Cpp`] with
     /// preprocessor inputs supplied to [`Ast::parse`], these are the
-    /// *expanded* bytes (see the type-level "C++ preprocessor" note).
+    /// *expanded* bytes (see the type-level "C++ preprocessor" note). For
+    /// [`LANG::Kotlin`] source with no `\n` after its last `@`, they end with
+    /// a `\n` the parser appended, because the pinned grammar never finishes
+    /// such input without one.
     #[must_use]
     #[inline]
     pub fn source(&self) -> &[u8] {
@@ -403,5 +492,18 @@ impl Ast {
     #[inline]
     pub fn root_node(&self) -> Node<'_> {
         self.inner.root_node()
+    }
+}
+
+impl PathProvenance {
+    /// `None` where the path has no final component, as `..` and a root have
+    /// none. `utf8_path` is the string [`Ast::from_path`] has already converted
+    /// with an error, so its final component converts as well.
+    fn of(utf8_path: &str) -> Option<Self> {
+        let filename = Path::new(utf8_path)
+            .file_name()?
+            .to_str()
+            .expect("invariant: a component of a UTF-8 path is UTF-8");
+        Some(Self(filename.to_owned()))
     }
 }

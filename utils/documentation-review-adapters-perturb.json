@@ -1,0 +1,364 @@
+{
+  "cwd": ".",
+  "runner": "cargo",
+  "cargo": [
+    "cargo",
+    "test",
+    "-p",
+    "big-code-analysis-ast",
+    "--all-features",
+    "--lib",
+    "documentation::"
+  ],
+  "cases": [
+    {
+      "name": "ruby-begin-keeps-its-cr",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "        || bytes.starts_with(b\"=begin\")\n",
+      "new": "",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_crlf_begin_block_fragment_stops_before_the_carriage_return"
+      ]
+    },
+    {
+      "name": "yard-hash-run-capped-at-two",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "while profile == Profile::Yard && raw.get(prefix) == Some(&b'#') {",
+      "new": "while profile == Profile::Yard && prefix < 2 && raw.get(prefix) == Some(&b'#') {",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_yard_strips_the_whole_leading_hash_run"
+      ]
+    },
+    {
+      "name": "shdoc-strips-the-hash-run",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "while profile == Profile::Yard && raw.get(prefix) == Some(&b'#') {",
+      "new": "while (profile == Profile::Yard || profile == Profile::Shdoc) && raw.get(prefix) == Some(&b'#') {",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_double_hash_row_keeps_its_second_hash"
+      ]
+    },
+    {
+      "name": "ldoc-keeps-the-closing-row",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "            if kept < raw.len() {",
+      "new": "            if false {",
+      "expect": [
+        "documentation::collector::lua_tests::lua_long_comment_closing_row_is_no_text"
+      ]
+    },
+    {
+      "name": "ldoc-opener-reads-the-closing-row",
+      "file": "big-code-analysis-ast/src/checker/lua.rs",
+      "old": "            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?,",
+      "new": "            spelling,",
+      "expect": [
+        "documentation::collector::lua_tests::lua_long_comment_closing_row_is_no_text"
+      ]
+    },
+    {
+      "name": "ldoc-detaches-at-a-blank-row",
+      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "old": "            crate::LANG::Lua => row > end_row,",
+      "new": "            crate::LANG::Lua => row == end_row.saturating_add(1),",
+      "expect": [
+        "documentation::collector::lua_tests::lua_blank_rows_before_an_item_do_not_detach_its_block",
+        "documentation::streaming::positional::tests::lua_native_run_across_a_blank_row_still_ends_at_the_blank_row"
+      ]
+    },
+    {
+      "name": "blank-line-end-follows-the-rules",
+      "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
+      "old": "    let adjacent = next_row == Some(comment.end_row().saturating_add(1));",
+      "new": "    let adjacent = below.is_some();",
+      "expect": [
+        "documentation::streaming::positional::tests::lua_native_run_across_a_blank_row_still_ends_at_the_blank_row"
+      ]
+    },
+    {
+      "name": "yard-ignores-columns",
+      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "old": "        T::lang() != crate::LANG::Ruby\n            || prev.as_tree_sitter()",
+      "new": "        true\n            || prev.as_tree_sitter()",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_column_change_splits_a_run"
+      ]
+    },
+    {
+      "name": "yard-window-one-row",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "    (1..=2).contains(&start_row.saturating_sub(end_row))",
+      "new": "    start_row == end_row.saturating_add(1)",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_yard_reads_a_block_two_rows_above_a_statement"
+      ]
+    },
+    {
+      "name": "yard-window-three-rows",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "    (1..=2).contains(&start_row.saturating_sub(end_row))",
+      "new": "    (1..=3).contains(&start_row.saturating_sub(end_row))",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_yard_reads_a_block_two_rows_above_a_statement"
+      ]
+    },
+    {
+      "name": "trailing-comment-stays-ineligible",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "        if trailing.is_some() {\n            eligible_start = 0;",
+      "new": "        if false {\n            eligible_start = 0;",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_yard_gives_a_trailing_comment_to_the_statement_on_its_row",
+        "documentation::collector::ruby_tests::ruby_statement_with_a_block_above_leaves_its_trailing_comment",
+        "documentation::collector::ruby_tests::ruby_trailing_comment_chain_is_walked_once"
+      ]
+    },
+    {
+      "name": "trailing-comment-targets-below",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "            .trailing\n            .or_else(|| run.below.map(|below| (below, ancestors)))",
+      "new": "            .trailing\n            .filter(|_| false)\n            .or_else(|| run.below.map(|below| (below, ancestors)))",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_yard_gives_a_trailing_comment_to_the_statement_on_its_row"
+      ]
+    },
+    {
+      "name": "trailing-chain-not-followed",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            Some((holder, chain)) => (statement, ancestors) = (holder, chain),",
+      "new": "            Some(_) => break true,",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_statement_with_a_block_above_leaves_its_trailing_comment"
+      ]
+    },
+    {
+      "name": "trailing-holder-any-row",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        .filter(|holder| !RubyCode::is_comment(holder) && holder.start_row() == row)",
+      "new": "        .filter(|holder| !RubyCode::is_comment(holder))",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_statement_with_a_block_above_leaves_its_trailing_comment"
+      ]
+    },
+    {
+      "name": "trailing-chain-memo-ignored",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "memo.and_then(|memo| memo.get(&statement))",
+      "new": "memo.and_then(|memo| memo.get(&statement)).filter(|_| false)",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_trailing_comment_chain_is_walked_once"
+      ]
+    },
+    {
+      "name": "hash-dash-attaches",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "        if R::detached(&run.first, &run.last, source.bytes(), budget)? {",
+      "new": "        if false {",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_hash_dash_last_row_detaches_its_block"
+      ]
+    },
+    {
+      "name": "hash-dash-spelling",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "trim_end(bytes, budget)? == b\"#-\")",
+      "new": "trim_end(bytes, budget)? == b\"#~\")",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_hash_dash_last_row_detaches_its_block"
+      ]
+    },
+    {
+      "name": "hash-dash-consumed-in-a-chain",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        if source_detached_with_budget(&above, code, budget)? {",
+      "new": "        if false {",
+      "expect": [
+        "documentation::collector::ruby_tests::ruby_hash_dash_last_row_detaches_its_block"
+      ]
+    },
+    {
+      "name": "irules-brace-row-refused",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "        if self.index.canonical.node(child).start_position().row != brace.end_position().row {",
+      "new": "        if true || self.index.canonical.node(child).start_position().row != brace.end_position().row {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_body_comment_on_the_brace_row_opens_the_body_block",
+        "documentation::collector::irules_tests::irules_body_blank_same_row_and_multirow_assessment"
+      ]
+    },
+    {
+      "name": "nested-ruff-not-pended",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "            self.pend(id, AssessmentAxis::Composition, NESTED, nested);",
+      "new": "            let _ = nested;",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_rows_nested_in_a_command_are_not_read",
+        "documentation::collector::tcl_tests::tcl_nested_ruff_row_leaves_its_lead_text_incomplete"
+      ]
+    },
+    {
+      "name": "nested-ruff-behind-code",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?\n            .is_empty())",
+      "new": "        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?\n            .len() < usize::MAX)",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_nested_ruff_row_leaves_its_lead_text_incomplete"
+      ]
+    },
+    {
+      "name": "nested-ruff-outside-a-script",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "            && self.index.canonical.node(script).kind_id() == Tcl::BracedWord as u16\n",
+      "new": "",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_recovery_that_may_hold_rows_withholds_the_document"
+      ]
+    },
+    {
+      "name": "tcloo-and-preamble-not-pended",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "            self.pend(id, AssessmentAxis::Occurrence, reason, evidence);",
+      "new": "            let _ = (reason, evidence);",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_tcloo_and_preamble_carriers_are_pending"
+      ]
+    },
+    {
+      "name": "tcloo-any-class-command",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "(Some(b\"oo::class\"), &[create, _, last])",
+      "new": "(Some(_), &[create, _, last])",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_tcloo_and_preamble_carriers_are_pending"
+      ]
+    },
+    {
+      "name": "preamble-any-variable",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": ".is_some_and(|name| name == b\"_ruff_preamble\" || name.ends_with(b\"::_ruff_preamble\"))",
+      "new": ".is_some()",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_tcloo_and_preamble_carriers_are_pending"
+      ]
+    },
+    {
+      "name": "python-sphinx-comment-is-silent",
+      "file": "big-code-analysis-ast/src/documentation/forms.rs",
+      "old": "        Profile::Python if bytes.starts_with(b\"#:\") => CommentAssessment::PendingOwner(",
+      "new": "        Profile::Python if false && bytes.starts_with(b\"#:\") => CommentAssessment::PendingOwner(",
+      "expect": ["documentation::collector::python_tests::sphinx_attribute_comment_is_a_pending_owner"]
+    },
+    {
+      "name": "trailing-header-ignored",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        if !lists_statements(&ancestor) {",
+      "new": "        if false && !lists_statements(&ancestor) {",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "trailing-header-innermost",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            header = Some((ancestor, chain));",
+      "new": "            header = header.or(Some((ancestor, chain)));",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "trailing-header-lists-are-statements",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        if !lists_statements(&ancestor) {",
+      "new": "        if true {",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "trailing-header-scoped-by-comment",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "            Some((target, chain)) => chain.parent(&target),",
+      "new": "            Some(_) => ancestors.parent(comment),",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_gives_a_header_row_comment_to_its_statement"]
+    },
+    {
+      "name": "ruff-inner-row-not-passed-up",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "                outer.note(held, false);",
+      "new": "",
+      "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
+    },
+    {
+      "name": "ruff-inner-row-passed-one-level",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "                outer.note(held, false);",
+      "new": "                outer.nested.get_or_insert(held);",
+      "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
+    },
+    {
+      "name": "ruff-own-row-never-held",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "            open.held.is_none() && self.ruff_open.len() > 1",
+      "new": "            false",
+      "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
+    },
+    {
+      "name": "ldoc-earlier-block-read-raw",
+      "file": "big-code-analysis-ast/src/checker/lua.rs",
+      "old": "            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?\n        } else {",
+      "new": "            spelling\n        } else {",
+      "expect": ["documentation::collector::lua_tests::lua_first_block_of_a_file_documents_the_file"]
+    },
+    {
+      "name": "yard-empty-row-blocks",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        let passed_over = unstored || (alone && yard_empty_row(&above, code, budget)?);",
+      "new": "        let passed_over = unstored;",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-magic-row-blocks",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        let passed_over = unstored || (alone && yard_empty_row(&above, code, budget)?);",
+      "new": "        let passed_over = alone && yard_empty_row(&above, code, budget)?;",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-empty-row-documents",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        || (first.as_tree_sitter() == last.as_tree_sitter() && yard_empty_row(last, code, budget)?))",
+      "new": "        || false)",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-blank-row-not-empty",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            [] | [b' ' | b'\\t' | b'\\r' | b'\\n' | 0x0B | 0x0C]",
+      "new": "            []",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-joined-empty-rows-skipped",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "        let alone = before.peek().is_none_or(|prev| !yard_appends(prev, &above));",
+      "new": "        let alone = true;",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-refused-behind-code-ignored",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            Ok(source_detached_with_budget(&block, code, budget)?.then_some(block))",
+      "new": "            Ok(None)",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-any-block-behind-code-blocks",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "            Ok(source_detached_with_budget(&block, code, budget)?.then_some(block))",
+      "new": "            Ok(Some(block))",
+      "expect": ["documentation::collector::ruby_tests::ruby_yard_lookup_passes_over_blocks_it_never_reads"]
+    },
+    {
+      "name": "yard-tab-is-no-blank",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "(profile == Profile::Yard && matches!(byte, b'\\t' | b'\\r' | 0x0B | 0x0C))",
+      "new": "false",
+      "expect": ["documentation::text::tests::comment_cleanup_preserves_markup_hard_breaks_and_phase_two_splices", "documentation::collector::ruby_tests::ruby_hash_marker_and_one_space_are_removed"]
+    }
+  ]
+}

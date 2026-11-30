@@ -1,0 +1,23 @@
+{
+  "profile": "Irules",
+  "source": "BCA leading/body iRules convention",
+  "evidence_base": "3c281ad2c966b72502e4ca86b2642514cbfb2e0e",
+  "grammar": "tree-sitter-irules =0.2.0",
+  "implemented": [
+    "a leading same-scope comment run above each root when handler or proc",
+    "each handler occurrence has an independent node owner",
+    "one hash marker; source-order fragments; retained unattached comments"
+  ],
+  "pending": [
+    "initial handler/procedure body comment document: only an occurrence assessment in this unit",
+    "nested when/proc owner projection; nested leading candidate remains unresolved",
+    "procedure and handler command syntax with recovery, continuation or excluded gaps",
+    "publication eligibility and dynamic command names"
+  ],
+  "named_limits": [
+    "quoted and braced literal arguments offer no parsed comment/owner",
+    "bracket substitution has no top-level owner",
+    "the grammar may recover a command with an incomplete terminator"
+  ],
+  "reference": "The contract is the BCA convention; no iRules interpreter is installed. The Tcl byte scanner is reused provisionally and must be unified when Tcl Unit 1 lands."
+}
