@@ -179,8 +179,8 @@
     {
       "name": "irules-brace-row-refused",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "            let brace_row = if above.is_none() {",
-      "new": "            let brace_row = if false {",
+      "old": "        if self.index.canonical.node(child).start_position().row != brace.end_position().row {",
+      "new": "        if true || self.index.canonical.node(child).start_position().row != brace.end_position().row {",
       "expect": [
         "documentation::collector::irules_tests::irules_body_comment_on_the_brace_row_opens_the_body_block",
         "documentation::collector::irules_tests::irules_body_blank_same_row_and_multirow_assessment"

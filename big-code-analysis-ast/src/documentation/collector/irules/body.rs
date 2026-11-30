@@ -37,12 +37,9 @@ impl Builder<'_> {
             if newline(&self.index, child) {
                 continue;
             }
-            let brace_row = if above.is_none() {
-                self.irules_brace_row(open, child, budget)?
-            } else {
-                None
-            };
-            let accepted = match brace_row {
+            // Only the first accepted row can share the brace's row: a comment
+            // runs to its row's end, so every later one starts below it.
+            let accepted = match self.irules_brace_row(open, child, budget)? {
                 Some(end) => Some(end),
                 None => match row(&self.index, child, budget)? {
                     Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => {
