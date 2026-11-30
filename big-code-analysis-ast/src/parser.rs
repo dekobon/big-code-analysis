@@ -117,10 +117,12 @@ fn get_fake_code<T: LanguageInfo>(
 /// Whether the pinned Kotlin grammar needs a final `\n` to finish parsing `code`.
 ///
 /// tree-sitter-kotlin-ng 1.1.0's external scanner has two loops in its `@`
-/// arm (`src/scanner.c:317` and `:334`) that stop at whitespace or `\n`, never
-/// at the end of input, so source with no `\n` after its last `@` never
-/// finishes, and `ParseCancel` cannot interrupt a scanner. A `\n` stops both
-/// loops. [`Parser::new`] appends one; a caller that hands Kotlin bytes to the
+/// arm (`src/scanner.c:317` and `:334`) that never stop at the end of input:
+/// the first stops at whitespace, the second too, except that inside an
+/// annotation's parentheses it stops only at `\n`. So source with no `\n`
+/// after its last `@` never finishes, and `ParseCancel` cannot interrupt a
+/// scanner. A `\n` stops both loops; trailing whitespace would not
+/// (`@A(x y `). [`Parser::new`] appends one; a caller that hands Kotlin bytes to the
 /// grammar itself must do the same or skip the input. Remove this once the pin
 /// moves to a release whose scanner stops at the end of input there.
 #[must_use]
