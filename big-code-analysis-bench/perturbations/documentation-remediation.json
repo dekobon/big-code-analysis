@@ -67,8 +67,8 @@
     {
       "name": "suppress source trailing failure detail",
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
-      "old": "for result in report.failures() {\n                let _ = writeln!(",
-      "new": "for result in report.failures().into_iter().take(0) {\n                let _ = writeln!(",
+      "old": "                for result in report.failures() {\n                    let _ = writeln!(",
+      "new": "                for result in report.failures().into_iter().take(0) {\n                    let _ = writeln!(",
       "expect": ["documentation::combined::tests::final_failure_tail_identifies_early_failures_and_each_statistic"]
     }
   ]
