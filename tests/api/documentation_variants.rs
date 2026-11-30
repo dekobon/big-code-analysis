@@ -527,60 +527,77 @@ fn the_projection_names_no_owner_for_an_unresolved_or_slot_association() {
         }
     }
 }
+/// Every JSON file in the checkout outside hidden, build, corpus and
+/// submodule trees, so a manifest is found wherever it lives.
+fn json_files(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_str().unwrap();
+        if path.is_dir() {
+            if !name.starts_with('.')
+                && !matches!(
+                    name,
+                    "target" | "repositories" | "corpus" | "corpus-work" | "node_modules" | "book"
+                )
+            {
+                json_files(&path, found);
+            }
+        } else if path.extension().is_some_and(|ext| ext == "json") {
+            found.push(path);
+        }
+    }
+}
+
 #[test]
 fn every_perturbation_manifest_anchor_matches_uniquely() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    json_files(root, &mut files);
     let mut manifests = 0;
     let mut cases = 0;
-    // The bench keeps its manifests, and the results files beside them, in
-    // their own directory, so every JSON there except a results record counts.
-    for (directory, named) in [
-        ("utils", "perturb"),
-        ("fuzz", "perturb"),
-        ("big-code-analysis-bench/perturbations", ""),
-    ] {
-        for entry in std::fs::read_dir(root.join(directory)).unwrap() {
-            let path = entry.unwrap().path();
-            let name = path.file_name().unwrap().to_str().unwrap();
-            if !name.contains(named)
-                || name.contains("-results-")
-                || path.extension().is_none_or(|ext| ext != "json")
-            {
-                continue;
-            }
-            let manifest: serde_json::Value =
-                serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-            let Some(rows) = manifest.get("cases").and_then(serde_json::Value::as_array) else {
-                panic!("{} has no cases array", path.display());
-            };
-            let manifest_root = root.join(
-                manifest
-                    .get("cwd")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or("."),
+    // A manifest is any JSON object whose `cases` rows carry an `old` anchor,
+    // wherever it lives and whatever it is named; results records hold
+    // `sweeps` and fixtures hold other rows, so neither matches.
+    for path in files {
+        let Ok(manifest) =
+            serde_json::from_slice::<serde_json::Value>(&std::fs::read(&path).unwrap())
+        else {
+            continue;
+        };
+        let Some(rows) = manifest.get("cases").and_then(serde_json::Value::as_array) else {
+            continue;
+        };
+        if rows.first().is_none_or(|row| row.get("old").is_none()) {
+            continue;
+        }
+        let manifest_root = root.join(
+            manifest
+                .get("cwd")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("."),
+        );
+        manifests += 1;
+        for row in rows {
+            let target = manifest_root.join(row["file"].as_str().unwrap());
+            let old = row["old"].as_str().unwrap();
+            let new = row["new"].as_str().unwrap();
+            let content = std::fs::read_to_string(&target).unwrap();
+            assert!(!old.is_empty(), "{}: {}", path.display(), target.display());
+            assert_ne!(old, new, "{}: {}", path.display(), target.display());
+            assert_eq!(
+                content.matches(old).count(),
+                1,
+                "{}: {}: {}",
+                path.display(),
+                row["name"],
+                target.display()
             );
-            assert!(!rows.is_empty(), "{}", path.display());
-            manifests += 1;
-            for row in rows {
-                let target = manifest_root.join(row["file"].as_str().unwrap());
-                let old = row["old"].as_str().unwrap();
-                let new = row["new"].as_str().unwrap();
-                let content = std::fs::read_to_string(&target).unwrap();
-                assert!(!old.is_empty(), "{}: {}", path.display(), target.display());
-                assert_ne!(old, new, "{}: {}", path.display(), target.display());
-                assert_eq!(
-                    content.matches(old).count(),
-                    1,
-                    "{}: {}: {}",
-                    path.display(),
-                    row["name"],
-                    target.display()
-                );
-                cases += 1;
-            }
+            cases += 1;
         }
     }
-    assert!(manifests > 0 && cases > 0);
+    // expected: the 84 manifests under utils/, fuzz/ and the bench's
+    // perturbations/ when discovery by content replaced the directory list.
+    assert!(manifests >= 84 && cases > 0, "{manifests} manifests");
 }
 
 // test-lang-gates: hand-written(c,cpp,mozcpp,objc,rust,java,lua,javascript,mozjs,groovy,csharp,php) — fixture filename selects enabled parser.
