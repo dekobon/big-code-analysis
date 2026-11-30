@@ -34,8 +34,8 @@
     {
       "name": "source-drop-recovered-candidate",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "&& R::target(&node, source.bytes(), ancestors, budget)?",
-      "new": "&& !node.has_error() && R::target(&node, source.bytes(), ancestors, budget)?",
+      "old": "            && R::target(&node, source.bytes(), chain, budget)?",
+      "new": "            && !node.has_error() && R::target(&node, source.bytes(), chain, budget)?",
       "expect": ["documentation::streaming::positional::tests::go_missing_target_retains_uncertain_canonical_candidate"]
     },
     {

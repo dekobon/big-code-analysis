@@ -1113,39 +1113,39 @@ value = 57170.887340554174
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
-qualified = "SourceDecision<'t>::new"
+qualified = "SourceDecision<'t, 'c>::new"
 metric = "cyclomatic"
 value = 15.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
-qualified = "SourceDecision<'t>::new"
+qualified = "SourceDecision<'t, 'c>::new"
 metric = "halstead.effort"
-value = 73137.82258380954
+value = 78567.59342984926
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
-qualified = "SourceDecision<'t>::new"
+qualified = "SourceDecision<'t, 'c>::new"
 metric = "nargs"
 value = 5.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
-qualified = "SourceDecision<'t>::new"
+qualified = "SourceDecision<'t, 'c>::new"
 metric = "nexits"
 value = 7.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
-qualified = "SourceMembers<'t>::collect"
+qualified = "SourceMembers<'t, 'c>::collect"
 metric = "halstead.effort"
-value = 53098.32369668201
+value = 52209.39539893175
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
 qualified = "source_comment_with_budget"
 metric = "halstead.effort"
-value = 64029.85257428579
+value = 67592.15484428481
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"

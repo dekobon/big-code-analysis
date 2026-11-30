@@ -251,12 +251,15 @@ YARD and RDoc both read `=begin`/`=end` blocks. YARD handles `@!` virtual
 directives and its own scope/call rules; RDoc has separate `##` and visibility
 directive rules. A YARD block joins comment rows on consecutive rows at one
 column, as `on_comment` appends them: a column change starts a new block.
-YARD also resets that column after `=end`, so a `#` row below an `=begin` block
-starts a block of its own; the source view still joins them, as the legacy run
-and its pinned LOC run counts do. Following
+YARD keeps an `=begin` block apart in both directions: `on_embdoc_end` stores it
+without appending it to a `#` block above, and resets the column after `=end`, so
+a `#` row below starts a block of its own. The source view still joins them
+either way, as the legacy run and its pinned LOC run counts do. Following
 [`insert_comments`](https://github.com/lsegal/yard/blob/main/lib/yard/parser/ruby/ruby_parser.rb),
 a statement takes the block that ends on the row above it, else the one that ends
-two rows above it, else a lone comment that trails it on its own row. A statement
+two rows above it, else a lone comment that trails it on its own row. YARD asks
+statements in pre-order, so a row where several start gives its comment to the
+outermost, including one whose header holds the comment (`def m # c`). A statement
 with a block above leaves its trailing comment unattached; YARD may give that
 comment to a later node of its own tree, which the source view does not guess.
 `add_comment` refuses a block whose last row is `#-`: it documents nothing, not

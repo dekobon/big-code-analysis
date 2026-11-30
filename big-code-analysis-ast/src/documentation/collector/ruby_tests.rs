@@ -1759,6 +1759,111 @@ fn ruby_yard_gives_a_trailing_comment_to_the_statement_on_its_row() {
 
 #[cfg(feature = "ruby")]
 #[test]
+fn ruby_yard_gives_a_header_row_comment_to_its_statement() {
+    // YARD walks statements in pre-order and asks each for a block on its own row
+    // last, so a statement whose first row a comment trails takes it even when the
+    // comment sits inside the statement's node.
+    // expected: the method is 0..34 in the program 0..35, the comment 9..24.
+    assert_eq!(
+        complete_view(b"def call # Runs the job.\n  run\nend\n"),
+        CompleteView {
+            documents: one_doc(9..24, "Runs the job."),
+            associations: vec![edge(
+                0,
+                ("method", 0..34),
+                ("program", 0..35),
+                vec![Owned::Node("method", 0..34)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: the class is 0..27 in the program 0..28, the comment 12..23.
+    assert_eq!(
+        complete_view(b"class C < B # the class\nend\n"),
+        CompleteView {
+            documents: one_doc(12..23, "the class"),
+            associations: vec![edge(
+                0,
+                ("class", 0..27),
+                ("program", 0..28),
+                vec![Owned::Node("class", 0..27)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: the outer class A (0..29) is the first statement on the row, so it
+    // takes `# x` (17..20) before the inner class B (9..24) is asked.
+    assert_eq!(
+        complete_view(b"class A; class B # x\nend; end\n"),
+        CompleteView {
+            documents: one_doc(17..20, "x"),
+            associations: vec![edge(
+                0,
+                ("class", 0..29),
+                ("program", 0..30),
+                vec![Owned::Node("class", 0..29)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: the call (0..28) is the outermost statement on the comment's row, past
+    // its argument list, so both its names (12..14, 26..28) take `# the a` (16..23).
+    assert_eq!(
+        complete_view(b"attr_reader :a, # the a\n  :b\n"),
+        CompleteView {
+            documents: one_doc(16..23, "the a"),
+            associations: vec![edge(
+                0,
+                ("call", 0..28),
+                ("program", 0..29),
+                vec![property(0..28, 0, 12..14), property(0..28, 1, 26..28)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: the `private` call (0..21) holds the method (8..21) whose header holds
+    // `# c` (14..17); the call is asked with its own chain, where no method encloses it.
+    assert_eq!(
+        complete_view(b"private def m # c\nend\n"),
+        CompleteView {
+            documents: one_doc(14..17, "c"),
+            associations: vec![edge(
+                0,
+                ("call", 0..21),
+                ("program", 0..22),
+                vec![Owned::Node("method", 8..21)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: YARD documents a method nested in another (`YardScope::DefBody`), so
+    // `inner` (12..31, in `outer`'s body 12..31) takes `# c` (22..25), scoped by the
+    // body it sits in rather than by itself.
+    assert_eq!(
+        complete_view(b"def outer\n  def inner # c\n  end\nend\n"),
+        CompleteView {
+            documents: one_doc(22..25, "c"),
+            associations: vec![edge(
+                0,
+                ("method", 12..31),
+                ("body_statement", 12..31),
+                vec![Owned::Node("method", 12..31)],
+            )],
+            ..CompleteView::default()
+        }
+    );
+    // expected: `# a` (0..3) is the method's (4..17) block above, so `# b` (10..13)
+    // is left.
+    assert_default_then_retained(
+        b"# a\ndef m # b\nend\n",
+        owned(comment(0..3, "a", [(0..1, Copied(2..3))]), "method", 4..17),
+        Retain::Unbound,
+        &[(CandidateDisposition::Unattached, 10..13)],
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
 fn ruby_statement_with_a_block_above_leaves_its_trailing_comment() {
     // expected: `# a` (0..3) documents `def m; end` (4..14); `# b` (15..18) is left.
     assert_default_then_retained(

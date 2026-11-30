@@ -60,9 +60,10 @@ for historical reference.
   - Go: doc comment groups, struct fields and interface elements.
   - Ruby: YARD on methods, visibility-wrapped definitions and attribute
     slots. As YARD reads it, a block may end up to two rows above its
-    statement, a lone comment trailing a statement documents it, a block
-    ends where its column changes, each row loses its whole leading `#`
-    run, and a block whose last row is `#-` documents nothing. Constants
+    statement, a lone comment trailing a statement's first row documents
+    it, a block ends where its column changes, each row loses its whole
+    leading `#` run, and a block whose last row is `#-` documents
+    nothing. Constants
     and aliases stay pending; the `rdoc` profile is recognized but has no
     adapter yet.
   - Lua: LDoc runs and long comments on functions, assignments, returned
