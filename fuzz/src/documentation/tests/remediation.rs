@@ -331,16 +331,14 @@ fn inherited_512_construct_source_still_reaches_documentation() {
 }
 
 /// The producer mutation `fuzz/check_documentation_producers.py` is running, or
-/// an empty name. The case name alone does not count: exported in an ordinary
-/// `make fuzz-check`, it would flip these controls to expect the injected
-/// failure and let a real producer regression of that shape pass, so the driver
-/// also names a token file in its `--out` directory that holds the same case.
+/// an empty name. The driver writes the case to a token file it deletes when the
+/// run ends, so a variable left exported in a shell names no file, and an
+/// ordinary `make fuzz-check` cannot be flipped into expecting the injected
+/// failure, which would let a real producer regression of that shape pass.
 fn producer_case() -> String {
-    let case = std::env::var("BCA_FUZZ_PRODUCER_CASE").unwrap_or_default();
-    match std::env::var_os("BCA_FUZZ_PRODUCER_TOKEN").map(std::fs::read_to_string) {
-        Some(Ok(token)) if !case.is_empty() && token == case => case,
-        _ => String::new(),
-    }
+    std::env::var_os("BCA_FUZZ_PRODUCER_TOKEN")
+        .and_then(|token| std::fs::read_to_string(token).ok())
+        .unwrap_or_default()
 }
 
 #[test]

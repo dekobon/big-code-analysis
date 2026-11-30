@@ -14,6 +14,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+CORPUS = ROOT / "corpus/documentation"
+REGISTRY = ROOT / "documentation-seeds.json"
 FIXTURES = ROOT.parent / "tests/fixtures/documentation"
 LANGUAGES = [
     "rust",
@@ -345,17 +347,15 @@ def build():
 
 def stale(seeds, registry):
     """Name every committed corpus file or registry that differs from `build`."""
-    corpus = ROOT / "corpus/documentation"
-    present = {path.name for path in corpus.iterdir()} if corpus.is_dir() else set()
+    present = {path.name for path in CORPUS.iterdir()} if CORPUS.is_dir() else set()
     problems = [f"unregistered corpus file: {name}" for name in sorted(present - seeds.keys())]
     for name, data in sorted(seeds.items()):
-        path = corpus / name
+        path = CORPUS / name
         if name not in present:
             problems.append(f"missing corpus file: {name}")
         elif path.read_bytes() != data:
             problems.append(f"stale corpus file: {name}")
-    committed = ROOT / "documentation-seeds.json"
-    if not committed.is_file() or committed.read_text() != registry:
+    if not REGISTRY.is_file() or REGISTRY.read_text() != registry:
         problems.append("stale registry: documentation-seeds.json")
     return problems
 
@@ -372,14 +372,13 @@ def main():
         if problems:
             raise SystemExit("documentation seeds are stale: run python3 -I fuzz/generate_documentation_seeds.py")
         return
-    corpus = ROOT / "corpus/documentation"
-    corpus.mkdir(parents=True, exist_ok=True)
-    unknown = {path.name for path in corpus.iterdir()} - seeds.keys()
+    CORPUS.mkdir(parents=True, exist_ok=True)
+    unknown = {path.name for path in CORPUS.iterdir()} - seeds.keys()
     if unknown:
         raise SystemExit(f"unregistered corpus files: {sorted(unknown)}")
     for name, data in seeds.items():
-        (corpus / name).write_bytes(data)
-    (ROOT / "documentation-seeds.json").write_text(registry)
+        (CORPUS / name).write_bytes(data)
+    REGISTRY.write_text(registry)
 
 
 if __name__ == "__main__":

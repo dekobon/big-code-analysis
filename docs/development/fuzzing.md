@@ -413,8 +413,9 @@ Run `python3 -B fuzz/check_documentation_producers.py --out "$out"` separately t
 verify the producer controls. Set `out` to a unique evidence directory created with
 `mktemp -d` under an owned location. The driver requires a clean tracked checkout,
 temporarily changes the producer, and restores its exact bytes in a `finally` block.
-Its `BCA_FUZZ_PRODUCER_CASE` environment variable selects expected outcomes only in
-the two `producer_*` tests; leave it unset for ordinary validation. This explicit
+It passes each case to the two `producer_*` tests through `BCA_FUZZ_PRODUCER_TOKEN`,
+naming a token file in `$out` that exists only for that run, so the tests select
+injected-failure expectations only while the driver runs them. This explicit
 verification command is not part of `make fuzz-check`.
 
 Run the finite documentation validation sequence one heavy operation at a time:
