@@ -289,6 +289,7 @@ impl<'s> Builder<'s> {
                     }
                     if self.index.profile == Profile::Ruff {
                         self.ruff_procedure(id, budget)?;
+                        self.ruff_pending_forms(id, budget)?;
                     }
                     if self.index.profile == Profile::Rust
                         && matches!(

@@ -14,6 +14,8 @@ pub(super) use crate::lang_helpers::tcl_scan::CommandScan;
 
 const OBSCURED: &str = "Recovered Tcl body rows may hold Ruff documentation";
 const NESTED: &str = "Nested #ruff rows of a procedure body await source composition";
+const TCLOO: &str = "TclOO method body documentation awaits source support";
+const PREAMBLE: &str = "Ruff namespace preamble awaits source documentation support";
 
 /// A `proc` the walk is inside, and the first `#ruff` row it holds deeper
 /// than its body's own rows. Ruff! reads the rows of the body text, so it
@@ -349,6 +351,39 @@ impl Builder<'_> {
         Ok(())
     }
 
+    /// At a node's exit: a TclOO method body or a namespace preamble, whose
+    /// Ruff! documentation this unit does not read yet, is pending evidence.
+    pub(super) fn ruff_pending_forms(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let carrier = match self.index.canonical.node(id).kind() {
+            "command" => match tcloo_body_row(&self.index, id, budget)? {
+                Some(row) => Some((TCLOO, row)),
+                None => preamble_value(&self.index, id, budget)?.map(|value| (PREAMBLE, value)),
+            },
+            "set" => preamble_value(&self.index, id, budget)?.map(|value| (PREAMBLE, value)),
+            _ => None,
+        };
+        if let Some((reason, node)) = carrier {
+            let evidence = self.index.canonical.nodes[node.0].evidence;
+            self.pend(id, AssessmentAxis::Occurrence, reason, evidence);
+        }
+        Ok(())
+    }
+}
+
+// The bytes of a `simple_word` (or `set`'s `id`) that the source includes.
+fn plain_word<'s, B: WorkBudget>(
+    index: &DocumentationIndex<'s>,
+    id: NodeId,
+    budget: &B,
+) -> Result<Option<&'s [u8]>, B::Error> {
+    let node = index.canonical.node(id);
+    Ok((matches!(node.kind(), "simple_word" | "id")
+        && index.source.covers_with_budget(node.byte_range(), budget)?)
+    .then(|| &index.source.bytes()[node.byte_range()]))
 }
 
 // Whether `comment` is a `#ruff` row as Ruff! reads one: it splits the body
@@ -382,4 +417,93 @@ fn opens_ruff_block(
         && code[line..comment.start_byte()]
             .iter()
             .all(u8::is_ascii_whitespace))
+}
+
+// The first comment row of a TclOO `method`, `constructor` or `destructor`
+// command written directly in a literal class body: the static owners the
+// contract names.
+fn tcloo_body_row<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    command: NodeId,
+    budget: &B,
+) -> Result<Option<NodeId>, B::Error> {
+    let canonical = &index.canonical;
+    let (&[name, words], Some(class_body)) = (
+        canonical.children_of(command),
+        canonical.nodes[command.0].parent,
+    ) else {
+        return Ok(None);
+    };
+    let method = matches!(
+        plain_word(index, name, budget)?,
+        Some(b"method" | b"constructor" | b"destructor")
+    );
+    if !method || !literal_class_body(index, class_body, budget)? {
+        return Ok(None);
+    }
+    Ok(canonical
+        .children_of(words)
+        .last()
+        .filter(|&&word| canonical.node(word).kind() == "braced_word")
+        .and_then(|&word| {
+            canonical
+                .children_of(word)
+                .iter()
+                .copied()
+                .find(|&child| canonical.node(child).kind_id() == BODY_ROW_KINDS.comment)
+        }))
+}
+
+// Whether `body` is the last word of a literal `oo::class create NAME {…}`
+// or `oo::define NAME {…}` command.
+fn literal_class_body<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    body: NodeId,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let canonical = &index.canonical;
+    let Some((words, class)) = canonical.nodes[body.0]
+        .parent
+        .and_then(|words| canonical.nodes[words.0].parent.map(|class| (words, class)))
+    else {
+        return Ok(false);
+    };
+    let Some(&name) = canonical.children_of(class).first() else {
+        return Ok(false);
+    };
+    Ok(
+        match (
+            plain_word(index, name, budget)?,
+            canonical.children_of(words),
+        ) {
+            (Some(b"oo::class"), &[create, _, last]) => {
+                last == body && plain_word(index, create, budget)? == Some(b"create")
+            }
+            (Some(b"oo::define"), &[_, last]) => last == body,
+            _ => false,
+        },
+    )
+}
+
+// The value word of `variable _ruff_preamble VALUE` or `set _ruff_preamble
+// VALUE`, under any namespace qualification of the name.
+fn preamble_value<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    command: NodeId,
+    budget: &B,
+) -> Result<Option<NodeId>, B::Error> {
+    let canonical = &index.canonical;
+    let (name, value) = match *canonical.children_of(command) {
+        [keyword, words] if plain_word(index, keyword, budget)? == Some(b"variable") => {
+            match *canonical.children_of(words) {
+                [name, value, ..] => (name, value),
+                _ => return Ok(None),
+            }
+        }
+        [_, name, value] if canonical.node(command).kind() == "set" => (name, value),
+        _ => return Ok(None),
+    };
+    Ok(plain_word(index, name, budget)?
+        .is_some_and(|name| name == b"_ruff_preamble" || name.ends_with(b"::_ruff_preamble"))
+        .then_some(value))
 }
