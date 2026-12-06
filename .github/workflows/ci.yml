@@ -177,7 +177,7 @@ jobs:
       # the build on warnings regardless of this step.
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('rust-clippy-results.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: rust-clippy-results.sarif
           category: clippy
@@ -274,7 +274,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           env-vars: PYO3_PYTHON
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest
       # Node is installed before the Rust tests, not only for the agent
@@ -283,7 +283,7 @@ jobs:
       # and, with `CI` set, fails rather than skips when Node is absent —
       # so the pinned runtime, not whatever the image ships, is what it
       # sees.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           check-latest: true
@@ -309,7 +309,7 @@ jobs:
           node --test utils/bca-check-plugin-test.mjs utils/bca-claude-hook-test.mjs
       # Keep the documented minimum runtime executable; the cross-platform
       # run above covers the latest LTS without multiplying Rust builds.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: runner.os == 'Linux'
         with:
           node-version: "22.7.0"
@@ -412,13 +412,13 @@ jobs:
         with:
           key: coverage-1.99.1-llvm-cov-0.9.1
           env-vars: PYO3_PYTHON
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest@0.9.151,cargo-llvm-cov@0.9.1
       # The instrumented run below is the same test set as the `test` job,
       # including the Node-driven inline-sort-script test, which fails
       # under `CI` when Node is missing rather than skipping.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           check-latest: true
@@ -633,14 +633,14 @@ jobs:
       # combinations. Since #1472 they also *run* the suite, in the step
       # below.
       - run: cargo clippy --all-targets ${{ matrix.flags }} --locked -- -D warnings
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest
       # The two `(cli)` legs run the CLI crate's lib tests, one of which
       # drives the report's inline sort script under Node and fails under
       # `CI` when Node is absent — on every leg, so the verdict never
       # depends on what the runner image happens to ship.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           check-latest: true
@@ -707,7 +707,7 @@ jobs:
       # which the action's SHA pin fixes. Keep this pin equal to the one in
       # deny-advisories.yml; `utils/check-deny-manifests-test.py` fails
       # when they differ.
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-deny@0.20.2
       # Every tracked Cargo.lock, not only the root's (#1823): the seven
@@ -728,7 +728,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-about@0.9.3
       # Fails if any dep in either binary crate's transitive closure
@@ -803,7 +803,7 @@ jobs:
           tar -xzf /tmp/rumdl.tgz -C /tmp rumdl
           install -m 0755 /tmp/rumdl /usr/local/bin/rumdl
           rumdl --version
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: taplo-cli@0.10.0,shellcheck@0.11.0,shfmt@3.14.1
       # actionlint 1.7.12's prebuilt binary is not yet in
@@ -843,7 +843,7 @@ jobs:
           echo "${CHECKMAKE_SHA256}  /tmp/checkmake" | sha256sum -c -
           install -m 0755 /tmp/checkmake /usr/local/bin/checkmake
           checkmake --version
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           check-latest: true
