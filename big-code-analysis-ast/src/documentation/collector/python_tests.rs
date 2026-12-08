@@ -698,6 +698,97 @@ fn python_escapes_decode_to_whole_tokens_and_raw_stays_raw() {
     }
 }
 
+/// The grammar folds a raw literal's trailing escape pairs into `string_end` when
+/// nothing else of the literal precedes them in one scan: the whole content, or what
+/// follows a run of one or two quotes in a triple-quoted literal. Each text is
+/// CPython 3.12's `ast.get_docstring` of its source.
+#[cfg(feature = "python")]
+#[test]
+fn python_raw_literal_keeps_the_escape_pairs_of_its_end_token() {
+    let rows: [(&[u8], Range<usize>, &str, &[Map]); 6] = [
+        (
+            b"def f():\n    r\"\\\"\"\n    pass\n",
+            13..18,
+            "\\\"",
+            &[(0..2, "copied", 15..17)],
+        ),
+        (
+            b"def f():\n    r\"\\\\\"\n    pass\n",
+            13..18,
+            "\\\\",
+            &[(0..2, "copied", 15..17)],
+        ),
+        (
+            b"def e():\n    r'''\\''''\n    pass\n",
+            13..22,
+            "\\'",
+            &[(0..2, "copied", 17..19)],
+        ),
+        (
+            b"def f():\n    r\"\"\"a\"\"\\\\\"\"\"\n    pass\n",
+            13..25,
+            "a\"\"\\\\",
+            &[(0..5, "copied", 17..22)],
+        ),
+        (
+            b"def f():\n    r\"\"\"Usage: \"foo\"\\\\\"\"\"\n    pass\n",
+            13..34,
+            "Usage: \"foo\"\\\\",
+            &[(0..14, "copied", 17..31)],
+        ),
+        (
+            b"class C:\n    r\"\"\"\\\"\"\"\"\n",
+            13..22,
+            "\\\"",
+            &[(0..2, "copied", 17..19)],
+        ),
+    ];
+    for (source, fragment, expected, maps) in rows {
+        let view = view(source);
+        assert_eq!(
+            view.documents,
+            [doc(Primary, fragment, text(expected, maps))],
+            "{}",
+            source.escape_ascii()
+        );
+        assert_eq!(view.assessments, [], "{}", source.escape_ascii());
+    }
+    // The next literal of a concatenation follows the pair.
+    assert_eq!(
+        view(b"def f():\n    r\"\\\"\" \"tail\"\n    pass\n").documents,
+        [concatenation(
+            Primary,
+            &[13..18, 19..25],
+            text(
+                "\\\"tail",
+                &[(0..2, "copied", 15..17), (2..6, "copied", 20..24)]
+            )
+        )]
+    );
+    // The carriage return of a backslash before CR LF is in the interior, so the
+    // text is pending.
+    let source = b"def f():\r\n    r\"\"\"\\\r\n\"\"\"\r\n    pass\r\n";
+    collected(source, |_, tree, view| {
+        assert_eq!(
+            view,
+            View {
+                documents: vec![doc(Primary, 14..24, Pending)],
+                links: vec![link(
+                    0,
+                    Owned::Node(site(node(tree, "function_definition", 0..34))),
+                    ("block", 14..34)
+                )],
+                assessments: vec![(
+                    AssessmentAxis::Composition,
+                    CARRIAGE_RETURN,
+                    Some(("string", 14..24)),
+                    Some(0)
+                )],
+            }
+        );
+    });
+}
+
 #[cfg(feature = "python")]
 #[test]
 fn python_undecodable_text_is_unavailable_and_keeps_raw_bytes() {

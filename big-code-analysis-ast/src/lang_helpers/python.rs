@@ -890,18 +890,25 @@ pub(crate) fn python_is_docstring_owner(node: &Node) -> bool {
 /// What a `string` node spells between its quotes.
 #[derive(Clone, Debug)]
 pub(crate) struct StringLiteral {
-    /// The bytes between `string_start` and `string_end`.
+    /// The bytes between `string_start` and the closing quotes, which end
+    /// `string_end`; any bytes of that token before them are interior.
     pub(crate) interior: Range<usize>,
     /// Whether the prefix holds `r` or `R`, so no escape is decoded.
     pub(crate) raw: bool,
 }
 
+/// How many quotes delimit each end of a triple-quoted literal; any other
+/// literal is delimited by one.
+const TRIPLE_QUOTE: usize = 3;
+
 /// The interior and the raw flag of `string`, or `None` when the node is
 /// no clean `string` between a `string_start` and a `string_end` inside
 /// `code`. No parsed source gives the `None` arms on the node's own shape
-/// (a `string` with an error, with fewer than two children or with other
-/// first and last children); they are kept because a tree and a buffer
-/// are separate arguments. Charged one byte for each prefix letter read.
+/// (a `string` with an error, with fewer than two children, with other
+/// first and last children, or whose end token does not end with the
+/// opening quotes); they are kept because a tree and a buffer are
+/// separate arguments. Charged one byte for each prefix letter read; the
+/// quote runs, a few bytes at most, charge nothing.
 pub(crate) fn python_string_literal<B: WorkBudget>(
     string: &Node,
     code: &[u8],
@@ -914,14 +921,9 @@ pub(crate) fn python_string_literal<B: WorkBudget>(
     let (Some(start), Some(end)) = (string.child(0), string.child(children - 1)) else {
         return Ok(None);
     };
-    let interior = start.end_byte()..end.start_byte();
-    if start.kind_id() != Python::StringStart
-        || end.kind_id() != Python::StringEnd
-        || interior.start > interior.end
-        || code.get(interior.clone()).is_none()
-    {
+    let Some(interior) = interior_between(&start, &end, code) else {
         return Ok(None);
-    }
+    };
     let mut raw = false;
     for byte in node_bytes(&start, code) {
         if !byte.is_ascii_alphabetic() {
@@ -934,6 +936,43 @@ pub(crate) fn python_string_literal<B: WorkBudget>(
         }
     }
     Ok(Some(StringLiteral { interior, raw }))
+}
+
+/// The bytes from the end of `start`, a `string_start` token, to the run
+/// of quotes it opens with, which ends `end`, a `string_end` token. The
+/// grammar folds a raw literal's trailing escape pairs (`\\`, `\"`, a
+/// backslash before a line end) into `string_end` when nothing else of the
+/// literal precedes them in one scan, so the bytes of that token before
+/// the run are interior. `None` for other tokens, for an end token without
+/// the run in `code`, or for an interior that would end before it starts.
+fn interior_between(start: &Node, end: &Node, code: &[u8]) -> Option<Range<usize>> {
+    if start.kind_id() != Python::StringStart || end.kind_id() != Python::StringEnd {
+        return None;
+    }
+    let quotes = opening_quotes(start, code)?;
+    // The end token's bytes lie in `code` and end with the run, so the
+    // closing offset neither underflows nor leaves `code`.
+    let closing = node_bytes(end, code)
+        .ends_with(quotes)
+        .then(|| end.end_byte() - quotes.len())?;
+    let interior = start.end_byte()..closing;
+    (interior.start <= interior.end).then_some(interior)
+}
+
+/// The run of quotes that ends `start`, a `string_start` token: one quote
+/// or three after the prefix letters, read from the token's end, as no
+/// prefix letter is a quote. `None` for any other run.
+fn opening_quotes<'c>(start: &Node, code: &'c [u8]) -> Option<&'c [u8]> {
+    let token = node_bytes(start, code);
+    let &quote = token.last().filter(|byte| matches!(byte, b'"' | b'\''))?;
+    // One byte past the longest run tells a longer run from a triple quote.
+    let run = token
+        .iter()
+        .rev()
+        .take(TRIPLE_QUOTE + 1)
+        .take_while(|&&byte| byte == quote)
+        .count();
+    matches!(run, 1 | TRIPLE_QUOTE).then(|| &token[token.len() - run..])
 }
 
 /// The target of the assignment `statement` holds, annotated or not.
@@ -1837,6 +1876,23 @@ mod tests {
                 (Ok(Some((14..19, false))), 0, 0)
             );
             assert_eq!(read(source, &source[..15], "string", 13), (Ok(None), 0, 0));
+            // The escape pair the grammar folds into `string_end` is interior: only
+            // the run that opened the literal closes it. A buffer whose closing or
+            // opening run differs from the tree's gives no interior.
+            let source: &[u8] = b"def f():\n    r\"\\\"\"\n    pass";
+            assert_eq!(
+                read(source, source, "string", 13),
+                (Ok(Some((15..17, true))), 0, 1)
+            );
+            let closing = [&source[..17], b"'", &source[18..]].concat();
+            assert_eq!(read(source, &closing, "string", 13), (Ok(None), 0, 0));
+            let source: &[u8] = b"def f():\n    \"\"\"a\"\"\"\n    pass";
+            assert_eq!(
+                read(source, source, "string", 13),
+                (Ok(Some((16..17, false))), 0, 0)
+            );
+            let opening = [&source[..13], b"x", &source[14..]].concat();
+            assert_eq!(read(source, &opening, "string", 13), (Ok(None), 0, 0));
             // A concatenation is no `string`.
             let source: &[u8] = b"def f():\n    R\"a\\nb\" u\"c\"\n";
             assert_eq!(
