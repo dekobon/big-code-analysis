@@ -1833,6 +1833,12 @@ value = 6.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"
+qualified = "<file>"
+metric = "loc.ploc"
+value = 531.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"
 qualified = "jsdoc_names"
 metric = "cognitive"
 value = 22.0

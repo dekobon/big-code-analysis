@@ -466,6 +466,67 @@ pub(crate) fn pod_comment_region_with_budget<B: WorkBudget>(
     Ok(regions > 0)
 }
 
+/// Whether a POD block holds `comment` regions and nothing a POD processor
+/// shows, read as `Pod::Simple` reads it: the question of the documentation,
+/// where [`pod_comment_region`] keeps the legacy rule of the documentation
+/// row count. A command counts only where it opens a paragraph. The
+/// paragraph of a `=pod` or `=encoding` command says nothing, nor does the
+/// rest of the paragraph of the `=end comment` that ends a region. A
+/// `=begin comment` region holds nested ones: only its matching
+/// `=end comment` ends it.
+pub(crate) fn pod_comment_only_with_budget<B: WorkBudget>(
+    block: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    // The open regions, whether the paragraph says nothing up to the next
+    // blank line, whether the line opens a paragraph, and whether a region
+    // was seen.
+    let (mut depth, mut silent, mut opens, mut regions) = (0_usize, false, true, false);
+    for line in scan::lines(block, budget) {
+        let line = line?;
+        let read = PodLine::read(line, budget)?;
+        let command = opens;
+        opens = matches!(read, PodLine::Blank);
+        if depth > 0 {
+            depth = nested(depth, &read, command);
+            silent = depth == 0;
+        } else if silent {
+            silent = !opens;
+        } else {
+            match read {
+                PodLine::Blank => {}
+                PodLine::ForComment => (silent, regions) = (true, true),
+                PodLine::BeginComment => (depth, regions) = (1, true),
+                _ if says_nothing(line) => silent = true,
+                // `=cut` closes the block; any other line documents.
+                PodLine::EndComment | PodLine::Other => {
+                    return Ok(regions && line.starts_with(b"=cut"));
+                }
+            }
+        }
+    }
+    Ok(regions)
+}
+
+/// The regions open behind a line in a `=begin comment` region: a command
+/// that opens a paragraph opens a nested region or ends one.
+fn nested(depth: usize, read: &PodLine, command: bool) -> usize {
+    match read {
+        PodLine::BeginComment if command => depth + 1,
+        PodLine::EndComment if command => depth - 1,
+        _ => depth,
+    }
+}
+
+/// Whether `line` is a `=pod` or `=encoding` command: the word, then white
+/// space or the end of the line. A POD processor shows neither.
+fn says_nothing(line: &[u8]) -> bool {
+    [&b"=pod"[..], b"=encoding"].iter().any(|command| {
+        line.strip_prefix(*command)
+            .is_some_and(|rest| rest.first().is_none_or(u8::is_ascii_whitespace))
+    })
+}
+
 /// What one line of a POD block is to its `comment` regions.
 enum PodLine {
     Blank,
@@ -884,6 +945,31 @@ mod tests {
             b"=for comment\nnote\n\nPlain text paragraph.\n\n=cut",
         ] {
             assert!(!pod_comment_region(doc), "{}", String::from_utf8_lossy(doc));
+        }
+    }
+
+    /// The documentation reads comment regions by paragraphs, as
+    /// `Pod::Simple` does, and the row count keeps its legacy rule: the two
+    /// answer alike on the legacy cases above and differ where a `=pod` or
+    /// `=encoding` paragraph leads, where regions nest, and where an
+    /// `=end comment` line stands inside a paragraph.
+    #[test]
+    fn pod_comment_only_reads_paragraphs_as_pod_simple_does() {
+        let cases: [(&[u8], bool, bool); 8] = [
+            (b"=begin comment\n\nold();\n\n=end comment\n\n=cut", true, true),
+            (b"=begin comment\nx\n=end comment\n=for comment y\n\n=cut", true, true),
+            (b"=for comment\nnote\n\nPlain text paragraph.\n\n=cut", false, false),
+            (b"=begin comment\n\na\n=begin comment\n\nb\n\n=end comment\n\n=head1 X\n\n=cut", false, false),
+            (b"=pod\n\n=begin comment\n\nold();\n\n=end comment\n\n=cut", false, true),
+            (b"=encoding utf8\n\n=for comment\nx\n\n=cut", false, true),
+            (b"=begin comment\n\na\n\n=begin comment\n\nb\n\n=end comment\n\nc\n\n=end comment\n\n=cut", false, true),
+            (b"=begin comment\n\na\n=end comment\n\n=head1 X\n\nDoc.\n\n=cut", false, true),
+        ];
+        for (block, rows, documentation) in cases {
+            let text = String::from_utf8_lossy(block);
+            assert_eq!(pod_comment_region(block), rows, "{text}");
+            let only = infallible(pod_comment_only_with_budget(block, &NoBudget));
+            assert_eq!(only, documentation, "{text}");
         }
     }
 

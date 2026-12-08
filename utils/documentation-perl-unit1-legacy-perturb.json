@@ -48,8 +48,8 @@
     {
       "name": "perl-comment-only-block-is-a-document",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "    } else if pod_comment_region_with_budget(&code[start..end], budget)? {",
-      "new": "    } else if pod_comment_region_with_budget(&code[start..end], budget)? && false {",
+      "old": "    } else if pod_comment_only_with_budget(&code[start..end], budget)? {",
+      "new": "    } else if pod_comment_only_with_budget(&code[start..end], budget)? && false {",
       "expect": ["metrics::loc::documentation_tests::documentation_perl_source_and_legacy_views_are_independent"]
     },
     {

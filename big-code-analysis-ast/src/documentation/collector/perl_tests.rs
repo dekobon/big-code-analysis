@@ -1941,11 +1941,37 @@ fn perl_pod_text_keeps_its_lines_and_drops_the_cut_line() {
 #[cfg(feature = "perl")]
 #[test]
 fn perl_comment_only_pod_is_no_document() {
-    let sources: [(&[u8], View, Ranges); 3] = [
+    let sources: [(&[u8], View, Ranges); 7] = [
         (
             b"=begin comment\n\nnot prose\n\n=end comment\n\n=cut\n",
             View::default(),
             vec![0..45],
+        ),
+        // A `=pod` or `=encoding` paragraph shows nothing, as `Pod::Simple` reads it.
+        (
+            b"=pod\n\n=begin comment\n\nold code\n\n=end comment\n\n=cut\nprint 1;\n",
+            View::default(),
+            vec![0..50],
+        ),
+        (
+            b"=encoding utf8\n\n=for comment\nInternal.\n\n=cut\n",
+            View::default(),
+            vec![0..44],
+        ),
+        // Regions nest: only the matching `=end comment` ends the outer one, so
+        // `between ends` lies in it.
+        (
+            b"=begin comment\n\nouter\n\n=begin comment\n\ninner\n\n=end comment\n\nbetween e\
+          nds\n\n=end comment\n\n=cut\nprint 1;\n",
+            View::default(),
+            vec![0..92],
+        ),
+        // A command opens a paragraph only at the start of the block or behind an empty
+        // line: this `=end comment` is text of the region, which runs to the `=cut` line.
+        (
+            b"=begin comment\n\nold code\n=end comment\n\n=head1 NAME\n\nReal\n\n=cut\n",
+            View::default(),
+            vec![0..62],
         ),
         // Two candidates, in source order.
         (
@@ -2016,12 +2042,24 @@ fn perl_pod_with_a_comment_region_has_pending_text() {
             },
         ),
         // A comment command line inside a paragraph is ordinary text for `Pod::Simple`.
-        // This unit does not tell paragraphs apart and lets the text wait.
+        // The text of this unit does not tell paragraphs apart and waits.
         (
             b"=head1 A\n\ntext\n=for comment x\n\nmore\n\n=cut\n",
             View {
                 documents: vec![pending_text(0..41)],
                 assessments: vec![mixed(0..41, 0)],
+                ..View::default()
+            },
+        ),
+        // Whether the block holds anything but comment regions is read by paragraphs: the
+        // second `=begin comment` is text of a paragraph and opens no nested region, so
+        // the `=end comment` behind it ends the region, and `NAME` is documented.
+        (
+            b"=begin comment\n\nfoo\n=begin comment\n\nbar\n\n=end comment\n\n=head1 NAME\n\nR\
+          eal\n\n=cut\n",
+            View {
+                documents: vec![pending_text(0..78)],
+                assessments: vec![mixed(0..78, 0)],
                 ..View::default()
             },
         ),
@@ -3608,11 +3646,20 @@ fn pod_block_charges_what_it_reads() {
     // block until the answer is known, the line with its line feed, the bytes up to the
     // first that is no white space, and the white space after a `=for`, `=begin` or
     // `=end` command with the byte that ends it.
-    let cases: [(&[u8], usize, PodBlock, Charged); 11] = [
+    let cases: [(&[u8], usize, PodBlock, Charged); 12] = [
         // 6 (`head2 `) + 21 + 9 (`=head2 f` and LF) + 1 (`=`).
         (PRIMARY, 0, PodBlock::Documents(21), (1, 37)),
-        // 4 (`pod` and LF) + 9 + 5 + 1.
-        (b"=pod\n=cut\n", 0, PodBlock::Documents(9), (1, 19)),
+        // 4 (`pod` and LF) + 9 + 5 + 1, and the `=pod` paragraph says nothing, so its
+        // second line is read too: 4 + 1.
+        (b"=pod\n=cut\n", 0, PodBlock::Documents(9), (1, 24)),
+        // 4 + 50 + 59: every line is read. Lines: 5 + 1; 1; 15 + 1 + 2; 1; 9 + 1; 1;
+        // 13 + 1 + 2; 1; 4 + 1.
+        (
+            b"=pod\n\n=begin comment\n\nold code\n\n=end comment\n\n=cut\nprint 1;\n",
+            0,
+            PodBlock::CommentOnly(50),
+            (1, 113),
+        ),
         // 6 + 21 (the CR of the last line end is outside the spelling) + 10 + 1.
         (
             b"=head1 A\r\n\r\na\r\n\r\n=cut\r\nsub f {}\r\n",
@@ -4967,6 +5014,11 @@ fn perl_many_blocks_cost_linear_work() {
 #[test]
 fn perl_many_formats_cost_linear_work() {
     let block = "\n=pod\n\nd\n\n=cut\n";
+    // The block's own reading: the command word `pod` with its line feed (4); and,
+    // as the `=pod` paragraph shows nothing, the comment-region test up to the next
+    // paragraph: `=pod` with its line feed and first byte (6), the empty line (1),
+    // and `d` with its line feed and first byte (3).
+    let pod = 14;
     let collected = |source: &[u8]| {
         let parser = parsed(source);
         let before = observations();
@@ -4994,41 +5046,40 @@ fn perl_many_formats_cost_linear_work() {
         let source = tall(formats, "format F =\n1\n.\n2;\n", block);
         // expected: per format the opener ` F`, `F `, ` =` and the line feed twice (8)
         // and the two lines of the body (4). The block after the last format is a
-        // document: the command word `pod` with its line feed (4), and its first line
-        // with the line feed and its first byte (6).
-        assert_eq!(collected(&source), (1, 12 * formats + 10));
+        // document, and its own reading is counted.
+        assert_eq!(collected(&source), (1, 12 * formats + pod));
         // One format whose body holds many opener lines: they are picture text, and no
         // scan starts from one of them.
         let body = "format B =\n".repeat(formats);
         let source = format!("format A =\n{body}1\n.\n2;\n{block}").into_bytes();
         // expected: the opener (8), every line of the body once (11 per opener line, 4
-        // for the last two), and the block (10).
-        assert_eq!(collected(&source), (1, 8 + 11 * formats + 4 + 10));
+        // for the last two), and the block.
+        assert_eq!(collected(&source), (1, 8 + 11 * formats + 4 + pod));
         // The same, and a second format behind it: the state moves on to the next
         // opener, 12 bytes, and the second block is a document too.
         let source = format!("format A =\n{body}1\n.\n2;\n{block}format C =\n3\n.\n4;\n{block}");
         assert_eq!(
             collected(source.as_bytes()),
-            (2, 8 + 11 * formats + 4 + 10 + 12 + 10)
+            (2, 8 + 11 * formats + 4 + pod + 12 + pod)
         );
         // A format without a last line: the body is read once to the end of the input,
         // and the block in it is withheld without reading it.
         let source = format!("format A =\n{body}1;\n{block}").into_bytes();
         // expected: the opener (8), the opener lines (11 each), `1;` (3), and the six
         // lines of the rest: an empty line, `=pod`, an empty line, `d`, an empty line,
-        // `=cut` (15). The block passes the reader's own tests first: 4 and 6 bytes.
-        assert_eq!(collected(&source), (0, 8 + 11 * formats + 3 + 15 + 10));
+        // `=cut` (15). The block passes the reader's own tests first.
+        assert_eq!(collected(&source), (0, 8 + 11 * formats + 3 + 15 + pod));
         // Many formats with a picture line that holds a field and a value line that is
         // a named variable.
         let source = tall(formats, "format F =\n@x;\n$a\n.\n2;\n", block);
         // expected: per format the opener (8), the picture line (4), the value line (3)
         // and the dot line (2): each byte of a body once.
-        assert_eq!(collected(&source), (1, 17 * formats + 10));
+        assert_eq!(collected(&source), (1, 17 * formats + pod));
         // The same with a string as the value: the end of the first format is not
         // known. It runs to the end of the input, and no later opener is read.
         let source = tall(formats, "format F =\n@x;\n\"a\"\n.\n2;\n", block);
         // expected: the opener (8), the picture line (4) and the value line (4), once.
-        assert_eq!(collected(&source), (0, 16 + 10));
+        assert_eq!(collected(&source), (0, 16 + pod));
     }
 }
 
@@ -5036,6 +5087,8 @@ fn perl_many_formats_cost_linear_work() {
 #[test]
 fn perl_many_literals_cost_linear_work() {
     let block = "\n=pod\n\nd\n\n=cut\n";
+    // The block's own reading, as in `perl_many_formats_cost_linear_work`.
+    let pod = 14;
     for literals in [64, 512] {
         // A row, and what it holds: the bytes of its literal nodes, its patterns and its
         // single-quoted strings.
@@ -5063,36 +5116,36 @@ fn perl_many_literals_cost_linear_work() {
             (index.documents().len(), bytes)
         };
         // expected: each string is read once, from its first byte to its last (8). Its
-        // text holds `<<` and no tag. The block is a document: 10 bytes.
+        // text holds `<<` and no tag. The block is a document.
         assert_eq!(
             collected("my $s = \"a << b\";\n", (8, 0, 0)),
-            (1, 8 * literals + 10)
+            (1, 8 * literals + pod)
         );
         // expected: each word list is read once (7).
         assert_eq!(
             collected("my @s = qw(a b);\n", (7, 0, 0)),
-            (1, 7 * literals + 10)
+            (1, 7 * literals + pod)
         );
         // expected: each transliteration is read once, with both parts (7).
         assert_eq!(
             collected("my $n = tr/a/b/;\n", (7, 0, 0)),
-            (1, 7 * literals + 10)
+            (1, 7 * literals + pod)
         );
         // expected: per row the byte before the string and the string (1 and 3), the 32
         // bytes before the pattern and the pattern (32 and 3). The first pattern has
         // only 27 bytes before it.
         assert_eq!(
             collected("my $s = 'a'; my $m = $s =~ /a/;\n", (6, 1, 1)),
-            (1, 39 * literals - 5 + 10)
+            (1, 39 * literals - 5 + pod)
         );
         // expected: the first string holds an opener. It is read once (7), and no later
         // string is read. The block is withheld after its own tests.
-        assert_eq!(collected("my $s = \"a <<b\";\n", (7, 0, 0)), (0, 7 + 10));
+        assert_eq!(collected("my $s = \"a <<b\";\n", (7, 0, 0)), (0, 7 + pod));
         // expected: each here-document is read once: its opener `<<EOT` (5), the rest of
         // its row (2), and its body up to the end tag, `lit` with its line feed (4).
         assert_eq!(
             collected("my $s = <<EOT;\nlit\nEOT\n", (0, 0, 0)),
-            (1, 11 * literals + 10)
+            (1, 11 * literals + pod)
         );
     }
 }
@@ -5122,10 +5175,10 @@ fn perl_hidden_pod_search_costs_linear_work() {
         assert_eq!(collected(source.as_bytes()), (0, 0, 2 + 11 * rows));
         // The same with many blocks: each has a node and is withheld, and the search
         // does not read it. expected: the two bytes before the first block, and the
-        // line feed behind each block (1 per block); the reader's own tests (10 per
+        // line feed behind each block (1 per block); the reader's own tests (14 per
         // block).
         let source = format!("}}\n{}", "=pod\n\nd\n\n=cut\n".repeat(rows));
-        assert_eq!(collected(source.as_bytes()), (0, rows, 11 * rows + 2));
+        assert_eq!(collected(source.as_bytes()), (0, rows, 15 * rows + 2));
         // A line in a string that starts like a POD command: the search ends there, and
         // the rows behind it are not read. expected: `}`, a line feed, `my $s = "`, a
         // line feed, `=p` (14). The file is marked.
