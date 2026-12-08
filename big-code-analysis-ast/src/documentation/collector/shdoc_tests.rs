@@ -5226,7 +5226,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         &'static [Range<usize>],
         &'static [Range<usize>],
     );
-    let rows: [Row; 100] = [
+    let rows: [Row; 102] = [
         // R10.1a: a plain row.
         (b"echo a\n# @file r1\n", &[7..17], &[]),
         // R10.1a: a backslash takes the byte behind it.
@@ -5417,6 +5417,14 @@ fn bash_scan_reads_rows_as_bash_does() {
         (b"x=$(( ${y:-)) #} ))\n# @file r1\n", &[], &[20..30]),
         // R10.2b: `$(( ))`: non-arithmetic command content is contained.
         (b"x=$(( $( (a); b ) ))\n# @file r1\n", &[21..31], &[]),
+        // R10.2b: `$(( ))`: Bash's reader counts a parenthesis in `${ }`.
+        (b"n=$(( ${x%(*} + 1 ))\n# @file r1\n#)\n", &[], &[21..31]),
+        // R10.2b: `$(( ))`: and one in `${ }` in `$( )` in it.
+        (
+            b"x=$(( $(echo ${x%(*}) ))\n# @file r1\n#)\n",
+            &[],
+            &[25..35],
+        ),
         // R10.2c: `${ }` with `}` in quotes.
         (
             b"x=${y:-\"}\"'}'}'\n# @file r1\n'\n# @file r2\n",
@@ -5687,9 +5695,10 @@ fn bash_scan_charges_each_byte_once_and_each_open_form_once() {
         );
     }
     for (source, stop, steps, bytes) in [
-        // The balanced expression, nested expansion, and its nested form are
-        // each charged before the hash stops the scan at the opener.
-        (&b"x=$(( ${y:-)) #} ))\n"[..], 3, 3, 15),
+        // expected: `$((` is two entries and `${` a third; the first `)` in `${ }`,
+        // which Bash's reader of `$(( ))` counts, stops the scan at the opener. Read
+        // are the 12 bytes `x=$(( ${y:-)`.
+        (&b"x=$(( ${y:-)) #} ))\n"[..], 3, 3, 12),
         // expected: the form does not close on its row: its `(` is the stop. Read
         // are `x=$(` and nothing else: the line feed is looked at, not read.
         (&b"x=$(\n)\n"[..], 3, 1, 4),

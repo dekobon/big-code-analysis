@@ -170,7 +170,10 @@ impl Scan<'_> {
     /// What the byte at `at` does to the innermost open form `top`.
     fn in_form(&self, at: usize, top: Entry, byte: u8, before: Before) -> Step {
         // bca: suppress(cyclomatic, halstead, nexits) -- one arm per open form and class of byte.
-        let (dollar, guarded) = (before == Before::Dollar, self.guards > 0);
+        // Bash's reader of `$(( ))` counts a parenthesis that the readers
+        // of `${ }` and `$[ ]` in it read as a byte.
+        let dollar = before == Before::Dollar;
+        let guarded = self.guards > 0 || self.balanced > 0;
         if byte == b'#' && self.balanced > 0 {
             return Step::Halt;
         }
