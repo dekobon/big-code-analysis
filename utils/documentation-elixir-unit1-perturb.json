@@ -875,7 +875,7 @@
       "name": "elixir-attribute-below-a-joined-statement-is-outside",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "            Self::Unreached => RECOVERED,\n",
-      "new": "            Self::Unreached => OUTSIDE,\n",
+      "new": "            Self::Unreached => NOT_A_STATEMENT,\n",
       "expect": ["documentation::collector::elixir_tests::elixir_joined_statement_and_what_it_holds_are_not_read"]
     },
     {

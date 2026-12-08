@@ -47,7 +47,7 @@
     "A statement between an attribute and its definition",
     "defguard, defdelegate, and operator, unquote, qualified and unparenthesized heads",
     "defprotocol, defimpl and the keyword form of defmodule",
-    "Attributes outside a module body, and quote templates",
+    "Attributes that are not statements of a defmodule do-block, and quote templates",
     "Publication of public definitions",
     "Benchmark workloads and further fuzz seeds for Elixir"
   ]

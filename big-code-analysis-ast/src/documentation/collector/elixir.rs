@@ -14,7 +14,7 @@ pub(super) mod syntax;
 use body::{Carrier, Group, Reading};
 use syntax::{Attribute, Gap, Kind, Word, at_operator, attribute, covers, kind, step};
 
-const OUTSIDE: &str = "Elixir documentation attribute outside a module body awaits interpretation";
+const NOT_A_STATEMENT: &str = "Elixir documentation attribute that is not a statement of a defmodule do-block awaits interpretation";
 const TEMPLATE: &str =
     "Elixir documentation attribute in a quoted or unreadable call awaits interpretation";
 const RECOVERED: &str = "Recovered Elixir documentation attribute awaits interpretation";
@@ -69,7 +69,7 @@ impl Place {
             Self::Template => TEMPLATE,
             Self::Unreached => RECOVERED,
             _ if joined => RECOVERED,
-            _ => OUTSIDE,
+            _ => NOT_A_STATEMENT,
         }
     }
 }
