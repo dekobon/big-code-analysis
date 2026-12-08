@@ -572,8 +572,8 @@
     {
       "name": "node-that-holds-the-stop-stays-confirmed",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        self.unknown.is_none() && (self.at != at || self.mode != Mode::Code)",
-      "new": "        self.unknown.is_none() && self.stop.is_none() && (self.at != at || self.mode != Mode::Code)",
+      "old": "        self.unknown.is_none() && (self.at != at || self.mode != Mode::Code || glued)",
+      "new": "        self.unknown.is_none() && self.stop.is_none() && (self.at != at || self.mode != Mode::Code || glued)",
       "expect": [
         "documentation::collector::shdoc_tests::bash_function_whose_end_is_not_confirmed_is_a_candidate"
       ]

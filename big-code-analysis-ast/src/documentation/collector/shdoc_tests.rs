@@ -4640,6 +4640,19 @@ fn bash_function_whose_end_is_not_confirmed_is_a_candidate() {
             owners: vec![17..34],
             ..Case::default()
         },
+        // `}#c` is one word for Bash, which ends `f` at the `}` below it; the grammar
+        // ends `f` at the first `}` and reads `#c` as a comment.
+        Case {
+            name: "n06_function_end_glued_to_a_word",
+            source: b"# @description x\nf() { :; }#c\n}\n",
+            view: View {
+                documents: vec![row(0..16, "@description x")],
+                associations: vec![candidate(0, 17..27, top(0..32))],
+                ..View::default()
+            },
+            owners: vec![17..27],
+            ..Case::default()
+        },
         Case {
             name: "n05_function_holds_the_stop",
             source: b"# @description a\nf() {\nx=$(\necho\n)\n}\n# @description b\ng() { :; }\n",
