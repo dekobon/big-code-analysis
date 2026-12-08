@@ -48,7 +48,7 @@
     "shdoc hides a function with `# @internal`; here publication is unknown for every association.",
     "The pinned grammar ends a here-document at a row that only starts with the delimiter or stands behind blanks, it starts `heredoc_body` after the blank rows of the text, it parses the rows after `<<EOF |` as code, it does not join a row of the text that ends in a backslash to the next row, it reads the texts of two operators across `|` in the reverse order, and it ends `$'\\\\''`, a back-quoted substitution with a quote in it and a subscript with a nested `[` earlier than Bash. Here the source is read by Bash's rules, and none of these is taken from the grammar.",
     "The pinned grammar gives no function node for `f() for …`, `f() while …` and `f() case …`; a tagged run above such a row keeps an unresolved document, and what follows it is withheld.",
-    "The pinned grammar reports an error for valid Bash such as `<>` in a subshell, `cat <<EOF ;` and two here-documents on one row; what follows the first such place in a file is withheld.",
+    "The pinned grammar reports an error for valid Bash such as `<>` in a subshell, `cat <<EOF ;`, two here-documents on one row and the base `10#` of `$((10#$1))`; what follows the first such place in a file is withheld.",
     "A row that only mentions ShellCheck after other text is text; a row such as `# shellchecker x`, for which ShellCheck 0.8.0 reports a parse error, is directive evidence."
   ],
   "limits": [
