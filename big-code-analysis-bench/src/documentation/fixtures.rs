@@ -68,9 +68,9 @@ const fn probe(
         key,
         language,
         sizes: if large {
-            [1024, 2048, 4096]
+            [1_024, 2_048, 4_096]
         } else {
-            [256, 512, 1024]
+            [256, 512, 1_024]
         },
         class: match operation {
             Operation::Collect | Operation::Render | Operation::EvidencePair => {
@@ -463,7 +463,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         )
     },
     SourceProbe {
-        sizes: [4096, 8192, 16_384],
+        sizes: [4_096, 8_192, 16_384],
         ..probe(
             "documentation/render/bytes",
             "text-fixed-fanout",
@@ -490,7 +490,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow mixed F=2n+1,text=14n+5,S=6n+1; D=E=1, depth fixed",
     ),
     SourceProbe {
-        sizes: [4096, 8192, 16_384],
+        sizes: [4_096, 8_192, 16_384],
         ..probe(
             "documentation/rust-unit1/cooked-large",
             "rust-cooked",
@@ -501,7 +501,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         )
     },
     SourceProbe {
-        sizes: [4096, 8192, 16_384],
+        sizes: [4_096, 8_192, 16_384],
         ..probe(
             "documentation/rust-unit1/raw-large",
             "rust-raw",

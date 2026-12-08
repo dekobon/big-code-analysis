@@ -23,7 +23,7 @@ use header::{Input, Mode, expected_profile};
 use observation::Event;
 
 /// Maximum exact source length inspected by the additional documentation operation.
-pub const MAX_SOURCE: usize = 32 * 1024;
+pub const MAX_SOURCE: usize = 32 * 1_024;
 pub(super) const MAX_QUERIES: usize = 8;
 pub(super) const MAX_STRUCTURE: usize = 256;
 
