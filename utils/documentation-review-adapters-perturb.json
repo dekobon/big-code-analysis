@@ -244,9 +244,9 @@
     {
       "name": "python-sphinx-comment-is-silent",
       "file": "big-code-analysis-ast/src/documentation/forms.rs",
-      "old": "        Profile::Python if bytes.starts_with(b\"#:\") => CommentAssessment::PendingOwner(",
-      "new": "        Profile::Python if false && bytes.starts_with(b\"#:\") => CommentAssessment::PendingOwner(",
-      "expect": ["documentation::collector::python_tests::sphinx_attribute_comment_is_a_pending_owner"]
+      "old": "        Profile::Python if sphinx => CommentAssessment::PendingOwner(",
+      "new": "        Profile::Python if false && sphinx => CommentAssessment::PendingOwner(",
+      "expect": ["documentation::collector::python_tests::sphinx_attribute_comment_is_a_pending_owner", "documentation::collector::python_tests::sphinx_comment_is_pending_only_where_it_documents_a_binding"]
     },
     {
       "name": "trailing-header-ignored",
