@@ -193,7 +193,7 @@
     {
       "name": "tcl-longer-word-is-a-directive",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl.rs",
-      "old": "            .is_some_and(|rest| matches!(rest.first(), None | Some(b' ' | b'\\t')))\n",
+      "old": "            .is_some_and(|rest| rest.first().is_none_or(|&byte| ruff_separator(byte)))\n",
       "new": "            .is_some()\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_ruffopt_rows_are_directives_and_no_boundary",
@@ -209,8 +209,8 @@
     {
       "name": "tcl-tab-does-not-end-the-marker-word",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl.rs",
-      "old": "matches!(rest.first(), None | Some(b' ' | b'\\t'))",
-      "new": "matches!(rest.first(), None | Some(b' '))",
+      "old": "    tcl_blank(byte) || byte == b'\\r'",
+      "new": "    byte == b' ' || byte == b'\\r'",
       "expect": [
         "documentation::collector::tcl_tests::tcl_ruff_rows_lose_one_marker_and_one_separator",
         "documentation::collector::tcl_tests::tcl_byte_scans_charge_every_byte_they_read"
@@ -280,8 +280,8 @@
     {
       "name": "tcl-tab-separates-an-ordinary-row",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        Some(b'\\t') => directive,\n",
-      "new": "        Some(b'\\t') => true,\n",
+      "old": "        Some(b' ') => true,\n        _ => false,\n    };",
+      "new": "        Some(b' ' | b'\\t') => true,\n        _ => false,\n    };",
       "expect": [
         "documentation::collector::tcl_tests::tcl_ruff_rows_lose_one_marker_and_one_separator"
       ]

@@ -4,7 +4,7 @@
 use crate::Tcl;
 use crate::documentation::budget::WorkBudget;
 use crate::getter::BracedWordKinds;
-use crate::lang_helpers::tcl_family::{BodyRowKinds, RowMark};
+use crate::lang_helpers::tcl_family::{BodyRowKinds, RowMark, tcl_blank};
 use crate::node::{Ancestors, Node, WordSlot};
 
 /// The braced-word kinds `Getter::is_subsumed_braced_word`,
@@ -50,17 +50,26 @@ pub(crate) const RUFF_MARKER: &[u8] = b"#ruff";
 
 const RUFF_OPTIONS: &[u8] = b"#ruffopt";
 
+/// Whether `byte` ends the first word of a Ruff! row. Ruff! 3.0.4 reads the
+/// word as `#ruff\S*` (ruff.tcl:2455), and Tcl's `\S` stops at every Tcl
+/// blank; a carriage return in a comment row is a line end to Tcl. A no-break
+/// space ends the word only where `source` decodes the file as UTF-8, so it
+/// does not end it here.
+pub(crate) const fn ruff_separator(byte: u8) -> bool {
+    tcl_blank(byte) || byte == b'\r'
+}
+
 /// How Ruff! 3.0.4 reads a comment row, from the row's first word. `#ruff`
-/// and `#ruffopt` are directives only as whole words: the end of the row, a
-/// space or a tab follows. Any other row is an ordinary comment, also one
-/// whose first word only starts with `#ruff`, which Ruff! itself rejects.
+/// and `#ruffopt` are directives only as whole words: the end of the row or
+/// a [`ruff_separator`] follows. Any other row is an ordinary comment, also
+/// one whose first word only starts with `#ruff`, which Ruff! itself rejects.
 pub(crate) fn ruff_row<B: WorkBudget>(spelling: &[u8], budget: &B) -> Result<RowMark, B::Error> {
     // The longer directive and the byte after it are all that is read.
     budget.bytes(spelling.len().min(RUFF_OPTIONS.len() + 1))?;
     let word = |directive: &[u8]| {
         spelling
             .strip_prefix(directive)
-            .is_some_and(|rest| matches!(rest.first(), None | Some(b' ' | b'\t')))
+            .is_some_and(|rest| rest.first().is_none_or(|&byte| ruff_separator(byte)))
     };
     Ok(if word(RUFF_MARKER) {
         RowMark::Opens
