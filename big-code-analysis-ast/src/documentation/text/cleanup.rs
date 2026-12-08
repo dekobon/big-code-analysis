@@ -199,7 +199,7 @@ fn python_margin<'s, B: WorkBudget>(
         let mut prefix_bytes = 0;
         for scalar in text[line.clone()].chars() {
             budget.bytes(scalar.len_utf8()).map_err(Into::into)?;
-            if !scalar.is_whitespace() {
+            if !python_space(scalar) {
                 break;
             }
             indent += 1;
@@ -246,6 +246,13 @@ fn python_margin<'s, B: WorkBudget>(
         input.copy(line.clone(), &mut output, budget)?;
     }
     Ok(output.finish())
+}
+
+/// Whether `str.isspace` holds for `scalar`, which `inspect.cleandoc`
+/// strips by: Unicode white space, and U+001C to U+001F, which Python
+/// counts by their bidirectional class and `char::is_whitespace` does not.
+fn python_space(scalar: char) -> bool {
+    scalar.is_whitespace() || matches!(scalar, '\u{1c}'..='\u{1f}')
 }
 
 #[cfg_attr(

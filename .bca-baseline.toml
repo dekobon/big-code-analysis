@@ -1241,7 +1241,7 @@ value = 18.0
 path = "big-code-analysis-ast/src/documentation/text/cleanup.rs"
 qualified = "python_margin"
 metric = "halstead.effort"
-value = 186003.77222354026
+value = 185636.90087793168
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/cleanup.rs"
