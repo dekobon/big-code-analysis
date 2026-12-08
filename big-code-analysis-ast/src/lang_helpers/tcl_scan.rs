@@ -76,9 +76,15 @@ enum Fate {
 ///
 /// It stops at the first parse error of Tcl and at the end of the file, and
 /// lists no command at or after that place. At an excluded byte its state
-/// is not known. It is known again after the first later line end that the
-/// included bytes prove unescaped, unless a brace, a quote, a bracket or an
-/// index was open at the excluded byte: then it is never known again.
+/// is not known. It is never known again if a brace, a quote, a bracket or
+/// an index was open at the excluded byte. Otherwise the scan takes it to be
+/// known again after the first later line end that the included bytes prove
+/// unescaped. That is an assumption, not a proof: the excluded bytes can
+/// themselves open a brace, a quote or a bracket that the line end does not
+/// close. Tcl, reading the whole buffer, then reads a later command as text
+/// of that word, and the scan lists it: a procedure there can become an
+/// owner that Tcl never defines. This false-owner direction is a named limit
+/// of the Tcl unit, and iRules reads its owners through the same scan.
 #[derive(Debug, Default)]
 pub(crate) struct CommandScan<'s> {
     // The included bytes, once the first question has been asked.

@@ -252,9 +252,11 @@ impl Machine {
         }
     }
 
-    // The state is known again after a line end that the bytes read prove
-    // unescaped: an even run of backslashes stands before it, and that run
-    // and the byte before it were read.
+    // The state is taken to be known again after a line end that the bytes
+    // read prove unescaped: an even run of backslashes stands before it, and
+    // that run and the byte before it were read. The excluded bytes before it
+    // may still have opened a word that this line end does not end, so a
+    // command listed behind it can be text to Tcl (see `CommandScan`).
     fn dark(self, seen: usize, run: usize, byte: u8) -> (Self, Signal) {
         let seen = seen.saturating_add(1);
         match byte {
