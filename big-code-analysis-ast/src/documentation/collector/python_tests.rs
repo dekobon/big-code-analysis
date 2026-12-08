@@ -872,6 +872,75 @@ fn python_triple_quoted_text_follows_cleandoc_with_exact_runs() {
     );
 }
 
+/// `inspect.cleandoc` strips by `str.isspace`, which also holds for U+001C to U+001F,
+/// in a margin, in the first line's indent and in a blank line. Each text is
+/// CPython 3.12's `ast.get_docstring` of its source; the last source holds U+001F as
+/// a byte, the others as an escape.
+#[cfg(feature = "python")]
+#[test]
+fn python_cleanup_strips_the_information_separators_as_cleandoc_does() {
+    let rows: [(&[u8], Range<usize>, &str, &[Map]); 5] = [
+        (
+            b"def a():\n    \"\"\"a\n    \\x1f  b\n      c\"\"\"\n",
+            13..40,
+            "a\n b\nc",
+            &[
+                (0..1, "copied", 16..17),
+                (1..2, "copied", 17..18),
+                (2..4, "copied", 27..29),
+                (4..5, "copied", 29..30),
+                (5..6, "copied", 36..37),
+            ],
+        ),
+        (
+            b"def f():\n    \"\"\"\\x1d\\x1e x\n    y\"\"\"\n",
+            13..35,
+            "x\ny",
+            &[
+                (0..1, "copied", 25..26),
+                (1..2, "copied", 26..27),
+                (2..3, "copied", 31..32),
+            ],
+        ),
+        (
+            b"def g():\n    \"\"\"\\x1e\n    x\n    \"\"\"\n",
+            13..34,
+            "x",
+            &[(0..1, "copied", 25..26)],
+        ),
+        (
+            b"def h():\n    \"\"\"x\n    y\n  \\x1c\"\"\"\n",
+            13..33,
+            "x\ny",
+            &[
+                (0..1, "copied", 16..17),
+                (1..2, "copied", 17..18),
+                (2..3, "copied", 22..23),
+            ],
+        ),
+        (
+            b"def r():\n    \"\"\"a\n    \x1f  b\n      c\"\"\"\n",
+            13..37,
+            "a\n b\nc",
+            &[
+                (0..1, "copied", 16..17),
+                (1..2, "copied", 17..18),
+                (2..4, "copied", 24..26),
+                (4..5, "copied", 26..27),
+                (5..6, "copied", 33..34),
+            ],
+        ),
+    ];
+    for (source, fragment, expected, maps) in rows {
+        assert_eq!(
+            view(source).documents,
+            [doc(Primary, fragment, text(expected, maps))],
+            "{}",
+            source.escape_ascii()
+        );
+    }
+}
+
 #[cfg(feature = "python")]
 #[test]
 fn python_carriage_return_in_a_literal_is_pending_with_one_assessment() {
