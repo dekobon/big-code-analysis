@@ -174,7 +174,14 @@ impl Scan<'_> {
         // of `${ }` and `$[ ]` in it read as a byte.
         let dollar = before == Before::Dollar;
         let guarded = self.guards > 0 || self.balanced > 0;
-        if byte == b'#' && self.balanced > 0 {
+        // Bash 3.2 reads `$(( ))` as `$( )`, where a `#` that starts a word
+        // outside a string starts a comment; Bash 4.2 and later read none.
+        let string = matches!(
+            top.frame,
+            Frame::Single | Frame::Plain | Frame::Ansi | Frame::Double | Frame::Back
+        );
+        let starts = at.checked_sub(1).is_none_or(|back| breaks(self.code[back]));
+        if byte == b'#' && self.balanced > 0 && !string && starts {
             return Step::Halt;
         }
         if byte == top.frame.closer() {

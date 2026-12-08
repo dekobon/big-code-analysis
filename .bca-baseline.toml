@@ -1937,7 +1937,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"
 qualified = "Scan<'_>"
 metric = "wmc"
-value = 154.0
+value = 157.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"

@@ -3642,6 +3642,78 @@ fn bash_forms_on_one_row_and_back_quotes_are_read() {
             owners: vec![31..41],
             ..Case::default()
         },
+        // In `m24` to `m29` a `#` inside `$(( ))` stands inside a word or a string,
+        // where no version of Bash starts a comment.
+        Case {
+            name: "m24_length_in_an_arithmetic_expansion",
+            source: b"last=$(( ${#arr[@]} - 1 ))\n# @description d\nf() { :; }\n",
+            view: View {
+                documents: vec![row(27..43, "@description d")],
+                associations: vec![owned(0, 44..54, top(0..55))],
+                ..View::default()
+            },
+            owners: vec![44..54],
+            ..Case::default()
+        },
+        Case {
+            name: "m25_parameter_count_in_an_arithmetic_expansion",
+            source: b"n=$(( $# - 1 ))\n# @description d\nf() { :; }\n",
+            view: View {
+                documents: vec![row(16..32, "@description d")],
+                associations: vec![owned(0, 33..43, top(0..44))],
+                ..View::default()
+            },
+            owners: vec![33..43],
+            ..Case::default()
+        },
+        Case {
+            name: "m26_base_of_a_number_in_an_arithmetic_expansion",
+            source: b"n=$(( 16#ff ))\n# @description d\nf() { :; }\n",
+            view: View {
+                documents: vec![row(15..31, "@description d")],
+                associations: vec![owned(0, 32..42, top(0..43))],
+                ..View::default()
+            },
+            owners: vec![32..42],
+            ..Case::default()
+        },
+        Case {
+            name: "m27_quoted_hash_in_a_substitution_in_an_arithmetic_expansion",
+            source: b"n=$(( $(: \"#\") + 1 ))\n# @description d\nf() { :; }\n",
+            view: View {
+                documents: vec![row(22..38, "@description d")],
+                associations: vec![owned(0, 39..49, top(0..50))],
+                ..View::default()
+            },
+            owners: vec![39..49],
+            ..Case::default()
+        },
+        Case {
+            name: "m28_length_in_an_arithmetic_expansion_in_a_string",
+            source: b"echo \"$(( ${#a[@]} ))\"\n# @description d\nf() { :; }\n",
+            view: View {
+                documents: vec![row(23..39, "@description d")],
+                associations: vec![owned(0, 40..50, top(0..51))],
+                ..View::default()
+            },
+            owners: vec![40..50],
+            ..Case::default()
+        },
+        Case {
+            name: "m29_function_body_holds_a_length",
+            source: b"# @description first\na() {\n  local last=$(( ${#arr[@]} - 1 ))\n}\n\n\
+                # @description second\nb() { :; }\n",
+            view: View {
+                documents: vec![
+                    row(0..20, "@description first"),
+                    row(65..86, "@description second"),
+                ],
+                associations: vec![owned(0, 21..63, top(0..98)), owned(1, 87..97, top(0..98))],
+                ..View::default()
+            },
+            owners: vec![21..63, 87..97],
+            ..Case::default()
+        },
     ] {
         assert_eq!(case.view.associations[0].resolution, Resolution::Resolved);
         check(&case);
@@ -4487,8 +4559,10 @@ fn bash_bare_continuation_rows_above_a_run_do_not_detach_it() {
 }
 
 // `e04` is valid Bash that the grammar cannot read; `e05` is valid Bash whose root
-// node is an `ERROR`; in `e06` the recovery node is a missing node. In `w05`, `w06`,
-// `w10` and `w12` the recovery node stands at a here-document operator.
+// node is an `ERROR`; in `e06` the recovery node is a missing node. In `e07` the
+// grammar reads the `10#` of `$((10#$1))` as an `ERROR`; the scan reads the form (the
+// R10.2b row with `10#$1`). In `w05`, `w06`, `w10` and `w12` the recovery node stands
+// at a here-document operator.
 #[cfg(feature = "bash")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -4577,6 +4651,16 @@ fn bash_recovery_withholds_what_follows_and_keeps_what_stands_before() {
                 ..View::default()
             },
             pending: vec![21..31],
+            ..Case::default()
+        },
+        Case {
+            name: "e07_base_of_a_parameter",
+            source: b"n=$((10#$1))\n# @description d\nf() { :; }\n",
+            view: View {
+                assessments: unordered([recognized(function(30..40)), withheld(13..29)]),
+                ..View::default()
+            },
+            pending: vec![30..40],
             ..Case::default()
         },
         Case {
@@ -5226,7 +5310,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         &'static [Range<usize>],
         &'static [Range<usize>],
     );
-    let rows: [Row; 102] = [
+    let rows: [Row; 104] = [
         // R10.1a: a plain row.
         (b"echo a\n# @file r1\n", &[7..17], &[]),
         // R10.1a: a backslash takes the byte behind it.
@@ -5411,8 +5495,17 @@ fn bash_scan_reads_rows_as_bash_does() {
         ),
         // R10.2b: `$(( ))`: a shift has no here-document.
         (b"x=$(( 1 << 2 ))\n# @file r1\n", &[16..26], &[]),
-        // R10.2b: `$(( ))`: a hash stops the scan.
+        // R10.2b: `$(( ))`: a hash where a word starts stops the scan: Bash 3.2 reads a
+        // comment there.
         (b"x=$(( 1 << 2 # 3 ))\n# @file r1\n", &[], &[20..30]),
+        // R10.2b: `$(( ))`: also in a `${ }` in it.
+        (b"x=$(( ${y:- #} ))\n# @file r1\n", &[], &[18..28]),
+        // R10.2b: `$(( ))`: a hash inside a word or a string is read.
+        (
+            b"x=$(( ${#a[@]} + $# + 16#f + 10#$1 + $(: \" #\") ))\n# @file r1\n",
+            &[50..60],
+            &[],
+        ),
         // R10.2b: `$(( ))`: an expansion containing a hash stops.
         (b"x=$(( ${y:-)) #} ))\n# @file r1\n", &[], &[20..30]),
         // R10.2b: `$(( ))`: non-arithmetic command content is contained.
