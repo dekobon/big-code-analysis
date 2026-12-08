@@ -314,9 +314,17 @@ impl<'s> Scan<'s> {
     }
 
     /// Whether the scan, with every byte before `at` read, stands inside
-    /// a string, a text or a form at `at`.
+    /// a string, a text or a form at `at`, or inside a word that the
+    /// included byte at `at` continues: in `}#c` Bash reads no `}` that
+    /// ends a function. The backslash of a backslash and line feed counts
+    /// as a byte of the word. A CR stays a byte that ends it here: Bash
+    /// reads it as one of the word, which is the named limit `crlf`.
     pub(crate) fn inside(&self, at: usize) -> bool {
-        self.unknown.is_none() && (self.at != at || self.mode != Mode::Code)
+        let glued = self.word != Word::None
+            && self
+                .peek(at)
+                .is_some_and(|byte| !breaks(byte) && byte != b'\r');
+        self.unknown.is_none() && (self.at != at || self.mode != Mode::Code || glued)
     }
 
     pub(crate) fn stopped(&self) -> Option<UnresolvedReason> {
