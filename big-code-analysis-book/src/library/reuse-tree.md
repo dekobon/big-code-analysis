@@ -94,6 +94,9 @@ The same shape works for any [`LANG`][lang] variant: pass the
 matching grammar to `tree_sitter::Parser::set_language` (via
 [`LANG::tree_sitter_language`][lang_grammar]) and the metric walker
 produces the same `FuncSpace` it would have produced from bytes.
+Kotlin source with no `\n` after its last `@` needs one extra step
+before parsing; see
+[the tree-adoption precondition](parse-once.md#adopting-a-caller-built-tree).
 
 [lang]: https://docs.rs/big-code-analysis/*/big_code_analysis/enum.LANG.html
 [lang_grammar]: https://docs.rs/big-code-analysis/*/big_code_analysis/enum.LANG.html#method.tree_sitter_language
