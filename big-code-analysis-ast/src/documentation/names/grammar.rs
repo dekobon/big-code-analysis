@@ -5,6 +5,11 @@
 //! then at most one final &/&&. Parameters may append one non-keyword identifier.
 //! Empty parameters and sole void are supported. Arrays, nested declarators,
 //! qualified/template types, attributes, defaults and trailing qualifiers defer.
+//!
+//! A parameter list is keyed as Doxygen's `matchArguments2` compares it: by each
+//! parameter's type without its name, without the const/volatile that qualifies
+//! the parameter itself (`stripIrrelevantConstVolatile`), and with sole void as
+//! an empty list.
 
 use crate::documentation::SourceError;
 use crate::documentation::budget::WorkBudget;
@@ -187,10 +192,19 @@ fn cv<B: WorkBudget>(
     Ok(true)
 }
 
-fn type_end<B: WorkBudget>(
-    tokens: &[&[u8]],
-    budget: &B,
-) -> Result<Option<(usize, bool)>, SourceError> {
+/// Where a type ends in its tokens, and what the tokens up to there declare.
+struct TypeEnd {
+    end: usize,
+    /// A `void` base without a pointer.
+    void: bool,
+    /// Where the const/volatile of the declared entity itself may start: after
+    /// the last `*`, after a final `&`/`&&`, or at 0 for a type with neither,
+    /// as a qualifier that a `*` or `&` follows qualifies what is pointed or
+    /// referred to.
+    own: usize,
+}
+
+fn type_end<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<TypeEnd>, SourceError> {
     let mut at = 0;
     let mut seen = 0;
     if !cv(tokens, &mut at, &mut seen, budget)? {
@@ -236,11 +250,13 @@ fn type_end<B: WorkBudget>(
     if !cv(tokens, &mut at, &mut seen, budget)? {
         return Ok(None);
     }
+    let mut own = 0;
     let mut pointer = false;
     while tokens.get(at) == Some(&b"*".as_slice()) {
         budget.step().map_err(Into::into)?;
         pointer = true;
         at += 1;
+        own = at;
         if !cv(tokens, &mut at, &mut 0, budget)? {
             return Ok(None);
         }
@@ -250,23 +266,36 @@ fn type_end<B: WorkBudget>(
         .is_some_and(|token| matches!(*token, b"&" | b"&&"))
     {
         at += 1;
+        own = at;
         if base == b"void" && !pointer {
             return Ok(None);
         }
     }
-    Ok(Some((at, base == b"void" && !pointer)))
+    Ok(Some(TypeEnd {
+        end: at,
+        void: base == b"void" && !pointer,
+        own,
+    }))
 }
 
 pub(super) fn return_type<B: WorkBudget>(
     tokens: &[&[u8]],
     budget: &B,
 ) -> Result<bool, SourceError> {
-    Ok(type_end(tokens, budget)?.is_some_and(|(at, _)| at == tokens.len()))
+    Ok(type_end(tokens, budget)?.is_some_and(|parsed| parsed.end == tokens.len()))
 }
 
-pub(super) fn parameters<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<bool, SourceError> {
+/// The key of a parameter list the grammar accepts, or `None`: each
+/// parameter's key ([`parameter`]), `,` between parameters, and nothing
+/// for sole void. Charged one step for each token of the list, and what
+/// reading each parameter charges.
+pub(super) fn parameter_key<'s, B: WorkBudget>(
+    tokens: &[&'s [u8]],
+    budget: &B,
+) -> Result<Option<Vec<&'s [u8]>>, SourceError> {
+    let mut key = Vec::new();
     if tokens.is_empty() || tokens == [b"void".as_slice()] {
-        return Ok(true);
+        return Ok(Some(key));
     }
     let mut start = 0;
     for end in 0..=tokens.len() {
@@ -274,14 +303,39 @@ pub(super) fn parameters<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<
         if end < tokens.len() && tokens[end] != b"," {
             continue;
         }
-        let group = &tokens[start..end];
-        let Some((at, void)) = type_end(group, budget)? else {
-            return Ok(false);
-        };
-        if void || !(at == group.len() || (at + 1 == group.len() && identifier(group[at]))) {
-            return Ok(false);
+        if start != 0 {
+            key.push(tokens[start - 1]);
+        }
+        if !parameter(&tokens[start..end], &mut key, budget)? {
+            return Ok(None);
         }
         start = end + 1;
+    }
+    Ok(Some(key))
+}
+
+/// Appends the key of one parameter the grammar accepts, or answers
+/// `false`: its type without the name after it, and without each
+/// const/volatile that no `*` or `&` follows, which qualifies the
+/// parameter itself. Charged one step for each type token, and what
+/// reading the type charges.
+fn parameter<'s, B: WorkBudget>(
+    tokens: &[&'s [u8]],
+    key: &mut Vec<&'s [u8]>,
+    budget: &B,
+) -> Result<bool, SourceError> {
+    let Some(parsed) = type_end(tokens, budget)? else {
+        return Ok(false);
+    };
+    let at = parsed.end;
+    if parsed.void || !(at == tokens.len() || (at + 1 == tokens.len() && identifier(tokens[at]))) {
+        return Ok(false);
+    }
+    for (position, &token) in tokens[..at].iter().enumerate() {
+        budget.step().map_err(Into::into)?;
+        if position < parsed.own || !matches!(token, b"const" | b"volatile") {
+            key.push(token);
+        }
     }
     Ok(true)
 }

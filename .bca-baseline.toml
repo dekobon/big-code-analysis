@@ -965,7 +965,7 @@ value = 16.0
 path = "big-code-analysis-ast/src/documentation/names.rs"
 qualified = "Names::resolve_in"
 metric = "halstead.effort"
-value = 89032.0985530095
+value = 88947.93213733847
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names.rs"
@@ -981,12 +981,6 @@ value = 5.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names/grammar.rs"
-qualified = "parameters"
-metric = "nexits"
-value = 5.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/names/grammar.rs"
 qualified = "type_end"
 metric = "cognitive"
 value = 20.0
@@ -995,31 +989,13 @@ value = 20.0
 path = "big-code-analysis-ast/src/documentation/names/grammar.rs"
 qualified = "type_end"
 metric = "halstead.effort"
-value = 83430.56013520907
+value = 83614.8848368953
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names/grammar.rs"
 qualified = "type_end"
 metric = "nexits"
 value = 12.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/names/tokens.rs"
-qualified = "reference_name"
-metric = "cognitive"
-value = 18.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/names/tokens.rs"
-qualified = "reference_name"
-metric = "halstead.effort"
-value = 67078.62485299908
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/names/tokens.rs"
-qualified = "reference_name"
-metric = "nexits"
-value = 10.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names/tokens.rs"

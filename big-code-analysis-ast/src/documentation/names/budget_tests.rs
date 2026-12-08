@@ -197,7 +197,9 @@ fn builtin_and_keyword_inventory_has_explicit_positive_and_negative_cases() {
             .unwrap()
             .unwrap();
         assert_eq!(
-            tokens::reference_name(&tokens, &budget).unwrap(),
+            tokens::reference(&tokens, &budget)
+                .unwrap()
+                .map(|reference| reference.name),
             Some(b"f".as_slice()),
             "{base}"
         );
@@ -223,7 +225,9 @@ fn builtin_and_keyword_inventory_has_explicit_positive_and_negative_cases() {
             .unwrap()
             .unwrap();
         assert_eq!(
-            tokens::reference_name(&tokens, &budget).unwrap(),
+            tokens::reference(&tokens, &budget)
+                .unwrap()
+                .map(|reference| reference.name),
             None,
             "{bad}"
         );

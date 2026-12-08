@@ -523,7 +523,10 @@ fn nested_default_lambda_signature_work_is_linear_in_primary_facts() {
         );
         // Each complex declaration stores one name; leaf stores its name and token key.
         assert_eq!(after.key_bytes_stored - before.key_bytes_stored, depth + 17);
-        assert_eq!(after.name_bytes - before.name_bytes, 3 * depth + 60);
+        // expected: 3 bytes for each complex name (one scanned, two hashed and
+        // copied); leaf's name 12 (4 + 8), its 11-byte signature scanned once,
+        // and its 13-byte key hashed and copied, 26: 3 * depth + 49.
+        assert_eq!(after.name_bytes - before.name_bytes, 3 * depth + 49);
     }
 }
 

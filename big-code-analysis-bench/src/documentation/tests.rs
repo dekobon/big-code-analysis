@@ -340,11 +340,12 @@ fn added_collection_axes_charge_actual_visits_and_qualification_memberships() {
                 );
                 assert_eq!(index.qualifications().len(), q);
                 if probe.key == "qualified-candidates" {
-                    // Per candidate: name key 3, two signature scans 24,
-                    // signature hash/copy 30. Repeated keys compare 16 bytes;
-                    // the single `f` reference scans/hashes/compares 5 bytes.
-                    assert_eq!(after.name_bytes - before.name_bytes, 73 * size - 11);
-                    assert_eq!(after.key_bytes_stored - before.key_bytes_stored, 16);
+                    // Per candidate: name key 3, one signature scan 12, and
+                    // the hash/copy of void\0f\0(\0), as (void) keys as (), 20.
+                    // Repeated keys compare 11 bytes; the single `f` reference
+                    // scans/hashes/compares 4 bytes.
+                    assert_eq!(after.name_bytes - before.name_bytes, 46 * size - 7);
+                    assert_eq!(after.key_bytes_stored - before.key_bytes_stored, 11);
                     assert_eq!(after.name_candidates - before.name_candidates, 2 * size - 1);
                 }
             }
@@ -537,8 +538,9 @@ fn missing_name_source_retains_distinct_keys_without_owner_edges() {
         let index = parsed.collect(probe).unwrap();
         let after = observations();
         // Each fixed-width f00000000 name stores nine bytes; its normalized
-        // void\0f00000000\0(\0void\0) signature stores 23, regardless of bucket collisions.
-        assert_eq!(after.key_bytes_stored - before.key_bytes_stored, 32 * size);
+        // void\0f00000000\0(\0) signature, (void) keying as (), stores 18,
+        // regardless of bucket collisions.
+        assert_eq!(after.key_bytes_stored - before.key_bytes_stored, 27 * size);
         assert_eq!(index.associations().len(), 1);
         let association = index.associations().next().unwrap();
         assert_eq!(
