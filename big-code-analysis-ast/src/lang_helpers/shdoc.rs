@@ -15,12 +15,24 @@ use crate::lang_helpers::doc_comment::node_bytes;
 use crate::lang_helpers::doc_text::{
     ShdocRow, shdoc_row_with_budget, shellcheck_directive_with_budget,
 };
+use crate::languages::Bash;
 use crate::node::Node;
 use scan::{Place, Scan};
 
 /// A function definition, in either spelling.
 pub(crate) fn target(node: &Node<'_>) -> bool {
     crate::roles::bash::func_opener::OWNERS.contains(&node.kind_id())
+}
+
+/// Whether the body of the function definition `node` opens with `{`.
+/// shdoc documents a function only where `{` follows the name on its row,
+/// or opens a row below a row that holds only the name; any other body
+/// ends the run for it. A `compound_statement` of the grammar may open
+/// with `((`.
+fn braced(node: &Node<'_>) -> bool {
+    node.child_by_field_name("body")
+        .and_then(|body| body.child(0))
+        .is_some_and(|first| first.kind_id() == Bash::LBRACE as u16)
 }
 
 /// A row that is not prose: the `#!` row at the first byte of the source,
@@ -75,7 +87,7 @@ pub(crate) fn opener_with_budget<B: WorkBudget>(
         return Ok(Some(OpenerReason::Explicit));
     }
     Ok(match &run.below {
-        Some(below) if target(below) => Some(OpenerReason::FollowingItem),
+        Some(below) if target(below) => braced(below).then_some(OpenerReason::FollowingItem),
         // A node with a syntax error may be a function the grammar could
         // not read (`f() for …`): the document stays, without an owner.
         Some(below) if below.has_error() || below.is_missing() => Some(OpenerReason::Explicit),

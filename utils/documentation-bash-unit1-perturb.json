@@ -488,8 +488,8 @@
     {
       "name": "selection-ignores-the-function",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "        Some(below) if target(below) => Some(OpenerReason::FollowingItem),",
-      "new": "        Some(below) if target(below) => Some(OpenerReason::Explicit),",
+      "old": "        Some(below) if target(below) => braced(below).then_some(OpenerReason::FollowingItem),",
+      "new": "        Some(below) if target(below) => braced(below).then_some(OpenerReason::Explicit),",
       "expect": [
         "documentation::collector::shdoc_tests::bash_tagged_run_documents_the_function_below",
         "documentation::collector::shdoc_tests::bash_documents_follow_source_order_and_keep_their_scope",
