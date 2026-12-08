@@ -27,8 +27,8 @@ use std::ops::Range;
 #[cfg(feature = "elixir")]
 const REASONS: [(&str, &str); 7] = [
     (
-        "OUTSIDE",
-        "Elixir documentation attribute outside a module body awaits interpretation",
+        "NOT_A_STATEMENT",
+        "Elixir documentation attribute that is not a statement of a defmodule do-block awaits interpretation",
     ),
     (
         "TEMPLATE",
@@ -1945,7 +1945,7 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 0..12 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 0..12 -",
                     "Owner PROJECTION call 13..29 -",
                 ],
             ],
@@ -1957,7 +1957,7 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &["module 0..50", "group 0..50: 15..46"],
                 &[],
                 &[],
-                &["Occurrence OUTSIDE unary_operator 26..38 -"],
+                &["Occurrence NOT_A_STATEMENT unary_operator 26..38 -"],
             ],
         ),
         // j03_block_in_a_module_body
@@ -1971,7 +1971,7 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 26..38 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 26..38 -",
                     "Owner PROJECTION call 39..55 -",
                 ],
             ],
@@ -1984,7 +1984,7 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 18..30 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 18..30 -",
                     "Owner PROJECTION call 0..49 -",
                     "Owner PROJECTION call 32..48 -",
                 ],
@@ -1998,7 +1998,7 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 17..29 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 17..29 -",
                     "Owner PROJECTION call 0..42 -",
                     "Owner PROJECTION call 30..38 -",
                 ],
@@ -2012,7 +2012,7 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 21..33 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 21..33 -",
                     "Owner PROJECTION call 0..54 -",
                     "Owner PROJECTION call 34..50 -",
                 ],
@@ -2026,8 +2026,8 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 0..14 -",
-                    "Occurrence OUTSIDE unary_operator 15..27 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 0..14 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 15..27 -",
                 ],
             ],
         ),
@@ -2038,7 +2038,7 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &["module 0..52", "group 0..52: 32..48"],
                 &[],
                 &[],
-                &["Occurrence OUTSIDE unary_operator 19..31 -"],
+                &["Occurrence NOT_A_STATEMENT unary_operator 19..31 -"],
             ],
         ),
         // j09_section_of_a_module_block
@@ -2052,7 +2052,7 @@ fn elixir_attributes_outside_a_module_body_are_assessed() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 37..49 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 37..49 -",
                     "Owner PROJECTION call 50..64 -",
                 ],
             ],
@@ -2481,7 +2481,7 @@ fn elixir_spellings_the_unit_does_not_see_publish_nothing() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 22..34 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 22..34 -",
                     "Owner PROJECTION call 35..51 -",
                 ],
             ],
@@ -4603,7 +4603,7 @@ fn elixir_recovery_in_a_statement_leaves_what_it_holds_unresolved() {
                     ),
                 ],
                 &[
-                    "Occurrence OUTSIDE unary_operator 0..92 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 0..92 -",
                     "Owner PROJECTION call 14..21 -",
                 ],
             ],
@@ -5290,8 +5290,8 @@ fn elixir_line_feed_in_a_character_or_after_a_comma_joins_the_next_statement() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 23..42 -",
-                    "Occurrence OUTSIDE unary_operator 45..60 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 23..42 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 45..60 -",
                     "Owner PROJECTION call 6..17 -",
                     "Owner PROJECTION call 63..79 -",
                 ],
@@ -5937,8 +5937,8 @@ fn elixir_known_differences_of_the_grammar_keep_their_outcomes() {
                 &[],
                 &[],
                 &[
-                    "Occurrence OUTSIDE unary_operator 43..57 -",
-                    "Occurrence OUTSIDE unary_operator 62..70 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 43..57 -",
+                    "Occurrence NOT_A_STATEMENT unary_operator 62..70 -",
                     "Owner PROJECTION call 75..91 -",
                 ],
             ],
