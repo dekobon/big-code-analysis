@@ -252,8 +252,8 @@ fn held_in_body_with_budget<'a, T: Checker, B: WorkBudget>(
 /// that body as its documentation ([`Checker::doc_comment_opens_body`],
 /// asked of the two nearest ancestors only) and the language's tool
 /// ignores in-body doc comments
-/// ([`Checker::DOC_COMMENTS_IN_FUNCTION_BODIES`]). Shared by the marker
-/// languages' comment arms and by Lua's LDoc opener (#1597).
+/// ([`Checker::DOC_COMMENTS_IN_FUNCTION_BODIES`]). Read by the marker
+/// languages' comment arms (#1597).
 #[must_use]
 pub fn documents_where_it_sits<'a, T: Checker>(
     node: &Node<'a>,
