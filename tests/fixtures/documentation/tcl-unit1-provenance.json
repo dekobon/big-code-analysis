@@ -23,7 +23,7 @@
   },
   "known_differences": [
     "Ruff documents procedures of a running interpreter and reads info body (ruff.tcl:2571-2582, 3173). This unit reads source text, never runs Tcl, and names an owner only for a top-level proc with one plain name word that Tcl would run as written. Whether Tcl would run it is read from the bytes of the file by Tcl's rules for commands and words, not from the grammar's tokens.",
-    "Ruff reads rows of the body text, so a #ruff row nested in a command or in a braced string opens a block (ruff.tcl:2436-2474; observed). This unit reads the direct children of the body only.",
+    "Ruff reads rows of the body text, so a #ruff row nested in a command or in a braced string opens a block (ruff.tcl:2436-2474; observed). This unit reads the direct children of the body only, and for the first nested #ruff row that starts its line, in a comment or in the text of a braced, quoted or bracketed word, leaves a pending Composition assessment instead of the text. The search reads each byte of the body's words once, so a row in a word of a procedure that is defined in a bracket of a quoted word is assessed on the enclosing procedure only.",
     "Ruff trims each row at both ends (ruff.tcl:2438; observed). This unit keeps the white space after the one removed separator and at the end of a row.",
     "Ruff replaces tabs by spaces up to tab stop 8 before it reads a row (ruff.tcl:2437). This unit keeps a tab, and removes one tab after #ruff as the separator.",
     "Tcl joins the row after a comment that ends in a backslash to that comment, so Ruff reads one row (observed). The grammar reads a command or a second comment there (#1802), and this unit gives such a document no complete text.",

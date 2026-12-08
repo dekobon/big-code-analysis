@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::Tcl;
-use crate::lang_helpers::tcl::{BODY_ROW_KINDS, ruff_row};
+use crate::lang_helpers::tcl::{BODY_ROW_KINDS, opens_nested_row, ruff_row};
 use crate::lang_helpers::tcl_family::{BodyRow, BodyRows, RowMark, braced_word_end};
 use crate::lang_helpers::tcl_scan::{Command, Listed};
 
@@ -27,6 +27,9 @@ pub(super) struct OpenProcedure<'s> {
     /// The first `#ruff` row anywhere in the body: one more row the body of
     /// an enclosing procedure holds deeper than its own.
     held: Option<NodeEvidence<'s>>,
+    /// Where the words searched for rows end. A word inside one is not
+    /// searched again, so each byte is read once however deep words nest.
+    searched: usize,
 }
 
 impl<'s> OpenProcedure<'s> {
@@ -35,6 +38,15 @@ impl<'s> OpenProcedure<'s> {
         self.held.get_or_insert(row);
         if !own_row {
             self.nested.get_or_insert(row);
+        }
+    }
+
+    /// At the close of the procedure: its first row is a row the enclosing
+    /// body holds deeper than its own, and its words have been searched.
+    fn hand_over(&self, outer: &mut Self) {
+        outer.searched = outer.searched.max(self.searched);
+        if let Some(held) = self.held {
+            outer.note(held, false);
         }
     }
 }
@@ -245,10 +257,8 @@ impl Builder<'_> {
             if let Some(nested) = open.nested {
                 self.pend(id, AssessmentAxis::Composition, NESTED, nested);
             }
-            if let Some(held) = open.held
-                && let Some(outer) = self.ruff_open.last_mut()
-            {
-                outer.note(held, false);
+            if let Some(outer) = self.ruff_open.last_mut() {
+                open.hand_over(outer);
             }
         }
         // Pending until the procedure proves to be an owner.
@@ -359,38 +369,94 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let node = self.index.canonical.node(id);
-        if node.kind_id() == Tcl::Procedure as u16 {
+        let kind = Tcl::from(self.index.canonical.node(id).kind_id());
+        if kind == Tcl::Procedure {
+            let searched = self.ruff_open.last().map_or(0, |open| open.searched);
             self.ruff_open.push(OpenProcedure {
                 id,
                 nested: None,
                 held: None,
+                searched,
             });
             return Ok(());
         }
-        let Some(open) = self.ruff_open.last() else {
+        if self.ruff_open.is_empty() {
+            return Ok(());
+        }
+        match kind {
+            Tcl::Comment => self.ruff_comment(id, budget),
+            Tcl::BracedWordSimple | Tcl::QuotedWord => self.ruff_word(id, budget),
+            _ => Ok(()),
+        }
+    }
+
+    // A comment row of a script in the body: the body's own, or deeper. A
+    // comment of a recovery node is no evidence of a row.
+    fn ruff_comment(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let canonical = &self.index.canonical;
+        let (Some(open), Some(script)) = (self.ruff_open.last(), canonical.nodes[id.0].parent)
+        else {
             return Ok(());
         };
-        let Some(script) = self.index.canonical.nodes[id.0].parent.filter(|&script| {
-            node.kind_id() == BODY_ROW_KINDS.comment
-                && self.index.canonical.node(script).kind_id() == Tcl::BracedWord as u16
-        }) else {
+        if !matches!(
+            Tcl::from(canonical.node(script).kind_id()),
+            Tcl::BracedWord | Tcl::CommandSubstitution
+        ) {
             return Ok(());
-        };
-        let own_row = Some(&script) == self.index.canonical.children_of(open.id).last();
+        }
+        let own_row = Some(&script) == canonical.children_of(open.id).last();
         // An own row is read already; it matters only to an enclosing body.
         let unnoted = if own_row {
             open.held.is_none() && self.ruff_open.len() > 1
         } else {
             open.nested.is_none()
         };
-        if unnoted && opens_ruff_block(&self.index, node, budget)? {
-            let evidence = self.index.canonical.nodes[id.0].evidence;
-            if let Some(open) = self.ruff_open.last_mut() {
-                open.note(evidence, own_row);
-            }
+        if unnoted && opens_ruff_block(&self.index, canonical.node(id), budget)? {
+            self.ruff_note(id, own_row);
         }
         Ok(())
+    }
+
+    // A word of the body that spans a line end: the grammar gives the rows of
+    // its text no comment node, and Ruff! reads them as rows of the body.
+    fn ruff_word(&mut self, id: NodeId, budget: &CollectionBudget) -> Result<(), CollectionError> {
+        let canonical = &self.index.canonical;
+        let node = canonical.node(id);
+        let Some(open) = self.ruff_open.last() else {
+            return Ok(());
+        };
+        let body = canonical.children_of(open.id).last();
+        let unread = open.nested.is_none()
+            && node.start_byte() >= open.searched
+            && body.is_some_and(|&body| canonical.node(body).start_byte() < node.start_byte())
+            && node.start_position().row < node.end_position().row
+            && canonical.nodes[id.0]
+                .parent
+                .is_some_and(|parent| !canonical.node(parent).is_error());
+        if !unread {
+            return Ok(());
+        }
+        if let Some(open) = self.ruff_open.last_mut() {
+            open.searched = node.end_byte();
+        }
+        let source = &self.index.source;
+        if source.covers_with_budget(node.byte_range(), budget)?
+            && opens_nested_row(&source.bytes()[node.byte_range()], budget)?
+        {
+            self.ruff_note(id, false);
+        }
+        Ok(())
+    }
+
+    fn ruff_note(&mut self, id: NodeId, own_row: bool) {
+        let evidence = self.index.canonical.nodes[id.0].evidence;
+        if let Some(open) = self.ruff_open.last_mut() {
+            open.note(evidence, own_row);
+        }
     }
 
     /// At a node's exit: a TclOO method body or a namespace preamble, whose

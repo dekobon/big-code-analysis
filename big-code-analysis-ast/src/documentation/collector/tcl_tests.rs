@@ -13,7 +13,7 @@ use crate::documentation::budget::{WorkBudget, cancel_after};
 #[cfg(feature = "tcl")]
 use crate::documentation::*;
 #[cfg(feature = "tcl")]
-use crate::lang_helpers::tcl::ruff_row;
+use crate::lang_helpers::tcl::{opens_nested_row, ruff_row};
 #[cfg(feature = "tcl")]
 use crate::lang_helpers::tcl_family::{
     RowMark, braced_word_end, comment_spelling_end, line_continues, unescaped_line_ends,
@@ -1176,6 +1176,136 @@ fn tcl_nested_ruff_row_leaves_its_lead_text_incomplete() {
         (
             b"proc f {} {\n  # lead\n  if {1} {set y 1 ;#ruff x\n  }\n}\n",
             owned(rows([14..20], "lead", [(0..4, Copied(16..20))]), 0..53),
+        ),
+    ]);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+#[allow(clippy::too_many_lines)]
+fn tcl_ruff_row_in_the_text_of_a_word_leaves_the_text_incomplete() {
+    // Ruff! splits the body text at each line end, so it also reads a `#ruff` row that
+    // starts its line in a braced value, a list, a quoted word or a bracket, where the
+    // grammar gives words or no node at all. The word that holds the first such row is
+    // the evidence of the composition assessment.
+    let nested = |kind: &'static str, node: Range<usize>| {
+        vec![pending(
+            AssessmentAxis::Composition,
+            NESTED,
+            Some((kind, node)),
+            None,
+        )]
+    };
+    let doc = || rows([12..17], "doc", [(0..3, Copied(14..17))]);
+    assert_views([
+        // expected: `set s ` is 18..24, so the braced value is 24..42.
+        (
+            b"proc f {} {\n# doc\nset s {\n#ruff injected\n}\n}\n",
+            View {
+                assessments: nested("braced_word_simple", 24..42),
+                ..owned(doc(), 0..44)
+            },
+        ),
+        // expected: `foreach x ` is 18..28, so the list is 28..46.
+        (
+            b"proc f {} {\n# doc\nforeach x {\n#ruff injected\n} {}\n}\n",
+            View {
+                assessments: nested("braced_word_simple", 28..46),
+                ..owned(doc(), 0..51)
+            },
+        ),
+        // expected: `set s(k) ` is 18..27, so the braced value is 27..45.
+        (
+            b"proc f {} {\n# doc\nset s(k) {\n#ruff injected\n}\n}\n",
+            View {
+                assessments: nested("braced_word_simple", 27..45),
+                ..owned(doc(), 0..47)
+            },
+        ),
+        // expected: the quoted value is 24..42; the grammar gives its text no node.
+        (
+            b"proc f {} {\n# doc\nset s \"\n#ruff injected\n\"\n}\n",
+            View {
+                assessments: nested("quoted_word", 24..42),
+                ..owned(doc(), 0..44)
+            },
+        ),
+        // expected: `puts ` is 12..17, so the quoted word is 17..35. No lead block.
+        (
+            b"proc f {} {\nputs \"\n#ruff injected\n\"\n}\n",
+            View {
+                assessments: nested("quoted_word", 17..35),
+                ..undocumented(0..37)
+            },
+        ),
+        // expected: `set s ` is 12..18, so the braced value is 18..36. No lead block.
+        (
+            b"proc f {} {\nset s {\n#ruff injected\n}\n}\n",
+            View {
+                assessments: nested("braced_word_simple", 18..36),
+                ..undocumented(0..38)
+            },
+        ),
+        // expected: the bracket in the quoted word 24..45 holds the row as words of `list`.
+        (
+            b"proc f {} {\n# doc\nset s \"a [list\n#ruff x\n] b\"\n}\n",
+            View {
+                assessments: nested("quoted_word", 24..45),
+                ..owned(doc(), 0..47)
+            },
+        ),
+        // expected: a comment in a bracket is a row too; `#ruff x` is 26..33.
+        (
+            b"proc f {} {\n# doc\nset s [\n#ruff x\nlist]\n}\n",
+            View {
+                assessments: nested("comment", 26..33),
+                ..owned(doc(), 0..41)
+            },
+        ),
+        // expected: with CR LF, `# doc` is 13..18 and the braced value 26..46.
+        (
+            b"proc f {} {\r\n# doc\r\nset s {\r\n#ruff injected\r\n}\r\n}\r\n",
+            View {
+                assessments: nested("braced_word_simple", 26..46),
+                ..owned(rows([13..18], "doc", [(0..3, Copied(15..18))]), 0..49)
+            },
+        ),
+        // No row starts its line here: the marker follows a word, a line end that a
+        // backslash escapes, which Tcl reads as a blank in the body, or it is a longer word.
+        (
+            b"proc f {} {\n# doc\nset s {a #ruff x\n}\n}\n",
+            owned(doc(), 0..38),
+        ),
+        (
+            b"proc f {} {\n# doc\nset s \"a \\\n#ruff x\n\"\n}\n",
+            owned(doc(), 0..40),
+        ),
+        (
+            b"proc f {} {\n# doc\nset s {\n#rufftail x\n}\n}\n",
+            owned(doc(), 0..41),
+        ),
+        // A word of a recovery node is no evidence of a row: the recovery among the rows
+        // withholds the document instead. expected: the recovery node is 18..39, and the
+        // procedure is pending as before.
+        (
+            b"proc f {} {\n# doc\nexpr {\n#ruff injected\n}\n}\n",
+            View {
+                assessments: vec![
+                    pending(
+                        AssessmentAxis::Owner,
+                        PENDING_OWNER,
+                        Some(("procedure", 0..41)),
+                        None,
+                    ),
+                    pending(
+                        AssessmentAxis::Selection,
+                        OBSCURED,
+                        Some(("ERROR", 18..39)),
+                        None,
+                    ),
+                ],
+                ..View::default()
+            },
         ),
     ]);
 }
@@ -3915,6 +4045,23 @@ fn tcl_byte_scans_charge_every_byte_they_read() {
         assert_eq!(ruff_row(spelling, &budget), Ok(answer));
         assert_eq!(budget.charged(), (0, bytes), "{}", spelling.escape_ascii());
     }
+    // Whether a row in the text of a word opens a block. expected: every byte up to and
+    // including the `#` of each row that starts its line, and that row's marker test.
+    let texts: [(&[u8], bool, usize); 6] = [
+        (b"{\n  #ruff x\n}", true, 5 + 7),
+        // `# a` is tested and is no marker: 3 + 3, then 4 + 6 for `#ruff\r`.
+        (b"{\n# a\n#ruff\r\n}", true, 16),
+        (b"{\r\n#ruff\r\n}", true, 4 + 6),
+        // No `#` starts a row: every byte is read.
+        (b"{a #ruff x\n}", false, 12),
+        (b"\"a \\\n#ruff x\n\"", false, 14),
+        (b"\"a \\\r\n#ruff x\r\n\"", false, 16),
+    ];
+    for (text, answer, bytes) in texts {
+        let budget = Counting::default();
+        assert_eq!(opens_nested_row(text, &budget), Ok(answer));
+        assert_eq!(budget.charged(), (0, bytes), "{}", text.escape_ascii());
+    }
     // Where Tcl ends the braced word that starts at that byte of the source.
     // expected: every byte from the brace up to and including the `}` that brings the
     // count to zero, or to the end of the source where none does.
@@ -4335,6 +4482,36 @@ fn tcl_procedures_and_rows_cost_linear_work() {
         assert_eq!(index.documents().len(), 0);
         assert_eq!(index.assessments().len(), 0);
     }
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_words_nested_in_a_searched_word_are_not_searched_again() {
+    // `depth` braced words nested in the value of `set`, each over a line end, and no
+    // row that opens a block. The search for nested rows reads the outer word once and
+    // skips every word inside it.
+    let charged = |depth: usize| {
+        let source = format!(
+            "proc f {{}} {{\nset s {}{}\n}}\n",
+            "{\n".repeat(depth),
+            "}".repeat(depth)
+        );
+        let parser = parsed(source.as_bytes());
+        let before = crate::documentation::budget::charges();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        assert_eq!(index.assessments().len(), 0, "{depth}");
+        crate::documentation::budget::charges().1 - before.1
+    };
+    // expected: each level adds three bytes, `{`, a line end and `}`, so the bytes read
+    // grow by the same amount from each depth to its double as from its half to it,
+    // twice over. Reading every nested word again would grow with the square.
+    let [quarter, half, whole] = [256, 512, 1024].map(charged);
+    assert_eq!(whole - half, 2 * (half - quarter));
 }
 
 /// `count` procedures whose body Tcl ends in the comment row after the node.
