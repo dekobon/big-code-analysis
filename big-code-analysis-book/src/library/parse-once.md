@@ -160,6 +160,12 @@ different grammar that stays in bounds yields nonsensical results
 instead, because the metric walker matches on tree-sitter `kind_id`
 values from the language's enum.
 
+The pinned Kotlin grammar never finishes parsing source with no `\n`
+after its last `@`, and nothing, `ParseCancel` included, can stop that
+parse. `Ast::parse` appends the `\n` for you; a caller building its
+own Kotlin tree must append one before calling `parse`. Trailing
+spaces are not enough.
+
 [lang_grammar]: https://docs.rs/big-code-analysis/*/big_code_analysis/enum.LANG.html#method.tree_sitter_language
 
 ## C++ preprocessor {#c-preprocessor}
