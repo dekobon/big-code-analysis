@@ -1088,7 +1088,7 @@
     {
       "name": "quoting-byte-in-a-delimiter-is-read",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
-      "old": "                1 | 0x7f | b'`' => return Ok(self.halt(at)),",
+      "old": "                CTLESC | CTLNUL | b'`' => return Ok(self.halt(at)),",
       "new": "                b'`' => return Ok(self.halt(at)),",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_charges_each_byte_once_and_each_open_form_once"

@@ -32,6 +32,10 @@ crate::observation::counter!(bytes_scanned, cfg(test));
 crate::observation::counter!(forms_opened, cfg(test));
 
 const LF: u8 = b'\n';
+/// `CTLESC` of Bash's `syntax.h`, a quoting byte: a delimiter word that holds one is not read.
+const CTLESC: u8 = 0x01;
+/// `CTLNUL` of Bash's `syntax.h`, a quoting byte: a delimiter word that holds one is not read.
+const CTLNUL: u8 = 0x7f;
 
 fn blank(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t')
