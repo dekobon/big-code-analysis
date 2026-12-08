@@ -29,12 +29,18 @@ pub(super) fn expected(source: &[u8], retain: bool) -> Option<View> {
             evidence: vec![],
         }),
 
+        // Blank rows may precede the initial block, as they may precede Tcl's lead block.
         (b"when HTTP_REQUEST {\n\n# late\n}\n", true) => Some(View {
             owners: vec![("source_file", 0..30), ("when_event", 0..29)],
             documents: vec![],
             associations: vec![],
-            assessments: vec![],
-            evidence: vec![(CandidateDisposition::Unattached, 21..27)],
+            assessments: vec![AssessmentView {
+                axis: AssessmentAxis::Occurrence,
+                reason: "Initial iRules body block awaits source documentation support",
+                node: Some(("comment", 21..27)),
+                document: None,
+            }],
+            evidence: vec![],
         }),
 
         (b"when HTTP_REQUEST {\n# a\n# b\n}\n", true) => Some(View {

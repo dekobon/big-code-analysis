@@ -448,8 +448,8 @@
     {
       "name": "kernel-body-9",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "line_continues(\n                        &code[self.index.canonical.node(prior).start_byte()..end],\n                        budget,\n                    )?",
-      "new": "line_continues(\n                        &code[self.index.canonical.node(prior).start_byte()..end],\n                        &crate::documentation::budget::NoBudget,\n                    ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "old": "line_continues(\n                    &code[self.index.canonical.node(prior).start_byte()..end],\n                    budget,\n                )?",
+      "new": "line_continues(\n                    &code[self.index.canonical.node(prior).start_byte()..end],\n                    &crate::documentation::budget::NoBudget,\n                ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -457,8 +457,8 @@
     {
       "name": "kernel-body-10",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "                budget,\n            )? == 1",
-      "new": "                &crate::documentation::budget::NoBudget,\n            ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)? == 1",
+      "old": "            2,\n            budget,\n        )?;",
+      "new": "            2,\n            &crate::documentation::budget::NoBudget,\n        ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?;",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
