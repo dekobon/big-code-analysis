@@ -344,11 +344,12 @@ fn spelling(fragment: &Fragment<'_>) -> Result<Range<usize>, TextError> {
     }
 }
 
-// One row of a Ruff block. `#ruff` and one space or tab after it are the
-// marker of a directive row. Any other row loses `#` and at most one space,
-// so `## x` keeps its second `#`. A row that ends in an odd run of backslashes
-// continues on the next row in Tcl, which the grammar reads as something else
-// (#1802): the text of its document is not known.
+// One row of a Ruff block. `#ruff` and the one separator after it, which
+// Ruff! drops with `string range $rest 1 end`, are the marker of a directive
+// row. Any other row loses `#` and at most one space, so `## x` keeps its
+// second `#`. A row that ends in an odd run of backslashes continues on the
+// next row in Tcl, which the grammar reads as something else (#1802): the
+// text of its document is not known.
 fn ruff_line<B: WorkBudget>(
     bytes: &[u8],
     row: Range<usize>,
@@ -361,8 +362,8 @@ fn ruff_line<B: WorkBudget>(
     let directive = tcl::ruff_row(&bytes[row.clone()], budget).map_err(source)? == RowMark::Opens;
     let marker = if directive { tcl::RUFF_MARKER.len() } else { 1 };
     let separated = match bytes[row.clone()].get(marker) {
+        Some(&byte) if directive => tcl::ruff_separator(byte),
         Some(b' ') => true,
-        Some(b'\t') => directive,
         _ => false,
     };
     Ok(Block {

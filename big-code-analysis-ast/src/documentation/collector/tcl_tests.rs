@@ -901,6 +901,27 @@ fn tcl_ruff_rows_lose_one_marker_and_one_separator() {
                 0..34,
             ),
         ),
+        // Ruff!'s `\S` stops at every Tcl blank, so a vertical tab, a form feed and a
+        // carriage return that no line feed follows end the marker too, and the one after
+        // it is removed. expected: `#ruff\x0bv` is 12..19, `#ruff\x0c f` 20..28 and
+        // `#ruff\rr` 29..36.
+        (
+            b"proc f {} {\n#ruff\x0bv\n#ruff\x0c f\n#ruff\rr\n}\n",
+            owned(
+                rows(
+                    [12..19, 20..28, 29..36],
+                    "v\n f\nr",
+                    [
+                        (0..1, Copied(18..19)),
+                        (1..2, Synthetic),
+                        (2..4, Copied(26..28)),
+                        (4..5, Synthetic),
+                        (5..6, Copied(35..36)),
+                    ],
+                ),
+                0..38,
+            ),
+        ),
         // Empty rows at either end of the document are no text.
         (
             b"proc f {} {\n#ruff\n# a\n#ruff\n}\n",
@@ -969,6 +990,23 @@ fn tcl_ruffopt_rows_are_directives_and_no_boundary() {
         owned(rows([12..15], "a", [(0..1, Copied(14..15))]), 0..35),
         &[17..29],
     );
+    // Any Tcl blank ends the directive word. expected: `#ruffopt\x0cx` is 16..26.
+    check(
+        b"proc f {} {\n# a\n#ruffopt\x0cx\n# b\n}\n",
+        owned(
+            rows(
+                [12..15, 27..30],
+                "a\nb",
+                [
+                    (0..1, Copied(14..15)),
+                    (1..2, Synthetic),
+                    (2..3, Copied(29..30)),
+                ],
+            ),
+            0..32,
+        ),
+        &[16..26],
+    );
     // A longer word is an ordinary row, and a comment after `;` is no row.
     check(
         b"proc f {} {\n#ruffoptions x\n}\n",
@@ -1006,10 +1044,31 @@ fn tcl_other_words_that_start_with_ruff_are_ordinary_rows() {
                 0..48,
             ),
         ),
-        // After a command none of them opens a block. A form feed is no separator.
+        // After a command none of them opens a block, and `#ruff` before a form feed does,
+        // as before any Tcl blank. expected: `#ruff\x0cff` is 41..49.
         (
             b"proc f {} {\n# a\nset x 1\n#rufftail\n# ruff\n#ruff\x0cff\n}\n",
-            owned(rows([12..15], "a", [(0..1, Copied(14..15))]), 0..51),
+            owned(
+                rows(
+                    [12..15, 41..49],
+                    "a\nff",
+                    [
+                        (0..1, Copied(14..15)),
+                        (1..2, Synthetic),
+                        (2..4, Copied(47..49)),
+                    ],
+                ),
+                0..51,
+            ),
+        ),
+        // A no-break space is no Tcl blank. Ruff!'s reading of one depends on the encoding
+        // `source` reads the file in, so this unit keeps the row an ordinary row.
+        (
+            b"proc f {} {\n#ruff\xc2\xa0x\n}\n",
+            owned(
+                rows([12..20], "ruff\u{a0}x", [(0..7, Copied(13..20))]),
+                0..22,
+            ),
         ),
     ]);
 }
@@ -3757,14 +3816,20 @@ fn tcl_byte_scans_charge_every_byte_they_read() {
         assert_eq!(budget.made.into_inner(), vec![Charge::Bytes(1); bytes]);
     }
     // expected: the row, up to the nine bytes of `#ruffopt` and the byte after it.
-    let marks: [(&[u8], RowMark, usize); 11] = [
+    let marks: [(&[u8], RowMark, usize); 16] = [
         (b"#ruff", RowMark::Opens, 5),
         (b"#ruff x", RowMark::Opens, 7),
         (b"#ruff\tx", RowMark::Opens, 7),
-        (b"#ruff\x0cx", RowMark::Text, 7),
+        (b"#ruff\x0bx", RowMark::Opens, 7),
+        (b"#ruff\x0cx", RowMark::Opens, 7),
+        (b"#ruff\rx", RowMark::Opens, 7),
+        // A no-break space is no Tcl blank, and neither is a line feed.
+        (b"#ruff\xc2\xa0x", RowMark::Text, 8),
+        (b"#ruff\nx", RowMark::Text, 7),
         (b"#ruffopt", RowMark::Silent, 8),
         (b"#ruffopt a b", RowMark::Silent, 9),
         (b"#ruffopt\ta", RowMark::Silent, 9),
+        (b"#ruffopt\x0ca", RowMark::Silent, 9),
         (b"#ruffoptions", RowMark::Text, 9),
         (b"#rufftail", RowMark::Text, 9),
         (b"# ruff", RowMark::Text, 6),
