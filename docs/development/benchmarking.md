@@ -266,10 +266,11 @@ the offending duration. An operation failure supplies no duration, so the trace 
 for it. The primary diagnostic identifies the cell, stage, count and sample. Treat exit 2 as an
 unsuccessful run and stop subsequent campaign phases.
 
-Calibration stores at most 63 durations across 21 stages per cell, separate from scheduled data
-proportional to cells times rounds. Its maximum declared work is
-`3 * (1 + 2 + ... + 2^20) = 6,291,453` operation executions per cell. These are work and storage
-bounds, not wall-time guarantees. The per-operation budget detects excessive time after a batch
+Calibration stores at most three durations for each power of two from 1 to
+`SOURCE_MAX_ITERATIONS`, separate from scheduled data proportional to cells times rounds. Its
+maximum declared work is three times the sum of those powers of two in operation executions
+per cell, just under six times `SOURCE_MAX_ITERATIONS`. These are work and storage bounds, not
+wall-time guarantees. The per-operation budget detects excessive time after a batch
 finishes. It cannot interrupt the first execution or a dependency call. An external deadline
 can bound the whole campaign; it does not provide per-operation cancellation.
 

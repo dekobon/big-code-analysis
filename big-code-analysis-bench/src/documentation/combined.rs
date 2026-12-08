@@ -312,7 +312,7 @@ mod tests {
             stages[0].samples = vec![Duration::from_millis(2); length];
             let error = report.validate_data().unwrap_err();
             assert!(
-                error.0.contains("calibration stage requires three samples"),
+                error.0.contains("calibration stage requires 3 samples"),
                 "{error}"
             );
 
