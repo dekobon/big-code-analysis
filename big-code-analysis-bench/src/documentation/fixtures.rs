@@ -99,6 +99,10 @@ const fn probe(
     }
 }
 
+/// Words in the comment of `fanout-fixed-text`, held fixed so that only the
+/// slot fanout grows with the size.
+pub(super) const FANOUT_TEXT_WORDS: usize = 1_024;
+
 /// The original workloads followed by infrastructure and Rust literal ladders.
 pub const REGISTRY: &[SourceProbe] = &[
     probe(
@@ -635,7 +639,11 @@ impl SourceProbe {
             "single-line-ruby" => format!("# {}\ndef f\nend", "audit ".repeat(size)),
             "single-line-doxygen" => format!("/**{}*/\nvoid f() {{}}", "audit ".repeat(size)),
             "text-fixed-fanout" => format!("/**{}*/\nint a,b;", "audit ".repeat(size)),
-            "fanout-fixed-text" => format!("/**{}*/\nint {};", "audit ".repeat(1024), slots(size)),
+            "fanout-fixed-text" => format!(
+                "/**{}*/\nint {};",
+                "audit ".repeat(FANOUT_TEXT_WORDS),
+                slots(size)
+            ),
             "visible-declarator-depth" => format!("/**audit*/\nint a{};", "[1]".repeat(size)),
             "ruby-modifiers" => format!("# audit\ndef f; end{}", " if true".repeat(size)),
             "java-undocumented" => format!(

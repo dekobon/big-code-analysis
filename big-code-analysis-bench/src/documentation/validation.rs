@@ -1,5 +1,6 @@
 //! Untimed semantic and grammar-shape checks for the documentation workloads.
 
+use super::fixtures::FANOUT_TEXT_WORDS;
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 use big_code_analysis_ast::documentation::{
     AssessmentAxis, Content, DocumentationIndex, OriginView, Owner, Resolution, UnresolvedReason,
@@ -509,7 +510,13 @@ fn original_fixture(
             documents(index, 1, 1, 1, &"audit ".repeat(size)[..size * 6 - 1])?;
         }
         "text-fixed-fanout" => documents(index, 1, 1, 2, &"audit ".repeat(size)[..size * 6 - 1])?,
-        "fanout-fixed-text" => documents(index, 1, 1, size, &"audit ".repeat(1024)[..6143])?,
+        "fanout-fixed-text" => documents(
+            index,
+            1,
+            1,
+            size,
+            &"audit ".repeat(FANOUT_TEXT_WORDS)[..FANOUT_TEXT_WORDS * 6 - 1],
+        )?,
         "java-undocumented" => {
             require(
                 index.documents().len() == 0 && index.facts().owners().len() == size + 2,
