@@ -146,10 +146,16 @@
     {
       "name": "perl-comment-only-block-is-a-document",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "    } else if pod_comment_region_with_budget(&code[start..end], budget)? {",
-      "new": "    } else if pod_comment_region_with_budget(&code[start..end], budget)? && false {",
+      "old": "    } else if pod_comment_only_with_budget(&code[start..end], budget)? {",
+      "new": "    } else if pod_comment_only_with_budget(&code[start..end], budget)? && false {",
       "expect": ["documentation::collector::perl_tests::perl_comment_only_pod_is_no_document", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]
     },
+    {"name": "perl-documentation-reads-comment-regions-by-rows", "file": "big-code-analysis-ast/src/documentation/collector/pod.rs", "old": "    } else if pod_comment_only_with_budget(&code[start..end], budget)? {", "new": "    } else if crate::lang_helpers::doc_text::pod_comment_region_with_budget(&code[start..end], budget)? {", "expect": ["documentation::collector::perl_tests::perl_comment_only_pod_is_no_document", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]},
+    {"name": "perl-pod-paragraph-shows-prose", "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs", "old": "    [&b\"=pod\"[..], b\"=encoding\"].iter().any(|command| {", "new": "    [&b\"=encoding\"[..]].iter().any(|command| {", "expect": ["documentation::collector::perl_tests::perl_comment_only_pod_is_no_document", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]},
+    {"name": "perl-encoding-paragraph-shows-prose", "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs", "old": "    [&b\"=pod\"[..], b\"=encoding\"].iter().any(|command| {", "new": "    [&b\"=pod\"[..]].iter().any(|command| {", "expect": ["documentation::collector::perl_tests::perl_comment_only_pod_is_no_document"]},
+    {"name": "perl-silent-paragraph-never-ends", "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs", "old": "            silent = !opens;\n", "new": "", "expect": ["documentation::collector::perl_tests::perl_comment_only_pod_is_no_document"]},
+    {"name": "perl-comment-regions-do-not-nest", "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs", "old": "        PodLine::BeginComment if command => depth + 1,", "new": "        PodLine::BeginComment if command => depth,", "expect": ["documentation::collector::perl_tests::perl_comment_only_pod_is_no_document"]},
+    {"name": "perl-command-in-a-paragraph-counts", "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs", "old": "        let command = opens;", "new": "        let command = true;", "expect": ["documentation::collector::perl_tests::perl_comment_only_pod_is_no_document", "documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]},
     {
       "name": "perl-comment-only-block-is-kept-with-the-unbound-option",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
@@ -335,8 +341,8 @@
     {
       "name": "perl-comment-region-test-runs-twice",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "    } else if pod_comment_region_with_budget(&code[start..end], budget)? {",
-      "new": "    } else if pod_comment_region_with_budget(&code[start..end], budget)?\n        | pod_comment_region_with_budget(&code[start..end], budget)?\n    {",
+      "old": "    } else if pod_comment_only_with_budget(&code[start..end], budget)? {",
+      "new": "    } else if pod_comment_only_with_budget(&code[start..end], budget)?\n        | pod_comment_only_with_budget(&code[start..end], budget)?\n    {",
       "expect": ["documentation::collector::perl_tests::pod_block_charges_what_it_reads", "documentation::collector::perl_tests::perl_block_classification_is_charged_to_the_collection", "documentation::collector::perl_tests::perl_many_blocks_cost_linear_work"]
     },
     {
@@ -391,8 +397,8 @@
     {
       "name": "perl-comment-region-test-is-not-charged-in-the-block",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "    } else if pod_comment_region_with_budget(&code[start..end], budget)? {",
-      "new": "    } else if crate::documentation::budget::infallible(pod_comment_region_with_budget(\n        &code[start..end],\n        &crate::documentation::budget::NoBudget,\n    )) {",
+      "old": "    } else if pod_comment_only_with_budget(&code[start..end], budget)? {",
+      "new": "    } else if crate::documentation::budget::infallible(pod_comment_only_with_budget(\n        &code[start..end],\n        &crate::documentation::budget::NoBudget,\n    )) {",
       "expect": ["documentation::collector::perl_tests::pod_block_charges_what_it_reads", "documentation::collector::perl_tests::perl_block_classification_is_charged_to_the_collection"]
     },
     {
@@ -400,7 +406,7 @@
       "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
       "old": "    for line in scan::lines(s, budget) {\n        let line = line?;",
       "new": "    for line in scan::lines(s, &NoBudget) {\n        let line = infallible(line);",
-      "expect": ["documentation::collector::perl_tests::pod_classifiers_charge_what_they_read_and_answer_as_before", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]
+      "expect": ["documentation::collector::perl_tests::pod_classifiers_charge_what_they_read_and_answer_as_before"]
     },
     {
       "name": "perl-blank-test-is-not-charged",

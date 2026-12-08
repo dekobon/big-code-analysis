@@ -9,7 +9,7 @@ use std::ops::Range;
 use super::*;
 use crate::documentation::budget::{WorkPhase, in_phase};
 use crate::documentation::byte_scan as scan;
-use crate::lang_helpers::doc_text::pod_comment_region_with_budget;
+use crate::lang_helpers::doc_text::pod_comment_only_with_budget;
 use crate::lang_helpers::perl::opens_pod_with_budget;
 
 const EXCLUDED: &str = "Excluded bytes prevent reading this POD block";
@@ -63,7 +63,7 @@ pub(super) fn pod_block<B: WorkBudget>(
     };
     Ok(if let Some(reason) = reason {
         PodBlock::Withheld(reason)
-    } else if pod_comment_region_with_budget(&code[start..end], budget)? {
+    } else if pod_comment_only_with_budget(&code[start..end], budget)? {
         PodBlock::CommentOnly(spelling.end)
     } else {
         PodBlock::Documents(spelling.end)

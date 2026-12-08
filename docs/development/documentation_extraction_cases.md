@@ -197,6 +197,8 @@ grammar that accepts the spelling; ObjC-specific method case is separate.
 | ruby-virtual | `# @!method ghost\n#   audit\n` | YARD virtual ghost, text `@!method ghost\n  audit`; RDoc no YARD virtual owner |
 | perl-default-pod | `=head2 f\n\nAudit\n\n=cut\n\nsub f {}` | default file doc, text `=head2 f\n\nAudit`, no f edge; unique-heading option yields inferred f edge |
 | perl-comment-only | `=begin comment\n\nnot prose\n\n=end comment\n\n=cut\n` | comment region, no selected prose document |
+| perl-comment-after-pod | `=pod\n\n=begin comment\n\nold code\n\n=end comment\n\n=cut\n` | the `=pod` paragraph is no prose; comment region, no selected prose document |
+| perl-comment-nested | `=begin comment\n\na\n\n=begin comment\n\nb\n\n=end comment\n\nc\n\n=end comment\n\n=cut\n` | regions nest, so `c` lies in the outer one; no selected prose document |
 | perl-opaque | `__END__\n=head1 NAME\n\nAudit\n\n=cut\n` | file POD doc, text `=head1 NAME\n\nAudit`, source subrange inside opaque data node |
 | perl-collision | `=head2 f\n\nAudit\n\n=cut\n\nsub f {}\nsub f {}` | text `=head2 f\n\nAudit`; heading inference unresolved duplicate local definitions |
 | bash-function-keyword | `# @description audit\nfunction f { :; }` | one shdoc doc @description audit -> f |
