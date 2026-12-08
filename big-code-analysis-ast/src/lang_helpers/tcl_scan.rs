@@ -19,18 +19,52 @@ use std::ops::Range;
 mod machine;
 use machine::{At, Machine, Mark, Nest, Signal, Text};
 
+/// How many words of a command are listed with their extent: the four of
+/// `proc name args body`, the longest command a reader asks about.
+pub(crate) const LISTED_WORDS: usize = 4;
+
+/// The words of `proc name args body`.
+pub(crate) const PROC_WORDS: u8 = 4;
+
+// The count of a command with more words than are listed: `LISTED_WORDS`
+// and one, so that "more" is told apart from "exactly as many".
+const MORE_WORDS: u8 = 5;
+
 /// A command of the script's own level.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Command {
     /// Its first byte.
     pub(crate) start: usize,
-    /// The first four of its words, each from its first byte to the byte
-    /// after its last.
-    pub(crate) words: [(usize, usize); 4],
-    /// How many words it has. Five stands for five or more.
+    /// The first of its words, each from its first byte to the byte after
+    /// its last.
+    pub(crate) words: [(usize, usize); LISTED_WORDS],
+    /// How many words it has. `MORE_WORDS` stands for that many or more.
     pub(crate) count: u8,
     /// One of its words has the expansion prefix `{*}`.
     pub(crate) expands: bool,
+}
+
+impl Command {
+    /// Appends a word from `start` to `end`, the byte after its last.
+    pub(crate) fn push_word(&mut self, start: usize, end: usize) {
+        self.start_word(start);
+        self.end_word(end);
+    }
+
+    // The next word starts at `start`.
+    fn start_word(&mut self, start: usize) {
+        if let Some(word) = self.words.get_mut(usize::from(self.count)) {
+            word.0 = start;
+        }
+    }
+
+    // The word being read ends before `end`, and is counted.
+    fn end_word(&mut self, end: usize) {
+        if let Some(word) = self.words.get_mut(usize::from(self.count)) {
+            word.1 = end;
+        }
+        self.count = self.count.saturating_add(1).min(MORE_WORDS);
+    }
 }
 
 /// What the scan says about one byte of the source.
@@ -325,27 +359,19 @@ impl<'s> CommandScan<'s> {
         if !self.open.is_empty() {
             return;
         }
-        let word = self.command.words.get_mut(usize::from(self.command.count));
         match mark {
             Mark::None => {}
-            Mark::Starts(back) if self.fate == Fate::Open => {
-                if let Some(word) = word {
-                    word.0 = at - back;
-                }
-            }
+            Mark::Starts(back) if self.fate == Fate::Open => self.command.start_word(at - back),
             Mark::Starts(back) => {
                 self.fate = Fate::Open;
                 self.command = Command {
                     start: at - back,
                     ..Command::default()
                 };
-                self.command.words[0].0 = at - back;
+                self.command.start_word(at - back);
             }
             Mark::Ends(back) | Mark::Closes(back) => {
-                if let Some(word) = word {
-                    word.1 = at - back;
-                }
-                self.command.count = self.command.count.saturating_add(1).min(5);
+                self.command.end_word(at - back);
                 if matches!(mark, Mark::Closes(_)) {
                     self.fate = Fate::Done;
                 }

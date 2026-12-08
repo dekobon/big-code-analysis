@@ -1103,8 +1103,8 @@
     {
       "name": "tcl-scan-counts-no-fifth-word",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_scan.rs",
-      "old": "                self.command.count = self.command.count.saturating_add(1).min(5);\n",
-      "new": "                self.command.count = self.command.count.saturating_add(1).min(4);\n",
+      "old": "        self.count = self.count.saturating_add(1).min(MORE_WORDS);\n",
+      "new": "        self.count = self.count.saturating_add(1).min(MORE_WORDS - 1);\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_procedure_that_is_not_one_command_is_no_owner",
         "documentation::collector::tcl_tests::tcl_excluded_bytes_withhold_what_they_cut",
