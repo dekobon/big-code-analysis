@@ -71,11 +71,18 @@ pub(super) fn expected(source: &[u8], retain: bool) -> Option<View> {
             evidence: vec![],
         }),
 
+        // Tcl defines `f`; the grammar reads a recovery node, behind which the row of
+        // `proc` is found.
         (b"# doc\nproc f \"a b\" {}\n", true) => Some(View {
             owners: vec![("source_file", 0..22)],
             documents: vec![],
             associations: vec![],
-            assessments: vec![],
+            assessments: vec![AssessmentView {
+                axis: AssessmentAxis::Occurrence,
+                reason: HIDDEN,
+                node: Some(("ERROR", 6..21)),
+                document: None,
+            }],
             evidence: vec![(CandidateDisposition::Unattached, 0..5)],
         }),
 

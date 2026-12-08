@@ -371,13 +371,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1342.0
+value = 1347.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1408.0
+value = 1413.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -395,7 +395,7 @@ value = 193.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::finish"
 metric = "nexits"
-value = 7.0
+value = 8.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -545,7 +545,7 @@ value = 87692.75627416509
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::walk"
 metric = "abc"
-value = 74.31016081263719
+value = 77.10382610480494
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -563,25 +563,25 @@ value = 20.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::walk"
 metric = "halstead.effort"
-value = 360943.541018517
+value = 368376.9523707067
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::walk"
 metric = "nexits"
-value = 17.0
+value = 18.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "collect_typed"
 metric = "abc"
-value = 69.19537556802477
+value = 70.178344238091
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "collect_typed"
 metric = "halstead.effort"
-value = 119247.95238292999
+value = 122279.66464936752
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -918,6 +918,12 @@ path = "big-code-analysis-ast/src/documentation/collector/tcl.rs"
 qualified = "Builder<'_>::ruff_procedure"
 metric = "halstead.effort"
 value = 50355.48049793969
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/tcl/hidden.rs"
+qualified = "command_row"
+metric = "nexits"
+value = 5.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/tests.rs"

@@ -12,6 +12,10 @@ use crate::{AnyParser, LANG};
 use std::ops::Range;
 
 #[cfg(feature = "irules")]
+const HIDDEN: &str =
+    "A proc or when command may stand after a syntax error that hides it from the grammar";
+
+#[cfg(feature = "irules")]
 #[derive(Debug, PartialEq, Eq)]
 struct DocumentView {
     role: DocumentRole,
@@ -780,6 +784,45 @@ fn irules_crlf_backslash_row_does_not_detach_the_comment_below() {
     }
 }
 
+// `{#*}` is a word to Tcl, and the grammar reads a comment from its `#` that takes the
+// closing brace: the rest of the file is one recovery node with no handler. The search
+// behind it finds the row of the first `when`, so the missing documents are pending.
+#[cfg(feature = "irules")]
+#[test]
+fn irules_handler_behind_a_recovery_node_is_pending_evidence() {
+    let hash = b"# doc a\nwhen HTTP_REQUEST {\nset m [string match {#*} [HTTP::uri]]\n}\n\n# doc b\nwhen HTTP_RESPONSE {\n}\n";
+    // expected: `# doc a\n` is 0..8, and the recovery node runs to the last `}` at 98.
+    assert_eq!(
+        view(hash, false),
+        View {
+            owners: vec![("source_file", 0..hash.len())],
+            documents: vec![],
+            associations: vec![],
+            assessments: vec![AssessmentView {
+                axis: AssessmentAxis::Occurrence,
+                reason: HIDDEN,
+                node: Some(("ERROR", 8..99)),
+                document: None,
+            }],
+            evidence: vec![],
+        }
+    );
+    // With `{x*}` both handlers and both leading documents are read, and nothing is
+    // searched.
+    let plain = b"# doc a\nwhen HTTP_REQUEST {\nset m [string match {x*} [HTTP::uri]]\n}\n\n# doc b\nwhen HTTP_RESPONSE {\n}\n";
+    let read = view(plain, false);
+    assert_eq!(read.documents.len(), 2);
+    assert_eq!(read.assessments, []);
+    // A recovery node in a handler body is the body's: no search starts there.
+    let inner = b"when HTTP_REQUEST {\nset x ]\n}\n# doc\nwhen HTTP_RESPONSE {}\n";
+    assert!(
+        view(inner, false)
+            .assessments
+            .iter()
+            .all(|assessment| assessment.reason != HIDDEN)
+    );
+}
+
 #[cfg(feature = "irules")]
 #[test]
 fn irules_continued_top_row_does_not_detach_middle_or_lower_rows() {
@@ -1003,13 +1046,18 @@ fn irules_collection_charges_every_boundary_shape() {
             "trim",
             b"set x 1 \\\n# a\n# b\nwhen HTTP_REQUEST {}\n",
             false,
-            (260, 61),
+            // The grammar reads `set x 1` as a recovery node, so the bytes behind it are
+            // searched for a hidden handler: 18 before the handler, one after it, and
+            // the start of each of the three rows.
+            (265, 102),
         ),
         (
             "crlf",
             b"set x 1 \\\r\n# a\r\nwhen HTTP_REQUEST {}\r\n".as_slice(),
             false,
-            (235, 52),
+            // As in `trim`, the search behind the recovery node reads 16 bytes before
+            // the handler and 2 after it, and the start of each of its two rows.
+            (240, 85),
         ),
         (
             "modifier",
