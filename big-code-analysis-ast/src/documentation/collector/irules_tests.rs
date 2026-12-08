@@ -895,7 +895,7 @@ fn irules_continued_command_before_comment_is_not_documentation() {
 #[test]
 fn irules_body_blank_same_row_and_multirow_assessment() {
     for (source, pending, evidence) in [
-        (b"when HTTP_REQUEST {\n\n# late\n}\n".as_slice(), 0, 1),
+        (b"when HTTP_REQUEST {\n\n# late\n}\n".as_slice(), 1, 0),
         (b"when HTTP_REQUEST { # a\n}\n".as_slice(), 1, 0),
         (b"when HTTP_REQUEST {\n# a\n# b\n}\n".as_slice(), 1, 0),
     ] {
@@ -903,6 +903,45 @@ fn irules_body_blank_same_row_and_multirow_assessment() {
         assert_eq!(view.assessments.len(), pending);
         assert_eq!(view.evidence.len(), evidence);
     }
+}
+
+// Tcl's lead block may follow blank rows (`proc p {} {\n\n# doc\nset x 1\n}` gives `doc`),
+// and the initial body block shares that boundary: blank and white-space rows before the
+// first comment row do not end it, and a blank row after it does.
+#[cfg(feature = "irules")]
+#[test]
+fn irules_blank_rows_before_the_initial_body_block_do_not_end_it() {
+    let pending = |node: Range<usize>| AssessmentView {
+        axis: AssessmentAxis::Occurrence,
+        reason: "Initial iRules body block awaits source documentation support",
+        node: Some(("comment", node)),
+        document: None,
+    };
+    // expected: `when HTTP_REQUEST {` is 0..19; then one blank row, one row of two spaces,
+    // or two blank rows with CR LF, before the comment, whose node holds its CR.
+    for (source, comment) in [
+        (
+            b"when HTTP_REQUEST {\n\n# doc\nset x 1\n}\n".as_slice(),
+            21..26,
+        ),
+        (
+            b"when HTTP_REQUEST {\n  \n# doc\nset x 1\n}\n".as_slice(),
+            23..28,
+        ),
+        (
+            b"when HTTP_REQUEST {\r\n\r\n\r\n# doc\r\n}\r\n".as_slice(),
+            25..31,
+        ),
+    ] {
+        let view = view(source, true);
+        let name = source.escape_ascii();
+        assert_eq!(view.assessments, [pending(comment)], "{name}");
+        assert_eq!(view.evidence, [], "{name}");
+    }
+    // A blank row after the first row ends the block: `# b` (26..29) is no row of it.
+    let view = view(b"when HTTP_REQUEST {\n\n# a\n\n# b\n}\n", true);
+    assert_eq!(view.assessments, [pending(21..24)]);
+    assert_eq!(view.evidence, [(CandidateDisposition::Unattached, 26..29)]);
 }
 
 #[cfg(feature = "irules")]

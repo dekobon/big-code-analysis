@@ -111,18 +111,28 @@ impl Builder<'_> {
             return Ok(false);
         }
         let code = self.index.source.bytes();
-        Ok(following.start_position().row
-            == self.index.canonical.node(prior).end_position().row + 1
-            && unescaped_line_ends(
-                &code[span],
-                first
-                    && line_continues(
-                        &code[self.index.canonical.node(prior).start_byte()..end],
-                        budget,
-                    )?,
-                2,
-                budget,
-            )? == 1
+        let rows = following
+            .start_position()
+            .row
+            .saturating_sub(self.index.canonical.node(prior).end_position().row);
+        let line_ends = unescaped_line_ends(
+            &code[span],
+            first
+                && line_continues(
+                    &code[self.index.canonical.node(prior).start_byte()..end],
+                    budget,
+                )?,
+            2,
+            budget,
+        )?;
+        // Blank rows may stand between the brace and the first row, as before
+        // Tcl's lead block; between two rows of the block they end it.
+        let adjacent = if first {
+            rows >= 1 && line_ends >= 1
+        } else {
+            rows == 1 && line_ends == 1
+        };
+        Ok(adjacent
             && (!first
                 || independent_row(
                     &self.index,
