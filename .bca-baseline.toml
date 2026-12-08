@@ -782,6 +782,18 @@ metric = "nexits"
 value = 5.0
 
 [[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/pod_literal.rs"
+qualified = "Quote::reading"
+metric = "halstead.effort"
+value = 49871.55796616661
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/pod_literal.rs"
+qualified = "Reader<'_, '_, B>::ends"
+metric = "nexits"
+value = 5.0
+
+[[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "<file>"
 metric = "loc.ploc"

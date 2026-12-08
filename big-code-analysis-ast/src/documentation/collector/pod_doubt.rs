@@ -10,9 +10,10 @@
 //!
 //! The walk hands every node to [`Doubt::enter`], in tree order. The state
 //! only moves forward: once every later block is doubtful, nothing more is
-//! read, and a format's body is scanned once, whatever it holds. A body that
-//! perl ends elsewhere than the grammar may hold POD that the grammar reads
-//! as text: [`Doubt::hidden`] says where the search for it starts.
+//! read, and a format's body is scanned once, whatever it holds. Behind a
+//! here-document that perl ends elsewhere than the grammar, or a literal that
+//! perl ends before the grammar, POD may stand that the grammar reads as text:
+//! [`Doubt::hidden`] says where the search for it starts.
 
 use std::collections::VecDeque;
 use std::ops::Range;
@@ -30,6 +31,7 @@ const UNREAD_OPENER: &str =
 const HEREDOC: &str = "POD block lies beside a here-document that perl may read differently";
 const LITERAL: &str = "POD block follows a quote-like literal that perl may read differently";
 const HIDDEN_HEREDOC: &str = "POD may stand after a here-document that perl ends elsewhere, where the grammar reads no POD block";
+const HIDDEN_LITERAL: &str = "POD may stand after a quote-like literal that perl ends earlier, where the grammar reads no POD block";
 
 /// What the walk has entered so far that makes a later block doubtful.
 #[derive(Debug, Default)]
@@ -68,8 +70,9 @@ enum Body {
 
 impl Doubt {
     /// Where the search for POD that the grammar may hide starts, and why:
-    /// behind the last line of a here-document that perl ends elsewhere than
-    /// the grammar. It is told once, after the walk entered that body.
+    /// where perl reads code again behind a here-document that it ends
+    /// elsewhere than the grammar, or behind a quote-like literal that it ends
+    /// before the grammar. It is told once, after the walk entered that node.
     pub(super) fn hidden(&mut self) -> Option<(usize, &'static str)> {
         self.hidden.take()
     }
@@ -119,9 +122,13 @@ impl Doubt {
     ) -> Result<Option<&'static str>, B::Error> {
         let spelling = node.start_byte()..node.end_byte();
         match Quote::of(node.kind()) {
-            Some(quote) => Ok(match quote.reading(source, spelling, budget)? {
+            Some(quote) => Ok(match quote.reading(source, spelling.clone(), budget)? {
                 Reading::Same => None,
                 Reading::Opener => Some(UNREAD_OPENER),
+                Reading::Early(end) => {
+                    self.hidden = Some((spelling.start + end, HIDDEN_LITERAL));
+                    Some(LITERAL)
+                }
                 Reading::Different => Some(LITERAL),
             }),
             None if node.kind() == "identifier" => self.word(source, spelling, budget),

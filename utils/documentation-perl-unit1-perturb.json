@@ -1112,8 +1112,8 @@
     {
       "name": "perl-anything-may-follow-a-literal",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "            if !(taken && flag.is_ascii_alphabetic()) {\n                return Ok(false);\n            }",
-      "new": "            if false {\n                return Ok(false);\n            }",
+      "old": "            if !(taken && flag.is_ascii_alphabetic()) {\n                return Ok(self.rest.len() + 1);\n            }",
+      "new": "            if false {\n                return Ok(self.rest.len() + 1);\n            }",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_perl_reads_differently_is_withheld", "documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
     {
@@ -1203,8 +1203,8 @@
     {
       "name": "perl-two-parts-are-read-as-one",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "                    && (quote.parts == 1 || self.second(open)?)",
-      "new": "                    && (quote.parts <= 2 || self.second(open)?)",
+      "old": "&& (quote.parts == 1 || self.second(open)?)",
+      "new": "&& (quote.parts <= 2 || self.second(open)?)",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document", "documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
     {
@@ -1224,8 +1224,8 @@
     {
       "name": "perl-word-before-an-arrow-is-an-operator",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "                self.part(open, named && open == b'=')?",
-      "new": "                self.part(open, false)?",
+      "old": "self.part(open, named && open == b'=')?",
+      "new": "self.part(open, false)?",
       "expect": ["documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
     {
@@ -1354,6 +1354,9 @@
       "new": "        Ok(match (ends, self.evaluated && opener) {",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_perl_reads_differently_is_withheld", "documentation::collector::perl_tests::perl_known_over_withholding_is_pinned"]
     },
+    {"name": "perl-early-literal-end-is-not-told", "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs", "old": "            (false, false) if starts => end.map_or(Reading::Different, Reading::Early),\n", "new": "", "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_a_literal_perl_ends_early_is_reported"]},
+    {"name": "perl-early-literal-end-is-one-byte-late", "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs", "old": "                return Ok(self.rest.len() + 1);", "new": "                return Ok(self.rest.len());", "expect": ["documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]},
+    {"name": "perl-literal-ended-early-starts-no-search", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "                    self.hidden = Some((spelling.start + end, HIDDEN_LITERAL));", "new": "                    let _ = end;", "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_a_literal_perl_ends_early_is_reported"]},
     {
       "name": "perl-quote-behind-a-name-starts-a-string",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
@@ -1868,8 +1871,8 @@
     {
       "name": "perl-literal-reading-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "        let (ends, opener) = perl_reads(&code[spelling], self, budget)?;",
-      "new": "        let (ends, opener) = crate::documentation::budget::infallible(perl_reads(&code[spelling], self, &crate::documentation::budget::NoBudget));",
+      "old": "        let (end, opener) = perl_reads(&code[spelling], self, budget)?;",
+      "new": "        let (end, opener) = crate::documentation::budget::infallible(perl_reads(&code[spelling], self, &crate::documentation::budget::NoBudget));",
       "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans", "documentation::collector::perl_tests::perl_doubt_scans_are_charged_to_the_collection"]
     },
     {
@@ -1994,8 +1997,8 @@
     {
       "name": "perl-literal-is-read-twice",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "        let (ends, opener) = perl_reads(&code[spelling], self, budget)?;",
-      "new": "        perl_reads(&code[spelling.clone()], self, budget)?;\n        let (ends, opener) = perl_reads(&code[spelling], self, budget)?;",
+      "old": "        let (end, opener) = perl_reads(&code[spelling], self, budget)?;",
+      "new": "        perl_reads(&code[spelling.clone()], self, budget)?;\n        let (end, opener) = perl_reads(&code[spelling], self, budget)?;",
       "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans", "documentation::collector::perl_tests::perl_many_literals_cost_linear_work"]
     },
     {

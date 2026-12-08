@@ -68,6 +68,8 @@ const HIDDEN: &str = "POD may stand after a syntax error where the grammar reads
 #[cfg(feature = "perl")]
 const HIDDEN_HEREDOC: &str = "POD may stand after a here-document that perl ends elsewhere, where the grammar reads no POD block";
 #[cfg(feature = "perl")]
+const HIDDEN_LITERAL: &str = "POD may stand after a quote-like literal that perl ends earlier, where the grammar reads no POD block";
+#[cfg(feature = "perl")]
 const CUT_NODE: &str = "Recognized declaration requires a semantic projection";
 /// The explicit checkpoints of a collection that publishes no document: one on entry, two
 /// in the range preparation, one at the end of each of the three orderings (documents,
@@ -256,6 +258,18 @@ fn hidden_in_body(body: Range<usize>) -> Pending {
         axis: AssessmentAxis::Occurrence,
         reason: HIDDEN_HEREDOC,
         node: ("heredoc_body_statement", body),
+        document: None,
+    }
+}
+
+/// The mark of a file whose POD the grammar may hide in a quote-like literal that perl
+/// ends earlier: one assessment on that literal.
+#[cfg(feature = "perl")]
+fn hidden_in_literal(kind: &'static str, literal: Range<usize>) -> Pending {
+    Pending {
+        axis: AssessmentAxis::Occurrence,
+        reason: HIDDEN_LITERAL,
+        node: (kind, literal),
         document: None,
     }
 }
@@ -3230,6 +3244,27 @@ fn perl_pod_hidden_behind_a_misread_here_document_is_reported() {
 
 #[cfg(feature = "perl")]
 #[test]
+fn perl_pod_hidden_behind_a_literal_perl_ends_early_is_reported() {
+    // perl does not nest an escaped opening bracket, and ends `q` at the first closing
+    // bracket behind it. The grammar nests it and runs the literal over a POD block that
+    // perl reads, up to a closing bracket in a later string. As behind a recovery node,
+    // the file gets one assessment, on the literal, where a line that starts like a POD
+    // command stands behind perl's end of the literal and outside every block.
+    assert_views([
+        (
+            b"my $s = q{a\\{};\n\n=pod\n\nd\n\n=cut\n\nmy $t = \"}\";\nprint \"MARK\";\n",
+            pending([hidden_in_literal("string_q_quoted", 8..42)]),
+        ),
+        (
+            b"my $x = q(a\\(b);\n\n=head1 NAME\n\nReal\n\n=cut\n\nmy $s = \")\";\nprint \"MARK\
+          \";\n",
+            pending([hidden_in_literal("string_q_quoted", 8..53)]),
+        ),
+    ]);
+}
+
+#[cfg(feature = "perl")]
+#[test]
 #[allow(clippy::too_many_lines)]
 fn perl_known_over_withholding_is_pinned() {
     // Today's outcomes, not decisions: perl reads each of these blocks as POD, and the
@@ -3974,12 +4009,31 @@ fn pod_doubt_scans_charge_what_they_read() {
     ];
     for (kind, spelling, reads, bytes) in literals {
         let quote = Quote::of(kind).unwrap();
+        let ends = |(end, opener)| (end == Some(spelling.len()), opener);
         assert_eq!(
-            scan_charges(|budget| perl_reads(spelling, quote, budget)),
+            scan_charges(|budget| perl_reads(spelling, quote, budget).map(ends)),
             (reads, bytes),
             "{kind} {}",
             spelling.escape_ascii()
         );
+    }
+    // Where perl ends a literal: how many bytes of the spelling it reads as the
+    // literal, up to its last delimiter and its flags. The rest is code for perl. No
+    // end where perl starts no literal or ends it behind the spelling.
+    let ends: [(&str, &[u8], Option<usize>); 8] = [
+        ("string_q_quoted", b"q{a\\{};\n\n=pod", Some(6)),
+        ("string_q_quoted", b"q(a\\(b); my $s = \"x)", Some(7)),
+        ("string_q_quoted", b"q(a)x", Some(4)),
+        ("pattern_matcher", b"/a/g1", Some(4)),
+        ("transliteration_tr_or_y", b"tr{a\\{}{b}; my", Some(10)),
+        ("string_q_quoted", b"q{}", Some(3)),
+        ("string_q_quoted", b"q!a\\!", None),
+        ("string_q_quoted", b"q => 1, 2 =", None),
+    ];
+    for (kind, spelling, end) in ends {
+        let quote = Quote::of(kind).unwrap();
+        let read = perl_reads(spelling, quote, &Counting::default()).unwrap();
+        assert_eq!(read.0, end, "{kind} {}", spelling.escape_ascii());
     }
     // The bytes before a `/`, whether they start at the start of the input, and whether
     // perl surely expects a term behind them, so that the `/` starts a pattern: at the

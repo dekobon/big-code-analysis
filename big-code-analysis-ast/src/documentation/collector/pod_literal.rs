@@ -60,8 +60,13 @@ pub(super) enum Reading {
     /// The same, and the text holds a here-document opener that perl
     /// evaluates.
     Opener,
-    /// perl starts no literal here, or ends it elsewhere; or the node has
-    /// an excluded byte, in it or in the bytes before it that are read.
+    /// perl starts the literal where the node does and ends it behind this
+    /// many bytes of the node, before its last byte, in a text that holds no
+    /// opener that perl evaluates. perl reads the rest of the node as code.
+    Early(usize),
+    /// perl starts no literal here, or ends it behind the node, or before it
+    /// in a text that holds an opener; or the node has an excluded byte, in it
+    /// or in the bytes before it that are read.
     Different,
 }
 
@@ -117,8 +122,11 @@ impl Quote {
             Start::NotInName => !before.last().is_some_and(|&byte| name(byte)),
             Start::Term => expects_term(before, whole),
         };
-        let (ends, opener) = perl_reads(&code[spelling], self, budget)?;
+        let length = spelling.len();
+        let (end, opener) = perl_reads(&code[spelling], self, budget)?;
+        let ends = end == Some(length);
         Ok(match (starts && ends, self.evaluated && opener) {
+            (false, false) if starts => end.map_or(Reading::Different, Reading::Early),
             (false, _) => Reading::Different,
             (true, true) => Reading::Opener,
             (true, false) => Reading::Same,
@@ -197,22 +205,24 @@ fn behind_keyword(lead: &[u8], word: &[u8], whole: bool) -> bool {
     }
 }
 
-/// perl's reading of the spelling of a literal node: whether perl ends the
-/// literal at the last byte of the spelling, and whether the text holds
-/// `<<` and the start of a here-document tag. Each byte is read once.
+/// perl's reading of the spelling of a literal node: where perl ends the
+/// literal in the spelling, as the number of bytes it reads as the literal
+/// (`None` where it starts none there or ends it behind the spelling), and
+/// whether the text holds `<<` and the start of a here-document tag. Each
+/// byte is read once.
 pub(super) fn perl_reads<B: WorkBudget>(
     spelling: &[u8],
     quote: Quote,
     budget: &B,
-) -> Result<(bool, bool), B::Error> {
+) -> Result<(Option<usize>, bool), B::Error> {
     let mut reader = Reader {
         rest: spelling,
         budget,
         shift: Shift::None,
         opener: false,
     };
-    let ends = reader.ends(quote)?;
-    Ok((ends, reader.opener))
+    let behind = reader.ends(quote)?;
+    Ok((behind.map(|behind| spelling.len() - behind), reader.opener))
 }
 
 /// Where `<<` and the start of a here-document tag stand in a literal.
@@ -272,16 +282,20 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
         };
     }
 
-    /// Whether perl ends the literal at the last byte of the spelling.
-    fn ends(&mut self, quote: Quote) -> Result<bool, B::Error> {
+    /// How many bytes of the spelling stand behind the literal where perl
+    /// ends it in the spelling: none where it ends at the last byte. `None`
+    /// where perl starts no literal here or ends it behind the spelling.
+    fn ends(&mut self, quote: Quote) -> Result<Option<usize>, B::Error> {
         let named = !quote.word.is_empty();
-        Ok(match self.opening(quote.word)? {
-            Some(open) => {
-                self.part(open, named && open == b'=')?
-                    && (quote.parts == 1 || self.second(open)?)
-                    && self.flags(quote.flags)?
-            }
-            None => false,
+        let Some(open) = self.opening(quote.word)? else {
+            return Ok(None);
+        };
+        let parts =
+            self.part(open, named && open == b'=')? && (quote.parts == 1 || self.second(open)?);
+        Ok(if parts {
+            Some(self.flags(quote.flags)?)
+        } else {
+            None
         })
     }
 
@@ -321,15 +335,16 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
         }
     }
 
-    /// Whether nothing follows the last delimiter but flags, where the
-    /// literal takes flags.
-    fn flags(&mut self, taken: bool) -> Result<bool, B::Error> {
+    /// How many bytes of the spelling stand behind the literal: perl ends it
+    /// before the first byte behind the last delimiter that is no flag of a
+    /// literal that takes flags, and none stand behind where there is none.
+    fn flags(&mut self, taken: bool) -> Result<usize, B::Error> {
         while let Some(flag) = self.next()? {
             if !(taken && flag.is_ascii_alphabetic()) {
-                return Ok(false);
+                return Ok(self.rest.len() + 1);
             }
         }
-        Ok(true)
+        Ok(0)
     }
 
     /// The delimiter behind an operator or behind a bracketed first part:
