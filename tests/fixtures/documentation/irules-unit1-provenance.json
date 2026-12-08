@@ -18,6 +18,7 @@
     "quoted and braced literal arguments offer no parsed comment/owner",
     "bracket substitution has no top-level owner",
     "the grammar may recover a command with an incomplete terminator",
+    "the Tcl byte scan that confirms an owner takes its state to be known again after an excluded byte at the first line end that the included bytes prove unescaped, so excluded bytes that open a word can leave an owner that Tcl never defines; the Tcl unit's named limit excluded-opener",
     "behind the first recovery node outside every handler or procedure body, the first row that starts with when or proc and a blank, in bytes that no handler or procedure node holds, leaves one Occurrence assessment on the recovery node; the search reads no command, so it also reports one that Tcl rejects"
   ],
   "reference": "The contract is the BCA convention; no iRules interpreter is installed. The Tcl byte scanner is reused provisionally and must be unified when Tcl Unit 1 lands."

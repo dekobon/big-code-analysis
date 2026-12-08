@@ -4004,6 +4004,48 @@ fn tcl_excluded_bytes_withhold_what_they_cut() {
 }
 
 #[cfg(feature = "tcl")]
+#[test]
+fn tcl_excluded_bytes_that_open_a_word_are_a_named_limit() {
+    // The named limit `excluded-opener`. This pins today's outcome and is no design.
+    // The excluded byte 16 is the `{` of `set {`, so Tcl, reading the whole buffer, reads
+    // the rest of the file as that word, reports a missing close-brace and defines no `g`.
+    // The included bytes are those of the case in `tcl_excluded_bytes_withhold_what_they_cut`
+    // whose byte 16 is `t`: after the line end at 19 the scan takes its state to be known
+    // again, lists `proc g`, and the unit names `g` an owner.
+    let source: &[u8] = b"set s {a b}\nset { 1\nset u 2\nproc g {} {\n# doc\n}\n";
+    let ranges = [0..16, 17..48];
+    let twin: &[u8] = b"set s {a b}\nset t 1\nset u 2\nproc g {} {\n# doc\n}\n";
+    assert_eq!(source[16], b'{');
+    assert!(
+        ranges
+            .iter()
+            .all(|range| source[range.clone()] == twin[range.clone()])
+    );
+    let expected = View {
+        procedures: vec![28..47],
+        documents: vec![rows([40..45], "doc", [(0..3, Copied(42..45))])],
+        associations: vec![edge(0, Resolution::Resolved, [28..47])],
+        assessments: vec![pending(
+            AssessmentAxis::Owner,
+            PENDING_OWNER,
+            Some(("ERROR", 12..19)),
+            None,
+        )],
+        ..View::default()
+    };
+    let tree = restricted(source, &ranges);
+    let index = collect(
+        LANG::Tcl,
+        &tree,
+        source,
+        &DocumentationContext::default(),
+        &options(Retain::Nothing),
+    )
+    .unwrap();
+    assert_eq!(published(&index), expected);
+}
+
+#[cfg(feature = "tcl")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Charge {
     Step,
