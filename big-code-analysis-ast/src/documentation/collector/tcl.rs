@@ -8,7 +8,7 @@ use super::*;
 use crate::Tcl;
 use crate::lang_helpers::tcl::{BODY_ROW_KINDS, opens_nested_row, ruff_row};
 use crate::lang_helpers::tcl_family::{BodyRow, BodyRows, RowMark, braced_word_end};
-use crate::lang_helpers::tcl_scan::{Command, Listed};
+use crate::lang_helpers::tcl_scan::{Command, Listed, PROC_WORDS};
 
 pub(super) use crate::lang_helpers::tcl_scan::CommandScan;
 pub(super) use hidden::Hidden;
@@ -185,7 +185,7 @@ fn unlisted<'s, B: WorkBudget>(
     let command = Command {
         start: span(slots.procedure).0,
         words: [slots.keyword, slots.name, slots.arguments, slots.body].map(span),
-        count: 4,
+        count: PROC_WORDS,
         expands: false,
     };
     Ok(

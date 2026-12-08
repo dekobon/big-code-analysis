@@ -1,4 +1,9 @@
 use super::*;
+use crate::lang_helpers::tcl_scan::PROC_WORDS;
+
+// The words of `when EVENT BODY`, a handler without a modifier: the fewest
+// that a handler or a procedure has.
+const HANDLER_WORDS: u8 = 3;
 
 // A command gap is horizontal whitespace or backslash-line-end whitespace.
 // An unescaped command separator, including a bare LF before a late body,
@@ -41,18 +46,18 @@ impl Builder<'_> {
             start: self.index.canonical.node(id).start_byte(),
             ..Command::default()
         };
-        if children.len() < 3 {
+        if children.len() < usize::from(HANDLER_WORDS) {
             return Ok(None);
         }
         if !self.irules_collect_words(children, &mut listed, budget)? {
             return Ok(None);
         }
         if self.index.canonical.node(id).kind_id() == Irules::WhenEvent as u16 {
-            // A modifier is two words; without one the handler has three.
-            if listed.count < 3 {
+            // Without a modifier a handler has `HANDLER_WORDS`; a modifier adds two.
+            if listed.count < HANDLER_WORDS {
                 return Ok(None);
             }
-        } else if listed.count != 4 {
+        } else if listed.count != PROC_WORDS {
             return Ok(None);
         }
         Ok(Some(listed))
@@ -81,7 +86,7 @@ impl Builder<'_> {
             } else if position < 2
                 || matches!(node.kind_id(), kind if kind == Irules::Arguments as u16 || kind == Irules::BracedWord as u16)
             {
-                push_word(listed, node.start_byte(), node.end_byte());
+                listed.push_word(node.start_byte(), node.end_byte());
             }
         }
         Ok(true)
@@ -116,7 +121,7 @@ impl Builder<'_> {
             return false;
         }
         if name_end.is_none() {
-            push_word(listed, node.start_byte(), node.end_byte());
+            listed.push_word(node.start_byte(), node.end_byte());
         }
         *name_end = Some(node.end_byte());
         listed.words[1].1 = node.end_byte();
@@ -148,15 +153,8 @@ impl Builder<'_> {
                     return Ok(false);
                 }
             }
-            push_word(listed, part.start_byte(), part.end_byte());
+            listed.push_word(part.start_byte(), part.end_byte());
         }
         Ok(true)
     }
-}
-
-fn push_word(command: &mut Command, start: usize, end: usize) {
-    if usize::from(command.count) < 4 {
-        command.words[usize::from(command.count)] = (start, end);
-    }
-    command.count = command.count.saturating_add(1).min(5);
 }
