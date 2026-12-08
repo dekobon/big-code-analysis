@@ -98,6 +98,7 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         pod_hidden: pod::Hidden::default(),
         tcl_scan: tcl::CommandScan::default(),
         ruff_open: Vec::new(),
+        tcl_hidden: tcl::Hidden::default(),
         shdoc: crate::lang_helpers::shdoc::Reading::default(),
     };
     let root_id = builder
@@ -150,6 +151,7 @@ struct Builder<'s> {
     pod_hidden: pod::Hidden,
     tcl_scan: tcl::CommandScan<'s>,
     ruff_open: Vec<tcl::OpenProcedure<'s>>,
+    tcl_hidden: tcl::Hidden,
     shdoc: crate::lang_helpers::shdoc::Reading<'s>,
 }
 
@@ -290,6 +292,7 @@ impl<'s> Builder<'s> {
                         self.ruff_procedure(id, budget)?;
                         self.ruff_pending_forms(id, budget)?;
                     }
+                    self.hidden_leave(id);
                     if self.index.profile == Profile::Rust
                         && matches!(
                             self.index.canonical.node(id).kind(),
@@ -321,6 +324,7 @@ impl<'s> Builder<'s> {
                     if self.index.profile == Profile::Ruff {
                         self.ruff_enter(id, budget)?;
                     }
+                    self.hidden_enter(id, budget)?;
                     if self.index.profile == Profile::Shdoc {
                         if matches!(node.kind(), "command_substitution" | "process_substitution") {
                             substitutions += 1;
@@ -1045,6 +1049,7 @@ impl<'s> Builder<'s> {
             self.irules_unbound(budget)?;
         }
         self.pod_end(budget)?;
+        self.hidden_end(budget)?;
         self.coalesce_rust(budget)?;
         self.combine_pending(budget)?;
         for draft in std::mem::take(&mut self.drafts) {

@@ -11,6 +11,9 @@ use crate::lang_helpers::tcl_family::{BodyRow, BodyRows, RowMark, braced_word_en
 use crate::lang_helpers::tcl_scan::{Command, Listed};
 
 pub(super) use crate::lang_helpers::tcl_scan::CommandScan;
+pub(super) use hidden::Hidden;
+
+mod hidden;
 
 const OBSCURED: &str = "Recovered Tcl body rows may hold Ruff documentation";
 const NESTED: &str = "Nested #ruff rows of a procedure body await source composition";

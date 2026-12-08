@@ -46,6 +46,9 @@ const NESTED: &str = "Nested #ruff rows of a procedure body await source composi
 const TCLOO: &str = "TclOO method body documentation awaits source support";
 #[cfg(feature = "tcl")]
 const PREAMBLE: &str = "Ruff namespace preamble awaits source documentation support";
+#[cfg(feature = "tcl")]
+const HIDDEN: &str =
+    "A proc or namespace command may stand after a syntax error that hides it from the grammar";
 
 /// The origin of one run of a document's text, with the source byte range it reads.
 #[cfg(feature = "tcl")]
@@ -277,6 +280,20 @@ fn obscured(procedure: Range<usize>, kind: &'static str, node: Range<usize>) -> 
         )],
         ..undocumented(procedure)
     }
+}
+
+/// The view with the assessment that a command may be hidden behind the recovery node at
+/// `node`.
+#[cfg(feature = "tcl")]
+fn with_hidden(mut view: View, node: Range<usize>) -> View {
+    view.assessments.push(pending(
+        AssessmentAxis::Occurrence,
+        HIDDEN,
+        Some(("ERROR", node)),
+        None,
+    ));
+    view.assessments = in_order(view.assessments);
+    view
 }
 
 #[cfg(feature = "tcl")]
@@ -2031,13 +2048,18 @@ fn tcl_nested_procedure_keeps_its_document_and_stays_pending() {
             unowned(rows([35..38], "x", [(0..1, Copied(37..38))]), 19..40, None),
         ),
         // The first body is never closed. The second procedure survives in a recovery
-        // node and is nested in it.
+        // node and is nested in it. The search behind the recovery node finds the row of
+        // `f`, which Tcl rejects for its missing close-brace: the assessment says only that
+        // a procedure may be hidden.
         (
             b"proc f {} {\n# doc f\nset x 1\n\nproc g {} {\n# doc g\nreturn 2\n}\n",
-            unowned(
-                rows([41..48], "doc g", [(0..5, Copied(43..48))]),
-                29..59,
-                None,
+            with_hidden(
+                unowned(
+                    rows([41..48], "doc g", [(0..5, Copied(43..48))]),
+                    29..59,
+                    None,
+                ),
+                0..60,
             ),
         ),
         // Tcl defines `f` in these two. The procedure is nested in a command substitution
@@ -2101,6 +2123,13 @@ fn tcl_procedure_under_a_root_error_is_an_unresolved_candidate() {
                 resolution: Resolution::Unresolved(UnresolvedReason::GrammarBoundary),
                 owners: vec![0..21],
             }],
+            // The search behind the root finds the row of `h`, which Tcl rejects.
+            assessments: vec![pending(
+                AssessmentAxis::Occurrence,
+                HIDDEN,
+                Some(("ERROR", 0..67)),
+                None,
+            )],
             ..View::default()
         }
     );
@@ -2301,6 +2330,29 @@ fn assert_deferred(source: &[u8]) {
     }
 }
 
+/// A spelling of `proc` that the grammar reads inside a recovery node, with no
+/// `procedure` node: the search behind the recovery node at `node` finds its row, and the
+/// file has one assessment under every retention option.
+#[cfg(feature = "tcl")]
+fn assert_hidden(source: &[u8], node: Range<usize>) {
+    let name = source.escape_ascii();
+    let parser = parsed(source);
+    assert!(
+        parser
+            .root_node()
+            .preorder()
+            .all(|node| node.as_tree_sitter().kind() != "procedure"),
+        "{name}"
+    );
+    for retain in [Retain::Nothing, Retain::Unbound, Retain::Directives] {
+        assert_eq!(
+            retained(source, retain),
+            with_hidden(View::default(), node.clone()),
+            "{name}"
+        );
+    }
+}
+
 #[cfg(feature = "tcl")]
 #[test]
 fn tcl_qualified_proc_command_is_deferred() {
@@ -2347,8 +2399,8 @@ fn tcl_proc_words_of_eval_are_deferred() {
 #[test]
 fn tcl_quoted_parameter_list_is_deferred() {
     // Tcl defines `f` here. The grammar gives an `ERROR` and no procedure for a quoted
-    // parameter list. This pins today's outcome and is no design.
-    assert_deferred(b"proc f \"x\" {\n# doc\n}\n");
+    // parameter list, and the search behind it finds the row of the `proc` command.
+    assert_hidden(b"proc f \"x\" {\n# doc\n}\n", 0..20);
 }
 
 #[cfg(feature = "tcl")]
@@ -2393,18 +2445,69 @@ fn tcl_proc_after_a_quote_in_a_braced_word_is_deferred() {
 #[test]
 fn tcl_proc_after_a_dollar_at_the_end_of_a_word_is_deferred() {
     // Tcl defines `f` here: a `$` that no name follows is text. The grammar reads a
-    // variable that reaches over the rows below, and no procedure. This pins today's
-    // outcome and is no design.
-    assert_deferred(b"set s a$\nproc f {} {\n# doc\n}\n");
+    // variable that reaches over the rows below, and no procedure; its recovery node
+    // starts the row of `proc`, which the search finds.
+    assert_hidden(b"set s a$\nproc f {} {\n# doc\n}\n", 9..18);
 }
 
 #[cfg(feature = "tcl")]
 #[test]
 fn tcl_proc_in_a_file_with_carriage_return_line_ends_is_deferred() {
     // Tcl defines `f` here: `source` reads a carriage return alone as a line end. The
-    // grammar reads the comment to the end of the file, and no procedure. This pins
-    // today's outcome and is no design.
-    assert_deferred(b"proc f {} {\r# doc\r}\r");
+    // grammar reads the comment to the end of the file in a recovery node, and no
+    // procedure, and the search finds the row of `proc`.
+    assert_hidden(b"proc f {} {\r# doc\r}\r", 0..20);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_procedure_behind_a_recovery_node_is_pending_evidence() {
+    // `{#*}` is a word to Tcl, and the grammar reads a comment from its `#` that takes
+    // the closing brace: the rest of the file is one recovery node with no procedure.
+    // Tcl defines both procedures. expected: the recovery node is 0..126.
+    let hash = b"proc skip {line} {\n# Says whether a line is a comment.\nreturn [string match {#*} $line]\n}\n\nproc g {} {\n# Docs of g.\nreturn 1\n}\n";
+    assert_hidden(hash, 0..126);
+    // The same text with `{x*}` gives two procedures, and nothing is searched.
+    let plain = b"proc skip {line} {\n# Says whether a line is a comment.\nreturn [string match {x*} $line]\n}\n\nproc g {} {\n# Docs of g.\nreturn 1\n}\n";
+    assert_eq!(
+        view(plain),
+        joined([
+            owned(
+                rows(
+                    [19..54],
+                    "Says whether a line is a comment.",
+                    [(0..33, Copied(21..54))],
+                ),
+                0..89,
+            ),
+            owned(
+                rows([103..115], "Docs of g.", [(0..10, Copied(105..115))]),
+                91..126,
+            ),
+        ])
+    );
+    assert_views([
+        // A `namespace` row is searched too: the grammar reads this preamble as a recovery
+        // node, and Tcl reads a namespace with a preamble. expected: the node is 0..66.
+        (
+            b"namespace eval n { variable _ruff_preamble {# Heading\\n  detail} }",
+            with_hidden(View::default(), 0..66),
+        ),
+        // A recovery node that hides no row of a procedure: the procedure after it is read,
+        // and its bytes are not searched.
+        (
+            b"puts ]\nproc g {} {\n# doc\n}\n",
+            owned(rows([19..24], "doc", [(0..3, Copied(21..24))]), 7..26),
+        ),
+        // A recovery node in a body is the body's: no search starts there.
+        (
+            b"proc f {} {\n# audit\nputs ]\n}\nproc g {} {\n# doc g\n}\n",
+            joined([
+                owned(rows([12..19], "audit", [(0..5, Copied(14..19))]), 0..28),
+                owned(rows([41..48], "doc g", [(0..5, Copied(43..48))]), 29..50),
+            ]),
+        ),
+    ]);
 }
 
 #[cfg(feature = "tcl")]
@@ -2786,12 +2889,16 @@ fn tcl_procedure_inside_an_earlier_braced_word_is_no_owner() {
         b"proc f {{a0 { {a1 { {a2 { {a3 {} {\n# audit\n}\nproc g {} {\n# doc g\n}\n";
     let parser = parsed(source);
     assert!(parser.ts_tree().root_node().is_error());
+    // The search behind the root finds the row of `f`, which Tcl rejects.
     assert_eq!(
         agreed(&indexes(&parser, Retain::Nothing)),
-        unowned(
-            rows([57..64], "doc g", [(0..5, Copied(59..64))]),
-            45..66,
-            Some(UnresolvedReason::GrammarBoundary),
+        with_hidden(
+            unowned(
+                rows([57..64], "doc g", [(0..5, Copied(59..64))]),
+                45..66,
+                Some(UnresolvedReason::GrammarBoundary),
+            ),
+            0..67,
         )
     );
 }

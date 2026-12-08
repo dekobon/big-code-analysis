@@ -924,6 +924,7 @@ pub(super) fn ruby_slot_cost<B: WorkBudget<Error = SourceError>>(
         pod_hidden: crate::documentation::collector::pod::Hidden::default(),
         tcl_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
         ruff_open: Vec::new(),
+        tcl_hidden: crate::documentation::collector::tcl::Hidden::default(),
         irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
         irules_selected: std::collections::HashSet::default(),
         irules_body_initial: std::collections::HashSet::default(),

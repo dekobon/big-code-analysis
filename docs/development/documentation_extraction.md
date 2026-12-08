@@ -340,12 +340,22 @@ This delivery reads neither form yet. The first comment row of such a method
 body, and the value word of a `variable` or `set` of `_ruff_preamble`, leave a
 pending Occurrence assessment on the command.
 
+Tcl reads a `#` inside a word as text, and the grammar reads a comment there,
+so one `{#*}` can turn the rest of a file into a recovery node that holds no
+`procedure` node. Pending work is never semantic absence: behind the first
+recovery node outside every procedure body, search the included bytes that no
+`procedure` or `namespace` node holds for a row that starts, past blanks, with
+`proc` or `namespace` and a blank. The first such row leaves one pending
+Occurrence assessment on that recovery node, as hidden POD does for Perl. The
+search reads no command, so it also reports a command that Tcl rejects.
+
 For iRules, leading comment siblings occupy consecutive rows and end directly
 above the proc/when's first row. Initial body docs use the same blank-line
 boundary as Tcl's lead block, and like it start on the opening brace's row when
 a comment follows the brace there past blanks alone. Leading and body docs
 remain two documents when both exist. Priority/modifiers do not change owner or
-body selection.
+body selection. A recovery node outside every handler or procedure body starts
+the same search as for Tcl, for rows that start with `when` or `proc`.
 
 Generic leading-comment inference is opt-in only for Bash, Tcl, Lua and Perl.
 A contiguous ordinary run must immediately precede a statically named supported
