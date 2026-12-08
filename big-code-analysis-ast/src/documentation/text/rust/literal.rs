@@ -4,6 +4,15 @@ use super::*;
 use crate::documentation::UnavailableReason;
 use crate::documentation::text::utf8_scalar;
 
+/// The most `#` a raw string may carry on each side: rustc rejects a raw
+/// string delimited by more ("raw strings may be delimited by up to 255 `#`
+/// symbols").
+const MAX_RAW_STRING_HASHES: usize = 255;
+
+/// The most hex digits a `\u{...}` escape may hold: rustc rejects a longer
+/// one as an overlong unicode escape.
+const MAX_UNICODE_ESCAPE_DIGITS: usize = 6;
+
 fn invalid() -> TextError {
     TextError::Unavailable(UnavailableReason::InvalidEncoding)
 }
@@ -83,7 +92,10 @@ fn delimiters<B: WorkBudget>(bytes: &[u8], budget: &B) -> Result<(Range<usize>, 
         at += 1;
     }
     let hashes = at - 1;
-    if hashes > 255 || bytes.get(at) != Some(&b'"') || bytes.len() < at + 2 + hashes {
+    if hashes > MAX_RAW_STRING_HASHES
+        || bytes.get(at) != Some(&b'"')
+        || bytes.len() < at + 2 + hashes
+    {
         return Err(boundary());
     }
     let end = bytes.len() - hashes - 1;
@@ -170,7 +182,7 @@ fn unicode<B: WorkBudget>(bytes: &[u8], at: &mut usize, budget: &B) -> Result<ch
             b'}' if digits != 0 => break,
             b'_' if digits != 0 => {}
             _ => {
-                if digits == 6 {
+                if digits == MAX_UNICODE_ESCAPE_DIGITS {
                     return Err(invalid());
                 }
                 value = value * 16 + digit(byte)?;
