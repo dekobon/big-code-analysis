@@ -615,6 +615,12 @@ impl<'a, B: WorkBudget> BodyRows<'a, B> {
         if real && child.kind_id() == self.kinds.line_feed {
             return Ok(BodyRow::Outside);
         }
+        // A blank to Tcl: it belongs to the gap before the next child, which
+        // counts the line end that the backslash escapes. The block goes on,
+        // and the child above stays above.
+        if real && backslash_before_crlf(self.code, child.start_byte(), child.end_byte()) {
+            return Ok(BodyRow::Outside);
+        }
         let here = self.line(child)?;
         let above = self.above.replace(here);
         let comment = real && child.kind_id() == self.kinds.comment;
@@ -721,6 +727,18 @@ pub(crate) fn comment_spelling_end(code: &[u8], start: usize, end: usize) -> usi
     } else {
         end
     }
+}
+
+/// Whether the node at `start..end` spells one backslash and the carriage
+/// return of a CR LF. Tcl reads the backslash and the line end after it as
+/// one blank, and so does the grammar before LF alone, where it gives no
+/// node; before CR LF it gives a command (#1802). A reader of the gaps
+/// between nodes reads this node as bytes of the gap.
+///
+/// The bytes `start..=end` must be included in the parse.
+pub(crate) fn backslash_before_crlf(code: &[u8], start: usize, end: usize) -> bool {
+    let spelling_end = comment_spelling_end(code, start, end);
+    spelling_end < end && code[start..spelling_end] == *b"\\"
 }
 
 /// Whether a line with this spelling continues on the next row: it ends in

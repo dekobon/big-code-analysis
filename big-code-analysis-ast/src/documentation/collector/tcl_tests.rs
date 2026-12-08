@@ -723,6 +723,23 @@ fn tcl_lead_block_runs_from_the_first_comment_row_to_a_blank_row_or_a_command() 
                 0..30,
             ),
         ),
+        // With CR LF the grammar reads that row as a command, backslash and carriage return
+        // (#1802). Tcl reads the same rows, and the block runs on as before LF alone.
+        (
+            b"proc f {} {\r\n# a\r\n\\\r\n# b\r\nreturn\r\n}\r\n",
+            owned(
+                rows(
+                    [13..16, 21..24],
+                    "a\nb",
+                    [
+                        (0..1, Copied(15..16)),
+                        (1..2, Synthetic),
+                        (2..3, Copied(23..24)),
+                    ],
+                ),
+                0..35,
+            ),
+        ),
         (
             b"proc f {} {\n# a\n}\n",
             owned(rows([12..15], "a", [(0..1, Copied(14..15))]), 0..17),
@@ -2004,6 +2021,7 @@ fn tcl_documents_keep_source_order_and_each_procedure_answers_for_itself() {
 
 #[cfg(feature = "tcl")]
 #[test]
+#[allow(clippy::too_many_lines)]
 fn tcl_comment_on_the_continued_line_of_a_command_is_no_row() {
     // Tcl reads each `#` here as a word of the command above it: `info body` shows one
     // line. The grammar ends the command before the backslash and reads a comment, so
@@ -2061,6 +2079,63 @@ fn tcl_comment_on_the_continued_line_of_a_command_is_no_row() {
                     ],
                 ),
                 0..26,
+            ),
+        ),
+        // The CR LF twins: the grammar reads the row as a command, backslash and carriage
+        // return (#1802), and Tcl reads it as before LF alone, so `info body` is the same.
+        (
+            b"proc f {} {\r\n# lead\r\n\\\r\n# b\r\n}\r\n",
+            owned(
+                rows(
+                    [13..19, 24..27],
+                    "lead\nb",
+                    [
+                        (0..4, Copied(15..19)),
+                        (4..5, Synthetic),
+                        (5..6, Copied(26..27)),
+                    ],
+                ),
+                0..30,
+            ),
+        ),
+        // Before the lead block the row is no command either.
+        (
+            b"proc f {} {\n\\\n# doc\n}\n",
+            owned(rows([14..19], "doc", [(0..3, Copied(16..19))]), 0..21),
+        ),
+        (
+            b"proc f {} {\r\n\\\r\n# doc\r\n}\r\n",
+            owned(rows([16..21], "doc", [(0..3, Copied(18..21))]), 0..24),
+        ),
+        // Nor does it stand above the marker row after a command.
+        (
+            b"proc f {} {\n# lead\nset x 1\n\\\n#ruff b\n}\n",
+            owned(
+                rows(
+                    [12..18, 29..36],
+                    "lead\nb",
+                    [
+                        (0..4, Copied(14..18)),
+                        (4..5, Synthetic),
+                        (5..6, Copied(35..36)),
+                    ],
+                ),
+                0..38,
+            ),
+        ),
+        (
+            b"proc f {} {\r\n# lead\r\nset x 1\r\n\\\r\n#ruff b\r\n}\r\n",
+            owned(
+                rows(
+                    [13..19, 33..40],
+                    "lead\nb",
+                    [
+                        (0..4, Copied(15..19)),
+                        (4..5, Synthetic),
+                        (5..6, Copied(39..40)),
+                    ],
+                ),
+                0..43,
             ),
         ),
         (

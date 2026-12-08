@@ -4,7 +4,8 @@ use super::*;
 use crate::Irules;
 use crate::lang_helpers::irules::{COMMENT_KIND, LINE_FEED_KIND};
 use crate::lang_helpers::tcl_family::{
-    braced_word_end, comment_spelling_end, line_continues, tcl_blank, unescaped_line_ends,
+    backslash_before_crlf, braced_word_end, comment_spelling_end, line_continues, tcl_blank,
+    unescaped_line_ends,
 };
 use crate::lang_helpers::tcl_scan::{Command, Listed};
 
@@ -98,7 +99,11 @@ pub(super) fn independent_row(
     for &previous in before[..position].iter().rev() {
         budget.step()?;
         let above = index.canonical.node(previous);
-        if newline(index, previous) {
+        // A backslash before CR LF is bytes of the gap, which reads the line
+        // end it escapes, as the grammar's reading before LF alone does.
+        if newline(index, previous)
+            || backslash_before_crlf(code, above.start_byte(), above.end_byte())
+        {
             continue;
         }
         let end = spelling_end(index, above, budget)?;

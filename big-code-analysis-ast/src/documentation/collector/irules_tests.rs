@@ -749,6 +749,37 @@ fn irules_crlf_preceding_continuations_remain_unattached() {
     }
 }
 
+// A row that holds only a backslash is a blank to Tcl, before LF alone and before CR LF.
+// The grammar reads it as nothing before LF and as a command, backslash and carriage
+// return, before CR LF (#1802). Neither continues the line above into the comment.
+#[cfg(feature = "irules")]
+#[test]
+fn irules_crlf_backslash_row_does_not_detach_the_comment_below() {
+    for (source, comment) in [
+        (
+            b"set x 1\n\\\n# doc\nwhen HTTP_REQUEST {\n}\n".as_slice(),
+            10..15,
+        ),
+        (
+            b"set x 1\r\n\\\r\n# doc\r\nwhen HTTP_REQUEST {\r\n}\r\n".as_slice(),
+            12..17,
+        ),
+    ] {
+        let view = view(source, true);
+        let name = source.escape_ascii();
+        assert_eq!(view.documents.len(), 1, "{name}");
+        assert_eq!(view.documents[0].fragments, [comment], "{name}");
+        assert_eq!(view.documents[0].text.as_deref(), Some("doc"), "{name}");
+        assert_eq!(view.associations.len(), 1, "{name}");
+        assert_eq!(
+            view.associations[0].resolution,
+            Resolution::Resolved,
+            "{name}"
+        );
+        assert_eq!(view.evidence, [], "{name}");
+    }
+}
+
 #[cfg(feature = "irules")]
 #[test]
 fn irules_continued_top_row_does_not_detach_middle_or_lower_rows() {
@@ -978,7 +1009,7 @@ fn irules_collection_charges_every_boundary_shape() {
             "crlf",
             b"set x 1 \\\r\n# a\r\nwhen HTTP_REQUEST {}\r\n".as_slice(),
             false,
-            (234, 50),
+            (235, 52),
         ),
         (
             "modifier",
