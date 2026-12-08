@@ -586,13 +586,8 @@ enum Attributes<'code> {
 
 impl Attributes<'_> {
     /// Whether `statement`, directly before a string statement, makes that
-    /// string an attribute docstring.
-    fn documented_by(&self, statement: &Node, code: &[u8]) -> bool {
-        infallible(self.documented_by_with_budget(statement, code, &NoBudget))
-    }
-
-    /// [`Self::documented_by`] under a budget, charged by the walk of the
-    /// target and by the comparison of each receiver spelling.
+    /// string an attribute docstring, under a budget, charged by the walk
+    /// of the target and by the comparison of each receiver spelling.
     fn documented_by_with_budget<B: WorkBudget>(
         &self,
         statement: &Node,
@@ -647,17 +642,10 @@ fn is_attribute_of<B: WorkBudget>(
 }
 
 /// What a body makes of the assignments in it, from the ancestors above
-/// the statement: `None` when the body holds no documentation at all (an
-/// `if` or loop body).
-fn body_attributes<'code>(
-    up: AncestorIter<'_, '_>,
-    code: &'code [u8],
-) -> Option<Attributes<'code>> {
-    infallible(body_owner_with_budget(up, code, &NoBudget)).map(|(_, attributes)| attributes)
-}
-
-/// [`body_attributes`] under a budget, with the node that owns the body:
-/// the `module`, or the class or function definition a `block` belongs to.
+/// the statement, under a budget, with the node that owns the body: the
+/// `module`, or the class or function definition a `block` belongs to.
+/// `None` when the body holds no documentation at all (an `if` or loop
+/// body).
 fn body_owner_with_budget<'a, 'code, B: WorkBudget>(
     mut up: AncestorIter<'a, '_>,
     code: &'code [u8],
@@ -678,17 +666,8 @@ fn body_owner_with_budget<'a, 'code, B: WorkBudget>(
 
 /// What the body of `owner` — a class or function definition — makes of
 /// the assignments in it; `None` for any other owner. `up` continues
-/// from `owner`'s parent.
-fn owner_attributes<'code>(
-    owner: &Node,
-    up: AncestorIter<'_, '_>,
-    code: &'code [u8],
-) -> Option<Attributes<'code>> {
-    infallible(owner_attributes_with_budget(owner, up, code, &NoBudget))
-}
-
-/// [`owner_attributes`] under a budget, charged by the search for the
-/// receiver of `__init__`.
+/// from `owner`'s parent. Charged by the search for the receiver of
+/// `__init__`.
 fn owner_attributes_with_budget<'code, B: WorkBudget>(
     owner: &Node,
     up: AncestorIter<'_, '_>,
@@ -992,61 +971,105 @@ fn assignment_target<'a>(statement: &Node<'a>) -> Option<Node<'a>> {
 /// assignment must be one an attribute docstring may follow
 /// (module or class level, or `self.<attr>` at the top of `__init__`).
 ///
-/// A block is decided once, at its last `#:` line, which walks back
-/// over the block to credit it: `credit(first_row, last_row)` per line.
-/// The grammar places a comment that precedes a body's first statement
-/// outside that body, as a child of the class or function, so the
-/// statement after it is the body block's first statement.
+/// A block is decided once, at its last `#:` line; that decision walks
+/// back over the block to credit it: `credit(first_row, last_row)` per
+/// line.
 pub fn python_sphinx_doc_comment<'a>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
     mut credit: impl FnMut(usize, usize),
 ) {
-    if !is_sphinx_doc_comment(comment, code) {
-        return;
-    }
-    let documents = match ancestors.siblings_before(comment).next() {
-        // The same-line form: `x = 1  #: doc`.
-        Some(statement) if statement.end_row() >= comment.start_row() => {
-            body_attributes(ancestors.iter(comment), code)
-                .is_some_and(|attributes| attributes.documented_by(&statement, code))
-        }
-        _ => ends_block_above_assignment(comment, code, ancestors),
-    };
+    let documents = infallible(python_sphinx_doc_comment_with_budget(
+        comment, code, ancestors, &NoBudget,
+    ));
     if documents {
         credit_block(comment, code, ancestors, &mut credit);
+    }
+}
+
+/// Whether `comment` completes a Sphinx doc comment: the last `#:` line
+/// of a block that documents an assignment, the line
+/// [`python_sphinx_doc_comment`] credits the block at, under a budget.
+/// The grammar places a comment that precedes a body's first statement
+/// outside that body, as a child of the class or function, so the
+/// statement after it is the body block's first statement.
+///
+/// Charged one step for each sibling look-up and what the reads below it
+/// charge: the body block's children, the owner's receiver and the
+/// assignment's target.
+pub(crate) fn python_sphinx_doc_comment_with_budget<'a, B: WorkBudget>(
+    comment: &Node<'a>,
+    code: &[u8],
+    ancestors: Ancestors<'a, '_>,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    if !is_sphinx_doc_comment(comment, code) {
+        return Ok(false);
+    }
+    let before = ancestors
+        .siblings_before_with_budget(comment, budget)?
+        .next();
+    budget.step()?;
+    match before {
+        // The same-line form: `x = 1  #: doc`.
+        Some(statement) if statement.end_row() >= comment.start_row() => {
+            body_documented_by(&statement, ancestors.iter(comment), code, budget)
+        }
+        _ => ends_block_above_assignment(comment, code, ancestors, budget),
     }
 }
 
 /// Whether `comment` is the last line of a `#:` block that sits directly
 /// above an assignment an attribute docstring may follow. A block whose
 /// next line is another `#:` is decided there instead.
-fn ends_block_above_assignment(comment: &Node, code: &[u8], ancestors: Ancestors<'_, '_>) -> bool {
-    let Some(next) = ancestors.siblings_after(comment).next() else {
-        return false;
-    };
+fn ends_block_above_assignment<B: WorkBudget>(
+    comment: &Node,
+    code: &[u8],
+    ancestors: Ancestors<'_, '_>,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    // bca: suppress(nexits) -- the unbudgeted rule's exits and one for each charged call.
+    let next = ancestors
+        .siblings_after_with_budget(comment, budget)?
+        .next();
+    budget.step()?;
     let below = comment.end_row().saturating_add(1);
-    if next.start_row() != below || is_sphinx_doc_comment(&next, code) {
-        return false;
-    }
+    let Some(next) =
+        next.filter(|next| next.start_row() == below && !is_sphinx_doc_comment(next, code))
+    else {
+        return Ok(false);
+    };
     if !python_is_block(&next) {
-        return body_attributes(ancestors.iter(comment), code)
-            .is_some_and(|attributes| attributes.documented_by(&next, code));
+        return body_documented_by(&next, ancestors.iter(comment), code, budget);
     }
     // The comment precedes a body's first statement, so the grammar made
     // it the class's or function's child, ahead of the body block.
     let mut up = ancestors.iter(comment);
-    let Some((owner, _)) = up.next() else {
-        return false;
+    let (Some((owner, _)), Some(first)) = (up.next(), child(&next, Node::is_named, budget)?) else {
+        return Ok(false);
     };
-    next.children()
-        .find(Node::is_named)
-        .filter(|first| first.start_row() == below)
-        .is_some_and(|first| {
-            owner_attributes(&owner, up, code)
-                .is_some_and(|attributes| attributes.documented_by(&first, code))
-        })
+    if first.start_row() != below {
+        return Ok(false);
+    }
+    match owner_attributes_with_budget(&owner, up, code, budget)? {
+        Some(attributes) => attributes.documented_by_with_budget(&first, code, budget),
+        None => Ok(false),
+    }
+}
+
+/// Whether `statement`, in the body `up` climbs from, is an assignment
+/// that body reads attribute documentation for.
+fn body_documented_by<B: WorkBudget>(
+    statement: &Node,
+    up: AncestorIter<'_, '_>,
+    code: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    match body_owner_with_budget(up, code, budget)? {
+        Some((_, attributes)) => attributes.documented_by_with_budget(statement, code, budget),
+        None => Ok(false),
+    }
 }
 
 /// Credits `comment` and the `#:` lines directly above it, each the

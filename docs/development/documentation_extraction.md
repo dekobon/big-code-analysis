@@ -275,8 +275,10 @@ PEP 258: a string after `x = y = 1` describes x only, while Sphinx `#:` comments
 can describe both assignment targets. A tuple within the first assignment target
 still enumerates its qualifying leaves. Do not turn the legacy existence test
 into an association for every syntactic target. Until binding owners are projected, a
-`#:` comment is reported as a pending Owner assessment, not dropped and not yet a
-document.
+`#:` block that documents an assignment, on its line or directly above it at module or
+class level or at the top of `__init__` as the legacy DLOC credits it, is reported as
+one pending Owner assessment at its last line, not dropped and not yet a document. A
+`#:` comment anywhere else documents nothing and is not assessed.
 
 Elixir documentation groups use enclosing module, definition kind, name and
 source-written arity. Preserve explicit heads and clauses in the group. Default

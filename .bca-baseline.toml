@@ -928,19 +928,13 @@ value = 5.0
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/forms.rs"
 qualified = "assess"
-metric = "cyclomatic"
-value = 23.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/forms.rs"
-qualified = "assess"
-metric = "halstead.effort"
-value = 67583.60316470347
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/forms.rs"
-qualified = "assess"
 metric = "nargs"
+value = 5.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/forms.rs"
+qualified = "assess"
+metric = "nexits"
 value = 5.0
 
 [[entry]]
@@ -1901,7 +1895,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/python.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 746.0
+value = 761.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/ruby.rs"

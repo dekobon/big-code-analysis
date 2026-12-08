@@ -1974,3 +1974,54 @@ fn sphinx_attribute_comment_is_a_pending_owner() {
         );
     });
 }
+
+/// Sphinx reads a `#:` block for an assignment at module or class level or at the
+/// top of `__init__` only, on the assignment's line or directly above it, which is
+/// what the legacy DLOC credits. A `#:` comment anywhere else documents nothing: no
+/// assessment, and no pending scope for the owner query around it. A block is
+/// decided once, at its last line.
+#[cfg(feature = "python")]
+#[test]
+fn sphinx_comment_is_pending_only_where_it_documents_a_binding() {
+    let sphinx = |range: Range<usize>| {
+        (
+            AssessmentAxis::Owner,
+            "Sphinx #: attribute comment awaits binding-owner projection",
+            Some(("comment", range)),
+            None,
+        )
+    };
+    for source in [
+        "def f():\n    #: inside a plain function\n    x = 1\n",
+        "def f():\n    x = 1  #: trailing in a function\n",
+        "#: above a def\ndef f():\n    pass\n",
+        "D = {\n    #: inside a dict\n    \"a\": 1,\n}\n",
+        "x = 1\n#: dangling\n",
+    ] {
+        collected(source.as_bytes(), |index, tree, view| {
+            let first = tree.root_node().named_child(0).unwrap();
+            if first.kind() == "function_definition" {
+                assert_eq!(queried(index, first), (false, vec![], vec![]), "{source}");
+            }
+            assert_eq!(view, View::default(), "{source}");
+            assert_eq!(
+                queried(index, tree.root_node()),
+                (false, vec![], vec![]),
+                "{source}"
+            );
+        });
+    }
+    for (source, comment) in [
+        ("#: line one\n#: line two\nx = 1\n", 12..23),
+        ("MAX = 10  #: Max size.\n", 10..22),
+        ("class C:\n    #: doc\n    a = 1\n", 13..19),
+        (
+            "class C:\n    def __init__(self):\n        #: doc\n        self.x = 1\n",
+            41..47,
+        ),
+    ] {
+        collected(source.as_bytes(), |_, _, view| {
+            assert_eq!(view.assessments, [sphinx(comment.clone())], "{source}");
+        });
+    }
+}

@@ -20,6 +20,7 @@ pub(super) fn assess<'s, B: super::budget::WorkBudget>(
     source: &SourceContext<'s>,
     budget: &B,
 ) -> Result<CommentAssessment, B::Error> {
+    // bca: suppress(abc, cyclomatic, halstead) -- one dispatch over every profile's carrier rules.
     let parent = ancestors.parent(node).map(|node| node.kind());
     if !source.covers_with_budget(node.start_byte()..node.end_byte(), budget)? {
         return Ok(CommentAssessment::Pending(
@@ -36,6 +37,17 @@ pub(super) fn assess<'s, B: super::budget::WorkBudget>(
             "Groovydoc same-row declaration placement awaits source selection",
         ));
     }
+    // A Sphinx `#:` block documents the assignment it sits on or directly
+    // above, at module or class level or at the top of `__init__`, and is
+    // decided at its last line; a `#:` comment anywhere else documents
+    // nothing.
+    let sphinx = profile == Profile::Python
+        && crate::lang_helpers::python::python_sphinx_doc_comment_with_budget(
+            node,
+            source.bytes(),
+            ancestors,
+            budget,
+        )?;
     Ok(match profile {
         Profile::Rust if matches!(parent, Some("ordered_field_declaration_list")) => {
             CommentAssessment::Pending(
@@ -81,8 +93,7 @@ pub(super) fn assess<'s, B: super::budget::WorkBudget>(
         {
             CommentAssessment::Pending("TypeScript parameter documentation awaits slot projection")
         }
-        // Sphinx `#:` comments document the binding they sit on or above.
-        Profile::Python if bytes.starts_with(b"#:") => CommentAssessment::PendingOwner(
+        Profile::Python if sphinx => CommentAssessment::PendingOwner(
             "Sphinx #: attribute comment awaits binding-owner projection",
         ),
         Profile::Ldoc if matches!(parent, Some("parameters" | "field" | "table_constructor")) => {
