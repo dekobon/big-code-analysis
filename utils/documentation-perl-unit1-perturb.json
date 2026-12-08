@@ -1056,7 +1056,7 @@
     {
       "name": "perl-open-bodies-are-not-counted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "                self.openers.push_back(start);\n",
+      "old": "                self.openers.push_back(start..end);\n",
       "new": "",
       "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld"]
     },
@@ -1065,7 +1065,7 @@
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
       "old": "                let late = node.start_position().row != self.body_row;",
       "new": "                let late = false;",
-      "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld"]
+      "expect": ["documentation::collector::perl_tests::perl_known_over_withholding_is_pinned", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
       "name": "perl-body-is-expected-on-the-first-row",
@@ -1077,24 +1077,31 @@
     {
       "name": "perl-second-body-is-expected-on-the-opener-row",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "                self.body_row = node.end_position().row;\n                late\n",
-      "new": "                late\n",
+      "old": "                self.body_row = node.end_position().row;\n                let read = match self.openers.pop_front() {",
+      "new": "                let read = match self.openers.pop_front() {",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]
     },
     {
       "name": "perl-end-tag-with-a-blank-is-trusted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "&& matches!(code[after], [b'\\n', ..] | [b'\\r', b'\\n']))",
-      "new": "&& true)",
+      "old": "        [b'\\r', b'\\n', ..] => Some(at + 2),\n        _ => None,",
+      "new": "        [b'\\r', b'\\n', ..] => Some(at + 2),\n        _ => Some(at + 1),",
       "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
       "name": "perl-end-tag-with-crlf-is-doubted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "[b'\\n', ..] | [b'\\r', b'\\n'])",
-      "new": "[b'\\n', ..])",
+      "old": "        [b'\\r', b'\\n', ..] => Some(at + 2),\n",
+      "new": "",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]
     },
+    {"name": "perl-earlier-tag-line-is-not-looked-for", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "            Some(next) => Ok(match self.last_line(&code[from..grammar.start], budget)? {", "new": "            Some(next) => Ok(match None::<usize> {", "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_a_misread_here_document_is_reported", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]},
+    {"name": "perl-misread-here-document-starts-no-search", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "                        self.hidden = Some((resumes, HIDDEN_HEREDOC));", "new": "                        let _ = resumes;", "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_a_misread_here_document_is_reported"]},
+    {"name": "perl-tilde-is-not-read", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "                .map_or((false, rest), |rest| (true, rest));", "new": "                .map_or((false, rest), |rest| (false, rest));", "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]},
+    {"name": "perl-indented-tag-ends-a-plain-body", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "        let blanks = if self.indented {", "new": "        let blanks = if self.indented || true {", "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld"]},
+    {"name": "perl-tag-in-the-middle-of-a-line-ends-a-body", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": ".is_some_and(|before| code[before] == b'\\n')", "new": ".is_some_and(|_| true)", "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld"]},
+    {"name": "perl-second-body-starts-on-the-opener-row", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "        if span.start < self.next_body {", "new": "        if span.start < self.next_body && false {", "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]},
+    {"name": "perl-quoted-tag-keeps-its-quotes", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "            (!word.iter().any(|byte| byte == quote || *byte == b'\\\\')).then_some(word)", "new": "            (!word.iter().any(|byte| byte == quote || *byte == b'\\\\')).then_some(&rest[blanks..])", "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]},
     {
       "name": "perl-literal-that-perl-ends-elsewhere-is-trusted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
@@ -1805,8 +1812,8 @@
     {
       "name": "perl-end-tag-beside-excluded-bytes-is-trusted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "    if !source.covers_with_budget(opener..after.end, budget)? {\n        return Ok(false);\n    }",
-      "new": "    if !source.covers_with_budget(opener..after.end, budget)? {\n        return Ok(true);\n    }",
+      "old": "        if !source.covers_with_budget(read, budget)? {\n            return Ok(Body::Unread);\n        }",
+      "new": "        if !source.covers_with_budget(read, budget)? {\n            return Ok(Body::Same(0));\n        }",
       "expect": ["documentation::collector::perl_tests::perl_doubt_beside_excluded_bytes_takes_the_worst_case"]
     },
     {
@@ -1896,8 +1903,8 @@
     {
       "name": "perl-end-tag-coverage-search-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "    if !source.covers_with_budget(opener..after.end, budget)? {",
-      "new": "    if !crate::documentation::budget::infallible(source.covers_with_budget(opener..after.end, &crate::documentation::budget::NoBudget)) {",
+      "old": "        if !source.covers_with_budget(read, budget)? {",
+      "new": "        if !crate::documentation::budget::infallible(source.covers_with_budget(read, &crate::documentation::budget::NoBudget)) {",
       "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
@@ -2008,43 +2015,43 @@
     {
       "name": "perl-hidden-pod-is-not-reported",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            self.pod_pending(node, AssessmentAxis::Occurrence, HIDDEN, None);",
-      "new": "            let _ = node;",
+      "old": "            self.pod_pending(node, AssessmentAxis::Occurrence, reason, None);",
+      "new": "            let _ = (node, reason);",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing", "documentation::collector::perl_tests::perl_pod_block_with_a_disputed_end_is_withheld", "documentation::collector::perl_tests::perl_literal_text_the_grammar_reads_holds_no_pod_block"]
     },
     {
       "name": "perl-hidden-pod-is-a-selection-finding",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            self.pod_pending(node, AssessmentAxis::Occurrence, HIDDEN, None);",
-      "new": "            self.pod_pending(node, AssessmentAxis::Selection, HIDDEN, None);",
+      "old": "            self.pod_pending(node, AssessmentAxis::Occurrence, reason, None);",
+      "new": "            self.pod_pending(node, AssessmentAxis::Selection, reason, None);",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing"]
     },
     {
       "name": "perl-hidden-pod-is-reported-on-no-node",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            let node = recovery.map(|id| self.index.canonical.nodes[id.0].evidence);",
-      "new": "            let node = recovery.and_then(|_| None);",
+      "old": "            let node = node.map(|id| self.index.canonical.nodes[id.0].evidence);",
+      "new": "            let node = node.and_then(|_| None);",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported"]
     },
     {
       "name": "perl-hidden-pod-is-reported-on-the-last-recovery-node",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                if self.pod_hidden.recovery.is_none() && (raw.is_error() || raw.is_missing()) {",
-      "new": "                if raw.is_error() || raw.is_missing() {",
+      "old": "\n                    && self.pod_hidden.node.is_none()",
+      "new": "",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported"]
     },
     {
       "name": "perl-missing-node-starts-no-search",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                if self.pod_hidden.recovery.is_none() && (raw.is_error() || raw.is_missing()) {",
-      "new": "                if self.pod_hidden.recovery.is_none() && raw.is_error() {",
+      "old": "(raw.is_error() || raw.is_missing()).then_some(",
+      "new": "raw.is_error().then_some(",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported"]
     },
     {
       "name": "perl-error-node-starts-no-search",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                if self.pod_hidden.recovery.is_none() && (raw.is_error() || raw.is_missing()) {",
-      "new": "                if self.pod_hidden.recovery.is_none() && raw.is_missing() {",
+      "old": "(raw.is_error() || raw.is_missing()).then_some(",
+      "new": "raw.is_missing().then_some(",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing"]
     },
     {

@@ -776,6 +776,12 @@ metric = "nexits"
 value = 8.0
 
 [[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs"
+qualified = "Doubt::body"
+metric = "nexits"
+value = 5.0
+
+[[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "<file>"
 metric = "loc.ploc"

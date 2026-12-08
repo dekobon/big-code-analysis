@@ -20,12 +20,15 @@ const DATA_SECTION: &str = "Perl data section is not read for POD blocks";
 const MIXED: &str = "POD block mixes documentation with comment regions";
 const HIDDEN: &str = "POD may stand after a syntax error where the grammar reads no POD block";
 
-/// POD that the grammar may hide behind a syntax error: the first recovery
-/// node of the tree, and where the bytes behind it that no block holds are
-/// still to be searched for a line that starts like a POD command.
+/// POD that the grammar may hide: behind its first recovery node, or behind
+/// a here-document that perl ends elsewhere, whichever the walk meets first.
+/// The node that the file's assessment names and why, and where the bytes
+/// behind it that no block holds are still to be searched for a line that
+/// starts like a POD command.
 #[derive(Debug, Default)]
 pub(super) struct Hidden {
-    recovery: Option<NodeId>,
+    node: Option<NodeId>,
+    reason: &'static str,
     unread: Option<usize>,
 }
 
@@ -178,10 +181,15 @@ impl<'s> Builder<'s> {
                 Ok(())
             }
             _ => {
-                if self.pod_hidden.recovery.is_none() && (raw.is_error() || raw.is_missing()) {
+                let recovery =
+                    (raw.is_error() || raw.is_missing()).then_some((raw.start_byte(), HIDDEN));
+                if let Some((unread, reason)) = self.pod_doubt.hidden().or(recovery)
+                    && self.pod_hidden.node.is_none()
+                {
                     self.pod_hidden = Hidden {
-                        recovery: Some(id),
-                        unread: Some(raw.start_byte()),
+                        node: Some(id),
+                        reason,
+                        unread: Some(unread),
                     };
                 }
                 Ok(())
@@ -197,10 +205,10 @@ impl<'s> Builder<'s> {
         })
     }
 
-    /// Searches the bytes between the first recovery node and `span` that
+    /// Searches the bytes between where the search starts and `span` that
     /// no block before held, and goes on behind `span` the next time. At the
     /// first line that starts like a POD command the file gets one
-    /// assessment on that node, and the search ends.
+    /// assessment on the node that started the search, and the search ends.
     fn pod_unread(
         &mut self,
         span: Range<usize>,
@@ -211,9 +219,9 @@ impl<'s> Builder<'s> {
         };
         self.pod_hidden.unread = Some(from.max(span.end));
         if command_line(&self.index.source, from..span.start, budget)? {
-            let recovery = self.pod_hidden.recovery;
-            let node = recovery.map(|id| self.index.canonical.nodes[id.0].evidence);
-            self.pod_pending(node, AssessmentAxis::Occurrence, HIDDEN, None);
+            let Hidden { node, reason, .. } = self.pod_hidden;
+            let node = node.map(|id| self.index.canonical.nodes[id.0].evidence);
+            self.pod_pending(node, AssessmentAxis::Occurrence, reason, None);
             self.pod_hidden.unread = None;
         }
         Ok(())
