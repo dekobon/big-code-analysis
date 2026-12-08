@@ -296,8 +296,9 @@ class Ast:
         """
 
     def strip_comments(self) -> bytes | None:
-        """Return the source with comment nodes removed, or ``None`` when the
-        grammar defines no comment nodes.
+        """Return ``source`` with comment nodes removed, or ``None`` when
+        there is nothing to strip. Kotlin source the parser gave a final
+        newline keeps that byte.
         """
 
     def suppressions(self) -> list[SuppressionMarkerDict]:
