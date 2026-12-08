@@ -175,7 +175,9 @@ pub(crate) async fn comment_removal_json(
     // append a trailing newline to content the client never asked us to
     // touch. The parity fix targets the metric surfaces (metrics / function
     // spans), which emit only derived numbers — not the byte-faithful AST and
-    // comment endpoints.
+    // comment endpoints. The one exception is the Kotlin parser's own final
+    // newline (`end_kotlin_annotation_line`), which comment removal returns
+    // too.
     let buf = payload.code.into_bytes();
     let (language, _) = guess_language(&buf, path);
     if let Some(language) = language {
@@ -221,7 +223,8 @@ pub(crate) async fn comment_removal_plain(
 ) -> Result<HttpResponse, actix_web::Error> {
     // Deliberately NOT normalised (issue #640): the octet-stream comment
     // endpoint returns the stripped source bytes verbatim, so EOL/trailing-
-    // newline rewriting would corrupt the client's content.
+    // newline rewriting would corrupt the client's content. The one exception
+    // is the Kotlin parser's own final newline (`end_kotlin_annotation_line`).
     let buf = get_code(body, config.max_body_size).await?;
     let path = PathBuf::from(&info.file_name);
     let (language, _) = guess_language(&buf, path);

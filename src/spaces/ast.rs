@@ -301,9 +301,10 @@ impl Ast {
         self.inner.ts_tree()
     }
 
-    /// Strip non-doc comments from the held parse, returning the source
-    /// with those byte ranges removed. `None` when there is nothing to
-    /// strip. Safe to call repeatedly; the tree is reused.
+    /// Strip non-doc comments from the held parse, returning
+    /// [`Ast::source`] with those byte ranges removed, so Kotlin source the
+    /// parser gave a final `\n` keeps that byte. `None` when there is
+    /// nothing to strip. Safe to call repeatedly; the tree is reused.
     ///
     /// # Examples
     ///

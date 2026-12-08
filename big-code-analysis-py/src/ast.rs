@@ -271,8 +271,9 @@ impl PyAst {
         py.detach(move || self.inner.count(&filters))
     }
 
-    /// Return the source with comment nodes removed, or `None` when the
-    /// grammar defines no comment nodes to strip.
+    /// Return `source` with comment nodes removed, or `None` when there is
+    /// nothing to strip. Kotlin source the parser gave a final newline
+    /// keeps that byte.
     fn strip_comments<'py>(&self, py: Python<'py>) -> Option<Bound<'py, PyBytes>> {
         py.detach(|| self.inner.strip_comments())
             .map(|bytes| PyBytes::new(py, &bytes))

@@ -289,7 +289,8 @@ string, matching the request and every other JSON endpoint. The
 `application/octet-stream` variant returns the stripped source as the
 raw response body (no envelope), which suits binary-faithful
 round-trips and shell pipelines; its *errors* still use the uniform
-JSON error body above.
+JSON error body above. Kotlin source is the one exception to a
+byte-faithful round trip; see *Retrieve the AST* below.
 
 When the source contains no removable comments, both variants signal
 the empty result with a `200` status and an empty payload: the JSON
