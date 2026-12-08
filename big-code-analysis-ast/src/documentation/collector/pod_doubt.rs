@@ -12,6 +12,7 @@
 //! only moves forward: once every later block is doubtful, nothing more is
 //! read, and a format's body is scanned once, whatever it holds.
 
+use std::collections::VecDeque;
 use std::ops::Range;
 
 use super::pod_format::{format_body, format_end};
@@ -38,8 +39,11 @@ pub(super) struct Doubt {
     last_line: Option<usize>,
     /// The `<<` of the last opener that the grammar did read.
     read_opener: Option<usize>,
-    /// Openers whose body the walk has not entered.
-    open_bodies: usize,
+    /// The `<<` of each opener whose body the walk has not entered. Bodies
+    /// follow their openers in order.
+    openers: VecDeque<usize>,
+    /// The `<<` of the opener whose body the walk entered last.
+    body_opener: Option<usize>,
     /// The row on which the next body must start.
     body_row: usize,
 }
@@ -52,7 +56,7 @@ impl Doubt {
         } else if start < self.format.end {
             Some(FORMAT)
         } else {
-            (self.open_bodies > 0).then_some(HEREDOC)
+            (!self.openers.is_empty()).then_some(HEREDOC)
         }
     }
 
@@ -149,7 +153,7 @@ impl Doubt {
         let misread = match node.kind() {
             "heredoc_initializer" => {
                 self.read_opener = Some(start);
-                self.open_bodies += 1;
+                self.openers.push_back(start);
                 self.body_row = node.end_position().row;
                 false
             }
@@ -158,20 +162,43 @@ impl Doubt {
             }
             "heredoc_body_statement" => {
                 let late = node.start_position().row != self.body_row;
-                self.open_bodies = self.open_bodies.saturating_sub(1);
+                self.body_opener = self.openers.pop_front();
                 self.body_row = node.end_position().row;
                 late
             }
-            "heredoc_end_identifier" => {
-                let code = source.bytes();
-                let after = end..code.len().min(end + 2);
-                !source.covers_with_budget(after.clone(), budget)?
-                    || !matches!(code[after], [b'\n', ..] | [b'\r', b'\n'])
-            }
+            "heredoc_end_identifier" => match self.body_opener {
+                Some(opener) => !ends_body(source, opener, start..end, budget)?,
+                None => true,
+            },
             _ => false,
         };
         Ok(misread.then_some(HEREDOC))
     }
+}
+
+/// Whether the end tag at `tag` ends, for perl, the body of the here-document
+/// whose `<<` stands at `opener`: the tag starts its line, behind blanks or
+/// tabs only where `<<~` opened the body, and a line feed, or a carriage
+/// return and a line feed, stands behind it. The grammar also ends a body at
+/// a tag in the middle of a line, and, behind an earlier `<<~` opener, at an
+/// indented tag of a plain here-document. With an excluded byte from the
+/// opener to the two bytes behind the tag nothing is read, and the worst
+/// case is taken.
+fn ends_body<B: WorkBudget>(
+    source: &SourceContext<'_>,
+    opener: usize,
+    tag: Range<usize>,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let code = source.bytes();
+    let after = tag.end..code.len().min(tag.end + 2);
+    if !source.covers_with_budget(opener..after.end, budget)? {
+        return Ok(false);
+    }
+    let indented = code.get(opener + b"<<".len()) == Some(&b'~');
+    let starts_line = tag.start == 0 || code[tag.start - 1] == b'\n';
+    let blank = matches!(code.get(tag.start), Some(b' ' | b'\t'));
+    Ok(starts_line && (indented || !blank) && matches!(code[after], [b'\n', ..] | [b'\r', b'\n']))
 }
 
 /// Whether the `<<` operator that ends at `shift`, and that the grammar

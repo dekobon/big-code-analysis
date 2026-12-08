@@ -1049,14 +1049,14 @@
     {
       "name": "perl-block-between-opener-and-body-is-read",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "            (self.open_bodies > 0).then_some(HEREDOC)",
+      "old": "            (!self.openers.is_empty()).then_some(HEREDOC)",
       "new": "            None",
       "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
       "name": "perl-open-bodies-are-not-counted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "                self.open_bodies += 1;\n",
+      "old": "                self.openers.push_back(start);\n",
       "new": "",
       "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld"]
     },
@@ -1084,8 +1084,8 @@
     {
       "name": "perl-end-tag-with-a-blank-is-trusted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "                    || !matches!(code[after], [b'\\n', ..] | [b'\\r', b'\\n'])",
-      "new": "                    || false",
+      "old": "&& matches!(code[after], [b'\\n', ..] | [b'\\r', b'\\n']))",
+      "new": "&& true)",
       "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
@@ -1805,8 +1805,8 @@
     {
       "name": "perl-end-tag-beside-excluded-bytes-is-trusted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "                !source.covers_with_budget(after.clone(), budget)?\n                    || !matches!(code[after], [b'\\n', ..] | [b'\\r', b'\\n'])",
-      "new": "                source.covers_with_budget(after.clone(), budget)?\n                    && !matches!(code[after], [b'\\n', ..] | [b'\\r', b'\\n'])",
+      "old": "    if !source.covers_with_budget(opener..after.end, budget)? {\n        return Ok(false);\n    }",
+      "new": "    if !source.covers_with_budget(opener..after.end, budget)? {\n        return Ok(true);\n    }",
       "expect": ["documentation::collector::perl_tests::perl_doubt_beside_excluded_bytes_takes_the_worst_case"]
     },
     {
@@ -1896,8 +1896,8 @@
     {
       "name": "perl-end-tag-coverage-search-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "                !source.covers_with_budget(after.clone(), budget)?\n                    || !matches!(code[after], [b'\\n', ..] | [b'\\r', b'\\n'])",
-      "new": "                !crate::documentation::budget::infallible(source.covers_with_budget(after.clone(), &crate::documentation::budget::NoBudget))\n                    || !matches!(code[after], [b'\\n', ..] | [b'\\r', b'\\n'])",
+      "old": "    if !source.covers_with_budget(opener..after.end, budget)? {",
+      "new": "    if !crate::documentation::budget::infallible(source.covers_with_budget(opener..after.end, &crate::documentation::budget::NoBudget)) {",
       "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
