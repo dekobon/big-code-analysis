@@ -1,0 +1,346 @@
+{
+  "checkpoint": "c456af09adae9f15d73fb33190b3e44533c381fb",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "big-code-analysis-bench",
+    "-p",
+    "big-code-analysis-ast",
+    "--all-features",
+    "--lib",
+    "documentation",
+    "--no-fail-fast"
+  ],
+  "provenance": {
+    "rustc": "1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargo": "1.99.1 (5f94df478 2026-08-27)",
+    "python": "3.12.13",
+    "driver": "python3 -I utils/perturb.py, one sub-manifest per source manifest",
+    "scope": "Sequential local behavioral sweeps on a clean committed revision: the whole calibration manifest, never swept before, and the three documentation.json rows re-anchored or added since 50de7925. Every case compiled and failed its intended tests; sources restored. These results are not performance qualification.",
+    "rebase": "Swept at 71ee6519; later autosquash folds rebased it to c456af09, whose tree differs only by rustfmt whitespace in fuzz/src, a doc comment in big-code-analysis-bench/src/shapes.rs and two .bca-baseline.toml values, none of which a swept row targets."
+  },
+  "sweeps": [
+    {
+      "manifest": "documentation-calibration.json",
+      "results": [
+        {
+          "name": "skip scheduled budget during report revalidation",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::combined::tests::validation_rechecks_every_scheduled_batch_against_retained_budget"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "omit calibrated repetition writeback",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cell_coordinator_stores_each_selected_repetition_count"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "cap decision uses first sample",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cap_decision_uses_the_median_of_distinct_samples"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "cap-limited outcome accepted below cap",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cap_limited_trace_requires_the_iteration_cap"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "final summary uses first stage",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::calibration_formatter_preserves_sample_order_and_integer_nanoseconds"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "calibrate with one operation instead of the declared batch count",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cap_decision_uses_the_median_of_distinct_samples",
+            "documentation::runner::calibration_tests::cap_outcomes_use_the_three_sample_median_and_exact_boundaries",
+            "documentation::runner::calibration_tests::cell_coordinator_stores_each_selected_repetition_count",
+            "documentation::runner::calibration_tests::custom_budget_is_checked_for_every_observation_before_the_next_call",
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix",
+            "documentation::runner::calibration_tests::real_calibration_batches_execute_three_times_each_tested_count",
+            "documentation::runner::calibration_tests::slow_first_call_does_not_freeze_or_select_the_fastest_sample",
+            "documentation::runner::tests::calibration_caps_zero_and_preserves_ceiling",
+            "documentation::runner::tests::scheduler_executes_and_records_unequal_frozen_counts"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "take only two calibration samples",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cap_decision_uses_the_median_of_distinct_samples",
+            "documentation::runner::calibration_tests::cap_outcomes_use_the_three_sample_median_and_exact_boundaries",
+            "documentation::runner::calibration_tests::cell_coordinator_stores_each_selected_repetition_count",
+            "documentation::runner::calibration_tests::custom_budget_is_checked_for_every_observation_before_the_next_call",
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix",
+            "documentation::runner::calibration_tests::first_qualified_stage_stops_after_exactly_three_samples",
+            "documentation::runner::calibration_tests::real_calibration_batches_execute_three_times_each_tested_count",
+            "documentation::runner::calibration_tests::slow_first_call_does_not_freeze_or_select_the_fastest_sample",
+            "documentation::runner::tests::calibration_caps_zero_and_preserves_ceiling",
+            "documentation::runner::tests::scheduler_executes_and_records_unequal_frozen_counts"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "select fastest calibration sample",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::calibration_formatter_preserves_sample_order_and_integer_nanoseconds",
+            "documentation::runner::calibration_tests::cap_decision_uses_the_median_of_distinct_samples",
+            "documentation::runner::calibration_tests::slow_first_call_does_not_freeze_or_select_the_fastest_sample"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "select slowest calibration sample",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cap_decision_uses_the_median_of_distinct_samples",
+            "documentation::runner::calibration_tests::slow_first_call_does_not_freeze_or_select_the_fastest_sample"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "skip intermediate powers of two",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cap_decision_uses_the_median_of_distinct_samples",
+            "documentation::runner::calibration_tests::cap_outcomes_use_the_three_sample_median_and_exact_boundaries",
+            "documentation::runner::calibration_tests::cell_coordinator_stores_each_selected_repetition_count",
+            "documentation::runner::calibration_tests::custom_budget_is_checked_for_every_observation_before_the_next_call",
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix",
+            "documentation::runner::calibration_tests::real_calibration_batches_execute_three_times_each_tested_count",
+            "documentation::runner::calibration_tests::slow_first_call_does_not_freeze_or_select_the_fastest_sample",
+            "documentation::runner::tests::calibration_caps_zero_and_preserves_ceiling",
+            "documentation::runner::tests::scheduler_executes_and_records_unequal_frozen_counts"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "continue after the first qualifying stage",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cell_coordinator_stores_each_selected_repetition_count",
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix",
+            "documentation::runner::calibration_tests::first_qualified_stage_stops_after_exactly_three_samples",
+            "documentation::runner::tests::scheduler_executes_and_records_unequal_frozen_counts"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "accept unresolved cap median",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::cap_decision_uses_the_median_of_distinct_samples",
+            "documentation::runner::calibration_tests::cap_outcomes_use_the_three_sample_median_and_exact_boundaries",
+            "documentation::runner::tests::calibration_caps_zero_and_preserves_ceiling"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "skip post-completion calibration budget check",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::custom_budget_is_checked_for_every_observation_before_the_next_call",
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "discard the offending calibration budget sample",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::custom_budget_is_checked_for_every_observation_before_the_next_call",
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "invent zero duration for failed calibration operation",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix",
+            "documentation::runner::calibration_tests::first_operation_failure_retains_an_empty_stage_and_stops"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "discard earlier completed calibration cells on failure",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix",
+            "documentation::runner::calibration_tests::smoke_setup_failure_has_no_fabricated_elapsed_sample"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "trust frozen count without matching the final tested count",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::trace_validation_rejects_forged_decisions_and_count_disagreement",
+            "documentation::runner::tests::report_revalidates_batches_counts_and_statistic"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "accept skipped or reordered calibration counts",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::trace_validation_rejects_forged_decisions_and_count_disagreement"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "trust a trace that continued after qualifying",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::trace_validation_rejects_forged_decisions_and_count_disagreement"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "accept sub-target target-reached outcome",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::trace_validation_rejects_forged_decisions_and_count_disagreement"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "accept below-minimum cap-limited trace",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::trace_validation_rejects_forged_decisions_and_count_disagreement"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "ignore custom calibration budget during revalidation",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::custom_budget_is_checked_for_every_observation_before_the_next_call",
+            "documentation::runner::tests::report_revalidates_batches_counts_and_statistic"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "allow smoke to claim a calibration ladder",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::smoke_records_one_setup_and_never_claims_calibration"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "print rounded calibration trace durations",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::runner::calibration_tests::calibration_formatter_preserves_sample_order_and_integer_nanoseconds",
+            "documentation::runner::calibration_tests::failures_preserve_previous_cells_stages_and_exact_observed_prefix"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        }
+      ]
+    },
+    {
+      "manifest": "documentation.json",
+      "results": [
+        {
+          "name": "ignore gate exit failure",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::combined::tests::abandoned_source_cell_is_a_gate_failure_beside_legacy",
+            "documentation::combined::tests::combined_membership_and_source_failure_cannot_hide_behind_legacy_pass"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "scan all associations",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::tests::prepared_query_counters_charge_only_declared_output"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        },
+        {
+          "name": "abandoned source run is not a failure",
+          "verdict": "caught",
+          "detail": "",
+          "failed": [
+            "documentation::combined::tests::abandoned_source_cell_is_a_gate_failure_beside_legacy"
+          ],
+          "missing_expected": [],
+          "rc": 101
+        }
+      ]
+    }
+  ]
+}

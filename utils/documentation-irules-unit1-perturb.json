@@ -1,0 +1,665 @@
+{
+  "cwd": ".",
+  "runner": "cargo",
+  "cargo": [
+    "cargo",
+    "test",
+    "--offline",
+    "-p",
+    "big-code-analysis-ast",
+    "--lib",
+    "documentation::collector::irules_tests"
+  ],
+  "cases": [
+    {
+      "name": "lose-handler-owner",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "if !crate::IrulesCode::is_source_doc_target(\n            &target_node,\n            self.index.source.bytes(),\n            Ancestors::unknown(),\n        ) {",
+      "new": "if !crate::IrulesCode::is_source_doc_target(\n            &target_node,\n            self.index.source.bytes(),\n            Ancestors::unknown(),\n        ) || target_node.kind_id() == Irules::WhenEvent as u16 {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_leading_handlers_have_separate_node_owners",
+        "documentation::collector::irules_tests::irules_continued_comment_keeps_binding_and_pending_owner",
+        "documentation::collector::irules_tests::irules_late_body_after_modifiers_is_not_one_command",
+        "documentation::collector::irules_tests::irules_collection_cancels_at_every_checkpoint"
+      ]
+    },
+    {
+      "name": "lose-proc-owner",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "if !crate::IrulesCode::is_source_doc_target(\n            &target_node,\n            self.index.source.bytes(),\n            Ancestors::unknown(),\n        ) {",
+      "new": "if !crate::IrulesCode::is_source_doc_target(\n            &target_node,\n            self.index.source.bytes(),\n            Ancestors::unknown(),\n        ) || target_node.kind_id() == Irules::Procedure as u16 {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_leading_proc_and_multirow_text",
+        "documentation::collector::irules_tests::irules_published_leading_document_has_exact_coordinates"
+      ]
+    },
+    {
+      "name": "lose-single-hash-render",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "while profile == Profile::Yard && raw.get(prefix) == Some(&b'#') {",
+      "new": "while (profile == Profile::Yard || profile == Profile::Irules) && raw.get(prefix) == Some(&b'#') {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_two_hash_markers_keep_the_second"
+      ]
+    },
+    {
+      "name": "restore-irules-gate",
+      "file": "big-code-analysis-ast/src/documentation/options.rs",
+      "old": "let profile = if self == Self::Default { default } else { self };",
+      "new": "let profile = if self == Self::Default { default } else { self };\n        if profile == Self::Irules { return Err(CollectionError::AdapterUnavailable { language, profile }); }",
+      "expect": [
+        "documentation::collector::irules_tests::irules_leading_handlers_have_separate_node_owners",
+        "documentation::collector::irules_tests::irules_leading_proc_and_multirow_text",
+        "documentation::collector::irules_tests::irules_blank_separates_and_retains_candidate",
+        "documentation::collector::irules_tests::irules_body_comment_is_pending_not_unattached",
+        "documentation::collector::irules_tests::irules_continuation_and_recovery_do_not_claim_owner",
+        "documentation::collector::irules_tests::irules_nonroot_scope_is_pending_and_literals_do_not_attach",
+        "documentation::collector::irules_tests::irules_two_hash_markers_keep_the_second",
+        "documentation::collector::irules_tests::irules_missing_terminator_and_later_positive_are_separate",
+        "documentation::collector::irules_tests::irules_same_row_comment_and_semicolon_do_not_attach",
+        "documentation::collector::irules_tests::irules_nested_handler_and_proc_are_pending",
+        "documentation::collector::irules_tests::irules_extra_blank_rows_break_adjacency",
+        "documentation::collector::irules_tests::irules_crlf_and_final_line_boundary_keep_raw_coordinates",
+        "documentation::collector::irules_tests::irules_nonadjacent_command_keeps_owner_but_no_document",
+        "documentation::collector::irules_tests::irules_recovered_proc_and_handler_do_not_resolve",
+        "documentation::collector::irules_tests::irules_profile_gate_and_empty_source",
+        "documentation::collector::irules_tests::irules_unsupported_forms_do_not_invent_documents",
+        "documentation::collector::irules_tests::irules_comment_run_keeps_both_fragments_and_source_order",
+        "documentation::collector::irules_tests::irules_body_only_comment_and_leading_plus_body_are_distinct",
+        "documentation::collector::irules_tests::irules_comment_following_code_is_unattached_with_retain_unbound",
+        "documentation::collector::irules_tests::irules_unselected_comment_above_nested_code_is_not_a_file_document",
+        "documentation::collector::irules_tests::irules_comment_after_terminator_is_not_a_leading_run",
+        "documentation::collector::irules_tests::irules_included_gap_before_owner_blocks_leading_attachment",
+        "documentation::collector::irules_tests::irules_body_comment_in_a_nested_braced_command_remains_evidence",
+        "documentation::collector::irules_tests::irules_other_command_spellings_are_characterized"
+      ]
+    },
+    {
+      "name": "accept-recovered-proc",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "|| node.has_error()\n            || node.is_missing()",
+      "new": "|| node.is_missing()",
+      "expect": [
+        "documentation::collector::irules_tests::irules_recovered_proc_and_handler_do_not_resolve"
+      ]
+    },
+    {
+      "name": "single-fragment-only",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "members.push((children[previous], previous_end));",
+      "new": "let _ = (children[previous], previous_end);",
+      "expect": [
+        "documentation::collector::irules_tests::irules_comment_run_keeps_both_fragments_and_source_order"
+      ]
+    },
+    {
+      "name": "body-emits-unattached-evidence",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "if self.irules_body_initial.contains(&id) {",
+      "new": "if false {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_body_only_comment_and_leading_plus_body_are_distinct"
+      ]
+    },
+    {
+      "name": "drop-unattached-after-code",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "self.index.evidence.push(CandidateEvidence {\n                fragment,\n                disposition: CandidateDisposition::Unattached,\n            });",
+      "new": "let _ = fragment;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_comment_following_code_is_unattached_with_retain_unbound",
+        "documentation::collector::irules_tests::irules_two_unattached_candidates_preserve_source_order"
+      ]
+    },
+    {
+      "name": "suppress-all-nested-evidence",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "if self.irules_body_initial.contains(&id) {",
+      "new": "if self.irules_body_initial.contains(&id) || self.index.canonical.nodes[id.0].parent != Some(NodeId(0)) {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_body_comment_in_a_nested_braced_command_remains_evidence"
+      ]
+    },
+    {
+      "name": "accept-dynamic-procedure-name",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "return Ok(Some(UnresolvedReason::Dynamic));",
+      "new": "return Ok(None);",
+      "expect": [
+        "documentation::collector::irules_tests::irules_dynamic_names_are_unresolved"
+      ]
+    },
+    {
+      "name": "ignore-prior-continuation",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "return independent_gap(&code[start..end], &code[gap], budget);",
+      "new": "return Ok(true);",
+      "expect": [
+        "documentation::collector::irules_tests::irules_continued_command_before_comment_is_not_documentation"
+      ]
+    },
+    {
+      "name": "ignore-body-row-boundary",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => {",
+      "new": "Some(end) if true => {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_body_blank_same_row_and_multirow_assessment"
+      ]
+    },
+    {
+      "name": "forget-second-body-row",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "self.irules_body_initial.insert(child);",
+      "new": "if first == Some(child) { self.irules_body_initial.insert(child); }",
+      "expect": [
+        "documentation::collector::irules_tests::irules_body_blank_same_row_and_multirow_assessment"
+      ]
+    },
+    {
+      "name": "blank-above-independent",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "line_continues(spelling, budget)?, 1, budget",
+      "new": "line_continues(spelling, budget)?, 2, budget",
+      "expect": [
+        "documentation::collector::irules_tests::irules_blank_above_comment_does_not_detach_it"
+      ]
+    },
+    {
+      "name": "strip-cr-before-previous-continuation",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "let end = spelling_end(index, above, budget)?;",
+      "new": "let end = above.end_byte();",
+      "expect": [
+        "documentation::collector::irules_tests::irules_crlf_preceding_continuations_remain_unattached"
+      ]
+    },
+    {
+      "name": "drop-top-trimming",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "self.irules_trim_top(scope, &mut members, budget)?;",
+      "new": "let _ = (scope, budget);",
+      "expect": [
+        "documentation::collector::irules_tests::irules_continued_top_row_does_not_detach_middle_or_lower_rows"
+      ]
+    },
+    {
+      "name": "continue-every-leading-row",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "let Some(&(member, end)) = members.first() else {",
+      "new": "let Some(&(member, end)) = members.last() else {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_continued_top_row_does_not_detach_middle_or_lower_rows"
+      ]
+    },
+    {
+      "name": "drop-body-middle-row",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "self.irules_body_initial.insert(child);",
+      "new": "if first == Some(child) { self.irules_body_initial.insert(child); }",
+      "expect": [
+        "documentation::collector::irules_tests::irules_initial_body_continuation_keeps_both_rows_pending"
+      ]
+    },
+    {
+      "name": "reject-bare-arguments",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "Some(argument) => Ok(!argument.has_error()",
+      "new": "Some(argument) => Ok(argument.has_error()",
+      "expect": [
+        "documentation::collector::irules_tests::irules_static_escaped_names_and_bare_arguments_resolve"
+      ]
+    },
+    {
+      "name": "reject-escaped-name",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "kind == Irules::SimpleWord as u16 || kind == Irules::EscapedCharacter as u16",
+      "new": "kind == Irules::SimpleWord as u16",
+      "expect": [
+        "documentation::collector::irules_tests::irules_static_escaped_names_and_bare_arguments_resolve"
+      ]
+    },
+    {
+      "name": "lose-source-order",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "self.irules_sort_unbound(budget)",
+      "new": "Ok(())",
+      "expect": [
+        "documentation::collector::irules_tests::irules_nested_and_root_evidence_is_source_ordered"
+      ]
+    },
+    {
+      "name": "lose-command-loop-charge",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/command.rs",
+      "old": "budget.step()?;\n            let node = self.index.canonical.node(child);",
+      "new": "let node = self.index.canonical.node(child);",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape",
+        "documentation::collector::irules_tests::irules_collection_charges_steps_and_bytes_on_wide_inputs"
+      ]
+    },
+    {
+      "name": "lose-gap-byte-charge",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/command.rs",
+      "old": "budget.bytes(1)?;",
+      "new": "let _ = budget;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "lose-body-row-charge",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "budget.step()?;\n            if newline(&self.index, child) {",
+      "new": "if newline(&self.index, child) {",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "lose-unbound-sort-charge",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "budget.step()?;\n            if let Some(candidate) = evidence[at].take()",
+      "new": "let _ = budget;\n            if let Some(candidate) = evidence[at].take()",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-irules-94",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "        budget.step()?;\n",
+      "new": "        let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-command-140",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/command.rs",
+      "old": "        for (offset, &sub) in subs.iter().enumerate() {\n            budget.step()?;\n",
+      "new": "        for (offset, &sub) in subs.iter().enumerate() {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-leading-43",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "        while let Some(&(top, _)) = members.last() {\n            budget.step()?;\n",
+      "new": "        while let Some(&(top, _)) = members.last() {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-leading-49",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "                budget.step()?;\n",
+      "new": "                let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-leading-69",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "        if before > 0 && newline(&self.index, children[before - 1]) {\n            budget.step()?;\n",
+      "new": "        if before > 0 && newline(&self.index, children[before - 1]) {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-leading-98",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "        while at > 0 {\n            budget.step()?;\n",
+      "new": "        while at > 0 {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-leading-155",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "        for (member, end) in members.into_iter().rev() {\n            budget.step()?;\n",
+      "new": "        for (member, end) in members.into_iter().rev() {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-registration-97",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "        for &child in self.index.canonical.children_of(id).iter().rev() {\n            budget.step()?;\n",
+      "new": "        for &child in self.index.canonical.children_of(id).iter().rev() {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-registration-149",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "        for &child in self.index.canonical.children_of(id) {\n            budget.step()?;\n",
+      "new": "        for &child in self.index.canonical.children_of(id) {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-registration-165",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "        for &child in children.iter().skip(1) {\n            budget.step()?;\n",
+      "new": "        for &child in children.iter().skip(1) {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-unbound-14",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "        {\n            budget.step()?;\n",
+      "new": "        {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "charge-unbound-34",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "        for id in 0..self.index.canonical.nodes.len() {\n            budget.step()?;\n",
+      "new": "        for id in 0..self.index.canonical.nodes.len() {\n            let _ = budget;\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-irules-1",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "        .covers_with_budget(from..node.end_byte(), budget)?;",
+      "new": "        .covers_with_budget(from..node.end_byte(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-irules-2",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "        |byte| !tcl_blank(byte),\n        budget,\n    )?\n    .is_none();",
+      "new": "        |byte| !tcl_blank(byte),\n        &crate::documentation::budget::NoBudget,\n    ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?\n    .is_none();",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-irules-3",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "crate::documentation::byte_scan::rposition(\n        &code[..start],\n        |byte| byte == b'\\n' || byte == b'\\r',\n        budget,\n    )?",
+      "new": "crate::documentation::byte_scan::rposition(\n        &code[..start],\n        |byte| byte == b'\\n' || byte == b'\\r',\n        &crate::documentation::budget::NoBudget,\n    ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-irules-4",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "index.source.covers_with_budget(end..end + 1, budget)?",
+      "new": "index.source.covers_with_budget(end..end + 1, &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-irules-5",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "index.source.covers_with_budget(gap.clone(), budget)?",
+      "new": "index.source.covers_with_budget(gap.clone(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-irules-6",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "line_continues(spelling, budget)?",
+      "new": "line_continues(spelling, &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-irules-7",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "unescaped_line_ends(gap, line_continues(spelling, budget)?, 1, budget)?",
+      "new": "unescaped_line_ends(gap, line_continues(spelling, budget)?, 1, &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-body-8",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "self.index.source.covers_with_budget(span.clone(), budget)?",
+      "new": "self.index.source.covers_with_budget(span.clone(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-body-9",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "line_continues(\n                    &code[self.index.canonical.node(prior).start_byte()..end],\n                    budget,\n                )?",
+      "new": "line_continues(\n                    &code[self.index.canonical.node(prior).start_byte()..end],\n                    &crate::documentation::budget::NoBudget,\n                ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-body-10",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "            2,\n            budget,\n        )?;",
+      "new": "            2,\n            &crate::documentation::budget::NoBudget,\n        ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-command-11",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/command.rs",
+      "old": "self.index.source.covers_with_budget(gap.clone(), budget)?",
+      "new": "self.index.source.covers_with_budget(gap.clone(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-leading-12",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "line_continues(&code[start..end], budget)?",
+      "new": "line_continues(&code[start..end], &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-leading-13",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "self.index.source.covers_with_budget(span.clone(), budget)?",
+      "new": "self.index.source.covers_with_budget(span.clone(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-leading-14",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "unescaped_line_ends(gap, false, 2, budget)?",
+      "new": "unescaped_line_ends(gap, false, 2, &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-leading-15",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "crate::documentation::byte_scan::position(\n                gap,\n                |byte| !(matches!(byte, b'\\n' | b'\\r') || tcl_blank(byte)),\n                budget,\n            )?",
+      "new": "crate::documentation::byte_scan::position(\n                gap,\n                |byte| !(matches!(byte, b'\\n' | b'\\r') || tcl_blank(byte)),\n                &crate::documentation::budget::NoBudget,\n            ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-leading-17",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "line_continues(&self.index.source.bytes()[start..end], budget).map_err(Into::into)",
+      "new": "line_continues(&self.index.source.bytes()[start..end], &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled).map_err(Into::into)",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-registration-18",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": ".covers_with_budget(node.byte_range(), budget)?;",
+      "new": ".covers_with_budget(node.byte_range(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-registration-20",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "braced_word_end(\n            &self.index.source.bytes()[..node.end_byte()],\n            body.start_byte(),\n            budget,\n        )?",
+      "new": "braced_word_end(\n            &self.index.source.bytes()[..node.end_byte()],\n            body.start_byte(),\n            &crate::documentation::budget::NoBudget,\n        ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-registration-21",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "braced_word_end(\n                    &self.index.source.bytes()[..argument.end_byte()],\n                    argument.start_byte(),\n                    budget,\n                )?",
+      "new": "braced_word_end(\n                    &self.index.source.bytes()[..argument.end_byte()],\n                    argument.start_byte(),\n                    &crate::documentation::budget::NoBudget,\n                ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-unbound-22",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "line_continues(piece.bytes(), budget)?",
+      "new": "line_continues(piece.bytes(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-unbound-24",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "crate::documentation::ordering::ordered(keys, budget)?",
+      "new": "crate::documentation::ordering::ordered(keys, &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-leading-no-budget",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "self.index.source.pieces_with_budget(start..end, budget)?",
+      "new": "self.index.source.pieces_with_budget(start..end, &crate::documentation::budget::NoBudget)?",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-registration-no-budget",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": ".command_at(&self.index.source, node.start_byte(), budget)?;",
+      "new": ".command_at(&self.index.source, node.start_byte(), &crate::documentation::budget::NoBudget)?;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "kernel-unbound-no-budget",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": ".pieces_with_budget(node.start_byte()..end, budget)?;",
+      "new": ".pieces_with_budget(node.start_byte()..end, &crate::documentation::budget::NoBudget)?;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "accept-adjacent-unseparated-body",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/command.rs",
+      "old": "    if code[gap.clone()].is_empty() {\n        return Ok(false);\n    }",
+      "new": "    if code[gap.clone()].is_empty() {\n        return Ok(true);\n    }",
+      "expect": [
+        "documentation::collector::irules_tests::irules_late_body_after_modifiers_is_not_one_command"
+      ]
+    },
+    {
+      "name": "reject-tcl-horizontal-blanks-in-word-gap",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/command.rs",
+      "old": "b' ' | b'\\t' | b'\\x0b' | b'\\x0c' if !slash",
+      "new": "b' ' | b'\\t' if !slash",
+      "expect": [
+        "documentation::collector::irules_tests::irules_tcl_horizontal_blank_bytes_keep_leading_rows_and_command_gaps"
+      ]
+    },
+    {
+      "name": "reject-tcl-horizontal-blanks-in-row-prefix",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "        |byte| !tcl_blank(byte),\n        budget,",
+      "new": "        |byte| !matches!(byte, b' ' | b'\\t'),\n        budget,",
+      "expect": [
+        "documentation::collector::irules_tests::irules_tcl_horizontal_blank_bytes_keep_leading_rows_and_command_gaps"
+      ]
+    },
+    {
+      "name": "reject-tcl-horizontal-blanks-in-adjacency",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "|byte| !(matches!(byte, b'\\n' | b'\\r') || tcl_blank(byte)),",
+      "new": "|byte| !matches!(byte, b'\\n' | b'\\r' | b' ' | b'\\t'),",
+      "expect": [
+        "documentation::collector::irules_tests::irules_tcl_horizontal_blank_bytes_keep_leading_rows_and_command_gaps"
+      ]
+    },
+    {
+      "name": "mixed-procedure-name-is-dynamic",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "            return Ok(Some(UnresolvedReason::Dynamic));",
+      "new": "            return Ok(Some(UnresolvedReason::GrammarBoundary));",
+      "expect": [
+        "documentation::collector::irules_tests::irules_dynamic_names_are_unresolved"
+      ]
+    },
+    {
+      "name": "directives-do-not-suppress-irules-prose",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
+      "old": "        let members = self.irules_leading_members(target, scope, budget)?;",
+      "new": "        if self.index.options.retain_directives { return Ok(()); }\n        let members = self.irules_leading_members(target, scope, budget)?;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_directive_retention_does_not_change_prose_or_evidence"
+      ]
+    },
+    {
+      "name": "undocumented-owner-projection-is-ready",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "            self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));",
+      "new": "            self.index.canonical.nodes[id.0].projection = Projection::Pending;",
+      "expect": [
+        "documentation::collector::irules_tests::irules_undocumented_owner_has_a_ready_projection"
+      ]
+    },
+    {
+      "name": "rescan-nested-dynamic-procedure",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
+      "old": "        if scope != NodeId(0) {\n            return Ok(Some(UnresolvedReason::GrammarBoundary));\n        }",
+      "new": "        if false && scope != NodeId(0) {\n            return Ok(Some(UnresolvedReason::GrammarBoundary));\n        }",
+      "expect": [
+        "documentation::collector::irules_tests::irules_nested_dynamic_procedure_stays_at_the_grammar_boundary"
+      ]
+    }
+  ]
+}

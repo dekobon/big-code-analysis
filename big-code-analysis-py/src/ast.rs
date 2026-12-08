@@ -168,8 +168,11 @@ impl PyAst {
         self.inner.language().name()
     }
 
-    /// The parsed source bytes, after EOL normalization. Byte offsets in
-    /// `dump()` spans index into exactly these bytes.
+    /// The parsed source bytes: those given to `Ast.parse`, or those
+    /// `Ast.from_path` read after EOL normalization. Kotlin source with no
+    /// newline after its last `@` gains one, which the pinned grammar needs
+    /// to finish. Byte offsets in `dump()` spans index into exactly these
+    /// bytes.
     #[getter]
     fn source<'py>(&self, py: Python<'py>) -> Bound<'py, PyBytes> {
         PyBytes::new(py, self.inner.source())
@@ -268,8 +271,9 @@ impl PyAst {
         py.detach(move || self.inner.count(&filters))
     }
 
-    /// Return the source with comment nodes removed, or `None` when the
-    /// grammar defines no comment nodes to strip.
+    /// Return `source` with comment nodes removed, or `None` when there is
+    /// nothing to strip. Kotlin source the parser gave a final newline
+    /// keeps that byte.
     fn strip_comments<'py>(&self, py: Python<'py>) -> Option<Bound<'py, PyBytes>> {
         py.detach(|| self.inner.strip_comments())
             .map(|bytes| PyBytes::new(py, &bytes))

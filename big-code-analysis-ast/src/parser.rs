@@ -24,6 +24,19 @@ use crate::node::{Node, Tree};
 use crate::preproc::{PreprocResults, visible_macros};
 use crate::traits::*;
 
+/// Provenance of the held parse, independent of its shape or syntax errors.
+/// This direct-AST plumbing is not a stable root-library API.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ParseCompletion {
+    /// The parser returned a tree for the supplied input.
+    Complete,
+    /// The progress callback stopped parsing; metrics see the legacy empty tree.
+    Cancelled,
+    /// The caller supplied the tree and is responsible for completeness.
+    Adopted,
+}
+
 /// Parsed source plus the tree-sitter `Tree` for a given language `T`.
 ///
 /// Construct with [`Parser::new`] and feed the result into the metric,
@@ -101,17 +114,45 @@ fn get_fake_code<T: LanguageInfo>(
     }
 }
 
+/// Whether the pinned Kotlin grammar needs a final `\n` to finish parsing `code`.
+///
+/// tree-sitter-kotlin-ng 1.1.0's external scanner has two loops in its `@`
+/// arm (`src/scanner.c:317` and `:334`) that never stop at the end of input:
+/// the first stops at whitespace, the second too, except that inside an
+/// annotation's parentheses it stops only at `\n`. So source with no `\n`
+/// after its last `@` never finishes, and `ParseCancel` cannot interrupt a
+/// scanner. A `\n` stops both loops; trailing whitespace would not
+/// (`@A(x y `). [`Parser::new`] appends one; a caller that hands Kotlin bytes to the
+/// grammar itself must do the same or skip the input. Remove this once the pin
+/// moves to a release whose scanner stops at the end of input there.
+#[must_use]
+pub fn kotlin_needs_final_newline(code: &[u8]) -> bool {
+    code.iter()
+        .rev()
+        .find(|&&byte| byte == b'\n' || byte == b'@')
+        == Some(&b'@')
+}
+
+/// Append the `\n` [`kotlin_needs_final_newline`] asks for: the final newline
+/// the CLI's `read_file_with_eol` gives every file.
+fn end_kotlin_annotation_line<T: LanguageInfo>(code: &mut Vec<u8>) {
+    if T::lang() == LANG::Kotlin && kotlin_needs_final_newline(code) {
+        code.push(b'\n');
+    }
+}
+
 impl<T: 'static + LanguageInfo + Alterator + Checker + Getter> ParserTrait for Parser<T> {
     type Checker = T;
     type Getter = T;
 
     fn new(code: Vec<u8>, path: &Path, pr: Option<Arc<PreprocResults>>) -> Self {
         let fake_code = get_fake_code::<T>(&code, path, pr);
-        let code = if let Some(fake) = fake_code {
+        let mut code = if let Some(fake) = fake_code {
             fake
         } else {
             code
         };
+        end_kotlin_annotation_line::<T>(&mut code);
 
         let tree = Tree::new::<T>(&code);
 
@@ -234,6 +275,8 @@ impl<T: 'static + LanguageInfo + Alterator + Checker + Getter> Parser<T> {
     /// not `unsafe`, but metric values will be nonsensical because
     /// the tree's `kind_id` values will not correspond to the per-
     /// language enum the metric `compute` functions match on.
+    /// Documentation consumers additionally require a complete parse; adoption
+    /// records caller-supplied provenance rather than verifying completeness.
     #[must_use]
     pub fn from_tree(tree: tree_sitter::Tree, code: Vec<u8>) -> Self {
         Self {
@@ -253,6 +296,30 @@ impl<T: 'static + LanguageInfo + Alterator + Checker + Getter> Parser<T> {
     pub fn ts_tree(&self) -> &tree_sitter::Tree {
         self.tree.as_ts_tree()
     }
+
+    /// The outcome retained when this tree was parsed or adopted.
+    /// An active cancellation flag does not change an earlier outcome.
+    #[must_use]
+    pub fn parse_completion(&self) -> ParseCompletion {
+        self.tree.completion()
+    }
+
+    /// Collect a borrowed immutable documentation index from this parse.
+    /// Adopted trees retain the matching-source and complete-parse preconditions.
+    ///
+    /// # Errors
+    /// Rejects retained parse cancellation and every raw collection failure.
+    pub fn documentation(
+        &self,
+        context: &crate::documentation::DocumentationContext,
+        options: &crate::documentation::DocumentationOptions,
+    ) -> Result<crate::documentation::DocumentationIndex<'_>, crate::documentation::CollectionError>
+    {
+        if self.parse_completion() == ParseCompletion::Cancelled {
+            return Err(crate::documentation::CollectionError::Cancelled);
+        }
+        crate::documentation::collect(T::lang(), self.ts_tree(), &self.code, context, options)
+    }
 }
 
 #[cfg(test)]
@@ -270,6 +337,48 @@ mod tests {
     #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "python"))]
     fn count_kind(source: &str, filter: &str) -> usize {
         count(&parse_python(source), &[filter.to_string()]).0
+    }
+
+    /// Kotlin with no `\n` after its last `@` gains one, so both scanner
+    /// loops see it and stop; other input is parsed as given. Each parse
+    /// runs on its own thread, so a regression fails here instead of
+    /// hanging the suite.
+    #[cfg(all(feature = "c", feature = "cpp", feature = "kotlin", feature = "mozcpp"))]
+    #[test]
+    fn kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline() {
+        use crate::langs::KotlinParser;
+        // How long a parse of a few bytes may take before it counts as hung.
+        const HUNG_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
+        for (source, padded) in [
+            // The annotation-name loop, which stops only at whitespace.
+            ("class C\n@Ann", true),
+            // The getter/setter loop, which after `(` stops only at `\n`.
+            ("val p = 1\n@A(x y", true),
+            // The guard does not lex, so a comment's `@` is padded too.
+            ("fun f() = 1 // @see g", true),
+            ("class C\n@Ann\n", false),
+            ("@file:JvmName(\"A\")\nclass C", false),
+            ("class C", false),
+        ] {
+            let (sender, receiver) = std::sync::mpsc::channel();
+            let input = source.as_bytes().to_vec();
+            std::thread::spawn(move || {
+                let parser = KotlinParser::new(input, &PathBuf::from("t.kt"), None);
+                let _ = sender.send((parser.code().to_vec(), parser.root().end_byte()));
+            });
+            let (code, root_end) = receiver
+                .recv_timeout(HUNG_AFTER)
+                .unwrap_or_else(|_| panic!("{source:?}: the parse did not return"));
+            let mut expected = source.as_bytes().to_vec();
+            if padded {
+                expected.push(b'\n');
+            }
+            assert_eq!(code, expected, "{source:?}");
+            assert!(
+                root_end <= code.len(),
+                "{source:?}: the tree outruns the source"
+            );
+        }
     }
 
     // Regression for #293: a named filter that is not a hardcoded

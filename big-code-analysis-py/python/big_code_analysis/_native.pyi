@@ -252,8 +252,10 @@ class Ast:
 
     @property
     def source(self) -> bytes:
-        """The parsed source bytes, after EOL normalization. ``dump()`` span
-        byte offsets index into exactly these bytes.
+        """The parsed source bytes: those given to ``Ast.parse``, or those
+        ``Ast.from_path`` read after EOL normalization. Kotlin source with no
+        newline after its last ``@`` gains one, which the pinned grammar needs
+        to finish. ``dump()`` span byte offsets index into exactly these bytes.
         """
 
     def metrics(
@@ -294,8 +296,9 @@ class Ast:
         """
 
     def strip_comments(self) -> bytes | None:
-        """Return the source with comment nodes removed, or ``None`` when the
-        grammar defines no comment nodes.
+        """Return ``source`` with comment nodes removed, or ``None`` when
+        there is nothing to strip. Kotlin source the parser gave a final
+        newline keeps that byte.
         """
 
     def suppressions(self) -> list[SuppressionMarkerDict]:

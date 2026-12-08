@@ -1,0 +1,7 @@
+# doc ns
+namespace eval ::foo {
+    # doc bar
+    proc bar {} {
+        # body bar
+    }
+}

@@ -289,7 +289,8 @@ string, matching the request and every other JSON endpoint. The
 `application/octet-stream` variant returns the stripped source as the
 raw response body (no envelope), which suits binary-faithful
 round-trips and shell pipelines; its *errors* still use the uniform
-JSON error body above.
+JSON error body above. Kotlin source is the one exception to a
+byte-faithful round trip; see *Retrieve the AST* below.
 
 When the source contains no removable comments, both variants signal
 the empty result with a `200` status and an empty payload: the JSON
@@ -440,6 +441,13 @@ Unlike the metric and function endpoints, the AST endpoint reports node
 coordinates over the **exact bytes** the client submitted: the source
 is not EOL-normalised, so spans line up with the client's own copy
 (issue #640).
+
+One exception applies to `/v1/ast` and `/v1/comment` alike. Kotlin
+source with no newline after its last `@` is parsed with one `\n`
+appended, because the pinned grammar never finishes such input without
+it. The root node, and any node that ends at the end of the input (an
+`ERROR` node, say), can then end one byte and one line past the
+submitted text, and comment removal returns that byte too.
 
 ### 5. Compute metrics
 

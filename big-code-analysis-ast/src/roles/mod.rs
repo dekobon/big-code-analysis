@@ -136,7 +136,7 @@
 //! helpers in `lang_helpers/python.rs`.
 //!
 //! A row gate may be generic over its own language's `Checker` tag —
-//! Lua's opener reads `documents_where_it_sits::<LuaCode>`, the C-family
+//! Lua's opener folds `LuaCode`'s in-body test, the C-family
 //! conditional gate `conditional_declares::<CCode>` — which is a
 //! type-level cycle (`roles` → `checker` → `roles`) that is harmless
 //! exactly while the `Checker` methods it reaches read *other* rows, or

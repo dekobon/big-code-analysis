@@ -106,6 +106,47 @@ selected directly when analysing source files:
 - `Ccomment`: C/C++ comments.
 - `Preproc`: C/C++ preprocessor macros.
 
+## Documentation profiles {#documentation-profiles}
+
+`DocumentationOptions::default()` selects the profile below for each `LANG` variant;
+the profile column is `Profile::name()`. The implemented adapters have partial support:
+check pending assessments and content states rather than inferring that every form is
+supported. See [Extracting source documentation](library/documentation.md).
+
+| `LANG` variant | Default `Profile::name()` | Adapter |
+| --- | --- | --- |
+| `Bash` | `shdoc` | Partial |
+| `C` | `doxygen` | Partial |
+| `Cpp` (C++) | `doxygen` | Partial |
+| `Csharp` | `csharp-xml` | Partial |
+| `Elixir` | `elixir` | Partial |
+| `Go` | `godoc` | Partial |
+| `Groovy` | `groovydoc` | Partial |
+| `Irules` | `irules` | Partial |
+| `Java` | `javadoc` | Partial |
+| `Javascript` | `jsdoc` | Partial |
+| `Kotlin` | `kdoc` | Partial |
+| `Lua` | `ldoc` | Partial |
+| `Mozcpp` | `doxygen` | Partial |
+| `Mozjs` | `jsdoc` | Partial |
+| `Objc` | `doxygen` | Partial |
+| `Perl` | `pod` | Partial |
+| `Php` | `bca-php-source` | Partial |
+| `Python` | `python` | Partial |
+| `Ruby` | `yard` | Partial |
+| `Rust` | `rust` | Partial |
+| `Tcl` | `ruff` | Partial |
+| `Tsx` | `bca-typescript-source` | Partial |
+| `Typescript` | `bca-typescript-source` | Partial |
+| `Ccomment` | `helper` | No declaration model |
+| `Preproc` | `helper` | No declaration model |
+
+The `phpdocumentor` profile for `Php` and `rdoc` for `Ruby` are recognized alternates
+that return `CollectionError::AdapterUnavailable`, which does not mean the source has no
+documentation. A profile for another language returns `UnsupportedProfile`. The
+[form inventory](https://github.com/dekobon/big-code-analysis/blob/main/docs/development/documentation_extraction_cases.md) lists required forms; it is not a
+claim that every adapter implements them.
+
 > **Note:** Since #720 the Mozilla/Gecko C++ dialect is exposed as the
 > `Mozcpp` `LANG` variant (backed by the vendored `bca-tree-sitter-mozcpp`
 > crate, pulled in by the opt-in `mozcpp` feature). It is a public,

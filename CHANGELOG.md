@@ -24,6 +24,61 @@ for historical reference.
 
 ## [Unreleased]
 
+### Added
+
+- **Source documentation extraction.** `Ast::documentation` returns a
+  `big_code_analysis::documentation::DocumentationIndex` that borrows the
+  `Ast`. It lists each documentation comment, docstring or attribute with
+  its raw source fragments, its cleaned text where that text is complete
+  (with exact origins back to the source bytes), and its association with
+  the declaration, field slot, clause group or file it documents, under one
+  named convention (`Profile`) per language. Forms an adapter recognizes but
+  cannot resolve yet stay visible as pending assessments, and superseded or
+  unattached candidates and directive comments are kept on request. It is a
+  Rust library API only: `bca`, `bca-web` and the Python bindings do not
+  expose it. `STABILITY.md` covers its shape; extracted values may change
+  with grammar and adapter fixes. Released metrics, DLOC included, are
+  unchanged. Coverage is partial in every language (#1654):
+  - Rust: outer and inner doc comments and `#[doc = "..."]` strings,
+    composed per target with rustdoc's cleanup. Metadata, computed and
+    `cfg_attr` carriers stay pending.
+  - Python: PEP 257 module, class and function docstrings, with
+    `inspect.cleandoc` text. Attribute docstrings and Sphinx `#:` comments
+    stay pending.
+  - Java, Kotlin and Groovy: Javadoc, KDoc and Groovydoc on declarations,
+    and on field and property slots. Java package documentation is eligible
+    for publication only in `package-info.java`, a name a path-backed `Ast`
+    supplies or `DocumentationContext::with_logical_filename` sets.
+  - C#: XML documentation, including field, constant and event-field slots.
+  - PHP: DocBlocks, including property and constant slots. The
+    `phpdocumentor` profile is recognized but has no adapter yet.
+  - JavaScript, Mozjs, TypeScript and TSX: JSDoc on declarations, exports,
+    namespaces and variable declarators. Parameters stay pending.
+  - C, C++, Mozcpp and Objective-C: Doxygen comments before and after
+    declarations, file comments, trailing enumerator comments, named
+    references such as `@fn`, and template and linkage wrappers.
+  - Go: doc comment groups, struct fields and interface elements.
+  - Ruby: YARD on methods, visibility-wrapped definitions and attribute
+    slots. As YARD reads it, a block may end up to two rows above its
+    statement, a lone comment trailing a statement's first row documents
+    it, a block ends where its column changes, and each row loses its
+    whole leading `#` run and one blank. A block whose last row is `#-`
+    documents nothing, nor do an empty one-row block and a magic
+    comment, which a statement looks past. Constants and aliases stay
+    pending; the `rdoc` profile is recognized but has no adapter yet.
+  - Lua: LDoc runs and long comments on functions, assignments, returned
+    tables and table fields, attached across blank rows as LDoc does; a
+    long comment's closing row is never text.
+  - Perl: POD blocks, as documentation of the file.
+  - Elixir: `@moduledoc` and `@doc` on modules and clause groups.
+  - Bash, Tcl and iRules: shdoc comments on functions whose body opens
+    with `{`, Ruff! procedure documentation, and comments above iRules
+    handlers and procedures. A shdoc `##` row keeps its second `#`. Nested
+    `#ruff` rows, TclOO method bodies, namespace preambles, iRules body
+    comments and declarations the grammar hides behind a syntax error stay
+    pending.
+  - `Ccomment` and `Preproc` report that they have no declaration model.
+
 ### Changed
 
 - **(breaking), deferred to the next major (3.0):** the MI of a space
@@ -33,6 +88,27 @@ for historical reference.
   dict-side copy of that predicate in the Python bindings
   (`big-code-analysis-py/src/sarif.rs`, `mi_is_empty`), which exists
   only because the wire cannot yet say "empty". (#1621)
+
+### Security
+
+- **Kotlin source whose last line holds an annotation no longer hangs
+  the parser.** The pinned grammar, tree-sitter-kotlin-ng 1.1.0, has
+  two scanner loops that never stop at the end of input, and inside
+  an annotation's parentheses one stops only at a newline.
+  `class C\n@Ann` with no final newline never finished parsing, and
+  neither a `bca-web` deadline nor `ParseCancel` could stop it.
+  `/v1/ast` and `/v1/comment` pass source through unnormalised, so
+  each such request left a core spinning, and once `max(threads × 2, 4)`
+  were stuck every request got `503` until restart. The parser now
+  appends a `\n` to Kotlin source with no `\n` after its last `@`, and
+  `Ast::source()` and those two endpoints include that byte. The `bca`
+  CLI and the metric endpoints already end every file with one.
+
+- **A long C-family documentation comment line with many inline code
+  spans no longer takes quadratic time.** LOC scanned to the end of the
+  line for every opening backtick in a `/**` or `///` comment, so a
+  480 KB line took about ten seconds, in `bca` and in `bca-web`'s metric
+  endpoints, whose walk cannot be cancelled. The scan is now linear.
 
 ## [2.6.0] - 2026-11-17
 
