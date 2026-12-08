@@ -476,18 +476,8 @@ impl Builder<'_> {
             Tcl::from(index.canonical.node(id).kind_id()),
             index.canonical.children_of(id),
         ) {
-            // The first word is read once and picks the form it can open.
-            (Tcl::Command, &[name, words]) => match plain_word(index, name, budget)? {
-                Some(b"method" | b"constructor" | b"destructor") => {
-                    tcloo_body_row(index, id, words, budget)?.map(|row| (TCLOO, id, row))
-                }
-                Some(b"variable") => match *index.canonical.children_of(words) {
-                    [name, value, ..] => preamble_value(index, name, value, budget)?,
-                    _ => None,
-                }
-                .map(|value| (PREAMBLE, id, value)),
-                _ => None,
-            },
+            (Tcl::Command, &[name, words]) => command_form(index, id, name, words, budget)?
+                .map(|(reason, node)| (reason, id, node)),
             // A value that the grammar parted from its `set`, which carries it.
             (Tcl::Command, &[_]) => {
                 parted_preamble(index, id, budget)?.map(|(set, value)| (PREAMBLE, set, value))
@@ -501,6 +491,30 @@ impl Builder<'_> {
         }
         Ok(())
     }
+}
+
+// The form a plain command opens, and the node that carries it. The first
+// word is read once and picks the form.
+fn command_form<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    command: NodeId,
+    name: NodeId,
+    words: NodeId,
+    budget: &B,
+) -> Result<Option<(&'static str, NodeId)>, B::Error> {
+    Ok(match plain_word(index, name, budget)? {
+        Some(b"method" | b"constructor" | b"destructor") => {
+            tcloo_body_row(index, command, words, budget)?.map(|row| (TCLOO, row))
+        }
+        Some(word) if matches!(global(word), b"variable" | b"set") => {
+            match *index.canonical.children_of(words) {
+                [name, value, ..] => preamble_value(index, name, value, budget)?,
+                _ => None,
+            }
+            .map(|value| (PREAMBLE, value))
+        }
+        _ => None,
+    })
 }
 
 // The bytes of a `simple_word` (or `set`'s `id`) that the source includes.
@@ -597,7 +611,7 @@ fn literal_class_body<B: WorkBudget>(
     };
     Ok(
         match (
-            plain_word(index, name, budget)?,
+            plain_word(index, name, budget)?.map(global),
             canonical.children_of(words),
         ) {
             (Some(b"oo::class"), &[create, _, last]) => {
@@ -609,8 +623,17 @@ fn literal_class_body<B: WorkBudget>(
     )
 }
 
-// `value` when `name`, of `variable _ruff_preamble VALUE`, is the preamble
-// variable under any namespace qualification.
+// A command name without the `::` that names the global namespace, as
+// `strip_global_qualifier` reads a name: `::variable` is `variable`, and
+// `n::variable` is another command. `method` and its siblings are not read
+// through it: in a class body they are not commands of the global namespace.
+fn global(name: &[u8]) -> &[u8] {
+    name.strip_prefix(b"::").unwrap_or(name)
+}
+
+// `value` when `name`, of `variable _ruff_preamble VALUE` or of a `set` that
+// the grammar reads as a plain command, is the preamble variable under any
+// namespace qualification.
 fn preamble_value<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
     name: NodeId,

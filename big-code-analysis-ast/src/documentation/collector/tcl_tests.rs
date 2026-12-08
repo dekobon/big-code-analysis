@@ -1435,6 +1435,30 @@ fn tcl_tcloo_and_preamble_carriers_are_pending() {
             b"namespace eval n {\n    set ::n::_ruff_preamble {\n        # Heading\n    }\n}\n",
             occurrence(PREAMBLE, ("braced_word_simple", 47..72)),
         ),
+        // A leading `::` names the global namespace, so `::oo::class`, `::oo::define`,
+        // `::variable` and `::set` are those commands. expected: the method's row is
+        // 49..54 and 43..48; the preamble values are 49..74 and 44..69.
+        (
+            b"::oo::class create C {\n    method f {} {\n        # doc\n        return\n    }\n}\n",
+            occurrence(TCLOO, ("comment", 49..54)),
+        ),
+        (
+            b"::oo::define C {\n    method f {} {\n        # doc\n    }\n}\n",
+            occurrence(TCLOO, ("comment", 43..48)),
+        ),
+        (
+            b"namespace eval n {\n    ::variable _ruff_preamble {\n        # Heading\n    }\n}\n",
+            occurrence(PREAMBLE, ("braced_word", 49..74)),
+        ),
+        (
+            b"namespace eval n {\n    ::set _ruff_preamble {\n        # Heading\n    }\n}\n",
+            occurrence(PREAMBLE, ("braced_word", 44..69)),
+        ),
+        // Only the leading qualifier is removed: `n::oo::class` is another command.
+        (
+            b"n::oo::class create C {\n    method f {} {\n        # doc\n    }\n}\n",
+            View::default(),
+        ),
         // Another qualified variable, a value on the next row and a value after `;` are no
         // preamble value.
         (b"set ::n::_other {\n# x\n}\n", View::default()),
