@@ -60,13 +60,53 @@ fn charge<B: WorkBudget>(count: usize, budget: &B) -> Result<(), SourceError> {
     Ok(())
 }
 
-pub(super) fn reference_name<'s, B: WorkBudget>(
+/// A name or a signature the narrow grammar reads.
+pub(super) struct Reference<'s> {
+    pub(super) name: &'s [u8],
+    /// The tokens it is keyed by: the name alone, or the return type, the
+    /// name and the parameter list's key ([`super::grammar::parameter_key`])
+    /// in its parentheses.
+    pub(super) key: Vec<&'s [u8]>,
+}
+
+pub(super) fn reference<'s, B: WorkBudget>(
     tokens: &[&'s [u8]],
     budget: &B,
-) -> Result<Option<&'s [u8]>, SourceError> {
+) -> Result<Option<Reference<'s>>, SourceError> {
+    // bca: suppress(nexits) -- one exit for each rejected part and each charged read.
     if tokens.len() == 1 && super::grammar::identifier(tokens[0]) {
-        return Ok(Some(tokens[0]));
+        return Ok(Some(Reference {
+            name: tokens[0],
+            key: tokens.to_vec(),
+        }));
     }
+    let Some(open) = signature_open(tokens, budget)? else {
+        return Ok(None);
+    };
+    let name = tokens[open - 1];
+    if !super::grammar::identifier(name)
+        || !super::grammar::return_type(&tokens[..open - 1], budget)?
+    {
+        return Ok(None);
+    }
+    let close = tokens.len() - 1;
+    Ok(
+        super::grammar::parameter_key(&tokens[open + 1..close], budget)?.map(|parameters| {
+            let mut key = tokens[..=open].to_vec();
+            key.extend(parameters);
+            key.push(tokens[close]);
+            Reference { name, key }
+        }),
+    )
+}
+
+/// Where the `(` of a signature stands: the one `(` of `tokens`, with at
+/// least a return type and a name before it, `)` as the last token and no
+/// `::`. `None` for any other form. Charged one step for each token.
+fn signature_open<B: WorkBudget>(
+    tokens: &[&[u8]],
+    budget: &B,
+) -> Result<Option<usize>, SourceError> {
     let mut open = None;
     for (at, token) in tokens.iter().enumerate() {
         budget.step().map_err(Into::into)?;
@@ -83,17 +123,5 @@ pub(super) fn reference_name<'s, B: WorkBudget>(
             return Ok(None);
         }
     }
-    let Some(open) = open else {
-        return Ok(None);
-    };
-    if open < 2 || tokens.last() != Some(&b")".as_slice()) {
-        return Ok(None);
-    }
-    let name = tokens[open - 1];
-    if !super::grammar::identifier(name)
-        || !super::grammar::return_type(&tokens[..open - 1], budget)?
-    {
-        return Ok(None);
-    }
-    Ok(super::grammar::parameters(&tokens[open + 1..tokens.len() - 1], budget)?.then_some(name))
+    Ok(open.filter(|&open| open >= 2 && tokens.last() == Some(&b")".as_slice())))
 }

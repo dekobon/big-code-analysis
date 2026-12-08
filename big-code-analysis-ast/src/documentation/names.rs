@@ -70,6 +70,18 @@ fn normalized_key<B: WorkBudget>(
     emit_key(&tokens, hasher, budget)
 }
 
+/// The key of a reference or a signature the grammar has read, from its key
+/// tokens, so both sides of a match are keyed alike.
+fn reference_key<B: WorkBudget>(
+    reference: &tokens::Reference<'_>,
+    hasher: &RandomState,
+    budget: &B,
+) -> Result<(u64, Vec<u8>), SourceError> {
+    super::budget::in_phase(budget, super::budget::WorkPhase::Names, || {
+        emit_key(&reference.key, hasher, budget)
+    })
+}
+
 fn emit_key<B: WorkBudget>(
     tokens: &[&[u8]],
     hasher: &RandomState,
@@ -195,9 +207,9 @@ impl Names {
             Some(signature) => {
                 if let Some(tokens) = tokens::tokens(signature, budget)?
                     && tokens.len() > 1
-                    && tokens::reference_name(&tokens, budget)?.is_some()
+                    && let Some(reference) = tokens::reference(&tokens, budget)?
                 {
-                    Some(key(signature, &self.hasher, budget)?)
+                    Some(reference_key(&reference, &self.hasher, budget)?)
                 } else {
                     None
                 }
@@ -252,14 +264,14 @@ impl Names {
                 pending: true,
             });
         };
-        let Some(name) = tokens::reference_name(&tokens, budget)? else {
+        let Some(read) = tokens::reference(&tokens, budget)? else {
             return Ok(NameResolution {
                 owners: Vec::new(),
                 reason: None,
                 pending: true,
             });
         };
-        let (hash, key) = key(reference, &self.hasher, budget)?;
+        let (hash, key) = reference_key(&read, &self.hasher, budget)?;
         let signatures = tokens.len() > 1;
         let index = if signatures {
             &self.signatures
@@ -278,7 +290,7 @@ impl Names {
             }
         }
         if signatures {
-            let (name_hash, name_key) = key_name(name, &self.hasher, budget)?;
+            let (name_hash, name_key) = key_name(read.name, &self.hasher, budget)?;
             if let Some(entry) =
                 lookup(self.identifiers.get(&(scope, name_hash)), &name_key, budget)?
             {

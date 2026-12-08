@@ -113,6 +113,145 @@ fn narrow_signature_grammar_keeps_supported_types_exact() {
     }
 }
 
+/// The `structcmd.h` example of the Doxygen manual: each `\fn` names its parameters
+/// and the declarations do not.
+#[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
+const STRUCTCMD: &str = concat!(
+    "/*! \\fn int open(const char *pathname,int flags)\n",
+    "    \\brief Opens a file descriptor.\n*/\n\n",
+    "/*! \\fn int close(int fd)\n",
+    "    \\brief Closes the file descriptor \\a fd.\n*/\n\n",
+    "/*! \\fn size_t write(int fd,const char *buf, size_t count)\n",
+    "    \\brief Writes \\a count bytes from \\a buf to the filedescriptor \\a fd.\n*/\n\n",
+    "/*! \\fn int read(int fd,char *buf,size_t count)\n",
+    "    \\brief Read bytes from a file descriptor.\n*/\n\n",
+    "int open(const char *,int);\n",
+    "int close(int);\n",
+    "size_t write(int,const char *, size_t);\n",
+    "int read(int,char *,size_t);\n",
+);
+
+/// Doxygen's `matchArguments2` compares a `\fn` signature with a declaration by
+/// parameter types: a parameter name is no part of a type, `()` is `(void)`, and
+/// `stripIrrelevantConstVolatile` drops a `const` or `volatile` that no `*` or `&`
+/// follows, which qualifies the parameter itself. expected: each association's owner
+/// declaration, or `None` for a missing name.
+#[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
+fn fn_signatures_match_parameters_by_type(language: LANG) {
+    for (source, expected) in [
+        (
+            STRUCTCMD,
+            &[
+                Some("int open(const char *,int);"),
+                Some("int close(int);"),
+                Some("size_t write(int,const char *, size_t);"),
+                Some("int read(int,char *,size_t);"),
+            ][..],
+        ),
+        (
+            "void f(int x);\n/**@fn void f(int)*/",
+            &[Some("void f(int x);")],
+        ),
+        (
+            "void f(int);\n/**@fn void f(int x)*/",
+            &[Some("void f(int);")],
+        ),
+        (
+            "void f(int x);\n/**@fn void f(int y)*/",
+            &[Some("void f(int x);")],
+        ),
+        ("void f(void);\n/**@fn void f()*/", &[Some("void f(void);")]),
+        ("void f();\n/**@fn void f(void)*/", &[Some("void f();")]),
+        (
+            "void f(const int x);\n/**@fn void f(int x)*/",
+            &[Some("void f(const int x);")],
+        ),
+        (
+            "void f(int * const x);\n/**@fn void f(int *x)*/",
+            &[Some("void f(int * const x);")],
+        ),
+        // A qualifier that a `*` follows qualifies what the pointer points to.
+        ("void f(const int *x);\n/**@fn void f(int *x)*/", &[None]),
+        ("void f(int * const *x);\n/**@fn void f(int **x)*/", &[None]),
+    ] {
+        let parser = AnyParser::parse(language, source.as_bytes().to_vec(), None, None).unwrap();
+        assert!(!parser.root_node().has_error(), "{source}");
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let owners: Vec<_> = index
+            .associations()
+            .map(|association| match association.get().resolution {
+                Resolution::Resolved => {
+                    assert_eq!(association.get().owner_count(), 1, "{source}");
+                    let owner = index.facts().associated_owner(association, 0).unwrap();
+                    let Owner::Node(node) = owner.get() else {
+                        panic!("a declaration owns {source}")
+                    };
+                    Some(std::str::from_utf8(&source.as_bytes()[node.node().byte_range()]).unwrap())
+                }
+                resolution => {
+                    assert_eq!(
+                        resolution,
+                        Resolution::Unresolved(UnresolvedReason::MissingName),
+                        "{source}"
+                    );
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(owners, expected, "{source}");
+    }
+}
+#[cfg(feature = "c")]
+#[test]
+fn c_fn_signatures_match_parameters_by_type() {
+    fn_signatures_match_parameters_by_type(LANG::C);
+}
+#[cfg(feature = "cpp")]
+#[test]
+fn cpp_fn_signatures_match_parameters_by_type() {
+    fn_signatures_match_parameters_by_type(LANG::Cpp);
+}
+#[cfg(feature = "mozcpp")]
+#[test]
+fn mozcpp_fn_signatures_match_parameters_by_type() {
+    fn_signatures_match_parameters_by_type(LANG::Mozcpp);
+}
+#[cfg(feature = "objc")]
+#[test]
+fn objc_fn_signatures_match_parameters_by_type() {
+    fn_signatures_match_parameters_by_type(LANG::Objc);
+}
+
+/// C++ only: a qualifier that a `&` follows qualifies what the reference refers to.
+#[cfg(feature = "cpp")]
+#[test]
+fn cpp_fn_signature_keeps_the_qualifier_of_a_referent() {
+    for source in [
+        "void f(const int &x);\n/**@fn void f(int &x)*/",
+        "void f(int * const &x);\n/**@fn void f(int *&x)*/",
+    ] {
+        let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
+        assert!(!parser.root_node().has_error(), "{source}");
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let association = index.associations().next().unwrap();
+        assert_eq!(
+            association.get().resolution,
+            Resolution::Unresolved(UnresolvedReason::MissingName),
+            "{source}"
+        );
+    }
+}
+
 #[cfg(feature = "cpp")]
 #[test]
 fn unsupported_declared_signature_keeps_owner_and_blocks_false_unique_match() {
