@@ -19,7 +19,7 @@ use std::collections::VecDeque;
 use std::ops::Range;
 
 use super::pod_format::{format_body, format_end};
-use super::pod_literal::{Quote, Reading, operator};
+use super::pod_literal::{LONGEST_OPERATOR, Quote, Reading, operator};
 use crate::documentation::SourceContext;
 use crate::documentation::budget::WorkBudget;
 use crate::documentation::byte_scan as scan;
@@ -30,6 +30,11 @@ const UNREAD_OPENER: &str =
     "POD block follows a here-document opener that the grammar did not read";
 const HEREDOC: &str = "POD block lies beside a here-document that perl may read differently";
 const LITERAL: &str = "POD block follows a quote-like literal that perl may read differently";
+/// The package of perl's built-in functions: a quote-like operator word
+/// behind it is the operator for perl.
+const CORE_PREFIX: &[u8] = b"CORE::";
+/// The keyword that opens a format.
+const FORMAT_KEYWORD: &[u8] = b"format";
 const HIDDEN_HEREDOC: &str = "POD may stand after a here-document that perl ends elsewhere, where the grammar reads no POD block";
 const HIDDEN_LITERAL: &str = "POD may stand after a quote-like literal that perl ends earlier, where the grammar reads no POD block";
 
@@ -146,9 +151,9 @@ impl Doubt {
         word: Range<usize>,
         budget: &B,
     ) -> Result<Option<&'static str>, B::Error> {
-        if word.len() >= 6 {
+        if word.len() >= FORMAT_KEYWORD.len() {
             self.format_keyword(source, word, budget)?;
-        } else if word.len() <= 2 && word.start >= 6 {
+        } else if word.len() <= LONGEST_OPERATOR {
             return Ok(core_operator(source, word, budget)?.then_some(LITERAL));
         }
         Ok(None)
@@ -164,7 +169,7 @@ impl Doubt {
     ) -> Result<(), B::Error> {
         let code = source.bytes();
         let read = source.covers_with_budget(word.clone(), budget)?;
-        if (!read || code[word.clone()] == *b"format")
+        if (!read || code[word.clone()] == *FORMAT_KEYWORD)
             && let Some(body) = format_start(source, word.end, budget)?
         {
             let last = format_end(&code[body..], budget)?;
@@ -438,16 +443,20 @@ fn quoted_tag<B: WorkBudget>(
 
 /// Whether the identifier `word`, of one or two bytes, spells a quote-like
 /// operator directly behind `CORE::`: the operator for perl, a name for the
-/// grammar. The text of that literal is code for the grammar.
+/// grammar. The text of that literal is code for the grammar. A word too
+/// near the start of the input for `CORE::` to stand before it is a name.
 fn core_operator<B: WorkBudget>(
     source: &SourceContext<'_>,
     word: Range<usize>,
     budget: &B,
 ) -> Result<bool, B::Error> {
+    let Some(from) = word.start.checked_sub(CORE_PREFIX.len()) else {
+        return Ok(false);
+    };
     let code = source.bytes();
-    let read = word.start - 6..word.end;
+    let read = from..word.end;
     Ok(!source.covers_with_budget(read.clone(), budget)?
-        || (code[read].starts_with(b"CORE::") && operator(&code[word])))
+        || (code[read].starts_with(CORE_PREFIX) && operator(&code[word])))
 }
 
 /// Where the body of the format starts whose keyword ends at `keyword`, if

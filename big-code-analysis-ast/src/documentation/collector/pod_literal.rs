@@ -142,6 +142,10 @@ impl Quote {
     }
 }
 
+/// The length of the longest quote-like operator word: `qq`, `qw`, `qx`,
+/// `qr` and `tr`.
+pub(super) const LONGEST_OPERATOR: usize = 2;
+
 /// Whether `word` spells a quote-like operator.
 pub(super) fn operator(word: &[u8]) -> bool {
     matches!(
