@@ -2,7 +2,8 @@
 //! word behind `=~` and the delimiter word of a here-document.
 
 use super::{
-    Entry, Frame, Heredoc, LF, Mode, Place, Prev, Read, Scan, Word, breaks, forms_opened, name,
+    CTLESC, CTLNUL, Entry, Frame, Heredoc, LF, Mode, Place, Prev, Read, Scan, Word, breaks,
+    forms_opened, name,
 };
 use crate::documentation::budget::WorkBudget;
 
@@ -421,7 +422,7 @@ impl Scan<'_> {
                 return Ok(Some(next));
             }
             let expands = quote == b'"' && matches!(byte, b'\\' | b'$' | b'`');
-            if expands || matches!(byte, 1 | 0x7f) {
+            if expands || matches!(byte, CTLESC | CTLNUL) {
                 return Ok(self.halt(opener));
             }
             word.push(byte);
@@ -449,7 +450,7 @@ impl Scan<'_> {
         }
         loop {
             match byte {
-                1 | 0x7f | b'`' => return Ok(self.halt(at)),
+                CTLESC | CTLNUL | b'`' => return Ok(self.halt(at)),
                 b'$' if matches!(self.peek(next + 1), Some(b'(' | b'{' | b'[' | b'\'' | b'"')) => {
                     return Ok(self.halt(at));
                 }
@@ -461,7 +462,7 @@ impl Scan<'_> {
                 }
                 b'\\' => match self.on_row(at, next + 1, budget)? {
                     None => return Ok(None),
-                    Some(1 | 0x7f) => return Ok(self.halt(at)),
+                    Some(CTLESC | CTLNUL) => return Ok(self.halt(at)),
                     Some(taken) => {
                         word.push(taken);
                         (next, quoted) = (next + 1, true);
