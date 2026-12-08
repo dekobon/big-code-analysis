@@ -15,6 +15,14 @@ use crate::documentation::SourceContext;
 use crate::documentation::budget::WorkBudget;
 use crate::documentation::byte_scan as scan;
 
+/// How many bytes before a bare `/` are read to tell whether perl expects a
+/// term there, so that the `/` starts a pattern: room for a keyword such as
+/// `return` and the white space behind it, while each pattern costs a
+/// bounded read. A keyword or a mark that stands farther back is not seen,
+/// so the pattern counts as a literal that perl may read differently, and
+/// every later block is withheld: `grep`, 28 blanks and `/x/` is one.
+const TERM_LOOK_BEHIND: usize = 32;
+
 /// A quote-like literal, as perl reads its spelling.
 #[derive(Clone, Copy)]
 pub(super) struct Quote {
@@ -47,7 +55,7 @@ impl Start {
         match self {
             Self::Anywhere => 0,
             Self::NotInName => 1,
-            Self::Term => 32,
+            Self::Term => TERM_LOOK_BEHIND,
         }
     }
 }
