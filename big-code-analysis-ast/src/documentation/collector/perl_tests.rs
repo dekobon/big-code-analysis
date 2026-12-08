@@ -3385,6 +3385,17 @@ fn perl_known_over_withholding_is_pinned() {
             pending([withheld(LITERAL, 38..51)]),
         ),
     ]);
+    // After a pattern behind a keyword that stands more than 32 bytes before the slash:
+    // `grep` and 28 blanks. With 27 blanks the keyword is seen, and the block documents.
+    let behind = |blanks: usize| {
+        let lead = format!("my @l = (1);\nmy @m = grep{}", " ".repeat(blanks));
+        format!("{lead}/x/, @l;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n")
+    };
+    let (far, near) = (behind(28), behind(27));
+    assert_views([
+        (far.as_bytes(), pending([withheld(LITERAL, 63..76)])),
+        (near.as_bytes(), documents([doc(62..75, "=pod\n\nd")])),
+    ]);
 }
 
 #[cfg(feature = "perl")]

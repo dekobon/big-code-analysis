@@ -1387,8 +1387,8 @@
     {
       "name": "perl-four-bytes-before-a-slash-are-read",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "            Self::Term => 32,",
-      "new": "            Self::Term => 4,",
+      "old": "const TERM_LOOK_BEHIND: usize = 32;",
+      "new": "const TERM_LOOK_BEHIND: usize = 4;",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
