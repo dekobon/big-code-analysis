@@ -6,6 +6,14 @@ use super::{
     check_budget, context, require,
 };
 
+/// The longest ladder calibration tests: counts double from one and stop at
+/// [`SOURCE_MAX_ITERATIONS`], which must therefore be a power of two.
+const CALIBRATION_STAGES: usize = SOURCE_MAX_ITERATIONS.ilog2() as usize + 1;
+const _: () = assert!(SOURCE_MAX_ITERATIONS.is_power_of_two());
+
+/// Batches timed per tested count; the median of an odd count is one of them.
+const CALIBRATION_SAMPLES: usize = 3;
+
 /// One tested repetition count, with observed durations in execution order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CalibrationStage {
@@ -53,7 +61,8 @@ pub enum Calibration {
         /// Actual elapsed setup time, absent if the operation failed.
         elapsed: Option<Duration>,
     },
-    /// At most 21 tested counts and 63 actual elapsed samples.
+    /// At most `CALIBRATION_STAGES` tested counts, each with
+    /// `CALIBRATION_SAMPLES` actual elapsed samples.
     Batches {
         /// Counts and ordered samples, including any failing-stage prefix.
         stages: Vec<CalibrationStage>,
@@ -99,11 +108,13 @@ impl Calibration {
 }
 
 fn median(samples: &[Duration]) -> Result<Duration, HarnessError> {
-    let mut times: [Duration; 3] = samples
-        .try_into()
-        .map_err(|_| HarnessError("calibration stage requires three samples".into()))?;
+    let mut times: [Duration; CALIBRATION_SAMPLES] = samples.try_into().map_err(|_| {
+        HarnessError(format!(
+            "calibration stage requires {CALIBRATION_SAMPLES} samples"
+        ))
+    })?;
     times.sort_unstable();
-    Ok(times[1])
+    Ok(times[CALIBRATION_SAMPLES / 2])
 }
 
 fn validate_stages(
@@ -113,7 +124,7 @@ fn validate_stages(
     budget: Duration,
 ) -> Result<(), HarnessError> {
     require(
-        !stages.is_empty() && stages.len() <= 21,
+        !stages.is_empty() && stages.len() <= CALIBRATION_STAGES,
         "invalid calibration stage count",
     )?;
     for (at, stage) in stages.iter().enumerate() {
@@ -179,9 +190,9 @@ pub(super) fn calibrate(
         let at = stages.len();
         stages.push(CalibrationStage {
             iterations: count,
-            samples: Vec::with_capacity(3),
+            samples: Vec::with_capacity(CALIBRATION_SAMPLES),
         });
-        for sample in 0..3 {
+        for sample in 0..CALIBRATION_SAMPLES {
             let elapsed = measure(count).map_err(|error| {
                 *outcome = CalibrationOutcome::OperationFailed;
                 HarnessError(format!("{id} size {size}: calibration stage {at} count {count} sample {sample}: {error}"))
@@ -206,7 +217,8 @@ pub(super) fn calibrate(
             }
             *outcome = CalibrationOutcome::Unresolved;
             return Err(HarnessError(format!(
-                "CalibrationUnresolved: {id} size {size}, stage {at} count {count} sample 2, median-ns {} < {}",
+                "CalibrationUnresolved: {id} size {size}, stage {at} count {count} sample {}, median-ns {} < {}",
+                CALIBRATION_SAMPLES - 1,
                 observed.as_nanos(),
                 MIN_SOURCE_SAMPLE.as_nanos()
             )));

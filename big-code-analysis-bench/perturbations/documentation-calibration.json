@@ -54,22 +54,22 @@
     {
       "name": "take only two calibration samples",
       "file": "big-code-analysis-bench/src/documentation/runner/calibration.rs",
-      "old": "for sample in 0..3 {",
-      "new": "for sample in 0..2 {",
+      "old": "for sample in 0..CALIBRATION_SAMPLES {",
+      "new": "for sample in 0..CALIBRATION_SAMPLES - 1 {",
       "expect": ["documentation::runner::calibration_tests::first_qualified_stage_stops_after_exactly_three_samples"]
     },
     {
       "name": "select fastest calibration sample",
       "file": "big-code-analysis-bench/src/documentation/runner/calibration.rs",
-      "old": "Ok(times[1])",
+      "old": "Ok(times[CALIBRATION_SAMPLES / 2])",
       "new": "Ok(times[0])",
       "expect": ["documentation::runner::calibration_tests::slow_first_call_does_not_freeze_or_select_the_fastest_sample"]
     },
     {
       "name": "select slowest calibration sample",
       "file": "big-code-analysis-bench/src/documentation/runner/calibration.rs",
-      "old": "Ok(times[1])",
-      "new": "Ok(times[2])",
+      "old": "Ok(times[CALIBRATION_SAMPLES / 2])",
+      "new": "Ok(times[CALIBRATION_SAMPLES - 1])",
       "expect": ["documentation::runner::calibration_tests::slow_first_call_does_not_freeze_or_select_the_fastest_sample"]
     },
     {
