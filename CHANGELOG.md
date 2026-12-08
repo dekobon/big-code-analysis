@@ -71,10 +71,12 @@ for historical reference.
     long comment's closing row is never text.
   - Perl: POD blocks, as documentation of the file.
   - Elixir: `@moduledoc` and `@doc` on modules and clause groups.
-  - Bash, Tcl and iRules: shdoc function comments, Ruff! procedure
-    documentation, and comments above iRules handlers and procedures. A
-    shdoc `##` row keeps its second `#`. Nested `#ruff` rows, TclOO method
-    bodies, namespace preambles and iRules body comments stay pending.
+  - Bash, Tcl and iRules: shdoc comments on functions whose body opens
+    with `{`, Ruff! procedure documentation, and comments above iRules
+    handlers and procedures. A shdoc `##` row keeps its second `#`. Nested
+    `#ruff` rows, TclOO method bodies, namespace preambles, iRules body
+    comments and declarations the grammar hides behind a syntax error stay
+    pending.
   - `Ccomment` and `Preproc` report that they have no declaration model.
 
 ### Changed
