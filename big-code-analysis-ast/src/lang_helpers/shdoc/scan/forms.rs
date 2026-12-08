@@ -15,6 +15,9 @@ enum Before {
     Angle,
     /// `<&` or `>&`, possibly followed by blanks: `-` ends the token.
     Dup,
+    /// `=` in the word behind `=~`: behind a name a `(` opens a compound
+    /// assignment for the command reading.
+    Equal,
 }
 
 /// What one byte does to the innermost open form.
@@ -134,6 +137,15 @@ impl Scan<'_> {
                 return Ok(None);
             };
             let step = self.in_form(next, top, byte, before);
+            if step == Step::Escape && self.joins(next) {
+                // The pair is no byte for Bash: the bytes around it combine,
+                // and the form goes on on the row below.
+                if self.take(next + 1, budget)?.is_none() {
+                    return Ok(None);
+                }
+                next += 2;
+                continue;
+            }
             let mut word = top.word;
             before = Before::Other;
             match step {
@@ -207,7 +219,9 @@ impl Scan<'_> {
             // of `$(` too, and reads `${` and `$[` as bytes.
             (_, Frame::Arithmetic, b'(') => Step::Open(Frame::Arithmetic),
             (_, Frame::Arithmetic, _) => Step::Word(Before::Other),
-            (_, _, b'(' | b'{' | b'[') if dollar => Step::Open(self.dollar_frame(byte, at)),
+            (_, _, b'(' | b'{' | b'[') if dollar => {
+                self.dollar_frame(byte, at).map_or(Step::Halt, Step::Open)
+            }
             (_, Frame::Balanced, b'(') => Step::Open(Frame::Balanced),
             (_, Frame::Balanced | Frame::Double, _) => Step::Word(Before::Other),
             (_, Frame::Brace, _) => Self::in_braces(byte, before, guarded),
@@ -256,11 +270,12 @@ impl Scan<'_> {
             b'(' if before == Before::Angle => Step::Open(Frame::Command),
             b'(' => Step::Open(Frame::Guarded),
             // `<` and `<<<` are operators; `<<` opens a here-document for
-            // the command reading.
+            // the command reading. A joined row may add a `<` to the run.
             b'<' => match (1..4)
                 .take_while(|ahead| self.peek(at + ahead) == Some(b'<'))
                 .count()
             {
+                run if self.joins_to(at + 1 + run, b'<') => Step::Halt,
                 0 => Step::Break(Before::Angle),
                 2 => Step::Here,
                 _ => Step::Halt,
@@ -274,11 +289,25 @@ impl Scan<'_> {
         }
     }
 
-    /// Whether the word `case` or `esac` stands at `at`: Bash's reader of
-    /// a command substitution then counts no parenthesis.
+    /// Whether the word `case` or `esac` may stand at `at`: Bash's reader
+    /// of a command substitution then counts no parenthesis. Where a
+    /// backslash and line feed stand in the bytes that spell one so far,
+    /// or behind them, the word may go on as one on the row below.
     fn case_word(&self, at: usize) -> bool {
-        let word = self.code.get(at..(at + 4).min(self.end));
-        matches!(word, Some(b"case" | b"esac")) && self.peek(at + 4).is_none_or(breaks)
+        let keyword = if self.peek(at) == Some(b'c') {
+            b"case"
+        } else {
+            b"esac"
+        };
+        for (ahead, &expected) in keyword.iter().enumerate() {
+            if self.joins(at + ahead) {
+                return true;
+            }
+            if self.peek(at + ahead) != Some(expected) {
+                return false;
+            }
+        }
+        self.joins(at + 4) || self.peek(at + 4).is_none_or(breaks)
     }
 
     /// What the byte at `at` of the word behind `=~` does. `named`: the
@@ -289,14 +318,17 @@ impl Scan<'_> {
             b'\\' => Step::Escape,
             // For the command reading `|` ends the word.
             b'|' => Step::Halt,
-            b'(' | b'{' | b'[' if dollar => Step::Open(self.dollar_frame(byte, at)),
+            b'(' | b'{' | b'[' if dollar => {
+                self.dollar_frame(byte, at).map_or(Step::Halt, Step::Open)
+            }
             b'(' if before == Before::Angle => Step::Open(Frame::Command),
             // A name, `=` and `(` are a compound assignment for the
             // command reading.
-            b'(' if named && self.code[at - 1] == b'=' => Step::Halt,
+            b'(' if named && before == Before::Equal => Step::Halt,
             b'(' => Step::Open(Frame::Guarded),
             b'$' if !dollar => Step::Word(Before::Dollar),
             b'<' | b'>' => Step::Word(Before::Angle),
+            b'=' => Step::Word(Before::Equal),
             _ => quote(byte, dollar, false).map_or(Step::Word(Before::Other), Step::Open),
         }
     }
@@ -318,17 +350,25 @@ impl Scan<'_> {
         let (mut word, mut named, mut before) = (false, false, Before::Other);
         loop {
             let step = self.in_pattern(next, byte, before, word && named);
-            before = Before::Other;
+            let behind = std::mem::replace(&mut before, Before::Other);
             next += 1;
             match step {
                 Step::Open(frame) => {
                     let Some(end) = self.form(next - 1, frame, budget)? else {
                         return Ok(None);
                     };
-                    if frame == Frame::Guarded && self.peek(end) == Some(b'#') {
+                    let hash = self.peek(end) == Some(b'#') || self.joins_to(end, b'#');
+                    if frame == Frame::Guarded && hash {
                         return Ok(self.halt(end));
                     }
                     (next, word, named) = (end, frame != Frame::Guarded, false);
+                }
+                // The pair is no byte for Bash: the word goes on.
+                Step::Escape if self.peek(next) == Some(LF) => {
+                    if self.take(next, budget)?.is_none() {
+                        return Ok(None);
+                    }
+                    (next, before) = (next + 1, behind);
                 }
                 Step::Escape => {
                     if self.on_row(at, next, budget)?.is_none() {
@@ -345,6 +385,8 @@ impl Scan<'_> {
             match self.peek(next) {
                 None if self.end < self.code.len() => return Ok(self.cut(at)),
                 None => break,
+                // A joined row may make `<(` or `>(` of the byte.
+                Some(b'<' | b'>') if self.joins_to(next + 1, b'(') => return Ok(self.halt(at)),
                 Some(b'<' | b'>') if self.peek(next + 1) == Some(b'(') => {}
                 Some(ahead) if breaks(ahead) && !matches!(ahead, b'(' | b'|') => break,
                 Some(_) => {}

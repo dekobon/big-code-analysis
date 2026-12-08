@@ -1901,23 +1901,29 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 571.0
+value = 581.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs"
 qualified = "Scan<'s>"
 metric = "nom"
-value = 30.0
+value = 32.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs"
 qualified = "Scan<'s>"
 metric = "wmc"
-value = 186.0
+value = 197.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs"
 qualified = "Scan<'s>::arithmetic"
+metric = "nexits"
+value = 5.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs"
+qualified = "Scan<'s>::double"
 metric = "nexits"
 value = 5.0
 
@@ -1937,19 +1943,31 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"
 qualified = "Scan<'_>"
 metric = "wmc"
-value = 161.0
+value = 177.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"
+qualified = "Scan<'_>::form"
+metric = "abc"
+value = 38.118237105091836
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"
 qualified = "Scan<'_>::form"
 metric = "cyclomatic"
-value = 16.0
+value = 19.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"
+qualified = "Scan<'_>::in_pattern"
+metric = "cyclomatic"
+value = 15.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"
 qualified = "Scan<'_>::pattern"
 metric = "abc"
-value = 39.824615503479755
+value = 52.78257288158659
 
 [[entry]]
 path = "big-code-analysis-ast/src/node.rs"

@@ -1002,8 +1002,8 @@
     {
       "name": "assignment-in-the-pattern-word-is-read",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
-      "old": "            b'(' if named && self.code[at - 1] == b'=' => Step::Halt,",
-      "new": "            b'(' if named && self.code[at - 1] == b'~' => Step::Halt,",
+      "old": "            b'(' if named && before == Before::Equal => Step::Halt,",
+      "new": "            b'(' if named && before == Before::Dup => Step::Halt,",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
       ]
@@ -1011,8 +1011,8 @@
     {
       "name": "hash-behind-the-pattern-parenthesis-is-read",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
-      "old": "                    if frame == Frame::Guarded && self.peek(end) == Some(b'#') {",
-      "new": "                    if frame == Frame::Guarded && self.peek(end) == Some(0) {",
+      "old": "                    let hash = self.peek(end) == Some(b'#') || self.joins_to(end, b'#');",
+      "new": "                    let hash = self.peek(end) == Some(0) || self.joins_to(end, b'#');",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
       ]
@@ -1647,8 +1647,8 @@
     {
       "name": "opened-call-5-of-word-form-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "                self.word_form(at, frame, budget)",
-      "new": "                Ok(crate::documentation::budget::infallible(self.word_form(at, frame, &crate::documentation::budget::NoBudget)))",
+      "old": "                Some(frame) => self.word_form(at, frame, budget),",
+      "new": "                Some(frame) => Ok(crate::documentation::budget::infallible(self.word_form(at, frame, &crate::documentation::budget::NoBudget))),",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_charges_each_byte_once_and_each_open_form_once",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does",

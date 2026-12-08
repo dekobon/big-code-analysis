@@ -3726,6 +3726,96 @@ fn bash_forms_on_one_row_and_back_quotes_are_read() {
             owners: vec![34..44],
             ..Case::default()
         },
+        // In `m51` to `m58` a backslash and line feed, which Bash removes before it
+        // reads the bytes around them, join a form to the row below.
+        Case {
+            name: "m51_joined_row_in_a_command_substitution",
+            source: b"out=$(curl -s \\\n    https://example.com)\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(41..59, "@description doc")],
+                associations: vec![owned(0, 60..70, top(0..71))],
+                ..View::default()
+            },
+            owners: vec![60..70],
+            ..Case::default()
+        },
+        Case {
+            name: "m52_joined_row_in_braces",
+            source: b"x=${y:-a \\\nb}\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(14..32, "@description doc")],
+                associations: vec![owned(0, 33..43, top(0..44))],
+                ..View::default()
+            },
+            owners: vec![33..43],
+            ..Case::default()
+        },
+        Case {
+            name: "m53_joined_row_in_a_process_substitution",
+            source: b"diff <(a \\\nb)\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(14..32, "@description doc")],
+                associations: vec![owned(0, 33..43, top(0..44))],
+                ..View::default()
+            },
+            owners: vec![33..43],
+            ..Case::default()
+        },
+        Case {
+            name: "m54_joined_row_in_an_arithmetic_expansion",
+            source: b"x=$(( 1 + \\\n2 ))\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(17..35, "@description doc")],
+                associations: vec![owned(0, 36..46, top(0..47))],
+                ..View::default()
+            },
+            owners: vec![36..46],
+            ..Case::default()
+        },
+        Case {
+            name: "m55_joined_row_in_a_subscript",
+            source: b"a[1 + \\\n2]=3\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(13..31, "@description doc")],
+                associations: vec![owned(0, 32..42, top(0..43))],
+                ..View::default()
+            },
+            owners: vec![32..42],
+            ..Case::default()
+        },
+        Case {
+            name: "m56_joined_row_in_a_parenthesis_of_a_pattern_word",
+            source: b"[[ a =~ (b\\\nc) ]]\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(18..36, "@description doc")],
+                associations: vec![owned(0, 37..47, top(0..48))],
+                ..View::default()
+            },
+            owners: vec![37..47],
+            ..Case::default()
+        },
+        Case {
+            name: "m57_joined_row_in_a_pattern_word",
+            source: b"[[ a =~ b\\\nc ]]\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(16..34, "@description doc")],
+                associations: vec![owned(0, 35..45, top(0..46))],
+                ..View::default()
+            },
+            owners: vec![35..45],
+            ..Case::default()
+        },
+        Case {
+            name: "m58_joined_row_in_an_arithmetic_command",
+            source: b"(( 1 + \\\n2 ))\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(14..32, "@description doc")],
+                associations: vec![owned(0, 33..43, top(0..44))],
+                ..View::default()
+            },
+            owners: vec![33..43],
+            ..Case::default()
+        },
     ] {
         assert_eq!(case.view.associations[0].resolution, Resolution::Resolved);
         check(&case);
@@ -3862,6 +3952,17 @@ fn bash_run_behind_the_place_where_the_scan_stops_is_withheld() {
                 ..View::default()
             },
             pending: vec![35..45],
+            ..Case::default()
+        },
+        // A blank stands before the joined row: `#b)` is a comment for Bash.
+        Case {
+            name: "m60_comment_behind_a_joined_row_in_a_substitution",
+            source: b"x=$(echo a \\\n#b)\n)\n# @description doc\nf() { :; }\n",
+            view: View {
+                assessments: unordered([recognized(function(38..48)), withheld(19..37)]),
+                ..View::default()
+            },
+            pending: vec![38..48],
             ..Case::default()
         },
         Case {
@@ -5312,7 +5413,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         &'static [Range<usize>],
         &'static [Range<usize>],
     );
-    let rows: [Row; 107] = [
+    let rows: [Row; 116] = [
         // R10.1a: a plain row.
         (b"echo a\n# @file r1\n", &[7..17], &[]),
         // R10.1a: a backslash takes the byte behind it.
@@ -5730,6 +5831,38 @@ fn bash_scan_reads_rows_as_bash_does() {
             &[27..37],
             &[],
         ),
+        // R10.1b: in a form a backslash and line feed are no bytes: the form goes on.
+        (
+            b"x=$(echo a \\\nb)'\n# @file r1\n'\n# @file r2\n",
+            &[30..40],
+            &[],
+        ),
+        // R10.1b: a `#` behind the joined row is a byte of the word `a#b`. The grammar
+        // reads a comment there and leaves the substitution open.
+        (
+            b"x=$(echo a\\\n#b)'\n# @file r1\n'\n# @file r2\n",
+            &[30..40],
+            &[],
+        ),
+        // R10.1b: but behind a blank and a joined row a comment starts in a form.
+        (b"x=$(echo a \\\n#b)\n# @file r1\n)\n", &[], &[17..27]),
+        // R10.1b: where a joined row splits a look at a raw byte, the scan stops: the
+        // second `(` of `$((`,
+        (b"x=$(\\\n( 1 + 2 ))\n# @file r1\n", &[], &[17..27]),
+        // R10.1b: `<<`,
+        (b"!(cat <\\\n<EOF)\n# @file r1\nEOF\n", &[], &[15..25]),
+        // R10.1b: `case`,
+        (
+            b"x=$(ca\\\nse a in a) echo;; esac)\n# @file r1\n",
+            &[],
+            &[32..42],
+        ),
+        // R10.1b: a name and `=` before `(` in the word behind `=~`,
+        (b"[[ a =~ x=\\\n(b) ]]\n# @file r1\n", &[], &[19..29]),
+        // R10.1b: `#` behind its parenthesis,
+        (b"[[ a =~ (b)\\\n#c ]]\n# @file r1\n", &[], &[19..29]),
+        // R10.1b: and `<(` in it.
+        (b"[[ a =~ x<\\\n(b) ]]\n# @file r1\n", &[], &[19..29]),
     ];
     for (source, read, withheld) in rows {
         let budget = Counting::default();

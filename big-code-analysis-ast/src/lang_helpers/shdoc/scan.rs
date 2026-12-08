@@ -7,13 +7,16 @@
 //! The rules are those of Bash's lexer. Over rows the scan reads `'…'`,
 //! `"…"`, `$'…'`, `$"…"`, back quotes and here-document texts. Every
 //! other form that can hold a line end is read only where it closes on
-//! its row. Bash decides some forms by the state of its parser, which
-//! the scan does not know (a subscript, an extended pattern, the word
-//! after `=~`): those are read only where the form and the plain
-//! commands that the same bytes would be for Bash leave the same state.
-//! `((` is read as the body of an arithmetic command, and only where `)`
-//! follows its pair; a `#` that starts a word in it stops the scan, since
-//! in `[[ ]]` Bash reads `((` as two parentheses.
+//! its row. A backslash and line feed in it, which Bash removes before it
+//! reads the bytes around them, join the row below to it; where the pair
+//! splits bytes that the scan looks at together, such as `<<`, the scan
+//! stops. Bash decides some forms by the state of its parser, which the
+//! scan does not know (a subscript, an extended pattern, the word after
+//! `=~`): those are read only where the form and the plain commands that
+//! the same bytes would be for Bash leave the same state. `((` is read as
+//! the body of an arithmetic command, and only where `)` follows its
+//! pair; a `#` that starts a word in it stops the scan, since in `[[ ]]`
+//! Bash reads `((` as two parentheses.
 
 mod forms;
 
@@ -446,6 +449,20 @@ impl<'s> Scan<'s> {
         (at < self.end).then(|| self.code[at])
     }
 
+    /// Whether a backslash and line feed stand at `at`: Bash removes the
+    /// pair before it reads the bytes around it.
+    fn joins(&self, at: usize) -> bool {
+        self.peek(at) == Some(b'\\') && self.peek(at + 1) == Some(LF)
+    }
+
+    /// Whether a backslash and line feed at `at` may join `byte` to the
+    /// byte before them: `byte`, or a backslash that may start another
+    /// pair, stands behind them. A look at the byte at `at` sees neither.
+    fn joins_to(&self, at: usize, byte: u8) -> bool {
+        self.joins(at)
+            && matches!(self.peek(at + 2), Some(behind) if behind == byte || behind == b'\\')
+    }
+
     fn halt(&mut self, at: usize) -> Option<usize> {
         self.stop = Some((at, UnresolvedReason::GrammarBoundary));
         None
@@ -505,7 +522,9 @@ impl<'s> Scan<'s> {
                 return self.escaped(at, Place::Text, budget);
             }
             b'(' | b'{' | b'[' if dollar => {
-                let frame = self.dollar_frame(byte, at);
+                let Some(frame) = self.dollar_frame(byte, at) else {
+                    return Ok(self.halt(at));
+                };
                 return self.form(at, frame, budget);
             }
             _ => {}
@@ -513,13 +532,19 @@ impl<'s> Scan<'s> {
         Ok(Some(at + 1))
     }
 
-    fn dollar_frame(&self, byte: u8, at: usize) -> Frame {
-        match byte {
+    /// The form that `byte` at `at` opens behind `$`. `None`: a backslash
+    /// and line feed stand between `$(` and a `(`. Bash 5.1 then reads a
+    /// command substitution, as it looks for the second `(` of `$((`
+    /// before it removes the pair; the scan does not assume that of every
+    /// version.
+    fn dollar_frame(&self, byte: u8, at: usize) -> Option<Frame> {
+        Some(match byte {
+            b'(' if self.joins_to(at + 1, b'(') => return None,
             b'(' if self.peek(at + 1) == Some(b'(') => Frame::Balanced,
             b'(' => Frame::Command,
             b'{' => Frame::Brace,
             _ => Frame::Bracket,
-        }
+        })
     }
 
     /// One thing at command level.
@@ -594,10 +619,10 @@ impl<'s> Scan<'s> {
                 self.pattern(at, byte, budget)
             }
             (Prev::Less | Prev::Greater, b'(') => self.word_form(at, Frame::Command, budget),
-            (Prev::Dollar, b'(' | b'{' | b'[') => {
-                let frame = self.dollar_frame(byte, at);
-                self.word_form(at, frame, budget)
-            }
+            (Prev::Dollar, b'(' | b'{' | b'[') => match self.dollar_frame(byte, at) {
+                Some(frame) => self.word_form(at, frame, budget),
+                None => Ok(self.halt(at)),
+            },
             (Prev::Open, b'(') => self.arithmetic(at, budget),
             (Prev::Pattern, b'(') => {
                 let end = self.form(at, Frame::Guarded, budget)?;
