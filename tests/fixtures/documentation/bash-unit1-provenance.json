@@ -75,7 +75,7 @@
     "Opt-in leading-comment inference",
     "Continuation rows between a run and its function, and a comment row joined to a code row",
     "@internal as a publication state, the marker of ## rows, and a lone CR",
-    "Forms that the scan reads only where they close on their row: a command or process substitution, an expansion, an arithmetic form, a subscript, an extended pattern and the word behind `=~`; `<<` and a comment start inside such a form; a delimiter word that needs a shell for its quote removal",
+    "Forms that the scan reads only where they close on their row: a command or process substitution, an expansion, an arithmetic form, a subscript, an extended pattern and the word behind `=~`; `<<` inside a substitution, a subscript, an extended pattern or the word behind `=~` (in an arithmetic form it is a shift), and a comment start inside such a form; a delimiter word that needs a shell for its quote removal",
     "Runs and functions after a recovery node of the grammar in valid Bash",
     "Benchmark workloads and fuzz seeds beyond the dispatch seed"
   ]

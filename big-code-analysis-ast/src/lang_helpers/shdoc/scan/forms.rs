@@ -174,14 +174,7 @@ impl Scan<'_> {
         // of `${ }` and `$[ ]` in it read as a byte.
         let dollar = before == Before::Dollar;
         let guarded = self.guards > 0 || self.balanced > 0;
-        // Bash 3.2 reads `$(( ))` as `$( )`, where a `#` that starts a word
-        // outside a string starts a comment; Bash 4.2 and later read none.
-        let string = matches!(
-            top.frame,
-            Frame::Single | Frame::Plain | Frame::Ansi | Frame::Double | Frame::Back
-        );
-        let starts = at.checked_sub(1).is_none_or(|back| breaks(self.code[back]));
-        if byte == b'#' && self.balanced > 0 && !string && starts {
+        if byte == b'#' && self.comment_starts(at, top) {
             return Step::Halt;
         }
         if byte == top.frame.closer() {
@@ -210,12 +203,30 @@ impl Scan<'_> {
         match (open, top.frame, byte) {
             (Some(frame), ..) => Step::Open(frame),
             (_, _, b'$') if !dollar => Step::Word(Before::Dollar),
+            // Bash's reader of an arithmetic command counts the parenthesis
+            // of `$(` too, and reads `${` and `$[` as bytes.
+            (_, Frame::Arithmetic, b'(') => Step::Open(Frame::Arithmetic),
+            (_, Frame::Arithmetic, _) => Step::Word(Before::Other),
             (_, _, b'(' | b'{' | b'[') if dollar => Step::Open(self.dollar_frame(byte, at)),
             (_, Frame::Balanced, b'(') => Step::Open(Frame::Balanced),
             (_, Frame::Balanced | Frame::Double, _) => Step::Word(Before::Other),
             (_, Frame::Brace, _) => Self::in_braces(byte, before, guarded),
             _ => self.in_commands(at, top, byte, before),
         }
+    }
+
+    /// Whether a `#` at `at` in `$(( ))` or in the body of `(( ))`, in the
+    /// innermost open form `top`, starts a comment for a reading of Bash:
+    /// where it starts a word outside a string, Bash 3.2 reads `$(( ))` as
+    /// `$( )` and `[[ ]]` reads `((` as two parentheses. Bash 4.2 and later
+    /// read no comment in `$(( ))`.
+    fn comment_starts(&self, at: usize, top: Entry) -> bool {
+        let reads = match top.frame {
+            Frame::Single | Frame::Plain | Frame::Ansi | Frame::Double | Frame::Back => false,
+            Frame::Arithmetic => true,
+            _ => self.balanced > 0,
+        };
+        reads && at.checked_sub(1).is_none_or(|back| breaks(self.code[back]))
     }
 
     /// A byte of `${ }` that opens no string and no `$` form.
