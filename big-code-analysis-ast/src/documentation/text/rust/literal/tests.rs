@@ -1,4 +1,5 @@
 use super::*;
+use crate::documentation::budget::NoBudget;
 use crate::documentation::{FragmentForm, SourceError};
 use crate::{AnyParser, LANG};
 use std::cell::Cell;
@@ -67,6 +68,21 @@ fn parsed_literal(body: &str, check: impl FnOnce(&SourceContext<'_>, &Fragment<'
         form: FragmentForm::Attribute,
     };
     check(&context, &fragment, value.byte_range());
+}
+
+#[test]
+fn raw_string_delimiters_allow_at_most_rustcs_hash_count() {
+    let raw = |hashes: usize| format!("r{0}\"a\"{0}", "#".repeat(hashes));
+    // expected: rustc accepts 255 `#` on each side and rejects 256; the body `a`
+    // follows `r`, the 255 hashes and the opening quote, at 257.
+    assert!(matches!(
+        delimiters(raw(255).as_bytes(), &NoBudget),
+        Ok((body, true)) if body == (257..258)
+    ));
+    assert!(matches!(
+        delimiters(raw(256).as_bytes(), &NoBudget),
+        Err(TextError::Unavailable(UnavailableReason::GrammarBoundary))
+    ));
 }
 
 #[test]
