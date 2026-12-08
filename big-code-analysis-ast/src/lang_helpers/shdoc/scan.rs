@@ -8,9 +8,12 @@
 //! `"…"`, `$'…'`, `$"…"`, back quotes and here-document texts. Every
 //! other form that can hold a line end is read only where it closes on
 //! its row. Bash decides some forms by the state of its parser, which
-//! the scan does not know (`((`, a subscript, an extended pattern, the
-//! word after `=~`): those are read only where the form and the plain
+//! the scan does not know (a subscript, an extended pattern, the word
+//! after `=~`): those are read only where the form and the plain
 //! commands that the same bytes would be for Bash leave the same state.
+//! `((` is read as the body of an arithmetic command, and only where `)`
+//! follows its pair; a `#` that starts a word in it stops the scan, since
+//! in `[[ ]]` Bash reads `((` as two parentheses.
 
 mod forms;
 
@@ -121,6 +124,9 @@ enum Frame {
     /// A parenthesis that is a form for one reading of Bash and commands
     /// for another.
     Guarded,
+    /// The body of `(( ))` as Bash's reader of an arithmetic command reads
+    /// it: parentheses, quotes and backslashes, and `<<` is no operator.
+    Arithmetic,
     Subscript,
     Brace,
     Bracket,
@@ -137,7 +143,7 @@ impl Frame {
     /// The byte that closes the form.
     fn closer(self) -> u8 {
         match self {
-            Self::Command | Self::Balanced | Self::Guarded => b')',
+            Self::Command | Self::Balanced | Self::Guarded | Self::Arithmetic => b')',
             Self::Subscript | Self::Bracket => b']',
             Self::Brace => b'}',
             Self::Single | Self::Plain | Self::Ansi => b'\'',
@@ -676,10 +682,12 @@ impl<'s> Scan<'s> {
     }
 
     /// `((`: the second parenthesis is at `at`. Read only where `)`
-    /// follows its pair. Where none does, Bash reads the bytes again as
-    /// nested subshells, and no rule here says what its reader holds then.
+    /// follows its pair: there Bash reads an arithmetic command, in which
+    /// no here-document opens. Where none does, Bash reads the bytes again
+    /// as nested subshells, and no rule here says what its reader holds
+    /// then.
     fn arithmetic<B: WorkBudget>(&mut self, at: usize, budget: &B) -> Read<B::Error> {
-        let Some(end) = self.form(at, Frame::Guarded, budget)? else {
+        let Some(end) = self.form(at, Frame::Arithmetic, budget)? else {
             return Ok(None);
         };
         if self.peek(end) != Some(b')') {

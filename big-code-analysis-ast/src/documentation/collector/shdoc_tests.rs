@@ -3714,6 +3714,18 @@ fn bash_forms_on_one_row_and_back_quotes_are_read() {
             owners: vec![21..63, 87..97],
             ..Case::default()
         },
+        // `<<` in an arithmetic command is a shift.
+        Case {
+            name: "m34_shift_in_an_arithmetic_command",
+            source: b"(( x = 1 << 2 ))\n# @description a\nf() { :; }\n",
+            view: View {
+                documents: vec![row(17..33, "@description a")],
+                associations: vec![owned(0, 34..44, top(0..45))],
+                ..View::default()
+            },
+            owners: vec![34..44],
+            ..Case::default()
+        },
     ] {
         assert_eq!(case.view.associations[0].resolution, Resolution::Resolved);
         check(&case);
@@ -3870,16 +3882,6 @@ fn bash_run_behind_the_place_where_the_scan_stops_is_withheld() {
                 ..View::default()
             },
             pending: vec![47..57],
-            ..Case::default()
-        },
-        Case {
-            name: "m34_shift_in_an_arithmetic_command",
-            source: b"(( x = 1 << 2 ))\n# @description a\nf() { :; }\n",
-            view: View {
-                assessments: unordered([recognized(function(34..44)), withheld(17..33)]),
-                ..View::default()
-            },
-            pending: vec![34..44],
             ..Case::default()
         },
         Case {
@@ -5310,7 +5312,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         &'static [Range<usize>],
         &'static [Range<usize>],
     );
-    let rows: [Row; 104] = [
+    let rows: [Row; 107] = [
         // R10.1a: a plain row.
         (b"echo a\n# @file r1\n", &[7..17], &[]),
         // R10.1a: a backslash takes the byte behind it.
@@ -5550,8 +5552,24 @@ fn bash_scan_reads_rows_as_bash_does() {
         ),
         // R10.3a: `((` whose pair no `)` follows.
         (b"((:); :)\n# @file r1\n", &[], &[9..19]),
-        // R10.3a: `<<` in `(( ))`.
-        (b"(( x = 1 << 2 ))\n# @file r1\n", &[], &[17..27]),
+        // R10.3a: `<<` in `(( ))` whose pair `)` follows is a shift: Bash reads the
+        // body as an arithmetic command, where no here-document opens.
+        (b"(( x = 1 << 2 ))\n# @file r1\n", &[17..27], &[]),
+        // R10.3a: `<<=` in the `(( ))` of `for`.
+        (
+            b"for (( i = 1; i < n; i <<= 1 )); do :; done\n# @file r1\n",
+            &[44..54],
+            &[],
+        ),
+        // R10.3a: `<<` in a parenthesis in `(( ))`.
+        (b"(( (1 << 2) ))\n# @file r1\n", &[15..25], &[]),
+        // R10.3a: in `[[ ]]` Bash reads `((` as two parentheses, where a `#` that starts
+        // a word starts a comment: here one in a substitution that goes on below.
+        (
+            b"[[ (( $(echo a #b) == x )) ]]\n# @file r1\n) == x )) ]]\n",
+            &[],
+            &[30..40],
+        ),
         // R10.3b: a subscript with blanks.
         (b"a[1 + 2]=3'\n# @file r1\n'\n# @file r2\n", &[25..35], &[]),
         // R10.3b: `<<` in a subscript.
@@ -5779,6 +5797,8 @@ fn bash_scan_charges_each_byte_once_and_each_open_form_once() {
         (b"x=$(a \"${b}\")\n", 3),
         // expected: one step for each of the two operators; the texts cost bytes.
         (b"cat <<A | cat <<B\nB\nA\nt\nB\n", 2),
+        // expected: one entry for the body of `((`, in which `<<` is a shift.
+        (b"(( 1 << 2 ))\n", 1),
     ] {
         assert_eq!(
             scan_cost(source),
@@ -5797,9 +5817,9 @@ fn bash_scan_charges_each_byte_once_and_each_open_form_once() {
         (&b"x=$(\n)\n"[..], 3, 1, 4),
         // expected: the 7 bytes of the row are read once, then the scan stops.
         (b"x=$(a b\n)\n", 3, 1, 7),
-        // expected: `((`, a blank, `1`, a blank and the first `<` are read; the
-        // second `<` is looked at.
-        (b"(( 1 << 2 ))\n", 1, 1, 6),
+        // expected: `x=$(`, `a`, a blank and the first `<` are read; the second `<`
+        // is looked at.
+        (b"x=$(a << b)\n", 3, 1, 7),
     ] {
         let stopped = Some((stop, GrammarBoundary));
         // expected: one entry for the form that does not close.

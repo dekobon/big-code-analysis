@@ -1744,8 +1744,8 @@
     {
       "name": "arithmetic-call-1-of-form-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        let Some(end) = self.form(at, Frame::Guarded, budget)? else {",
-      "new": "        let Some(end) = crate::documentation::budget::infallible(self.form(at, Frame::Guarded, &crate::documentation::budget::NoBudget)) else {",
+      "old": "        let Some(end) = self.form(at, Frame::Arithmetic, budget)? else {",
+      "new": "        let Some(end) = crate::documentation::budget::infallible(self.form(at, Frame::Arithmetic, &crate::documentation::budget::NoBudget)) else {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_charges_each_byte_once_and_each_open_form_once",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"

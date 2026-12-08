@@ -10755,7 +10755,7 @@ const BASH_SHDOC_VIEWS: [(&str, usize, usize, usize, usize, usize, usize); 233] 
     ("m31_comment_in_a_substitution", 2, 0, 0, 0, 1, 0),
     ("m32_here_document_in_a_substitution", 1, 0, 0, 0, 1, 0),
     ("m33_case_in_a_substitution", 1, 0, 0, 0, 1, 0),
-    ("m34_shift_in_an_arithmetic_command", 1, 0, 0, 0, 1, 0),
+    ("m34_shift_in_an_arithmetic_command", 1, 1, 1, 0, 0, 0),
     ("m36_bar_in_a_pattern_word", 1, 0, 0, 0, 1, 0),
     ("m37_hash_behind_an_extended_pattern", 1, 0, 0, 0, 1, 0),
     ("m38_brace_in_braces", 1, 0, 0, 0, 1, 0),
@@ -10883,7 +10883,7 @@ fn documentation_bash_source_and_legacy_views_are_independent() {
             BASH_SHDOC_VIEWS.iter().map(|view| view.2).sum::<usize>(),
         ]
     );
-    assert_eq!(totals[..2], [216, 131]);
+    assert_eq!(totals[..2], [216, 132]);
     assert_ne!(totals[2], 0);
     // expected: the sums of the last three columns; each is the positive control of a
     // term that most rows leave at zero.
@@ -10893,7 +10893,7 @@ fn documentation_bash_source_and_legacy_views_are_independent() {
             BASH_SHDOC_VIEWS.iter().map(|view| view.5).sum::<usize>(),
             BASH_SHDOC_VIEWS.iter().map(|view| view.6).sum::<usize>(),
         ],
-        [33, 51, 4]
+        [33, 50, 4]
     );
 }
 #[cfg(all(feature = "irules", feature = "rust"))]

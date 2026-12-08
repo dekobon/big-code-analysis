@@ -1901,7 +1901,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 570.0
+value = 571.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs"
@@ -1937,7 +1937,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"
 qualified = "Scan<'_>"
 metric = "wmc"
-value = 157.0
+value = 161.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs"
