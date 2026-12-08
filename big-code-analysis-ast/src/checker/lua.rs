@@ -192,8 +192,8 @@ fn lua_first_block_with_budget<'a, B: WorkBudget>(
         {
             return Ok(Err(crate::documentation::UnresolvedReason::ExcludedGap));
         }
-        // `run_continues_to` asks only whether `sibling` continues a run
-        // from `above`, so a comment directly under code needs the
+        // `run_continues_with_budget` asks only whether `sibling` continues
+        // a run from `above`, so a comment directly under code needs the
         // comment test too: it opens its run.
         let opens_run = if let Some(above) = before.peek() {
             !(LuaCode::is_comment(above)

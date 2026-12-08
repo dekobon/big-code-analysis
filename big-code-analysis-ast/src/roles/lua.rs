@@ -182,19 +182,11 @@ pub(crate) fn opens_with_budget<'a, B: WorkBudget>(
     if !crate::lang_helpers::doc_text::ldoc_opener_with_budget(node_bytes(node, code), budget)? {
         return Ok(false);
     }
-    let held = ancestors.fold_down_with_budget(
-        node,
-        0,
-        crate::FoldLane::DocInBody,
-        0,
-        |held, ancestor, outer, below| {
-            Ok(u8::from(
-                held != 0 || LuaCode::holds_doc_comment_in_body(ancestor, code, outer, below),
-            ))
-        },
-        budget,
-    )?;
-    if held != 0 {
+    // The shared step keeps one definition of the question the
+    // `FoldLane::DocInBody` memo answers for every caller in a walk.
+    if !crate::lang_helpers::doc_comment::outside_function_bodies_with_budget::<LuaCode, _>(
+        node, code, ancestors, budget,
+    )? {
         return Ok(false);
     }
     if let Some(head) = ancestors.siblings_before_with_budget(node, budget)?.next()
