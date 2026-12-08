@@ -10704,7 +10704,7 @@ const BASH_SHDOC_VIEWS: [(&str, usize, usize, usize, usize, usize, usize); 233] 
     ("e03_error_beside", 1, 1, 1, 0, 0, 0),
     ("e04_after_a_recovery_node", 1, 0, 0, 0, 1, 0),
     ("e06_after_a_missing_node", 1, 0, 0, 0, 1, 0),
-    ("e05_root_error", 1, 0, 0, 0, 1, 0),
+    ("e05_root_error", 1, 0, 0, 0, 0, 0),
     ("l02_subscript_plain_first", 1, 0, 0, 0, 2, 0),
     ("l03_arithmetic_plain_first", 1, 0, 0, 0, 2, 0),
     ("l04_arithmetic_command", 1, 0, 0, 0, 2, 0),
@@ -10893,7 +10893,7 @@ fn documentation_bash_source_and_legacy_views_are_independent() {
             BASH_SHDOC_VIEWS.iter().map(|view| view.5).sum::<usize>(),
             BASH_SHDOC_VIEWS.iter().map(|view| view.6).sum::<usize>(),
         ],
-        [33, 50, 4]
+        [33, 49, 4]
     );
 }
 #[cfg(all(feature = "irules", feature = "rust"))]

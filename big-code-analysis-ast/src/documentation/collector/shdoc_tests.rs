@@ -1638,6 +1638,17 @@ fn bash_tagged_run_documents_the_function_below() {
             ..Case::default()
         },
         Case {
+            name: "a14_brace_behind_a_blank_row",
+            source: b"# @description audit\nf()\n\n{\n  :\n}\n",
+            view: View {
+                documents: vec![row(0..20, "@description audit")],
+                associations: vec![owned(0, 21..33, top(0..34))],
+                ..View::default()
+            },
+            owners: vec![21..33],
+            ..Case::default()
+        },
+        Case {
             name: "a05_file_redirect",
             source: b"# @description audit\nf() { :; } >/dev/null\n",
             view: View {
@@ -2445,6 +2456,69 @@ fn bash_detached_runs_are_not_selected() {
     ] {
         assert_eq!(case.view, View::default());
         assert_ne!(case.unbound, Kept::new());
+        check(&case);
+    }
+}
+
+// shdoc 1.4 documents a function only where `{` follows its name on its row, or
+// opens a row below a row that holds only the name (blank rows between); for any
+// other body the row ends the run, and shdoc prints nothing for these sources. The
+// function is still an owner.
+#[cfg(feature = "bash")]
+#[test]
+fn bash_function_whose_body_opens_with_no_brace_is_not_documented() {
+    for case in [
+        Case {
+            name: "k01_subshell",
+            source: b"# @description audit\nf() ( : )\n",
+            unbound: vec![(Unattached, 0..20)],
+            both: vec![(Unattached, 0..20)],
+            owners: vec![21..30],
+            ..Case::default()
+        },
+        Case {
+            name: "k02_keyword_and_subshell",
+            source: b"# @description audit\nfunction g ( : )\n",
+            unbound: vec![(Unattached, 0..20)],
+            both: vec![(Unattached, 0..20)],
+            owners: vec![21..37],
+            ..Case::default()
+        },
+        Case {
+            name: "k03_test_command",
+            source: b"# @description audit\nf() [[ -n $1 ]]\n",
+            unbound: vec![(Unattached, 0..20)],
+            both: vec![(Unattached, 0..20)],
+            owners: vec![21..36],
+            ..Case::default()
+        },
+        // The grammar gives a `compound_statement` whose first child is `((`.
+        Case {
+            name: "k04_arithmetic_command",
+            source: b"# @description audit\nf() (( x++ ))\n",
+            unbound: vec![(Unattached, 0..20)],
+            both: vec![(Unattached, 0..20)],
+            owners: vec![21..34],
+            ..Case::default()
+        },
+        Case {
+            name: "k05_if",
+            source: b"# @description audit\nf() if true; then :; fi\n",
+            unbound: vec![(Unattached, 0..20)],
+            both: vec![(Unattached, 0..20)],
+            owners: vec![21..44],
+            ..Case::default()
+        },
+        Case {
+            name: "k06_subshell_over_rows",
+            source: b"# @description audit\nf() (\n  :\n)\n",
+            unbound: vec![(Unattached, 0..20)],
+            both: vec![(Unattached, 0..20)],
+            owners: vec![21..32],
+            ..Case::default()
+        },
+    ] {
+        assert_eq!(case.view, View::default());
         check(&case);
     }
 }
@@ -4773,11 +4847,12 @@ fn bash_recovery_withholds_what_follows_and_keeps_what_stands_before() {
                 z=\"`echo \"\"`\"\nif \"c\"; then \"\"\nfi\n}\n{ \"\"\n}{\"\"\n}\nc() {\n\
                 if \"\" & (]) then g\nfi\n}\n# @description d\nf() if ]; then \"\" | '' | t\nfi\n\
                 [x \"\"\n",
+            // The body of `f` is an `if`, which shdoc does not document: the run above
+            // it is no document, and nothing is withheld.
             view: View {
                 assessments: unordered([
                     recognized(function(152..181)),
                     recognized(function(199..228)),
-                    withheld(182..198),
                 ]),
                 ..View::default()
             },
