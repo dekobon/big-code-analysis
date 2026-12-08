@@ -1915,6 +1915,183 @@
       "expect": [
         "documentation::collector::shdoc_tests::bash_functions_in_a_substitution_stay_pending"
       ]
+    },
+    {
+      "name": "parenthesis-in-braces-under-an-arithmetic-expansion-is-a-byte",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "        let guarded = self.guards > 0 || self.balanced > 0;",
+      "new": "        let guarded = self.guards > 0;",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does",
+        "documentation::collector::shdoc_tests::bash_scan_charges_each_byte_once_and_each_open_form_once"
+      ]
+    },
+    {
+      "name": "hash-inside-a-word-in-an-arithmetic-expansion-stops",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "        reads && at.checked_sub(1).is_none_or(|back| breaks(self.code[back]))",
+      "new": "        reads",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does",
+        "documentation::collector::shdoc_tests::bash_forms_on_one_row_and_back_quotes_are_read"
+      ]
+    },
+    {
+      "name": "hash-in-a-string-in-an-arithmetic-expansion-stops",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "            Frame::Single | Frame::Plain | Frame::Ansi | Frame::Double | Frame::Back => false,",
+      "new": "            Frame::Single | Frame::Plain | Frame::Ansi | Frame::Double | Frame::Back => self.balanced > 0,",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "hash-that-starts-a-word-in-an-arithmetic-expansion-is-read",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "            _ => self.balanced > 0,",
+      "new": "            _ => false,",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "arithmetic-command-is-read-as-commands",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
+      "old": "        let Some(end) = self.form(at, Frame::Arithmetic, budget)? else {",
+      "new": "        let Some(end) = self.form(at, Frame::Guarded, budget)? else {",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does",
+        "documentation::collector::shdoc_tests::bash_forms_on_one_row_and_back_quotes_are_read",
+        "documentation::collector::shdoc_tests::bash_scan_charges_each_byte_once_and_each_open_form_once"
+      ]
+    },
+    {
+      "name": "hash-that-starts-a-word-in-an-arithmetic-command-is-read",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "            Frame::Arithmetic => true,",
+      "new": "            Frame::Arithmetic => false,",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "parenthesis-in-an-arithmetic-command-is-a-byte",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "            (_, Frame::Arithmetic, b'(') => Step::Open(Frame::Arithmetic),\n",
+      "new": "",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "joined-row-in-a-form-stops-the-scan",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "            if step == Step::Escape && self.joins(next) {",
+      "new": "            if step == Step::Escape && self.joins(next) && at == usize::MAX {",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does",
+        "documentation::collector::shdoc_tests::bash_forms_on_one_row_and_back_quotes_are_read"
+      ]
+    },
+    {
+      "name": "joined-row-in-the-pattern-word-stops-the-scan",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "                Step::Escape if self.peek(next) == Some(LF) => {",
+      "new": "                Step::Escape if self.peek(next) == Some(LF) && at == usize::MAX => {",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_forms_on_one_row_and_back_quotes_are_read"
+      ]
+    },
+    {
+      "name": "joined-row-before-the-second-parenthesis-of-an-arithmetic-expansion-is-read",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
+      "old": "            b'(' if self.joins_to(at + 1, b'(') => return None,\n",
+      "new": "",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "joined-row-in-a-run-of-less-than-signs-is-read",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "                run if self.joins_to(at + 1 + run, b'<') => Step::Halt,\n",
+      "new": "",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "joined-row-in-case-is-read",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "            if self.joins(at + ahead) {\n                return true;\n            }\n",
+      "new": "",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "equal-sign-in-the-pattern-word-is-a-byte",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "            b'=' => Step::Word(Before::Equal),",
+      "new": "            b'=' => Step::Word(Before::Other),",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "joined-row-before-the-hash-behind-the-pattern-parenthesis-is-read",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "                    let hash = self.peek(end) == Some(b'#') || self.joins_to(end, b'#');",
+      "new": "                    let hash = self.peek(end) == Some(b'#');",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "joined-row-before-a-process-substitution-in-the-pattern-word-is-read",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
+      "old": "                Some(b'<' | b'>') if self.joins_to(next + 1, b'(') => return Ok(self.halt(at)),\n",
+      "new": "",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
+      ]
+    },
+    {
+      "name": "any-function-body-is-documented",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "old": "        .is_some_and(|first| first.kind_id() == Bash::LBRACE as u16)",
+      "new": "        .is_some()",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_function_whose_body_opens_with_no_brace_is_not_documented",
+        "documentation::collector::shdoc_tests::bash_recovery_withholds_what_follows_and_keeps_what_stands_before"
+      ]
+    },
+    {
+      "name": "compound-statement-body-is-documented",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "old": "        .and_then(|body| body.child(0))\n        .is_some_and(|first| first.kind_id() == Bash::LBRACE as u16)",
+      "new": "        .is_some_and(|body| body.kind_id() == Bash::CompoundStatement as u16)",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_function_whose_body_opens_with_no_brace_is_not_documented"
+      ]
+    },
+    {
+      "name": "function-end-glued-to-a-word-is-confirmed",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
+      "old": "        self.unknown.is_none() && (self.at != at || self.mode != Mode::Code || glued)",
+      "new": "        self.unknown.is_none() && (self.at != at || self.mode != Mode::Code || glued && at == usize::MAX)",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_function_whose_end_is_not_confirmed_is_a_candidate"
+      ]
+    },
+    {
+      "name": "carriage-return-continues-the-word-of-a-function-end",
+      "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
+      "old": "                .is_some_and(|byte| !breaks(byte) && byte != b'\\r');",
+      "new": "                .is_some_and(|byte| !breaks(byte));",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_crlf_rows_give_an_owner_that_bash_does_not_read"
+      ]
     }
   ]
 }
