@@ -17,7 +17,7 @@
   },
   "known_differences": [
     "The compiler gives a waiting @doc to the next definition of the module, whatever statements stand between, and a macro call between may define a function and take it (module.ex:1852-1865, 2415-2423; a reading). This unit reads past comments and other attributes only. After any other statement the attribute has no owner and one pending assessment.",
-    "@callback and @macrocallback take the waiting @doc (kernel/typespec.ex:118-135; a reading). This unit ends the run there and publishes no callback owner.",
+    "The first clause of each @callback or @macrocallback kind, name and arity takes the waiting @doc, and a later clause of the same callback leaves it waiting (kernel/typespec.ex:118-135; a reading). This unit ends the run at such a first clause, and at a clause whose name and arity it does not read, and publishes no callback owner.",
     "@typedoc documents the next type (kernel/typespec.ex:138-169; a reading). This unit publishes one pending assessment for a @typedoc and no type owner.",
     "Where several @doc attributes reach one function, a later text replaces an earlier one, keyword values merge as metadata, and false hides the function (module.ex:1878-1909, 2169-2203; a reading). This unit publishes one pending document that holds every attribute, and selects none.",
     "The compiler discards the documentation of defp and defmacrop with a warning (module.ex:1867-1876; a reading). This unit keeps the source document, with ineligible publication.",

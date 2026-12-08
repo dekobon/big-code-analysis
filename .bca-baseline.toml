@@ -698,6 +698,18 @@ metric = "nexits"
 value = 6.0
 
 [[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/elixir/body.rs"
+qualified = "Reader<'_, '_, B>::apply"
+metric = "halstead.effort"
+value = 48224.763574947276
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs"
+qualified = "<file>"
+metric = "loc.ploc"
+value = 557.0
+
+[[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/irules.rs"
 qualified = "independent_row"
 metric = "nexits"

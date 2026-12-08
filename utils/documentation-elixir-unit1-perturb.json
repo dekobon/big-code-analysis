@@ -272,8 +272,8 @@
     {
       "name": "elixir-arity-is-not-part-of-the-key",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        let bucket = self.by_key.entry((kind, arity, hash.finish())).or_default();\n",
-      "new": "        let bucket = self.by_key.entry((kind, 0, hash.finish())).or_default();\n",
+      "old": "        let bucket = self.by_key.entry((kind, arity, hash)).or_default();\n",
+      "new": "        let bucket = self.by_key.entry((kind, 0, hash)).or_default();\n",
       "expect": ["documentation::collector::elixir_tests::elixir_clauses_join_one_group_by_kind_name_and_arity"]
     },
     {

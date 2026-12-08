@@ -978,6 +978,35 @@ fn elixir_attribute_is_read_past_comments_and_other_attributes() {
                 &["Owner UNOWNED unary_operator 28..40 -"],
             ],
         ),
+        // e14_later_callback_clause: the compiler stores the doc of a callback
+        // once, at its first clause (kernel/typespec.ex), so a later clause of
+        // c/1 leaves the attribute to the next definition.
+        (
+            concat!(
+                "defmodule M do\n  @callback c(integer) :: integer\n  @doc \"for f\"\n  @cal",
+                "lback c(atom) :: atom\n  def f, do: 1\nend\n"
+            ),
+            [
+                &["module 0..110", "group 0..110: 94..106"],
+                &["Primary Single [51..63] \"for f\" 0..5<-57..62"],
+                &["0 Resolved group 0..110: 94..106 by 94..106 Unknown"],
+                &[],
+            ],
+        ),
+        // e15_later_callback_clause_under_a_guard: `c` and `c()` are c/0, and
+        // the head of a guarded spec stands left of `::` under `when`.
+        (
+            concat!(
+                "defmodule M do\n@callback c :: integer\n@doc \"for f\"\n@callback c() :: x wh",
+                "en x: atom\ndef f, do: 1\nend"
+            ),
+            [
+                &["module 0..99", "group 0..99: 83..95"],
+                &["Primary Single [38..50] \"for f\" 0..5<-44..49"],
+                &["0 Resolved group 0..99: 83..95 by 83..95 Unknown"],
+                &[],
+            ],
+        ),
     ]);
 }
 
@@ -1110,6 +1139,33 @@ fn elixir_statement_between_leaves_the_attribute_without_an_owner() {
                 &["Primary Single [30..38] \"b\" 0..1<-36..37"],
                 &["0 Resolved group 0..59: 39..55 by 39..55 Unknown"],
                 &["Owner UNOWNED unary_operator 15..23 -"],
+            ],
+        ),
+        // f11_first_clause_of_another_arity_takes_the_attribute
+        (
+            concat!(
+                "defmodule M do\n@callback c(atom) :: atom\n@doc \"audit\"\n@callback c(atom, a",
+                "tom) :: atom\ndef f, do: 1\nend"
+            ),
+            [
+                &["module 0..102", "group 0..102: 86..98"],
+                &[],
+                &[],
+                &["Owner UNOWNED unary_operator 41..53 -"],
+            ],
+        ),
+        // f12_first_macrocallback_clause_takes_the_attribute: the kind is part of
+        // the key, so a @macrocallback after a @callback c/1 is a first clause.
+        (
+            concat!(
+                "defmodule M do\n@callback c(atom) :: atom\n@doc \"audit\"\n@macrocallback c(a",
+                "tom) :: atom\ndef f, do: 1\nend"
+            ),
+            [
+                &["module 0..101", "group 0..101: 85..97"],
+                &[],
+                &[],
+                &["Owner UNOWNED unary_operator 41..53 -"],
             ],
         ),
     ]);

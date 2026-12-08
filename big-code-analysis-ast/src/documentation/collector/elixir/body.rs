@@ -8,8 +8,8 @@ use std::ops::Range;
 
 use super::super::*;
 use super::syntax::{
-    Attribute, Gap, Kind, Word, at_operator, attribute, covers, definition, kind, plain, same,
-    step, word,
+    Attribute, CallbackKey, Gap, Kind, Word, at_operator, attribute, callback, covers, definition,
+    kind, plain, same, step, word,
 };
 
 pub(super) struct Carrier {
@@ -54,6 +54,9 @@ struct Reader<'i, 's, B> {
     index: &'i DocumentationIndex<'s>,
     budget: &'i B,
     by_key: HashMap<(Kind, usize, u64), Vec<usize>>,
+    // The names of the callbacks declared so far, by whether each is a macro
+    // callback, its arity and the hash of its name.
+    callbacks: HashMap<(bool, usize, u64), Vec<Range<usize>>>,
     hasher: RandomState,
     // The `@doc` attributes that wait for a definition, and whether
     // excluded bytes lie behind the first of them.
@@ -73,6 +76,7 @@ pub(super) fn read<B: WorkBudget>(
         index,
         budget,
         by_key: HashMap::new(),
+        callbacks: HashMap::new(),
         hasher: RandomState::new(),
         run: Vec::new(),
         barrier: false,
@@ -141,6 +145,12 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
             (Reads::Sets(Attribute::Typedoc), true) => self.found.unowned.push(carrier(None)),
             // Any other attribute is read past.
             (Reads::Sets(Attribute::Other), true) => {}
+            // A later clause of a callback is read past too.
+            (Reads::Sets(Attribute::Callback), true) => {
+                if self.first_callback(child)? {
+                    self.release();
+                }
+            }
             (Reads::Defines(kind), true) => return self.define(child, kind),
             (Reads::Sets(Attribute::Doc | Attribute::Moduledoc | Attribute::Typedoc), false) => {
                 self.found.recovered.push(child);
@@ -184,6 +194,47 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
         Ok(())
     }
 
+    // Whether `child` takes the waiting `@doc`: the compiler stores it for
+    // the first clause of a callback kind, name and arity only ("store doc
+    // only once in case callback has multiple clauses", kernel/typespec.ex).
+    // A clause whose key this unit cannot read takes it too.
+    fn first_callback(&mut self, child: NodeId) -> Result<bool, SourceError> {
+        match callback(self.index, child, self.budget).map_err(Into::into)? {
+            Some(key) => self.new_callback(key),
+            None => Ok(true),
+        }
+    }
+
+    // Whether no callback of the same kind, name and arity came before. A
+    // new one is recorded.
+    fn new_callback(&mut self, key: CallbackKey) -> Result<bool, SourceError> {
+        let source = self.index.source.bytes();
+        let hash = self.hashed(key.name.clone())?;
+        let bucket = self
+            .callbacks
+            .entry((key.macro_callback, key.arity, hash))
+            .or_default();
+        for known in bucket.iter() {
+            step(self.budget)?;
+            if same(source, known.clone(), key.name.clone(), self.budget).map_err(Into::into)? {
+                return Ok(false);
+            }
+        }
+        bucket.push(key.name);
+        Ok(true)
+    }
+
+    // The hash of a name's bytes, charged one byte each. It only finds the
+    // candidates a name is compared with.
+    fn hashed(&self, name: Range<usize>) -> Result<u64, SourceError> {
+        let mut hash = self.hasher.build_hasher();
+        for &byte in &self.index.source.bytes()[name] {
+            self.budget.bytes(1).map_err(Into::into)?;
+            hash.write_u8(byte);
+        }
+        Ok(hash.finish())
+    }
+
     // The group of the same kind, name and arity, or a new one.
     fn group(
         &mut self,
@@ -192,12 +243,8 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
         arity: usize,
     ) -> Result<usize, SourceError> {
         let source = self.index.source.bytes();
-        let mut hash = self.hasher.build_hasher();
-        for &byte in &source[name.clone()] {
-            self.budget.bytes(1).map_err(Into::into)?;
-            hash.write_u8(byte);
-        }
-        let bucket = self.by_key.entry((kind, arity, hash.finish())).or_default();
+        let hash = self.hashed(name.clone())?;
+        let bucket = self.by_key.entry((kind, arity, hash)).or_default();
         for &group in bucket.iter() {
             step(self.budget)?;
             let known = self.found.groups[group].name.clone();

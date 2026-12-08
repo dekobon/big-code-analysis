@@ -58,7 +58,8 @@ pub(super) enum Attribute {
     Doc,
     Moduledoc,
     Typedoc,
-    // `@callback` and `@macrocallback` take a pending `@doc`.
+    // `@callback` and `@macrocallback`: the first clause of each callback
+    // kind, name and arity takes the waiting `@doc`.
     Callback,
     Other,
 }
@@ -612,10 +613,63 @@ fn head<B: WorkBudget>(
     let Some(head) = guarded(canonical, arguments, budget)? else {
         return Ok(None);
     };
-    if kind(canonical, head) == "identifier" {
-        return Ok(Some((canonical.node(head).byte_range(), 0)));
+    named(index, head, budget)
+}
+
+// The name and the source-written arity of `f` or `f(…)`.
+fn named<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    head: NodeId,
+    budget: &B,
+) -> Result<Option<(Range<usize>, usize)>, B::Error> {
+    if kind(&index.canonical, head) == "identifier" {
+        return Ok(Some((index.canonical.node(head).byte_range(), 0)));
     }
     named_call(index, head, budget)
+}
+
+// The key the compiler stores a callback's documentation under: its kind,
+// name and arity.
+pub(super) struct CallbackKey {
+    // A `@macrocallback` rather than a `@callback`.
+    pub(super) macro_callback: bool,
+    pub(super) name: Range<usize>,
+    pub(super) arity: usize,
+}
+
+// What a `@callback` or `@macrocallback` statement declares, as the
+// compiler's `spec_to_signature` reads its spec (kernel/typespec.ex): the
+// name and the arity of the head left of `::`, under one `when`.
+pub(super) fn callback<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
+    statement: NodeId,
+    budget: &B,
+) -> Result<Option<CallbackKey>, B::Error> {
+    // bca: suppress(nexits) -- one exit for each shape the spec can lack and each charged read.
+    let canonical = &index.canonical;
+    let (called, _) = operand(canonical, statement, budget)?;
+    let [attribute, arguments] = *called else {
+        return Ok(None);
+    };
+    let Some(spec) = guarded(canonical, arguments, budget)? else {
+        return Ok(None);
+    };
+    let head = match *parts(canonical, spec, budget)? {
+        [head, operator, _]
+            if kind(canonical, spec) == "binary_operator" && kind(canonical, operator) == "::" =>
+        {
+            head
+        }
+        _ => return Ok(None),
+    };
+    let macro_callback = spelled(index, attribute, b"macrocallback");
+    Ok(
+        named(index, head, budget)?.map(|(name, arity)| CallbackKey {
+            macro_callback,
+            name,
+            arity,
+        }),
+    )
 }
 
 // The head of a definition statement: `def HEAD`, `def HEAD, do: …` or
