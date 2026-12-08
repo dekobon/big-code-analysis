@@ -128,7 +128,8 @@ pub enum Publication {
 pub struct Convention(pub(crate) Profile);
 
 impl Convention {
-    /// Contract-qualified name, such as `BcaPhpSource` or `PhpDocumentor`.
+    /// The profile's stable identifier ([`Profile::name`]), such as
+    /// `bca-php-source` or `kdoc`.
     #[must_use]
     pub fn name(&self) -> &'static str {
         self.0.name()
