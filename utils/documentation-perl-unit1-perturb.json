@@ -544,8 +544,8 @@
     {
       "name": "perl-any-six-letter-word-opens-a-format",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        if (!read || code[word.clone()] == *b\"format\")",
-      "new": "        if (!read || word.len() == 6)",
+      "old": "        if (!read || code[word.clone()] == *FORMAT_KEYWORD)",
+      "new": "        if (!read || word.len() == FORMAT_KEYWORD.len())",
       "expect": ["documentation::collector::perl_tests::perl_pod_outside_a_format_is_a_document", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
@@ -1681,36 +1681,36 @@
     {
       "name": "perl-operator-behind-core-is-a-name",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(b\"CORE::\") && operator(&code[word])))",
+      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(CORE_PREFIX) && operator(&code[word])))",
       "new": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (false && operator(&code[word])))",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_perl_reads_differently_is_withheld", "documentation::collector::perl_tests::perl_operator_behind_core_is_read_as_a_literal"]
     },
     {
       "name": "perl-any-name-behind-core-is-an-operator",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(b\"CORE::\") && operator(&code[word])))",
-      "new": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || code[read].starts_with(b\"CORE::\"))",
+      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(CORE_PREFIX) && operator(&code[word])))",
+      "new": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || code[read].starts_with(CORE_PREFIX))",
       "expect": ["documentation::collector::perl_tests::perl_operator_behind_core_is_read_as_a_literal"]
     },
     {
       "name": "perl-operator-behind-any-package-is-an-operator",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(b\"CORE::\") && operator(&code[word])))",
+      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(CORE_PREFIX) && operator(&code[word])))",
       "new": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || operator(&code[word]))",
       "expect": ["documentation::collector::perl_tests::perl_operator_behind_core_is_read_as_a_literal"]
     },
     {
       "name": "perl-operator-at-the-start-of-the-input-is-a-name",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        } else if word.len() <= 2 && word.start >= 6 {",
-      "new": "        } else if word.len() <= 2 && word.start >= 7 {",
+      "old": "    let Some(from) = word.start.checked_sub(CORE_PREFIX.len()) else {",
+      "new": "    let Some(from) = word.start.checked_sub(CORE_PREFIX.len()).filter(|&from| from > 0) else {",
       "expect": ["documentation::collector::perl_tests::perl_operator_behind_core_is_read_as_a_literal"]
     },
     {
       "name": "perl-operator-of-two-bytes-is-a-name",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        } else if word.len() <= 2 && word.start >= 6 {",
-      "new": "        } else if word.len() <= 1 && word.start >= 6 {",
+      "old": "        } else if word.len() <= LONGEST_OPERATOR {",
+      "new": "        } else if word.len() < LONGEST_OPERATOR {",
       "expect": ["documentation::collector::perl_tests::perl_operator_behind_core_is_read_as_a_literal"]
     },
     {
@@ -1786,8 +1786,8 @@
     {
       "name": "perl-identifier-with-excluded-bytes-is-no-keyword",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        if (!read || code[word.clone()] == *b\"format\")",
-      "new": "        if (read && code[word.clone()] == *b\"format\")",
+      "old": "        if (!read || code[word.clone()] == *FORMAT_KEYWORD)",
+      "new": "        if (read && code[word.clone()] == *FORMAT_KEYWORD)",
       "expect": ["documentation::collector::perl_tests::perl_doubt_beside_excluded_bytes_takes_the_worst_case"]
     },
     {
@@ -1828,8 +1828,8 @@
     {
       "name": "perl-name-beside-excluded-bytes-is-no-operator",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(b\"CORE::\") && operator(&code[word])))",
-      "new": "    Ok(source.covers_with_budget(read.clone(), budget)?\n        && (code[read].starts_with(b\"CORE::\") && operator(&code[word])))",
+      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(CORE_PREFIX) && operator(&code[word])))",
+      "new": "    Ok(source.covers_with_budget(read.clone(), budget)?\n        && (code[read].starts_with(CORE_PREFIX) && operator(&code[word])))",
       "expect": ["documentation::collector::perl_tests::perl_doubt_beside_excluded_bytes_takes_the_worst_case"]
     },
     {
@@ -1856,8 +1856,8 @@
     {
       "name": "perl-name-coverage-search-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(b\"CORE::\") && operator(&code[word])))",
-      "new": "    Ok(!crate::documentation::budget::infallible(source.covers_with_budget(read.clone(), &crate::documentation::budget::NoBudget))\n        || (code[read].starts_with(b\"CORE::\") && operator(&code[word])))",
+      "old": "    Ok(!source.covers_with_budget(read.clone(), budget)?\n        || (code[read].starts_with(CORE_PREFIX) && operator(&code[word])))",
+      "new": "    Ok(!crate::documentation::budget::infallible(source.covers_with_budget(read.clone(), &crate::documentation::budget::NoBudget))\n        || (code[read].starts_with(CORE_PREFIX) && operator(&code[word])))",
       "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
