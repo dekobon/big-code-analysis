@@ -21,7 +21,8 @@ const MIXED: &str = "POD block mixes documentation with comment regions";
 const HIDDEN: &str = "POD may stand after a syntax error where the grammar reads no POD block";
 
 /// POD that the grammar may hide: behind its first recovery node, or behind
-/// a here-document that perl ends elsewhere, whichever the walk meets first.
+/// a here-document or a quote-like literal that perl ends elsewhere,
+/// whichever the walk meets first.
 /// The node that the file's assessment names and why, and where the bytes
 /// behind it that no block holds are still to be searched for a line that
 /// starts like a POD command.
