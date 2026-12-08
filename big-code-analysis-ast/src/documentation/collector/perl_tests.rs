@@ -2669,7 +2669,10 @@ fn perl_pod_after_an_unread_here_document_opener_is_withheld() {
 fn perl_pod_beside_a_misread_here_document_is_withheld() {
     // The grammar starts the body of a here-document late when a blank or a carriage
     // return stands behind the statement of its opener, and it ends the body at a tag
-    // line that holds a blank or a tab behind the tag, where perl reads on. A block
+    // line that holds a blank or a tab behind the tag, where perl reads on. It also ends
+    // a body at a tag in the middle of a line, behind a backslash or a `$` in a body
+    // that perl does not interpolate, and, after a `<<~` opener, at an indented tag of
+    // a plain here-document: perl 5.34.0 reads on to a line that is the tag. A block
     // between an opener and its body, and every block after such a body, is withheld.
     assert_views([
         (
@@ -2692,6 +2695,19 @@ fn perl_pod_beside_a_misread_here_document_is_withheld() {
         (
             b"my $s = <<~EOT;\nlit\nEOT\t\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
             pending([withheld(HEREDOC, 25..38)]),
+        ),
+        (
+            b"my $s = <<'EOT';\npath\\EOT\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
+            pending([withheld(HEREDOC, 26..39)]),
+        ),
+        (
+            b"print <<'END';\nTotal: $END\n=head1 NAME\n\nFake\n\n=cut\nEND\n",
+            pending([withheld(HEREDOC, 27..50)]),
+        ),
+        (
+            b"my $a = <<~A;\n  x\n  A\nmy $b = <<B;\nlit\n  B\n=pod\n\nd\n\n=cut\nB\nprint \"MAR\
+          K\";\n",
+            pending([withheld(HEREDOC, 43..56)]),
         ),
     ]);
 }
@@ -2765,8 +2781,10 @@ fn perl_pod_after_a_literal_perl_reads_differently_is_withheld() {
 fn perl_pod_after_a_literal_the_grammar_reads_is_a_document() {
     // Controls: `<<` and a word in a literal that perl does not evaluate; shift
     // operators; `<<` in a string with no tag behind it; a here-document that the
-    // grammar reads, also two on one row, with a comment behind the opener, and with a
-    // CRLF behind the tag; an escaped backslash before the delimiter of `q`; brackets
+    // grammar reads, also two on one row, with a comment behind the opener, with a CRLF
+    // behind the tag, and opened with `<<~` and ended at an indented tag, also with a
+    // blank before a quoted tag and before a plain one on its row, whose tag starts its
+    // line; an escaped backslash before the delimiter of `q`; brackets
     // that nest in `q`; a plain word list; literals in the code of a literal; a shift
     // with blanks and no quote behind the operator; two bracketed parts with white space
     // between; `#` and `'` as delimiters; flags; an escaped closing bracket in `qq` and
@@ -2829,6 +2847,18 @@ fn perl_pod_after_a_literal_the_grammar_reads_is_a_document() {
             b"my $s = <<EOT;\nlit\nEOT\n\nmy $k = 3;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\
           \n",
             documents([doc(36..49, "=pod\n\nd")]),
+        ),
+        (
+            b"my $s = <<~EOT;\n  lit\n  EOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
+            documents([doc(29..42, "=pod\n\nd")]),
+        ),
+        (
+            b"my $s = <<~ \"EOT\";\n  lit\n  EOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
+            documents([doc(32..45, "=pod\n\nd")]),
+        ),
+        (
+            b"my @s = (<<~A, <<B);\n  a\n  A\nb\nB\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
+            documents([doc(34..47, "=pod\n\nd")]),
         ),
         (
             b"my $t = 2; my $x = $t <<  2;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
