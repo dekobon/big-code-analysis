@@ -915,6 +915,24 @@ value = 5.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/tcl.rs"
+qualified = "Builder<'_>"
+metric = "wmc"
+value = 58.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/tcl.rs"
+qualified = "Builder<'_>::ruff_pending_forms"
+metric = "halstead.effort"
+value = 48463.39314818363
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/tcl.rs"
+qualified = "Builder<'_>::ruff_pending_forms"
+metric = "nexits"
+value = 5.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/tcl.rs"
 qualified = "Builder<'_>::ruff_procedure"
 metric = "halstead.effort"
 value = 50355.48049793969
@@ -922,6 +940,12 @@ value = 50355.48049793969
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/tcl/hidden.rs"
 qualified = "command_row"
+metric = "nexits"
+value = 5.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/tcl/preamble.rs"
+qualified = "parted_preamble"
 metric = "nexits"
 value = 5.0
 

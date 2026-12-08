@@ -1414,6 +1414,32 @@ fn tcl_tcloo_and_preamble_carriers_are_pending() {
             b"namespace eval n {\nset _ruff_preamble \"y\"\n}\n",
             occurrence(PREAMBLE, ("quoted_word", 38..41)),
         ),
+        // The grammar reads a qualified name of `set` as an `id` and a word, or a recovery
+        // node, and at the root moves the value into a command of its own after an invented
+        // line end. expected: `set ::n::_ruff_preamble ` is 0..24, so the value is 24..50
+        // and 24..35; `set n::_ruff_preamble ` is 0..22; in the namespace the value is the
+        // fourth word of `set`, 47..72.
+        (
+            b"set ::n::_ruff_preamble {\n    # Heading\n    text\n}\n",
+            occurrence(PREAMBLE, ("braced_word", 24..50)),
+        ),
+        (
+            b"set ::n::_ruff_preamble \"# Heading\"\n",
+            occurrence(PREAMBLE, ("quoted_word", 24..35)),
+        ),
+        (
+            b"set n::_ruff_preamble {\n    # Heading\n}\n",
+            occurrence(PREAMBLE, ("braced_word", 22..39)),
+        ),
+        (
+            b"namespace eval n {\n    set ::n::_ruff_preamble {\n        # Heading\n    }\n}\n",
+            occurrence(PREAMBLE, ("braced_word_simple", 47..72)),
+        ),
+        // Another qualified variable, a value on the next row and a value after `;` are no
+        // preamble value.
+        (b"set ::n::_other {\n# x\n}\n", View::default()),
+        (b"set ::n::_ruff_preamble\n{\n# x\n}\n", View::default()),
+        (b"set ::n::_ruff_preamble ;{\n# x\n}\n", View::default()),
         // A method outside a literal class body, another class command and another
         // variable carry no Ruff! form the contract names.
         (b"method m {} {\n# doc\n}\n", View::default()),

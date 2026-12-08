@@ -12,8 +12,10 @@ use crate::lang_helpers::tcl_scan::{Command, Listed, PROC_WORDS};
 
 pub(super) use crate::lang_helpers::tcl_scan::CommandScan;
 pub(super) use hidden::Hidden;
+use preamble::{parted_preamble, set_preamble};
 
 mod hidden;
+mod preamble;
 
 const OBSCURED: &str = "Recovered Tcl body rows may hold Ruff documentation";
 const NESTED: &str = "Nested #ruff rows of a procedure body await source composition";
@@ -477,23 +479,25 @@ impl Builder<'_> {
             // The first word is read once and picks the form it can open.
             (Tcl::Command, &[name, words]) => match plain_word(index, name, budget)? {
                 Some(b"method" | b"constructor" | b"destructor") => {
-                    tcloo_body_row(index, id, words, budget)?.map(|row| (TCLOO, row))
+                    tcloo_body_row(index, id, words, budget)?.map(|row| (TCLOO, id, row))
                 }
                 Some(b"variable") => match *index.canonical.children_of(words) {
                     [name, value, ..] => preamble_value(index, name, value, budget)?,
                     _ => None,
                 }
-                .map(|value| (PREAMBLE, value)),
+                .map(|value| (PREAMBLE, id, value)),
                 _ => None,
             },
-            (Tcl::Set, &[_, name, value]) => {
-                preamble_value(index, name, value, budget)?.map(|value| (PREAMBLE, value))
+            // A value that the grammar parted from its `set`, which carries it.
+            (Tcl::Command, &[_]) => {
+                parted_preamble(index, id, budget)?.map(|(set, value)| (PREAMBLE, set, value))
             }
+            (Tcl::Set, _) => set_preamble(index, id, budget)?.map(|value| (PREAMBLE, id, value)),
             _ => None,
         };
-        if let Some((reason, node)) = carrier {
+        if let Some((reason, scope, node)) = carrier {
             let evidence = self.index.canonical.nodes[node.0].evidence;
-            self.pend(id, AssessmentAxis::Occurrence, reason, evidence);
+            self.pend(scope, AssessmentAxis::Occurrence, reason, evidence);
         }
         Ok(())
     }
@@ -605,9 +609,8 @@ fn literal_class_body<B: WorkBudget>(
     )
 }
 
-// `value` when `name`, of `variable _ruff_preamble VALUE` or `set
-// _ruff_preamble VALUE`, is the preamble variable under any namespace
-// qualification.
+// `value` when `name`, of `variable _ruff_preamble VALUE`, is the preamble
+// variable under any namespace qualification.
 fn preamble_value<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
     name: NodeId,

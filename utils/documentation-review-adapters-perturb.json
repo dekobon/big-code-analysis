@@ -217,8 +217,8 @@
     {
       "name": "tcloo-and-preamble-not-pended",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "            self.pend(id, AssessmentAxis::Occurrence, reason, evidence);",
-      "new": "            let _ = (reason, evidence);",
+      "old": "            self.pend(scope, AssessmentAxis::Occurrence, reason, evidence);",
+      "new": "            let _ = (reason, scope, evidence);",
       "expect": [
         "documentation::collector::tcl_tests::tcl_tcloo_and_preamble_carriers_are_pending"
       ]
