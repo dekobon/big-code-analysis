@@ -5,8 +5,12 @@
 //! `Catch`, `ElseIf`, `Exit` (#1697) — and
 //! the documentation rows (#1699) are declared.
 
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
-use crate::lang_helpers::doc_comment::node_bytes;
+use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
+use crate::documentation::recognition::NativeRules;
+use crate::lang_helpers::doc_comment::{
+    node_bytes, outside_function_bodies_with_budget, run_continues_with_budget,
+};
+use crate::lang_helpers::doc_text::ldoc_opener_with_budget;
 use crate::role_table;
 use crate::{Ancestors, Lua, LuaCode, Node};
 
@@ -26,21 +30,21 @@ fn assigns_one_name_with_budget<B: WorkBudget>(
     let Some(targets) = node.child(0) else {
         return Ok(false);
     };
-    let mut first = None;
+    let mut named = false;
     for child in targets.children() {
         budget.step()?;
         if !child.is_named() {
             continue;
         }
-        if first.is_some() {
+        if named {
             return Ok(false);
         }
         if !is_dotted_name(&child, budget)? {
             return Ok(false);
         }
-        first = Some(child);
+        named = true;
     }
-    Ok(first.is_some())
+    Ok(named)
 }
 
 /// An identifier, or a `.` index of one (`M.a.b`).
@@ -110,38 +114,33 @@ fn returns_a_function_or_table(node: &Node<'_>) -> bool {
 }
 
 fn returns_with_budget<B: WorkBudget>(node: &Node<'_>, budget: &B) -> Result<bool, B::Error> {
-    for list in node.children() {
-        budget.step()?;
-        if !matches!(
-            list.kind_id().into(),
+    let lists = |c: &Node| {
+        matches!(
+            c.kind_id().into(),
             Lua::ExpressionList | Lua::ExpressionList2
-        ) {
-            continue;
-        }
-        for value in list.children() {
-            budget.step()?;
-            if !value.is_named() {
-                continue;
-            }
-            // role-bypass: allow(Closure) — what a returned value documents
-            // as, not whether it is a closure
-            return Ok(matches!(
-                value.kind_id().into(),
-                Lua::FunctionDefinition | Lua::TableConstructor
-            ));
-        }
-        break;
-    }
-    Ok(false)
+        )
+    };
+    let Some(list) = child(node, lists, budget)? else {
+        return Ok(false);
+    };
+    Ok(child(&list, Node::is_named, budget)?.is_some_and(|value| {
+        // role-bypass: allow(Closure) — what a returned value documents
+        // as, not whether it is a closure
+        matches!(
+            value.kind_id().into(),
+            Lua::FunctionDefinition | Lua::TableConstructor
+        )
+    }))
 }
 
+/// The `DocTarget` row under a budget: the four gated owners ask their
+/// gates here, and every other kind asks the row, whose gates read no
+/// bytes and no chain.
 pub(crate) fn target_with_budget<B: WorkBudget>(
     node: &Node<'_>,
     budget: &B,
 ) -> Result<bool, B::Error> {
-    if !doc_target::lists_kind(node.kind_id()) {
-        return Ok(false);
-    }
+    const _: () = assert!(!doc_target::TEXT_GATED && !doc_target::CHAIN_GATED);
     match node.kind_id().into() {
         Lua::AssignmentStatement | Lua::AssignmentStatement2 => {
             assigns_one_name_with_budget(node, budget)
@@ -149,9 +148,8 @@ pub(crate) fn target_with_budget<B: WorkBudget>(
         Lua::VariableDeclaration | Lua::VariableDeclaration2 => {
             declares_one_name_with_budget(node, budget)
         }
-        Lua::Field => Ok(field_has_a_name(node)),
         Lua::ReturnStatement => returns_with_budget(node, budget),
-        _ => Ok(true),
+        _ => Ok(doc_target::owns(node, &[], Ancestors::unknown())),
     }
 }
 
@@ -179,27 +177,19 @@ pub(crate) fn opens_with_budget<'a, B: WorkBudget>(
     budget: &B,
 ) -> Result<bool, B::Error> {
     use crate::Checker;
-    if !crate::lang_helpers::doc_text::ldoc_opener_with_budget(node_bytes(node, code), budget)? {
+    if !ldoc_opener_with_budget(node_bytes(node, code), budget)? {
         return Ok(false);
     }
     // The shared step keeps one definition of the question the
     // `FoldLane::DocInBody` memo answers for every caller in a walk.
-    if !crate::lang_helpers::doc_comment::outside_function_bodies_with_budget::<LuaCode, _>(
-        node, code, ancestors, budget,
-    )? {
+    if !outside_function_bodies_with_budget::<LuaCode, _>(node, code, ancestors, budget)? {
         return Ok(false);
     }
     if let Some(head) = ancestors.siblings_before_with_budget(node, budget)?.next()
         && LuaCode::is_comment(&head)
-        && crate::lang_helpers::doc_comment::run_continues_with_budget::<
-            crate::documentation::recognition::NativeRules<LuaCode>,
-            _,
-        >(&head, node, code, budget)?
+        && run_continues_with_budget::<NativeRules<LuaCode>, _>(&head, node, code, budget)?
     {
-        return crate::lang_helpers::doc_text::ldoc_opener_with_budget(
-            node_bytes(&head, code),
-            budget,
-        );
+        return ldoc_opener_with_budget(node_bytes(&head, code), budget);
     }
     Ok(true)
 }

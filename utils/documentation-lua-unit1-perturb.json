@@ -31,7 +31,7 @@
     {
       "name": "lua-function-not-a-source-item",
       "file": "big-code-analysis-ast/src/roles/lua.rs",
-      "old": "        _ => Ok(true),",
+      "old": "        _ => Ok(doc_target::owns(node, &[], Ancestors::unknown())),",
       "new": "        _ => Ok(false),",
       "expect": [
         "documentation::collector::lua_tests::lua_marked_block_above_a_function_documents_the_function",

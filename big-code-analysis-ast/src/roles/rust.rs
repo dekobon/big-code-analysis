@@ -5,6 +5,7 @@
 //! `Catch`, `ElseIf`, `Exit` (#1697) — and
 //! the documentation rows (#1699) are declared.
 
+use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::lang_helpers::case_arms::pattern_is_bare_underscore;
 use crate::role_table;
 use crate::roles::control_flow::else_if_parent_clause_gate;
@@ -81,23 +82,15 @@ const DOC_MARKERS: [u16; 4] = [
 /// at most its two delimiters as children, so the count spares every
 /// one of them the cursor the child scan allocates.
 fn has_doc_marker_child(node: &Node<'_>) -> bool {
-    crate::documentation::budget::infallible(doc_marker_with_budget(
-        node,
-        &crate::documentation::budget::NoBudget,
-    ))
+    infallible(doc_marker_with_budget(node, &NoBudget))
 }
 
-pub(crate) fn doc_marker_with_budget<B: crate::documentation::budget::WorkBudget>(
+pub(crate) fn doc_marker_with_budget<B: WorkBudget>(
     node: &Node<'_>,
     budget: &B,
 ) -> Result<bool, B::Error> {
     Ok(node.child_count() > 2
-        && crate::documentation::budget::child(
-            node,
-            |child| DOC_MARKERS.contains(&child.kind_id()),
-            budget,
-        )?
-        .is_some())
+        && child(node, |child| DOC_MARKERS.contains(&child.kind_id()), budget)?.is_some())
 }
 
 role_table! {

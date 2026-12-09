@@ -5,6 +5,7 @@
 //! `Catch`, `ElseIf`, `Exit` (#1697) — and
 //! the documentation rows (#1699) are declared.
 
+use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::lang_helpers::doc_comment::{node_bytes, phpdoc};
 use crate::role_table;
 use crate::{Ancestors, Node, Php};
@@ -32,14 +33,10 @@ crate::roles::byte_gate!(opens_with_docblock_marker, phpdoc);
 /// reads no `use` declarations: that spelling, and the reverse `use
 /// function define as make;`, read as written (#1646).
 fn is_define_call(node: &Node<'_>, code: &[u8]) -> bool {
-    crate::documentation::budget::infallible(define_with_budget(
-        node,
-        code,
-        &crate::documentation::budget::NoBudget,
-    ))
+    infallible(define_with_budget(node, code, &NoBudget))
 }
 
-fn define_with_budget<B: crate::documentation::budget::WorkBudget>(
+fn define_with_budget<B: WorkBudget>(
     node: &Node<'_>,
     code: &[u8],
     budget: &B,
@@ -47,7 +44,7 @@ fn define_with_budget<B: crate::documentation::budget::WorkBudget>(
     let mut current = *node;
     let expression = loop {
         budget.step()?;
-        let expression = crate::documentation::budget::child(
+        let expression = child(
             &current,
             |child| {
                 matches!(
@@ -74,7 +71,7 @@ fn define_with_budget<B: crate::documentation::budget::WorkBudget>(
         }))
 }
 
-pub(crate) fn target_with_budget<'a, B: crate::documentation::budget::WorkBudget>(
+pub(crate) fn target_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,

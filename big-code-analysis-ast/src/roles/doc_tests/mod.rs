@@ -433,6 +433,15 @@ const TARGET: Answers = at(&[DOC_TARGET]);
 // The Doxygen family's exact-alias guards and recovery pins, and the
 // cross-language parity and implication pins, in their own files; both
 // read the harness above.
+#[cfg(any(
+    feature = "go",
+    feature = "javascript",
+    feature = "lua",
+    feature = "mozjs",
+    feature = "php",
+    feature = "typescript"
+))]
+mod budget_twins;
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 mod doxygen;
 pub(in crate::roles) mod parity;

@@ -551,28 +551,44 @@ macro_rules! ts_doc_gates {
             node: &$crate::Node<'a>,
             ancestors: $crate::Ancestors<'a, '_>,
         ) -> bool {
-            $crate::documentation::budget::infallible(export_with_budget(node, ancestors, &$crate::documentation::budget::NoBudget))
+            $crate::documentation::budget::infallible(export_with_budget(
+                node,
+                ancestors,
+                &$crate::documentation::budget::NoBudget,
+            ))
         }
 
-        fn export_with_budget<'a, B: $crate::documentation::budget::WorkBudget>(node: &$crate::Node<'a>, ancestors: $crate::Ancestors<'a, '_>, budget: &B) -> Result<bool, B::Error> {
+        fn export_with_budget<'a, B: $crate::documentation::budget::WorkBudget>(
+            node: &$crate::Node<'a>,
+            ancestors: $crate::Ancestors<'a, '_>,
+            budget: &B,
+        ) -> Result<bool, B::Error> {
             use $lang::*;
             // A plain gate has no bytes to hand the child; the pin sits
             // beside the forward it protects (#1874).
             const _: () = assert!(
                 !$crate::roles::$roles::doc_target::TEXT_GATED,
-                "a TS `DocTarget` row reads bytes; `export_declares_to_tsc` cannot forward with `&[]`"
+                concat!(
+                    "a TS `DocTarget` row reads bytes; ",
+                    "`export_declares_to_tsc` cannot forward with `&[]`"
+                )
             );
             if let Some(inner) = node.child_by_field_name("declaration") {
-                Ok(doc_target_with_budget(&inner, &[], ancestors, budget)? || inner.kind_id() == InternalModule as u16)
-            } else {
-                Ok($crate::documentation::budget::child(node, |child| child.kind_id() == ExportClause as u16, budget)?.is_some()
-                        || node.child_by_field_name("value").is_some_and(|value| {
-                            matches!(
-                                value.kind_id().into(),
-                                FunctionExpression | GeneratorFunction | Class
-                            )
-                        }))
+                return Ok(doc_target_with_budget(&inner, &[], ancestors, budget)?
+                    || inner.kind_id() == InternalModule as u16);
             }
+            Ok($crate::documentation::budget::child(
+                node,
+                |child| child.kind_id() == ExportClause as u16,
+                budget,
+            )?
+            .is_some()
+                || node.child_by_field_name("value").is_some_and(|value| {
+                    matches!(
+                        value.kind_id().into(),
+                        FunctionExpression | GeneratorFunction | Class
+                    )
+                }))
         }
 
         /// The grammar parses `using x = f()` as an assignment its
@@ -581,36 +597,50 @@ macro_rules! ts_doc_gates {
         /// `internal_module` statement (`namespace N { }` after a
         /// modifier) is a declaration too.
         fn using_declares(node: &$crate::Node<'_>) -> bool {
-            $crate::documentation::budget::infallible(using_with_budget(node, &$crate::documentation::budget::NoBudget))
+            $crate::documentation::budget::infallible(using_with_budget(
+                node,
+                &$crate::documentation::budget::NoBudget,
+            ))
         }
 
-        fn using_with_budget<B: $crate::documentation::budget::WorkBudget>(node: &$crate::Node<'_>, budget: &B) -> Result<bool, B::Error> {
+        fn using_with_budget<B: $crate::documentation::budget::WorkBudget>(
+            node: &$crate::Node<'_>,
+            budget: &B,
+        ) -> Result<bool, B::Error> {
             use $lang::*;
-            if let Some(e) = node.child(0) {
-                if e.kind_id() == InternalModule {
-                    return Ok(true);
-                }
-                let assignment = if e.kind_id() == AwaitExpression {
-                    $crate::documentation::budget::child(&e, |c| c.is_named() && !c.is_extra(), budget)?
-                } else {
-                    Some(e)
-                };
-                Ok(assignment.is_some_and(|a| {
-                    a.kind_id() == AssignmentExpression
-                        && a.child(0).is_some_and(|u| u.kind_id() == Using)
-                        && a.child_by_field_name("left")
-                            .is_some_and(|left| left.kind_id() == Identifier)
-                }))
-            } else { Ok(false) }
+            let Some(e) = node.child(0) else {
+                return Ok(false);
+            };
+            if e.kind_id() == InternalModule {
+                return Ok(true);
+            }
+            let assignment = if e.kind_id() == AwaitExpression {
+                $crate::documentation::budget::child(&e, |c| c.is_named() && !c.is_extra(), budget)?
+            } else {
+                Some(e)
+            };
+            Ok(assignment.is_some_and(|a| {
+                a.kind_id() == AssignmentExpression
+                    && a.child(0).is_some_and(|u| u.kind_id() == Using)
+                    && a.child_by_field_name("left")
+                        .is_some_and(|left| left.kind_id() == Identifier)
+            }))
         }
 
-        pub(crate) fn doc_target_with_budget<'s, B: $crate::documentation::budget::WorkBudget>(node: &$crate::Node<'s>, code: &[u8], ancestors: $crate::Ancestors<'s, '_>, budget: &B) -> Result<bool, B::Error> {
-            if matches!(node.kind_id().into(), $lang::VariableDeclaration | $lang::LexicalDeclaration) {
-                return first_declarator_with_budget(node, budget);
+        pub(crate) fn doc_target_with_budget<'s, B: $crate::documentation::budget::WorkBudget>(
+            node: &$crate::Node<'s>,
+            code: &[u8],
+            ancestors: $crate::Ancestors<'s, '_>,
+            budget: &B,
+        ) -> Result<bool, B::Error> {
+            match node.kind_id().into() {
+                $lang::VariableDeclaration | $lang::LexicalDeclaration => {
+                    first_declarator_with_budget(node, budget)
+                }
+                $lang::ExportStatement => export_with_budget(node, ancestors, budget),
+                $lang::ExpressionStatement => using_with_budget(node, budget),
+                _ => Ok(doc_target::owns(node, code, ancestors)),
             }
-            if node.kind_id() == $lang::ExportStatement { return export_with_budget(node, ancestors, budget); }
-            if node.kind_id() == $lang::ExpressionStatement { return using_with_budget(node, budget); }
-            Ok(doc_target::owns(node, code, ancestors))
         }
     };
 }

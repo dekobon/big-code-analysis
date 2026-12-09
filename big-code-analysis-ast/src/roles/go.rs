@@ -5,6 +5,7 @@
 //! `Catch`, `ElseIf`, `Exit` (#1697) — and
 //! the documentation rows (#1699) are declared.
 
+use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
 use crate::lang_helpers::doc_comment::go_directive;
 use crate::role_table;
 use crate::{Ancestors, FoldLane, Go, Node};
@@ -18,14 +19,12 @@ use crate::{Ancestors, FoldLane, Go, Node};
 /// the walk's cache, so nested struct types cost one step each rather
 /// than a climb per field (#1597).
 fn outside_function_body<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
-    crate::documentation::budget::infallible(outside_function_body_with_budget(
-        node,
-        ancestors,
-        &crate::documentation::budget::NoBudget,
+    infallible(outside_function_body_with_budget(
+        node, ancestors, &NoBudget,
     ))
 }
 
-fn outside_function_body_with_budget<'a, B: crate::documentation::budget::WorkBudget>(
+fn outside_function_body_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
     ancestors: Ancestors<'a, '_>,
     budget: &B,
@@ -57,14 +56,10 @@ fn outside_function_body_with_budget<'a, B: crate::documentation::budget::WorkBu
 /// documents, so only an interface's own elements qualify — and only
 /// outside a function body.
 fn interface_element_opens_with_a_name<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
-    crate::documentation::budget::infallible(interface_element_with_budget(
-        node,
-        ancestors,
-        &crate::documentation::budget::NoBudget,
-    ))
+    infallible(interface_element_with_budget(node, ancestors, &NoBudget))
 }
 
-fn interface_element_with_budget<'a, B: crate::documentation::budget::WorkBudget>(
+fn interface_element_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
     ancestors: Ancestors<'a, '_>,
     budget: &B,
@@ -79,7 +74,7 @@ fn interface_element_with_budget<'a, B: crate::documentation::budget::WorkBudget
         && outside_function_body_with_budget(node, ancestors, budget)?)
 }
 
-pub(crate) fn doc_target_with_budget<'a, B: crate::documentation::budget::WorkBudget>(
+pub(crate) fn doc_target_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
     ancestors: Ancestors<'a, '_>,
     budget: &B,
