@@ -7,6 +7,7 @@ use big_code_analysis_ast::documentation::{
     Document, DocumentationIndex, FactRef, FragmentForm, Origin, Owner, Resolution, SlotRole,
     SourcePiece, SourcePieces, UnresolvedReason,
 };
+use big_code_analysis_ast::tree_sitter::Node;
 use std::ops::Range;
 
 fn exact_piece(
@@ -79,6 +80,7 @@ pub(super) fn validate(
     fixture: AdditionalFixture,
     size: usize,
     parsed: &Parsed,
+    walk: &[(Node<'_>, usize)],
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
     let recovery = fixture == AdditionalFixture::RecoveryDepth;
@@ -103,10 +105,9 @@ pub(super) fn validate(
         "combined fixture resolution/owner count",
     )?;
     // A single canonical traversal supplies identity without per-output parent walks.
-    let nodes: Nodes = parsed
-        .nodes()
-        .into_iter()
-        .map(|(n, _)| ((n.kind(), n.start_byte(), n.end_byte()), n))
+    let nodes: Nodes = walk
+        .iter()
+        .map(|&(n, _)| ((n.kind(), n.start_byte(), n.end_byte()), n))
         .collect();
     let base = if recovery { 11 * size + 2 } else { 20 * size };
     let scope_range = if recovery {

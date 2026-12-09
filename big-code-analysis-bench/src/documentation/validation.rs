@@ -96,12 +96,15 @@ pub(super) fn fixture(
     probe: &SourceProbe,
     size: usize,
     parsed: &Parsed,
+    nodes: &[(Node<'_>, usize)],
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
     match probe.fixture {
-        Fixture::Rust(_) => super::rust_validation::validate(probe, size, parsed, index),
-        Fixture::Original(fixture) => original_fixture(fixture, size, parsed, index),
-        Fixture::Additional(fixture) => additional_fixture(probe, fixture, size, parsed, index),
+        Fixture::Rust(_) => super::rust_validation::validate(probe, size, parsed, nodes, index),
+        Fixture::Original(fixture) => original_fixture(fixture, size, parsed, nodes, index),
+        Fixture::Additional(fixture) => {
+            additional_fixture(probe, fixture, size, parsed, nodes, index)
+        }
     }
 }
 
@@ -111,11 +114,11 @@ fn additional_fixture(
     fixture: AdditionalFixture,
     size: usize,
     parsed: &Parsed,
+    nodes: &[(Node<'_>, usize)],
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
     use AdditionalFixture as A;
 
-    let nodes = parsed.nodes();
     let count = |kind| nodes.iter().filter(|(node, _)| node.kind() == kind).count();
     require(
         parsed.tree().root_node().has_error() == (fixture == A::RecoveryDepth),
@@ -252,7 +255,7 @@ fn additional_fixture(
                 index.documents().len() == INNER_WIDTH,
                 "recovery document count",
             )?;
-            super::attachment_validation::validate(fixture, size, parsed, index)?;
+            super::attachment_validation::validate(fixture, size, parsed, nodes, index)?;
         }
         A::ConditionalDepth => {
             require(
@@ -260,7 +263,7 @@ fn additional_fixture(
                 "conditional structure depth",
             )?;
             require(index.documents().len() == 1, "conditional document count")?;
-            super::attachment_validation::validate(fixture, size, parsed, index)?;
+            super::attachment_validation::validate(fixture, size, parsed, nodes, index)?;
         }
         A::MissingName => {
             require(count("declaration") == size, "unrelated named declarations")?;
@@ -396,15 +399,19 @@ fn evidence(
     Ok(())
 }
 
-fn shape(fixture: O, size: usize, parser: &Parsed) -> Result<(), HarnessError> {
+fn shape(
+    fixture: O,
+    size: usize,
+    parser: &Parsed,
+    walk: &[(Node<'_>, usize)],
+) -> Result<(), HarnessError> {
     let root = parser.tree().root_node();
     require(
         root.has_error() == matches!(fixture, O::WideError | O::Missing),
         format!("{}: parse error shape", fixture.as_str()),
     )?;
-    let walk = parser.nodes();
     let maximum = walk.iter().map(|(_, depth)| *depth).max().unwrap_or(0);
-    let nodes: Vec<_> = walk.into_iter().map(|(node, _)| node).collect();
+    let nodes: Vec<_> = walk.iter().map(|&(node, _)| node).collect();
     let count = |kind| nodes.iter().filter(|node| node.kind() == kind).count();
     match fixture {
         O::Depth => {
@@ -469,9 +476,10 @@ fn original_fixture(
     fixture: O,
     size: usize,
     parser: &Parsed,
+    nodes: &[(Node<'_>, usize)],
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
-    shape(fixture, size, parser)?;
+    shape(fixture, size, parser, nodes)?;
     match fixture {
         O::Depth | O::RubyModifiers | O::VisibleDeclaratorDepth => {
             documents(index, 1, 1, 1, "audit")?;
@@ -529,10 +537,9 @@ fn original_fixture(
                     && index.assessments().len() == 3,
                 "pending state",
             )?;
-            let last = parser
-                .nodes()
-                .into_iter()
-                .map(|(node, _)| node)
+            let last = nodes
+                .iter()
+                .map(|&(node, _)| node)
                 .rfind(|node| node.kind() == "function_item")
                 .ok_or_else(|| HarnessError("last function absent".into()))?;
             let query = index.node_associations(last).map_err(failure)?;

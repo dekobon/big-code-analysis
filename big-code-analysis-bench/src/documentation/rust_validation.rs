@@ -281,8 +281,11 @@ impl<F> EvidenceCheck<F> {
     }
 }
 
-fn shape<'s>(parsed: &'s Parsed, expected: &Expected) -> Result<Nodes<'s>, HarnessError> {
-    let walk = parsed.nodes();
+fn shape<'s>(
+    parsed: &Parsed,
+    walk: &[(Node<'s>, usize)],
+    expected: &Expected,
+) -> Result<Nodes<'s>, HarnessError> {
     require(
         walk.iter()
             .all(|(node, _)| !node.has_error() && !node.is_missing()),
@@ -333,7 +336,7 @@ fn shape<'s>(parsed: &'s Parsed, expected: &Expected) -> Result<Nodes<'s>, Harne
         }
         points.push(point);
     }
-    for (node, _) in &walk {
+    for (node, _) in walk {
         require(
             node.start_position() == points[node.start_byte()]
                 && node.end_position() == points[node.end_byte()],
@@ -362,8 +365,8 @@ fn shape<'s>(parsed: &'s Parsed, expected: &Expected) -> Result<Nodes<'s>, Harne
         }
     }
     Ok(walk
-        .into_iter()
-        .map(|(node, _)| ((node.kind(), node.start_byte(), node.end_byte()), node))
+        .iter()
+        .map(|&(node, _)| ((node.kind(), node.start_byte(), node.end_byte()), node))
         .collect())
 }
 
@@ -512,15 +515,24 @@ pub(super) fn validate(
     probe: &SourceProbe,
     n: usize,
     parsed: &Parsed,
+    walk: &[(Node<'_>, usize)],
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
-    validate_with(probe, n, parsed, index, &EvidenceCheck(|_, node| node))
+    validate_with(
+        probe,
+        n,
+        parsed,
+        walk,
+        index,
+        &EvidenceCheck(|_, node| node),
+    )
 }
 
 fn validate_with<'s>(
     probe: &SourceProbe,
     n: usize,
     parsed: &Parsed,
+    walk: &[(Node<'_>, usize)],
     index: &DocumentationIndex<'s>,
     evidence: &EvidenceCheck<impl Fn(EvidenceRole, NodeEvidence<'s>) -> NodeEvidence<'s>>,
 ) -> Result<(), HarnessError> {
@@ -532,7 +544,7 @@ fn validate_with<'s>(
         parsed.source() == expected.source && index.source() == parsed.source(),
         "Rust exact supplied source",
     )?;
-    let nodes = shape(parsed, &expected)?;
+    let nodes = shape(parsed, walk, &expected)?;
     graph(
         index,
         &expected,
@@ -622,7 +634,7 @@ mod tests {
             let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
             let parsed = Parsed::new(probe, 2).unwrap();
             let index = parsed.collect(probe).unwrap();
-            validate(probe, 2, &parsed, &index).unwrap();
+            validate(probe, 2, &parsed, &parsed.nodes(), &index).unwrap();
             let context = SourceContext::new(parsed.tree(), parsed.source());
             let before_text = index
                 .complete_text(index.documents().next().unwrap())
@@ -681,7 +693,8 @@ mod tests {
                     changed.set(changed.get() + 1);
                     malformed
                 });
-                let error = validate_with(probe, 2, &parsed, &index, &evidence).unwrap_err();
+                let error = validate_with(probe, 2, &parsed, &parsed.nodes(), &index, &evidence)
+                    .unwrap_err();
                 assert_eq!(error.0, message, "{key}/{role:?}");
                 assert_eq!(changed.get(), 1, "{key}/{role:?}");
                 assert_eq!(
@@ -698,7 +711,7 @@ mod tests {
                     .unwrap();
                 assert_eq!(after_text.text(), before_text.text());
                 assert_eq!(after_text.mappings(), before_text.mappings());
-                validate(probe, 2, &parsed, &index).unwrap();
+                validate(probe, 2, &parsed, &parsed.nodes(), &index).unwrap();
             }
         }
     }

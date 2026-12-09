@@ -62,7 +62,7 @@ fn rust_graph_validator_rejects_equal_source_with_foreign_canonical_links() {
     assert_eq!(index.associations().len(), 1);
     assert_eq!(index.facts().fragments().len(), 5);
     assert_eq!(
-        rust_validation::validate(probe, 2, &parsed, &index)
+        rust_validation::validate(probe, 2, &parsed, &parsed.nodes(), &index)
             .unwrap_err()
             .0,
         "Rust binding/scope identity"

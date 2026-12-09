@@ -211,8 +211,11 @@ pub struct SourceCounts {
 }
 
 impl SourceCounts {
-    fn new(parsed: &Parsed, index: &DocumentationIndex<'_>) -> Result<Self, HarnessError> {
-        let nodes = parsed.nodes();
+    fn new(
+        parsed: &Parsed,
+        nodes: &[(tree_sitter::Node<'_>, usize)],
+        index: &DocumentationIndex<'_>,
+    ) -> Result<Self, HarnessError> {
         let mut counts = Self {
             nodes: nodes.len(),
             depth: nodes.iter().map(|(_, depth)| *depth).max().unwrap_or(0),
@@ -254,13 +257,13 @@ impl<'i, 's> Prepared<'i, 's> {
         parsed: &'s Parsed,
         index: &'i DocumentationIndex<'s>,
     ) -> Result<Self, HarnessError> {
-        super::validation::fixture(probe, size, parsed, index)?;
+        let nodes = parsed.nodes();
+        super::validation::fixture(probe, size, parsed, &nodes, index)?;
         let document = index.documents().last();
-        let node = parsed
-            .nodes()
-            .into_iter()
+        let node = nodes
+            .iter()
             .rev()
-            .map(|(node, _)| node)
+            .map(|&(node, _)| node)
             .find(|node| node.kind() == "function_item");
         let owner = if probe.operation == Operation::OwnerQualifications {
             let association = index
@@ -296,7 +299,7 @@ impl<'i, 's> Prepared<'i, 's> {
             owner,
             text,
             render,
-            counts: SourceCounts::new(parsed, index)?,
+            counts: SourceCounts::new(parsed, &nodes, index)?,
             context: DocumentationContext::default(),
             options: probe.options(),
             off_options: DocumentationOptions::default(),
