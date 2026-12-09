@@ -28,6 +28,20 @@ pub(super) fn node_at<'s>(
         .ok_or_else(|| HarnessError(format!("canonical {kind} at {range:?} absent")))
 }
 
+/// A single canonical traversal supplies identity without per-output parent walks.
+pub(super) fn index_nodes<'s>(walk: &[(Node<'s>, usize)]) -> Nodes<'s> {
+    walk.iter()
+        .map(|&(node, _)| ((node.kind(), node.start_byte(), node.end_byte()), node))
+        .collect()
+}
+
+/// The last `function_item` in walk order.
+pub(super) fn last_function<'s>(walk: &[(Node<'s>, usize)]) -> Option<Node<'s>> {
+    walk.iter()
+        .map(|&(node, _)| node)
+        .rfind(|node| node.kind() == "function_item")
+}
+
 pub(super) fn documents(
     index: &DocumentationIndex<'_>,
     count: usize,
@@ -200,12 +214,7 @@ fn additional_fixture(
             qualifications(fixture, size, index)?;
         }
         A::PendingAncestry | A::PendingLate => {
-            let leaf = nodes
-                .iter()
-                .rev()
-                .find(|(node, _)| node.kind() == "function_item")
-                .ok_or("pending query leaf absent")?
-                .0;
+            let leaf = last_function(nodes).ok_or("pending query leaf absent")?;
             let query = index.node_associations(leaf).map_err(failure)?;
             require(
                 query.assessments().count() == pending_output(Fixture::Additional(fixture), size),
@@ -408,8 +417,8 @@ fn shape(
         format!("{}: parse error shape", fixture.as_str()),
     )?;
     let maximum = walk.iter().map(|(_, depth)| *depth).max().unwrap_or(0);
-    let nodes: Vec<_> = walk.iter().map(|&(node, _)| node).collect();
-    let count = |kind| nodes.iter().filter(|node| node.kind() == kind).count();
+    let nodes = || walk.iter().map(|&(node, _)| node);
+    let count = |kind| nodes().filter(|node| node.kind() == kind).count();
     match fixture {
         O::Depth => {
             require(
@@ -444,15 +453,12 @@ fn shape(
         O::Names => require(count("function_definition") == size, "named functions")?,
         O::Missing => {
             require(
-                nodes.iter().filter(|node| node.is_missing()).count() == 1 && maximum >= size,
+                nodes().filter(Node::is_missing).count() == 1 && maximum >= size,
                 "missing token depth",
             )?;
         }
         O::WideError => {
-            let error = nodes
-                .iter()
-                .find(|node| node.is_error())
-                .ok_or("wide ERROR absent")?;
+            let error = nodes().find(Node::is_error).ok_or("wide ERROR absent")?;
             require(
                 error.child_count() >= size && count("field_declaration") == size,
                 "wide recovery fields",
@@ -531,11 +537,7 @@ fn original_fixture(
                     && index.assessments().len() == 3,
                 "pending state",
             )?;
-            let last = nodes
-                .iter()
-                .map(|&(node, _)| node)
-                .rfind(|node| node.kind() == "function_item")
-                .ok_or("last function absent")?;
+            let last = last_function(nodes).ok_or("last function absent")?;
             let query = index.node_associations(last).map_err(failure)?;
             require(
                 query.associations().len() == 0,

@@ -1,7 +1,7 @@
 //! Exact source-derived attachment oracles for combined structural ladders.
 
 use super::fixtures::{AdditionalFixture, INNER_WIDTH};
-use super::validation::{Nodes, node_at};
+use super::validation::{index_nodes, node_at};
 use super::{HarnessError, Parsed, failure, require};
 use big_code_analysis_ast::documentation::{
     Document, DocumentationIndex, FactRef, FragmentForm, Origin, Owner, Resolution, SlotRole,
@@ -102,11 +102,7 @@ pub(super) fn validate(
             .all(|a| a.get().owner_count() == 1 && a.get().resolution == resolution),
         "combined fixture resolution/owner count",
     )?;
-    // A single canonical traversal supplies identity without per-output parent walks.
-    let nodes: Nodes = walk
-        .iter()
-        .map(|&(n, _)| ((n.kind(), n.start_byte(), n.end_byte()), n))
-        .collect();
+    let nodes = index_nodes(walk);
     let base = if recovery { 11 * size + 2 } else { 20 * size };
     let scope_range = if recovery {
         // The final opener's brace is two bytes before the 11n prefix end;

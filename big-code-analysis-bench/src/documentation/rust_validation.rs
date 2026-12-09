@@ -11,7 +11,7 @@ use big_code_analysis_ast::documentation::{
 use big_code_analysis_ast::tree_sitter::{Node, Point};
 
 use super::fixtures::{Fixture, RustFixture};
-use super::validation::{Nodes, node_at};
+use super::validation::{Nodes, index_nodes, node_at};
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 
 #[derive(Debug)]
@@ -330,10 +330,7 @@ fn shape<'s>(
             )?;
         }
     }
-    Ok(walk
-        .iter()
-        .map(|&(node, _)| ((node.kind(), node.start_byte(), node.end_byte()), node))
-        .collect())
+    Ok(index_nodes(walk))
 }
 
 #[allow(clippy::too_many_lines)] // Check the complete document/association/owner graph and canonical navigation together.

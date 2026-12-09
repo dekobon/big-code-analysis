@@ -277,11 +277,7 @@ impl<'i, 's> Prepared<'i, 's> {
             .map_err(failure)?
             .flatten();
         let last_function = |what: &str| {
-            nodes
-                .iter()
-                .rev()
-                .map(|&(node, _)| node)
-                .find(|node| node.kind() == "function_item")
+            super::validation::last_function(&nodes)
                 .ok_or_else(|| HarnessError(format!("{what} node absent")))
         };
         let document_for =
