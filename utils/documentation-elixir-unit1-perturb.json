@@ -1063,8 +1063,8 @@
     {
       "name": "elixir-text-copy-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "    match builder.source(&index.source, text.clone(), budget) {\n",
-      "new": "    match builder.source(&index.source, text.clone(), &crate::documentation::budget::NoBudget) {\n",
+      "old": "    let copied = builder.source(&index.source, text.clone(), budget);\n",
+      "new": "    let copied = builder.source(&index.source, text.clone(), &crate::documentation::budget::NoBudget);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {

@@ -186,13 +186,15 @@ impl<'s> Builder<'s> {
             )?;
             self.pending_conditional_selection(draft.target, document);
         }
+        // Every Python draft names its owner node.
         if literal
             && matches!(
                 self.index.facts.documents[document.0].content,
                 Content::PendingAdapter
             )
+            && let Some(target) = draft.target
         {
-            self.python_pending_text(document, &owners, draft.target, budget)?;
+            self.python_pending_text(document, &owners, target, budget)?;
         }
         if (!owners.is_empty() && (!pending || draft.target.is_some()))
             || draft.unresolved.is_some()
@@ -255,17 +257,10 @@ impl<'s> Builder<'s> {
             node: draft.binding,
             document: Some(document),
         });
-        for owner in owners {
-            budget.step()?;
-            self.index.assessments_by_owner[owner.0].push(assessment);
-        }
-        if owners.is_empty() {
-            let scope = draft
-                .target
-                .unwrap_or(self.index.canonical.nodes[draft.scope.0].owner_context);
-            self.index.canonical.nodes[scope.0].pending.push(assessment);
-        }
-        Ok(())
+        let scope = draft
+            .target
+            .unwrap_or(self.index.canonical.nodes[draft.scope.0].owner_context);
+        self.attach(assessment, owners, scope, budget)
     }
 
     fn pending_conditional_selection(&mut self, target: Option<NodeId>, document: DocumentId) {
@@ -366,11 +361,7 @@ impl<'s> Builder<'s> {
         } else if draft.gap {
             Ok(Content::Unavailable(UnavailableReason::ExcludedGap))
         } else {
-            let mut fragments = Vec::with_capacity(draft.fragments.len());
-            for id in &draft.fragments {
-                budget.step()?;
-                fragments.push(&self.index.facts.fragments[id.0]);
-            }
+            let fragments = self.draft_fragments(draft, budget)?;
             crate::documentation::text::comments::render(
                 self.index.profile,
                 &self.index.source,
@@ -378,16 +369,7 @@ impl<'s> Builder<'s> {
                 budget,
             )
         };
-        let content = match result {
-            Ok(content) => content,
-            Err(crate::documentation::text::TextError::Source(error)) => {
-                return Err(error.into());
-            }
-            Err(crate::documentation::text::TextError::Unavailable(reason)) => {
-                Content::Unavailable(reason)
-            }
-        };
-        Ok((content, attribute))
+        Ok((text_content(result)?, attribute))
     }
 
     fn render_spelling(
@@ -395,11 +377,7 @@ impl<'s> Builder<'s> {
         draft: &Draft<'s>,
         budget: &CollectionBudget,
     ) -> Result<Option<Content<'s>>, CollectionError> {
-        let mut fragments = Vec::new();
-        for id in &draft.fragments {
-            budget.step()?;
-            fragments.push(&self.index.facts.fragments[id.0]);
-        }
+        let fragments = self.draft_fragments(draft, budget)?;
         match crate::documentation::text::comments::render_source_cleaned(
             self.index.profile,
             &self.index.source,
@@ -407,9 +385,23 @@ impl<'s> Builder<'s> {
             budget,
         ) {
             Ok(content) => Ok(Some(content)),
-            Err(crate::documentation::text::TextError::Source(error)) => Err(error.into()),
-            Err(crate::documentation::text::TextError::Unavailable(_)) => Ok(None),
+            Err(TextError::Source(error)) => Err(error.into()),
+            Err(TextError::Unavailable(_)) => Ok(None),
         }
+    }
+
+    /// The fragments of a draft, in its order.
+    pub(super) fn draft_fragments(
+        &self,
+        draft: &Draft<'s>,
+        budget: &CollectionBudget,
+    ) -> Result<Vec<&Fragment<'s>>, SourceError> {
+        let mut fragments = Vec::with_capacity(draft.fragments.len());
+        for id in &draft.fragments {
+            budget.step()?;
+            fragments.push(&self.index.facts.fragments[id.0]);
+        }
+        Ok(fragments)
     }
 }
 

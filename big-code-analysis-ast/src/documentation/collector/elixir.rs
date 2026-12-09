@@ -6,7 +6,7 @@
 //! other documentation attribute stays visible as a pending assessment.
 
 use super::*;
-use crate::documentation::text::{TextBuilder, TextError};
+use crate::documentation::text::TextBuilder;
 
 mod body;
 pub(super) mod syntax;
@@ -113,11 +113,8 @@ fn content<'s, B: WorkBudget>(
         return Ok((Content::PendingAdapter, Some(VALUE)));
     }
     let mut builder = TextBuilder::default();
-    match builder.source(&index.source, text.clone(), budget) {
-        Ok(()) => Ok((builder.finish(), None)),
-        Err(TextError::Source(error)) => Err(error),
-        Err(TextError::Unavailable(reason)) => Ok((Content::Unavailable(reason), None)),
-    }
+    let copied = builder.source(&index.source, text.clone(), budget);
+    Ok((text_content(copied.map(|()| builder.finish()))?, None))
 }
 
 impl Builder<'_> {

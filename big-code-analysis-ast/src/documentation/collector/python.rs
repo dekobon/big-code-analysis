@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::Python;
+use crate::documentation::text;
 use crate::lang_helpers::python::{DocstringRun, completed_docstring_run_with_budget};
 
 const ATTRIBUTE_RUN: &str = "Python attribute docstring awaits binding-owner projection";
@@ -66,19 +67,13 @@ impl<'s> Builder<'s> {
             node: Some(self.index.canonical.nodes[first.0].evidence),
             document: None,
         });
-        let record = &mut self.index.canonical.nodes[owner.0];
-        match &record.projection {
-            Projection::Ready(ids) => {
-                for id in ids {
-                    budget.step()?;
-                    self.index.assessments_by_owner[id.0].push(assessment);
-                }
-            }
-            // No parsed source gives `Unsupported` here: the owner is the root or a
-            // node the Python target rule accepts.
-            Projection::Pending | Projection::Unsupported => record.pending.push(assessment),
-        }
-        Ok(())
+        // No parsed source gives `Unsupported` here: the owner is the root or a
+        // node the Python target rule accepts.
+        let owners = match &self.index.canonical.nodes[owner.0].projection {
+            Projection::Ready(ids) => ids.clone(),
+            Projection::Pending | Projection::Unsupported => Vec::new(),
+        };
+        self.attach(assessment, &owners, owner, budget)
     }
 
     /// A run that opens its body: one draft for each member value, the first as the
@@ -174,17 +169,9 @@ impl<'s> Builder<'s> {
         draft: &Draft<'s>,
         budget: &CollectionBudget,
     ) -> Result<Content<'s>, CollectionError> {
-        use crate::documentation::text::TextError;
-        let mut fragments = Vec::with_capacity(draft.fragments.len());
-        for id in &draft.fragments {
-            budget.step()?;
-            fragments.push(&self.index.facts.fragments[id.0]);
-        }
-        match crate::documentation::text::python::render(&self.index.source, &fragments, budget) {
-            Ok(content) => Ok(content),
-            Err(TextError::Source(error)) => Err(error.into()),
-            Err(TextError::Unavailable(reason)) => Ok(Content::Unavailable(reason)),
-        }
+        let fragments = self.draft_fragments(draft, budget)?;
+        let rendered = text::python::render(&self.index.source, &fragments, budget);
+        Ok(text_content(rendered)?)
     }
 
     /// Records that the text of `document` waits for line-ending normalization, on
@@ -193,11 +180,9 @@ impl<'s> Builder<'s> {
         &mut self,
         document: DocumentId,
         owners: &[OwnerId],
-        target: Option<NodeId>,
+        target: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        // Every Python draft names its owner node, so no parsed source gives `None`.
-        let target = target.ok_or(SourceError::NoncanonicalNode)?;
         let node = self.index.facts.documents[document.0]
             .fragments
             .first()
@@ -208,15 +193,6 @@ impl<'s> Builder<'s> {
             node,
             document: Some(document),
         });
-        for owner in owners {
-            budget.step()?;
-            self.index.assessments_by_owner[owner.0].push(assessment);
-        }
-        if owners.is_empty() {
-            self.index.canonical.nodes[target.0]
-                .pending
-                .push(assessment);
-        }
-        Ok(())
+        self.attach(assessment, owners, target, budget)
     }
 }

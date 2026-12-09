@@ -7,6 +7,7 @@ use super::budget::{CollectionBudget, WorkBudget};
 use super::canonical::{CanonicalNodes, NodeId, Projection};
 use super::recognition::{NativeRules, SourceRules};
 use super::streaming::{markers, positional};
+use super::text::TextError;
 use super::*;
 use crate::lang_helpers::tcl_scan::CommandScan;
 use crate::{Ancestors, Checker, FoldCache, Node, SiblingCache};
@@ -307,6 +308,27 @@ impl<'s> Builder<'s> {
             document: None,
         });
         self.index.canonical.nodes[scope.0].pending.push(assessment);
+    }
+
+    /// Attaches an assessment to each owner, or to `fallback`'s pending work
+    /// when there is none.
+    fn attach(
+        &mut self,
+        assessment: AssessmentId,
+        owners: &[OwnerId],
+        fallback: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        for owner in owners {
+            budget.step()?;
+            self.index.assessments_by_owner[owner.0].push(assessment);
+        }
+        if owners.is_empty() {
+            self.index.canonical.nodes[fallback.0]
+                .pending
+                .push(assessment);
+        }
+        Ok(())
     }
 
     /// Records pending work that belongs to the file: owner 0.
@@ -1154,27 +1176,11 @@ impl<'s> Builder<'s> {
 
     fn order_results(&mut self, budget: &CollectionBudget) -> Result<(), CollectionError> {
         let mut keys = Vec::new();
-        for (ordinal, document) in self.index.facts.documents.iter().enumerate() {
+        for document in self.index.facts.documents() {
             budget.step()?;
-            let fragment = &self.index.facts.fragments[document.fragments[0].0];
-            let first = fragment
-                .source
-                .pieces()
-                .first()
-                .ok_or(SourceError::Excluded)?
-                .range();
-            let last = fragment
-                .source
-                .pieces()
-                .last()
-                .ok_or(SourceError::Excluded)?
-                .range();
-            keys.push(DocumentOrder::new(
-                first.start,
-                last.end,
-                document.role.source_rank(),
-                ordinal,
-            ));
+            // Every document holds a fragment of at least one piece.
+            let key = self.index.facts.document_order(document);
+            keys.push(key.map_err(|_| SourceError::Excluded)?);
         }
         for key in super::ordering::ordered(keys, budget)? {
             budget.step()?;
@@ -1216,6 +1222,16 @@ impl<'s> Builder<'s> {
         }
         self.order_qualifications(&ranks, budget)?;
         Ok(())
+    }
+}
+
+/// The content of a rendered text: the text, or the reason it has none. A
+/// source error, such as a cancellation, ends the collection.
+fn text_content(result: Result<Content<'_>, TextError>) -> Result<Content<'_>, SourceError> {
+    match result {
+        Ok(content) => Ok(content),
+        Err(TextError::Source(error)) => Err(error),
+        Err(TextError::Unavailable(reason)) => Ok(Content::Unavailable(reason)),
     }
 }
 
