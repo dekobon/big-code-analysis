@@ -403,11 +403,11 @@ macro_rules! mk_action {
                 &self,
                 context: &$crate::documentation::DocumentationContext,
                 options: &$crate::documentation::DocumentationOptions,
-            ) -> Result<$crate::documentation::DocumentationIndex<'_>, $crate::documentation::CollectionError> {
-                if self.parse_completion() == $crate::parser::ParseCompletion::Cancelled {
-                    return Err($crate::documentation::CollectionError::Cancelled);
-                }
-                $crate::documentation::collect(self.language(), self.ts_tree(), self.code(), context, options)
+            ) -> Result<
+                $crate::documentation::DocumentationIndex<'_>,
+                $crate::documentation::CollectionError,
+            > {
+                $crate::with_any_parser!(self, |p| p.documentation(context, options))
             }
 
             /// The root [`Node`] of the held tree.

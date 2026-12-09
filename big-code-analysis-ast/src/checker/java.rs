@@ -34,9 +34,7 @@ impl Checker for JavaCode {
         // Package publication depends on explicit filename metadata, not the
         // following type. Source attachment retains the package in either case.
         // role-bypass: allow(DocTarget) — package source attachment drops only the legacy filename-shape approximation.
-        crate::roles::java::doc_target::lists_kind(node.kind_id())
-            && (node.kind_id() == Java::PackageDeclaration
-                || Self::is_doc_target(node, code, ancestors))
+        node.kind_id() == Java::PackageDeclaration || Self::is_doc_target(node, code, ancestors)
     }
 
     // javac's `Token::docComment` gives a declaration the last doc comment
