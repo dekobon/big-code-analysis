@@ -13,7 +13,6 @@
 
 use crate::documentation::budget::WorkBudget;
 use crate::documentation::{SourceContext, SourceError, SourcePieces, byte_scan};
-use std::cell::Cell;
 use std::ops::Range;
 
 mod machine;
@@ -244,21 +243,19 @@ impl<'s> CommandScan<'s> {
         bytes: &[u8],
         budget: &B,
     ) -> Result<Option<Signal>, B::Error> {
-        let machine = Cell::new(self.machine);
-        let signal = Cell::new(Signal::default());
+        let mut machine = self.machine;
+        let mut signal = Signal::default();
         let stop = byte_scan::position(
             bytes,
             |byte| {
-                let (next, made) = machine.get().feed(byte);
-                machine.set(next);
-                signal.set(made);
-                made != Signal::default()
+                (machine, signal) = machine.feed(byte);
+                signal != Signal::default()
             },
             budget,
         )?;
-        self.machine = machine.get();
+        self.machine = machine;
         self.at += stop.map_or(bytes.len(), |read| read + 1);
-        Ok(stop.map(|_| signal.get()))
+        Ok(stop.map(|_| signal))
     }
 
     // No included byte is left: excluded bytes follow, or the source ends.

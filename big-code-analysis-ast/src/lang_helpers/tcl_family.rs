@@ -20,7 +20,6 @@ use crate::documentation::budget::WorkBudget;
 use crate::documentation::byte_scan;
 use crate::getter::{BracedWordKinds, node_text};
 use crate::node::{Ancestors, Cursor, MemoQuestion, Node};
-use std::cell::Cell;
 
 /// Tcl's horizontal blank between words: space, tab, vertical tab and form
 /// feed. A line end is not one, because it ends a command.
@@ -768,25 +767,23 @@ pub(crate) fn unescaped_line_ends<B: WorkBudget>(
     limit: usize,
     budget: &B,
 ) -> Result<usize, B::Error> {
-    let escaped = Cell::new(escaped);
-    let after_cr = Cell::new(false);
-    let found = Cell::new(0);
+    let (mut escaped, mut after_cr, mut found) = (escaped, false, 0_usize);
     byte_scan::position(
         gap,
         |byte| {
-            let lf_of_crlf = after_cr.replace(byte == b'\r') && byte == b'\n';
+            let lf_of_crlf = std::mem::replace(&mut after_cr, byte == b'\r') && byte == b'\n';
             match byte {
-                b'\\' => escaped.set(!escaped.get()),
+                b'\\' => escaped = !escaped,
                 // Counted, or escaped, with its carriage return.
                 b'\n' if lf_of_crlf => {}
-                b'\n' | b'\r' => found.set(found.get() + usize::from(!escaped.replace(false))),
-                _ => escaped.set(false),
+                b'\n' | b'\r' => found += usize::from(!std::mem::take(&mut escaped)),
+                _ => escaped = false,
             }
-            found.get() == limit
+            found == limit
         },
         budget,
     )?;
-    Ok(found.get())
+    Ok(found)
 }
 
 /// Where Tcl ends the braced word whose `{` stands at `start`: after the `}`
@@ -803,20 +800,19 @@ pub(crate) fn braced_word_end<B: WorkBudget>(
     start: usize,
     budget: &B,
 ) -> Result<Option<usize>, B::Error> {
-    let depth = Cell::new(0_usize);
-    let hidden = Cell::new(false);
+    let (mut depth, mut hidden) = (0_usize, false);
     let stop = byte_scan::position(
         &code[start..],
         |byte| {
-            if hidden.replace(false) {
+            if std::mem::take(&mut hidden) {
                 return false;
             }
             match byte {
-                b'\\' => hidden.set(true),
-                b'{' => depth.set(depth.get() + 1),
+                b'\\' => hidden = true,
+                b'{' => depth += 1,
                 b'}' => {
-                    depth.set(depth.get().saturating_sub(1));
-                    return depth.get() == 0;
+                    depth = depth.saturating_sub(1);
+                    return depth == 0;
                 }
                 _ => {}
             }

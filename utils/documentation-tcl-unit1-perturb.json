@@ -711,7 +711,7 @@
     {
       "name": "tcl-backslash-in-a-gap-escapes-nothing",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_family.rs",
-      "old": "                b'\\\\' => escaped.set(!escaped.get()),\n                // Counted, or escaped, with its carriage return.\n",
+      "old": "                b'\\\\' => escaped = !escaped,\n                // Counted, or escaped, with its carriage return.\n",
       "new": "                b'\\\\' => {}\n                // Counted, or escaped, with its carriage return.\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_lead_block_runs_from_the_first_comment_row_to_a_blank_row_or_a_command",
@@ -723,8 +723,8 @@
     {
       "name": "tcl-carriage-return-alone-is-no-line-end",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_family.rs",
-      "old": "            let lf_of_crlf = after_cr.replace(byte == b'\\r') && byte == b'\\n';\n            match byte {\n                b'\\\\' => escaped.set(!escaped.get()),\n                // Counted, or escaped, with its carriage return.\n                b'\\n' if lf_of_crlf => {}\n                b'\\n' | b'\\r' => found.set(found.get() + usize::from(!escaped.replace(false))),\n",
-      "new": "            match byte {\n                b'\\\\' => escaped.set(!escaped.get()),\n                b'\\r' => {}\n                b'\\n' => found.set(found.get() + usize::from(!escaped.replace(false))),\n",
+      "old": "            let lf_of_crlf = std::mem::replace(&mut after_cr, byte == b'\\r') && byte == b'\\n';\n            match byte {\n                b'\\\\' => escaped = !escaped,\n                // Counted, or escaped, with its carriage return.\n                b'\\n' if lf_of_crlf => {}\n                b'\\n' | b'\\r' => found += usize::from(!std::mem::take(&mut escaped)),\n",
+      "new": "            match byte {\n                b'\\\\' => escaped = !escaped,\n                b'\\r' => {}\n                b'\\n' => found += usize::from(!std::mem::take(&mut escaped)),\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_byte_scans_charge_every_byte_they_read",
         "documentation::collector::tcl_tests::tcl_carriage_return_alone_ends_a_line_between_two_nodes"
@@ -733,8 +733,8 @@
     {
       "name": "tcl-line-feed-after-a-carriage-return-is-a-second-line-end",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_family.rs",
-      "old": "            let lf_of_crlf = after_cr.replace(byte == b'\\r') && byte == b'\\n';\n            match byte {\n",
-      "new": "            let lf_of_crlf = after_cr.replace(false) && byte == b'\\n';\n            match byte {\n",
+      "old": "            let lf_of_crlf = std::mem::replace(&mut after_cr, byte == b'\\r') && byte == b'\\n';\n            match byte {\n",
+      "new": "            let lf_of_crlf = std::mem::replace(&mut after_cr, false) && byte == b'\\n';\n            match byte {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_crlf_row_ends_before_its_carriage_return",
         "documentation::collector::tcl_tests::tcl_byte_scans_charge_every_byte_they_read",
@@ -890,8 +890,8 @@
     {
       "name": "tcl-gap-scan-is-not-charged",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_family.rs",
-      "old": "        budget,\n    )?;\n    Ok(found.get())\n",
-      "new": "        &crate::documentation::budget::NoBudget,\n    )\n    .unwrap_or_default();\n    let _ = budget;\n    Ok(found.get())\n",
+      "old": "        budget,\n    )?;\n    Ok(found)\n",
+      "new": "        &crate::documentation::budget::NoBudget,\n    )\n    .unwrap_or_default();\n    let _ = budget;\n    Ok(found)\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_byte_scans_charge_every_byte_they_read",
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads"
@@ -981,7 +981,7 @@
     {
       "name": "tcl-backslash-hides-nothing-in-a-braced-word",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_family.rs",
-      "old": "                b'\\\\' => hidden.set(true),\n",
+      "old": "                b'\\\\' => hidden = true,\n",
       "new": "                b'\\\\' => {}\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_byte_scans_charge_every_byte_they_read",
@@ -991,8 +991,8 @@
     {
       "name": "tcl-open-brace-in-a-braced-word-adds-no-level",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_family.rs",
-      "old": "                b'{' => depth.set(depth.get() + 1),\n",
-      "new": "                b'{' => depth.set(1),\n",
+      "old": "                b'{' => depth += 1,\n",
+      "new": "                b'{' => depth = 1,\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_ruffopt_rows_are_directives_and_no_boundary",
         "documentation::collector::tcl_tests::tcl_rows_nested_in_a_command_are_not_read",
@@ -1444,8 +1444,8 @@
     {
       "name": "tcl-scan-bytes-are-not-charged",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_scan.rs",
-      "old": "            budget,\n        )?;\n        self.machine = machine.get();\n",
-      "new": "            &crate::documentation::budget::NoBudget,\n        );\n        let stop = crate::documentation::budget::infallible(stop);\n        self.machine = machine.get();\n",
+      "old": "            budget,\n        )?;\n        self.machine = machine;\n",
+      "new": "            &crate::documentation::budget::NoBudget,\n        );\n        let stop = crate::documentation::budget::infallible(stop);\n        self.machine = machine;\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads",
         "documentation::collector::tcl_tests::tcl_collection_observes_cancellation_in_its_loops",

@@ -7,7 +7,6 @@ use crate::documentation::byte_scan;
 use crate::getter::BracedWordKinds;
 use crate::lang_helpers::tcl_family::{BodyRowKinds, RowMark, tcl_blank};
 use crate::node::{Ancestors, Node, WordSlot};
-use std::cell::Cell;
 
 /// The braced-word kinds `Getter::is_subsumed_braced_word`,
 /// `Getter::braced_word_op_type` and `Getter::is_braced_script_word` are
@@ -89,7 +88,7 @@ pub(crate) fn ruff_row<B: WorkBudget>(spelling: &[u8], budget: &B) -> Result<Row
 /// the two one blank of the body text, so what follows starts no row. The
 /// first byte of `text` starts no row.
 pub(crate) fn opens_nested_row<B: WorkBudget>(text: &[u8], budget: &B) -> Result<bool, B::Error> {
-    let rows = RowStarts::default();
+    let mut rows = RowStarts::default();
     let mut from = 0;
     while let Some(at) = byte_scan::position(&text[from..], |byte| rows.hash(byte), budget)? {
         let hash = from + at;
@@ -111,32 +110,32 @@ pub(crate) fn opens_nested_row<B: WorkBudget>(text: &[u8], budget: &B) -> Result
 // blanks after a line end that no backslash escapes.
 #[derive(Default)]
 struct RowStarts {
-    row: Cell<bool>,
-    escaped: Cell<bool>,
+    row: bool,
+    escaped: bool,
     // The line feed of an escaped CR LF is part of that one line end.
-    escaped_cr: Cell<bool>,
+    escaped_cr: bool,
 }
 
 impl RowStarts {
     // Whether `byte` is a `#` that starts a row. The rest of the row starts none.
-    fn hash(&self, byte: u8) -> bool {
-        let joined = self.escaped_cr.replace(false) && byte == b'\n';
-        let row = self.row.replace(false);
+    fn hash(&mut self, byte: u8) -> bool {
+        let joined = std::mem::take(&mut self.escaped_cr) && byte == b'\n';
+        let row = std::mem::take(&mut self.row);
         match byte {
             b'#' => {
-                self.escaped.set(false);
+                self.escaped = false;
                 return row;
             }
             b'\n' if joined => {}
             b'\n' | b'\r' => {
-                let hidden = self.escaped.replace(false);
-                self.row.set(!hidden);
-                self.escaped_cr.set(hidden && byte == b'\r');
+                let hidden = std::mem::take(&mut self.escaped);
+                self.row = !hidden;
+                self.escaped_cr = hidden && byte == b'\r';
             }
-            b'\\' => self.escaped.set(!self.escaped.get()),
+            b'\\' => self.escaped = !self.escaped,
             _ => {
-                self.escaped.set(false);
-                self.row.set(row && tcl_blank(byte));
+                self.escaped = false;
+                self.row = row && tcl_blank(byte);
             }
         }
         false

@@ -14,7 +14,7 @@ pub(crate) fn one<B: WorkBudget>(budget: &B) -> Result<(), B::Error> {
 
 pub(crate) fn position<B: WorkBudget>(
     bytes: &[u8],
-    predicate: impl Fn(u8) -> bool,
+    mut predicate: impl FnMut(u8) -> bool,
     budget: &B,
 ) -> Result<Option<usize>, B::Error> {
     for (at, &byte) in bytes.iter().enumerate() {
@@ -28,7 +28,7 @@ pub(crate) fn position<B: WorkBudget>(
 
 pub(crate) fn rposition<B: WorkBudget>(
     bytes: &[u8],
-    predicate: impl Fn(u8) -> bool,
+    mut predicate: impl FnMut(u8) -> bool,
     budget: &B,
 ) -> Result<Option<usize>, B::Error> {
     for (at, &byte) in bytes.iter().enumerate().rev() {
