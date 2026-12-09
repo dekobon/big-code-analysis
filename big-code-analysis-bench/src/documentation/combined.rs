@@ -10,11 +10,18 @@ use std::fmt::Write;
 pub struct CombinedReport {
     /// Legacy exponents, preserving their library contract.
     pub legacy: Option<scaling::Report>,
-    /// Typed source statistics.
-    /// `Err` is a source cell over its work budget, which ends the source run
-    /// before it has a report: a performance failure in a gate, like an
+    /// Typed source statistics, or the abandoned source run.
+    pub source: Option<SourceOutcome>,
+}
+
+/// A source run that produced a verdict.
+pub enum SourceOutcome {
+    /// The run completed and holds its typed statistics.
+    Measured(SourceReport),
+    /// A source cell went over its work budget, which ends the source run
+    /// before it has a report: one performance failure in a gate, like an
     /// abandoned legacy walk.
-    pub source: Option<Result<SourceReport, HarnessError>>,
+    Abandoned(HarnessError),
 }
 
 /// What a scaling gate makes of a source run: its report, an abandoned run that
@@ -28,11 +35,11 @@ pub fn source_outcome(
     result: Result<SourceReport, HarnessError>,
     mode: Mode,
     optimized: bool,
-) -> Result<Result<SourceReport, HarnessError>, HarnessError> {
+) -> Result<SourceOutcome, HarnessError> {
     match result {
-        Ok(report) => Ok(Ok(report)),
+        Ok(report) => Ok(SourceOutcome::Measured(report)),
         Err(error) if mode == Mode::Gate && optimized && error.is_abandoned_cell() => {
-            Ok(Err(error))
+            Ok(SourceOutcome::Abandoned(error))
         }
         Err(error) => Err(error),
     }
@@ -77,7 +84,7 @@ impl CombinedReport {
                 "legacy result membership mismatch",
             )?;
         }
-        if let Some(Ok(report)) = &self.source {
+        if let Some(SourceOutcome::Measured(report)) = &self.source {
             report.validate_data()?;
             require(
                 !report.results.is_empty()
@@ -97,8 +104,8 @@ impl CombinedReport {
     pub fn failures(&self) -> usize {
         self.legacy.as_ref().map_or(0, |r| r.failures().len())
             + match &self.source {
-                Some(Ok(report)) => report.failures().len(),
-                Some(Err(_)) => 1,
+                Some(SourceOutcome::Measured(report)) => report.failures().len(),
+                Some(SourceOutcome::Abandoned(_)) => 1,
                 None => 0,
             }
     }
@@ -143,7 +150,7 @@ impl CombinedReport {
             }
         }
         match &self.source {
-            Some(Ok(report)) => {
+            Some(SourceOutcome::Measured(report)) => {
                 for result in report.failures() {
                     let _ = writeln!(
                         output,
@@ -152,7 +159,7 @@ impl CombinedReport {
                     );
                 }
             }
-            Some(Err(error)) => {
+            Some(SourceOutcome::Abandoned(error)) => {
                 let cause = error.0.lines().next().unwrap_or_default();
                 let _ = writeln!(output, "FAIL source run abandoned: {cause}");
             }
@@ -201,6 +208,13 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    fn measured_mut(report: &mut CombinedReport) -> &mut SourceReport {
+        let Some(SourceOutcome::Measured(source)) = &mut report.source else {
+            panic!("expected a measured source report")
+        };
+        source
     }
 
     fn source_reports(failing: bool) -> SourceReport {
@@ -269,11 +283,11 @@ mod tests {
             cell.batch_max = Duration::from_millis(2);
             let mut report = CombinedReport {
                 legacy: None,
-                source: Some(Ok(source)),
+                source: Some(SourceOutcome::Measured(source)),
             };
             report.validate(Scope::Source, &[], &ids).unwrap();
 
-            let cell = &mut report.source.as_mut().unwrap().as_mut().unwrap().results[0].cells[0];
+            let cell = &mut measured_mut(&mut report).results[0].cells[0];
             cell.batches[0].elapsed = Duration::from_nanos(2_000_001);
             cell.batch_max = Duration::from_nanos(2_000_001);
             assert_eq!(cell.batches[1].elapsed, Duration::from_micros(200));
@@ -349,12 +363,15 @@ mod tests {
         };
         let report = CombinedReport {
             legacy: Some(legacy),
-            source: Some(Ok(source)),
+            source: Some(SourceOutcome::Measured(source)),
+        };
+        let Some(SourceOutcome::Measured(source)) = &report.source else {
+            panic!("expected a measured source report")
         };
         let full = format!(
             "{}{}{}",
             report.legacy.as_ref().unwrap(),
-            report.source.as_ref().unwrap().as_ref().unwrap(),
+            source,
             report.final_summary(Mode::Gate)
         );
         let lines: Vec<_> = full.lines().collect();
@@ -389,7 +406,7 @@ mod tests {
         source.validate_data().unwrap();
         let report = CombinedReport {
             legacy: None,
-            source: Some(Ok(source)),
+            source: Some(SourceOutcome::Measured(source)),
         };
         assert_eq!(
             report.final_summary(Mode::Gate),
@@ -470,7 +487,7 @@ mod tests {
         assert!(!HarnessError("CalibrationUnresolved: probe".into()).is_abandoned_cell());
         let report = CombinedReport {
             legacy: Some(legacy),
-            source: Some(Err(abandoned)),
+            source: Some(SourceOutcome::Abandoned(abandoned)),
         };
         report
             .validate(Scope::All, &["legacy"], &["probe"])
@@ -504,7 +521,7 @@ mod tests {
         };
         assert!(matches!(
             source_outcome(Err(abandoned()), Mode::Gate, true),
-            Ok(Err(error)) if error.is_abandoned_cell()
+            Ok(SourceOutcome::Abandoned(error)) if error.is_abandoned_cell()
         ));
         for (mode, optimized) in [
             (Mode::Gate, false),
@@ -571,7 +588,7 @@ mod tests {
         };
         let mut report = CombinedReport {
             legacy: Some(legacy),
-            source: Some(Ok(source)),
+            source: Some(SourceOutcome::Measured(source)),
         };
         assert!(
             report
@@ -592,9 +609,7 @@ mod tests {
                 .is_err()
         );
         assert!(report.validate(Scope::Legacy, &["legacy"], &[]).is_err());
-        report.source.as_mut().unwrap().as_mut().unwrap().results[0]
-            .cells
-            .clear();
+        measured_mut(&mut report).results[0].cells.clear();
         assert!(
             report
                 .validate(Scope::All, &["legacy"], &["source"])

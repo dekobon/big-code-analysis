@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use big_code_analysis_bench::cli::{Action, HARNESS_ERROR, Mode, USAGE, parse_args};
 use big_code_analysis_bench::documentation::{
     REGISTRY,
-    combined::{CombinedReport, source_outcome},
+    combined::{CombinedReport, SourceOutcome, source_outcome},
     runner,
 };
 use big_code_analysis_bench::{
@@ -62,13 +62,12 @@ fn main() -> ExitCode {
     };
     let source = if args.scope.includes_source() {
         match source_outcome(runner::run(REGISTRY, args.rounds, mode), mode, optimized) {
-            Ok(Ok(report)) => {
-                print!("{report}");
-                Some(Ok(report))
-            }
-            Ok(Err(abandoned)) => {
-                eprintln!("{abandoned}");
-                Some(Err(abandoned))
+            Ok(outcome) => {
+                match &outcome {
+                    SourceOutcome::Measured(report) => print!("{report}"),
+                    SourceOutcome::Abandoned(abandoned) => eprintln!("{abandoned}"),
+                }
+                Some(outcome)
             }
             Err(error) => return harness_error(&error.to_string(), legacy, mode),
         }
