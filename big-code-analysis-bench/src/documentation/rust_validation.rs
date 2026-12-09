@@ -45,11 +45,7 @@ impl Expected {
         };
         match fixture {
             RustFixture::Mixed => {
-                for _ in 0..n {
-                    expected
-                        .source
-                        .extend_from_slice(b"/**\xe2\x80\x83* a\n * b*/\n#[doc = \"z\"]\n");
-                }
+                expected.source = b"/**\xe2\x80\x83* a\n * b*/\n#[doc = \"z\"]\n".repeat(n);
                 expected.source.extend_from_slice(b"fn f() { //!inner\n}");
                 expected.text = format!("{}inner", "\u{2003}* a\n * b\nz\n".repeat(n));
                 for i in 0..n {
@@ -84,13 +80,8 @@ impl Expected {
                 } else {
                     b"#[doc = \"\\n"
                 });
-                for _ in 0..n {
-                    expected.source.extend_from_slice(if raw {
-                        b"a\\x42\r\n"
-                    } else {
-                        b"a\\r\\r\\n"
-                    });
-                }
+                let unit: &[u8] = if raw { b"a\\x42\r\n" } else { b"a\\r\\r\\n" };
+                expected.source.extend_from_slice(&unit.repeat(n));
                 expected.source.extend_from_slice(if raw {
                     b"b\"###] fn f() {}"
                 } else {
@@ -120,23 +111,16 @@ impl Expected {
             RustFixture::AttributeWidth
             | RustFixture::AttributeDepth
             | RustFixture::AttributeDepthWidth => {
-                let d = if fixture == RustFixture::AttributeWidth {
-                    0
-                } else {
-                    n
-                };
-                let w = if fixture == RustFixture::AttributeDepth {
-                    1
-                } else {
-                    n
+                let (d, w) = match fixture {
+                    RustFixture::AttributeWidth => (0, n),
+                    RustFixture::AttributeDepth => (n, 1),
+                    _ => (n, n),
                 };
                 expected.depth = d;
-                for _ in 0..d {
-                    expected.source.extend_from_slice(b"mod m {");
-                }
-                for _ in 0..w {
-                    expected.source.extend_from_slice(b"#[doc = \"a\"]\n");
-                }
+                expected.source.extend_from_slice(&b"mod m {".repeat(d));
+                expected
+                    .source
+                    .extend_from_slice(&b"#[doc = \"a\"]\n".repeat(w));
                 expected.source.extend_from_slice(b"fn f() {}");
                 expected.source.extend(std::iter::repeat_n(b'}', d));
                 expected.text = vec!["a"; w].join("\n");
@@ -158,9 +142,7 @@ impl Expected {
             }
             RustFixture::EscapesContiguous | RustFixture::EscapesSplit => {
                 expected.source.extend_from_slice(b"#[doc = \"");
-                for _ in 0..n {
-                    expected.source.extend_from_slice(b"\\x41");
-                }
+                expected.source.extend_from_slice(&b"\\x41".repeat(n));
                 expected.source.extend_from_slice(b"\"] fn f() {}");
                 expected.text = "A".repeat(n);
                 expected
@@ -291,30 +273,16 @@ fn shape<'s>(
             .all(|(node, _)| !node.has_error() && !node.is_missing()),
         "Rust clean supplied tree",
     )?;
-    require(
-        walk.iter()
-            .filter(|(node, _)| node.kind() == "mod_item")
-            .count()
-            == expected.depth,
-        "Rust module depth",
-    )?;
-    require(
-        walk.iter()
-            .filter(|(node, _)| node.kind() == "function_item")
-            .count()
-            == 1,
-        "Rust function count",
-    )?;
+    let count = |kind| walk.iter().filter(|(node, _)| node.kind() == kind).count();
+    require(count("mod_item") == expected.depth, "Rust module depth")?;
+    require(count("function_item") == 1, "Rust function count")?;
     let attributes = expected
         .fragments
         .iter()
         .filter(|(_, form)| *form == FragmentForm::Attribute)
         .count();
     require(
-        walk.iter()
-            .filter(|(node, _)| node.kind() == "attribute_item")
-            .count()
-            == attributes,
+        count("attribute_item") == attributes,
         "Rust attribute width",
     )?;
     require(

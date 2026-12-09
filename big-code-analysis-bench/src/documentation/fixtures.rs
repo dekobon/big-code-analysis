@@ -939,15 +939,10 @@ impl SourceProbe {
                 "a\\x42\r\n".repeat(size)
             ),
             Fixture::Rust(R::AttributeWidth | R::AttributeDepth | R::AttributeDepthWidth) => {
-                let d = if self.fixture == Fixture::Rust(R::AttributeWidth) {
-                    0
-                } else {
-                    size
-                };
-                let w = if self.fixture == Fixture::Rust(R::AttributeDepth) {
-                    1
-                } else {
-                    size
+                let (d, w) = match self.fixture {
+                    Fixture::Rust(R::AttributeWidth) => (0, size),
+                    Fixture::Rust(R::AttributeDepth) => (size, 1),
+                    _ => (size, size),
                 };
                 format!(
                     "{}{}fn f() {{}}{}",
