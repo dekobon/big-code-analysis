@@ -137,9 +137,7 @@ fn copy_pieces<'s, B: WorkBudget>(
     pieces: &SourcePieces<'s>,
     budget: &B,
 ) -> Result<SourcePieces<'s>, TextError> {
-    pieces
-        .copy_with_budget(budget)
-        .map_err(|error| TextError::Source(error.into()))
+    Ok(pieces.copy_with_budget(budget).map_err(Into::into)?)
 }
 
 pub(super) fn python<'s, B: WorkBudget>(

@@ -18,31 +18,32 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
     budget: &B,
 ) -> Result<Content<'s>, TextError> {
     // bca: suppress(abc, halstead, nexits) -- the text states in one fixed order; reads can fail.
-    let source = |error: B::Error| TextError::Source(error.into());
     let mut literals = Vec::with_capacity(fragments.len());
     let mut undefined = false;
     for fragment in fragments {
-        budget.step().map_err(source)?;
+        budget.step().map_err(Into::into)?;
         let literal = match fragment.node() {
             Some(evidence) => python_string_literal(
                 &Node::from_tree_sitter(evidence.node()),
                 context.bytes(),
                 budget,
             )
-            .map_err(source)?,
+            .map_err(Into::into)?,
             None => None,
         };
         if let Some(literal) = &literal
             && !fragment.source().has_excluded_gap()
             && let Some(interior) = context.bytes().get(literal.interior.clone())
             && byte_scan::position(interior, |byte| byte == b'\r', budget)
-                .map_err(source)?
+                .map_err(Into::into)?
                 .is_some()
         {
             return Ok(Content::PendingAdapter);
         }
-        undefined |= literal.is_none();
-        literals.push(literal);
+        match literal {
+            Some(literal) => literals.push(literal),
+            None => undefined = true,
+        }
     }
     // The value from the start of its first fragment to the end of its last. A
     // document has a fragment and a fragment has a piece, so no parsed source gives
@@ -59,7 +60,7 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
     };
     if !context
         .covers_with_budget(first.range().start..last.range().end, budget)
-        .map_err(source)?
+        .map_err(Into::into)?
     {
         return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
     }
@@ -67,9 +68,8 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
         return Err(TextError::Unavailable(UnavailableReason::GrammarBoundary));
     }
     let mut builder = TextBuilder::default();
-    // After the test above every interior is defined, so `flatten` skips nothing.
-    for literal in literals.iter().flatten() {
-        budget.step().map_err(source)?;
+    for literal in &literals {
+        budget.step().map_err(Into::into)?;
         let policy = if literal.raw {
             LiteralPolicy::Raw
         } else {
