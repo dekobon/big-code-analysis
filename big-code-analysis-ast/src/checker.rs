@@ -17,6 +17,20 @@ use crate::cfg_predicate::attribute_marks_test as rust_attribute_marks_test;
 use crate::lang_helpers::{DocBinding, KeptDocs};
 use crate::*;
 
+/// How a language's native source profile reads comment runs by position
+/// ([`Checker::SOURCE_POSITIONAL`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PositionalDocs {
+    /// The profile reads no positional comment runs.
+    Off,
+    /// A run documents only when its content opens it: an LDoc block, an
+    /// shdoc tag.
+    OpenerOnly,
+    /// A run also documents the supported target it sits directly above,
+    /// as go/doc and YARD read one.
+    Adjacent,
+}
+
 static AHO_CORASICK: OnceLock<AhoCorasick> = OnceLock::new();
 static RE: OnceLock<Regex> = OnceLock::new();
 
@@ -578,10 +592,9 @@ pub trait Checker {
     fn is_doc_run_directive(_: &Node, _code: &[u8]) -> bool {
         false
     }
-    /// Whether the native source profile uses positional comment runs.
-    const SOURCE_POSITIONAL_DOCS: bool = false;
-    /// Whether bare adjacency suffices, independently of an explicit opener.
-    const SOURCE_POSITIONAL_TARGETS: bool = false;
+    /// Whether the native source profile reads positional comment runs,
+    /// and whether bare adjacency to a target selects one.
+    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Off;
     /// Source opener evidence from the completed run, before owner normalization.
     ///
     /// # Errors

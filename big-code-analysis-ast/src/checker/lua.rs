@@ -310,7 +310,7 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
 }
 
 impl Checker for LuaCode {
-    const SOURCE_POSITIONAL_DOCS: bool = true;
+    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::OpenerOnly;
 
     fn is_source_doc_target<'a>(
         node: &Node<'a>,

@@ -151,7 +151,7 @@ pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     budget: &B,
 ) -> Result<(), SourceError> {
     // bca: suppress(nexits) -- defer or reject before canonicalizing a complete run; every identity failure precedes the sink.
-    if !R::Checker::SOURCE_POSITIONAL_DOCS {
+    if R::Checker::SOURCE_POSITIONAL == crate::PositionalDocs::Off {
         return Ok(());
     }
     request.context.node(comment.as_tree_sitter())?;
@@ -338,7 +338,10 @@ impl<'t, 'c> SourceDecision<'t, 'c> {
         };
         match R::opener(&context, ancestors, budget)? {
             Ok(Some(reason)) => decision.selection = RunSelection::Opener(reason),
-            Ok(None) if R::Checker::SOURCE_POSITIONAL_TARGETS && decision.target.is_some() => {
+            Ok(None)
+                if R::Checker::SOURCE_POSITIONAL == crate::PositionalDocs::Adjacent
+                    && decision.target.is_some() =>
+            {
                 decision.selection = RunSelection::FollowingTarget;
             }
             Ok(None) => {}

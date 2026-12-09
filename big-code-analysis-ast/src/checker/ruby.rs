@@ -475,8 +475,7 @@ fn yard_block_above<'a, B: WorkBudget>(
 }
 
 impl Checker for RubyCode {
-    const SOURCE_POSITIONAL_DOCS: bool = true;
-    const SOURCE_POSITIONAL_TARGETS: bool = true;
+    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Adjacent;
 
     fn is_source_doc_target<'a>(
         node: &Node<'a>,

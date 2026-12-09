@@ -6,8 +6,8 @@
     {
       "name": "go-positional-docs-off",
       "file": "big-code-analysis-ast/src/checker/go.rs",
-      "old": "const SOURCE_POSITIONAL_DOCS: bool = true;",
-      "new": "const SOURCE_POSITIONAL_DOCS: bool = false;",
+      "old": "const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Adjacent;",
+      "new": "const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Off;",
       "expect": ["documentation::collector::go_tests::go_declaration_kinds_own_the_comment_above_them", "documentation::collector::go_tests::go_group_and_its_specs_have_separate_documents", "documentation::collector::go_tests::go_adjacent_comments_join_into_one_run", "documentation::collector::go_tests::go_empty_comment_row_stays_inside_the_run", "documentation::collector::go_tests::go_blank_source_row_detaches_a_run", "documentation::collector::go_tests::go_directive_rows_are_evidence_and_not_prose", "documentation::collector::go_tests::go_trailing_comment_documents_nothing", "documentation::collector::go_tests::go_local_declaration_has_no_document_and_no_owner", "documentation::collector::go_tests::go_import_has_no_document_and_no_owner", "documentation::collector::go_tests::go_documents_of_one_file_stay_separate_and_in_source_order", "documentation::collector::go_tests::go_fixture_function_owns_its_comment", "documentation::collector::go_tests::go_line_endings_and_the_end_of_the_file", "documentation::collector::go_tests::go_text_cleanup_removes_only_the_markers_and_one_space"]
     },
     {

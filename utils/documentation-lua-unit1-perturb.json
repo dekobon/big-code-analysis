@@ -14,8 +14,8 @@
     {
       "name": "lua-positional-docs-off",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
-      "old": "    const SOURCE_POSITIONAL_DOCS: bool = true;",
-      "new": "    const SOURCE_POSITIONAL_DOCS: bool = false;",
+      "old": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::OpenerOnly;",
+      "new": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Off;",
       "expect": [
         "documentation::collector::lua_tests::lua_marked_block_above_a_function_documents_the_function",
         "documentation::collector::lua_tests::lua_marked_block_above_an_assignment_has_its_owner",

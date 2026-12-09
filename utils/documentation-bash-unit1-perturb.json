@@ -28,8 +28,8 @@
     {
       "name": "bash-positional-path-off",
       "file": "big-code-analysis-ast/src/checker/bash.rs",
-      "old": "    const SOURCE_POSITIONAL_DOCS: bool = true;",
-      "new": "    const SOURCE_POSITIONAL_DOCS: bool = false;",
+      "old": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::OpenerOnly;",
+      "new": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Off;",
       "expect": [
         "documentation::collector::shdoc_tests::bash_tagged_run_documents_the_function_below",
         "documentation::collector::shdoc_tests::bash_rows_of_a_run_form_one_text",
@@ -41,8 +41,8 @@
     {
       "name": "bash-adjacency-selects",
       "file": "big-code-analysis-ast/src/checker/bash.rs",
-      "old": "    const SOURCE_POSITIONAL_DOCS: bool = true;",
-      "new": "    const SOURCE_POSITIONAL_DOCS: bool = true;\n    const SOURCE_POSITIONAL_TARGETS: bool = true;",
+      "old": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::OpenerOnly;",
+      "new": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Adjacent;",
       "expect": [
         "documentation::collector::shdoc_tests::bash_rows_that_shdoc_reads_as_text_open_no_run"
       ]

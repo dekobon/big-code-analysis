@@ -14,8 +14,8 @@
     {
       "name": "ruby-positional-docs-off",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
-      "old": "    const SOURCE_POSITIONAL_DOCS: bool = true;",
-      "new": "    const SOURCE_POSITIONAL_DOCS: bool = false;",
+      "old": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Adjacent;",
+      "new": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Off;",
       "expect": [
         "documentation::collector::ruby_tests::ruby_hash_run_documents_the_declaration_below_it",
         "documentation::collector::ruby_tests::ruby_hash_rows_on_consecutive_rows_join_into_one_run",
@@ -34,8 +34,8 @@
     {
       "name": "ruby-positional-targets-off",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
-      "old": "    const SOURCE_POSITIONAL_TARGETS: bool = true;",
-      "new": "    const SOURCE_POSITIONAL_TARGETS: bool = false;",
+      "old": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Adjacent;",
+      "new": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::OpenerOnly;",
       "expect": [
         "documentation::collector::ruby_tests::ruby_hash_run_documents_the_declaration_below_it",
         "documentation::collector::ruby_tests::ruby_hash_rows_on_consecutive_rows_join_into_one_run",
