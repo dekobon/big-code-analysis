@@ -40,6 +40,20 @@ pub enum OpenerReason {
     FollowingItem,
 }
 
+/// How a language's native source profile reads comment runs by position
+/// (`Checker::SOURCE_POSITIONAL`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PositionalDocs {
+    /// The profile reads no positional comment runs.
+    Off,
+    /// A run documents only when its content opens it: an LDoc block, an
+    /// shdoc tag.
+    OpenerOnly,
+    /// A run also documents the supported target it sits directly above,
+    /// as go/doc and YARD read one.
+    Adjacent,
+}
+
 /// Selection of a positional run under the native source convention.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunSelection {
@@ -151,7 +165,7 @@ pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     budget: &B,
 ) -> Result<(), SourceError> {
     // bca: suppress(nexits) -- defer or reject before canonicalizing a complete run; every identity failure precedes the sink.
-    if R::Checker::SOURCE_POSITIONAL == crate::PositionalDocs::Off {
+    if R::Checker::SOURCE_POSITIONAL == PositionalDocs::Off {
         return Ok(());
     }
     request.context.node(comment.as_tree_sitter())?;
@@ -339,7 +353,7 @@ impl<'t, 'c> SourceDecision<'t, 'c> {
         match R::opener(&context, ancestors, budget)? {
             Ok(Some(reason)) => decision.selection = RunSelection::Opener(reason),
             Ok(None)
-                if R::Checker::SOURCE_POSITIONAL == crate::PositionalDocs::Adjacent
+                if R::Checker::SOURCE_POSITIONAL == PositionalDocs::Adjacent
                     && decision.target.is_some() =>
             {
                 decision.selection = RunSelection::FollowingTarget;

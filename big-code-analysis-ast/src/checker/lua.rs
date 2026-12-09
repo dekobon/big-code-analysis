@@ -269,9 +269,11 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     ancestors: Ancestors<'a, '_>,
     budget: &B,
 ) -> Result<Result<Option<OpenerReason>, UnresolvedReason>, B::Error> {
+    // bca: suppress(abc) -- LDoc's ordered opener rules (gap, `---` opener, text, first file, tag, following item) are one decision.
     let Some(first) = run.members.first() else {
         return Ok(Ok(None));
     };
+    let code = run.code();
     if let Some(above) = ancestors.siblings_before_with_budget(first, budget)?.next()
         && LuaCode::is_comment(&above)
         && !run
@@ -280,20 +282,25 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     {
         return Ok(Err(UnresolvedReason::ExcludedGap));
     }
-    if !crate::roles::lua::opens_with_budget(first, run.code(), ancestors, budget)? {
+    if !crate::roles::lua::opens_with_budget(first, code, ancestors, budget)? {
         return Ok(Ok(None));
     }
     let mut text = LdocText::default();
     for member in run.members {
         budget.step()?;
-        let spelling = node_bytes(member, run.code());
+        let spelling = node_bytes(member, code);
         text.read_with_budget(doc_text::ldoc_read_spelling(spelling, budget)?, budget)?;
     }
     if !text.text {
         return Ok(Ok(None));
     }
-    let view = CandidateView::Source(run.source);
-    match lua_first_block_with_budget(first, run.code(), ancestors, view, budget)? {
+    match lua_first_block_with_budget(
+        first,
+        code,
+        ancestors,
+        CandidateView::Source(run.source),
+        budget,
+    )? {
         Ok(true) => return Ok(Ok(Some(OpenerReason::FirstFile))),
         Err(reason) => return Ok(Err(reason)),
         Ok(false) => {}

@@ -14,22 +14,10 @@ use aho_corasick::AhoCorasick;
 use regex::bytes::Regex;
 
 use crate::cfg_predicate::attribute_marks_test as rust_attribute_marks_test;
+use crate::documentation::UnresolvedReason;
+use crate::documentation::streaming::positional::{OpenerReason, PositionalDocs, RunContext};
 use crate::lang_helpers::{DocBinding, KeptDocs};
 use crate::*;
-
-/// How a language's native source profile reads comment runs by position
-/// ([`Checker::SOURCE_POSITIONAL`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PositionalDocs {
-    /// The profile reads no positional comment runs.
-    Off,
-    /// A run documents only when its content opens it: an LDoc block, an
-    /// shdoc tag.
-    OpenerOnly,
-    /// A run also documents the supported target it sits directly above,
-    /// as go/doc and YARD read one.
-    Adjacent,
-}
 
 static AHO_CORASICK: OnceLock<AhoCorasick> = OnceLock::new();
 static RE: OnceLock<Regex> = OnceLock::new();
@@ -592,27 +580,23 @@ pub trait Checker {
     fn is_doc_run_directive(_: &Node, _code: &[u8]) -> bool {
         false
     }
-    /// Whether the native source profile reads positional comment runs,
-    /// and whether bare adjacency to a target selects one.
+    /// How the native source profile reads positional comment runs.
     const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Off;
     /// Source opener evidence from the completed run, before owner normalization.
     ///
     /// # Errors
     /// Returns uncertainty when excluded source prevents the content decision.
     fn source_doc_run_opener<'a>(
-        run: &crate::documentation::streaming::positional::RunContext<'_, 'a>,
+        run: &RunContext<'_, 'a>,
         ancestors: Ancestors<'a, '_>,
-    ) -> Result<
-        Option<crate::documentation::streaming::positional::OpenerReason>,
-        crate::documentation::UnresolvedReason,
-    > {
+    ) -> Result<Option<OpenerReason>, UnresolvedReason> {
         Ok(run
             .members
             .first()
             .filter(|first| {
                 Self::is_doc_run_opener(first, run.below.as_ref(), run.code(), ancestors)
             })
-            .map(|_| crate::documentation::streaming::positional::OpenerReason::Explicit))
+            .map(|_| OpenerReason::Explicit))
     }
     /// Whether `node` opens a space by its kind alone: a function,
     /// closure, or one of the containers (class, struct, trait, impl,

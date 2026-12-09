@@ -104,7 +104,18 @@ fn ruby_doc_target<'a>(
     ))
 }
 
-pub(crate) fn ruby_doc_target_with_budget<'a, B: WorkBudget>(
+/// The `DocTarget` question of the source view: the YARD reading of
+/// [`ruby_doc_target_with_budget`].
+pub(crate) fn source_target_with_budget<'a, B: WorkBudget>(
+    node: &Node<'a>,
+    code: &[u8],
+    ancestors: Ancestors<'a, '_>,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    ruby_doc_target_with_budget(node, code, ancestors, RubyView::Source, budget)
+}
+
+fn ruby_doc_target_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -482,7 +493,7 @@ impl Checker for RubyCode {
         code: &[u8],
         ancestors: Ancestors<'a, '_>,
     ) -> bool {
-        ruby_doc_target(node, code, ancestors, RubyView::Source)
+        infallible(source_target_with_budget(node, code, ancestors, &NoBudget))
     }
 
     fn source_doc_run_opener<'a>(

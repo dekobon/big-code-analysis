@@ -76,7 +76,7 @@
     {
       "name": "lua-ordinary-comment-is-not-inference",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "                if R::Checker::SOURCE_POSITIONAL == crate::PositionalDocs::Adjacent\n                    && decision.target.is_some() =>",
+      "old": "                if R::Checker::SOURCE_POSITIONAL == PositionalDocs::Adjacent\n                    && decision.target.is_some() =>",
       "new": "                if decision.target.is_some() =>",
       "expect": ["documentation::streaming::positional::tests::lua_plain_marked_first_file_and_later_contexts"]
     },
