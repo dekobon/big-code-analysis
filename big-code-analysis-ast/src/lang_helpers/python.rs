@@ -331,10 +331,11 @@ pub fn python_is_bare_string(node: &Node, ancestors: Ancestors<'_, '_>) -> bool 
 /// Whether `value` — a `string` or `concatenated_string` — is a
 /// documentation string by position: a `str` literal that is the sole
 /// value of a bare statement in a docstring, additional-docstring or
-/// attribute-docstring place, per `documentation_run`, which holds the
-/// rules. One fragment of a concatenation answers `false` on its own:
-/// its nearest non-parenthesis ancestor is the `concatenated_string`,
-/// not a statement, so the scan finds no body to read — the mechanism,
+/// attribute-docstring place, per [`docstring_run_with_budget`], which
+/// holds the rules. One fragment of a concatenation answers `false` on
+/// its own: its nearest non-parenthesis ancestor is the
+/// `concatenated_string`, not a statement, so the scan finds no body to
+/// read — the mechanism,
 /// not a second test, which is why no `parent` check precedes it. The
 /// `Docstring` row's gate (`roles/python.rs`, #1699): one backward scan
 /// over the statement's siblings, which the run helper shares by asking
@@ -346,21 +347,37 @@ pub(crate) fn python_is_documentation_string(
     code: &[u8],
     ancestors: Ancestors<'_, '_>,
 ) -> bool {
-    documentation_run(value, code, ancestors).is_some()
+    infallible(docstring_run_with_budget(value, code, ancestors, &NoBudget)).is_some()
 }
 
-// Each backward scan `documentation_run` makes. The scan is one per run
-// — the helper asks at the run's final member only —
+// Each backward scan `docstring_run_with_budget` makes. The scan is one
+// per run — the helper asks at the run's final member only —
 // and `one_scan_per_run` pins it by count, since no probe
 // can tell one scan per run from two (#1699).
 crate::observation::counter!(docstring_runs_scanned);
 
-/// The first statement of the documentation-string run that the bare
-/// string statement holding `value` belongs to, or `None` when that
-/// statement is not documentation — or holds more than one value, a
-/// discarded tuple being no docstring. `value` is a `string` or
-/// `concatenated_string`, per [`python_is_bare_statement_value`], and the
-/// statement documents where Python tooling reads documentation (#1597):
+/// The documentation-string run that the bare string statement holding a
+/// value belongs to, as the one backward scan finds it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DocstringRun<'a> {
+    /// The run's first member statement.
+    pub(crate) first: Node<'a>,
+    /// The statement holding the value the scan started from.
+    pub(crate) last: Node<'a>,
+    /// The `module`, `class_definition` or `function_definition` whose body
+    /// holds the run.
+    pub(crate) owner: Node<'a>,
+    /// The accepted statement an attribute run follows; `None` for a run
+    /// that opens its body.
+    pub(crate) after: Option<Node<'a>>,
+}
+
+/// The documentation-string run that the bare string statement holding
+/// `value` belongs to, or `None` when that statement is not
+/// documentation — or holds more than one value, a discarded tuple being
+/// no docstring. `value` is a `string` or `concatenated_string`, per
+/// [`python_is_bare_statement_value`], and the statement documents where
+/// Python tooling reads documentation (#1597):
 ///
 /// - **a docstring** (PEP 257): the first statement of a module, class or
 ///   function body — the string Python stores as `__doc__`, and the one
@@ -383,36 +400,11 @@ crate::observation::counter!(docstring_runs_scanned);
 /// One backward scan answers both: the string statements before it,
 /// skipping comments, are the run, and the first other statement ends
 /// the run and is the one an attribute docstring is documented by.
-fn documentation_run<'a>(
-    value: &Node<'a>,
-    code: &[u8],
-    ancestors: Ancestors<'a, '_>,
-) -> Option<Node<'a>> {
-    infallible(docstring_run_with_budget(value, code, ancestors, &NoBudget)).map(|run| run.first)
-}
-
-/// The documentation-string run that the bare string statement holding a
-/// value belongs to, as the one backward scan finds it.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct DocstringRun<'a> {
-    /// The run's first member statement.
-    pub(crate) first: Node<'a>,
-    /// The statement holding the value the scan started from.
-    pub(crate) last: Node<'a>,
-    /// The `module`, `class_definition` or `function_definition` whose body
-    /// holds the run.
-    pub(crate) owner: Node<'a>,
-    /// The accepted statement an attribute run follows; `None` for a run
-    /// that opens its body.
-    pub(crate) after: Option<Node<'a>>,
-}
-
-/// The one backward scan behind [`documentation_run`], under a budget:
-/// the run of the bare string statement holding `value`, or `None` when
-/// that statement is not documentation. It charges one step for each
-/// sibling it takes, the one that ends the scan included, and the
-/// predicates charge their own loops. With [`NoBudget`] the answer and the
-/// scan count are those of the unbudgeted reader.
+///
+/// It charges one step for each sibling it takes, the one that ends the
+/// scan included, and the predicates charge their own loops. With
+/// [`NoBudget`] the answer and the scan count are those of the unbudgeted
+/// reader.
 pub(crate) fn docstring_run_with_budget<'a, B: WorkBudget>(
     value: &Node<'a>,
     code: &[u8],
@@ -771,16 +763,31 @@ fn has_str_prefix_with_budget<B: WorkBudget>(
     code: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
-    for byte in node_bytes(literal, code) {
+    Ok(!prefix_holds(
+        node_bytes(literal, code),
+        |byte| matches!(byte.to_ascii_lowercase(), b'f' | b't' | b'b'),
+        budget,
+    )?)
+}
+
+/// Whether a letter of the prefix that opens `token`, a string's first
+/// token, is one `letter` accepts. One byte is charged for each prefix
+/// letter read; the scan stops at the first accepted one.
+fn prefix_holds<B: WorkBudget>(
+    token: &[u8],
+    letter: impl Fn(u8) -> bool,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    for &byte in token {
         if !byte.is_ascii_alphabetic() {
             break;
         }
         budget.bytes(1)?;
-        if matches!(byte.to_ascii_lowercase(), b'f' | b't' | b'b') {
-            return Ok(false);
+        if letter(byte) {
+            return Ok(true);
         }
     }
-    Ok(true)
+    Ok(false)
 }
 
 /// An `expression_statement` holding one value and nothing else: the
@@ -885,17 +892,11 @@ pub(crate) fn python_string_literal<B: WorkBudget>(
     let Some(interior) = interior_between(&start, &end, code) else {
         return Ok(None);
     };
-    let mut raw = false;
-    for byte in node_bytes(&start, code) {
-        if !byte.is_ascii_alphabetic() {
-            break;
-        }
-        budget.bytes(1)?;
-        if byte.eq_ignore_ascii_case(&b'r') {
-            raw = true;
-            break;
-        }
-    }
+    let raw = prefix_holds(
+        node_bytes(&start, code),
+        |byte| byte.eq_ignore_ascii_case(&b'r'),
+        budget,
+    )?;
     Ok(Some(StringLiteral { interior, raw }))
 }
 
