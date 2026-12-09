@@ -167,19 +167,22 @@ pub(super) fn calibrate(
     budget: Duration,
     mut measure: impl FnMut(u32) -> Result<Duration, HarnessError>,
 ) -> Result<u32, HarnessError> {
-    let Calibration::Batches { stages, outcome } = evidence else {
-        let elapsed = measure(1).map_err(|error| {
-            context(
-                id,
-                size,
-                HarnessError(format!("smoke preparation count 1 sample 0: {error}")),
-            )
-        })?;
-        *evidence = Calibration::Smoke {
-            elapsed: Some(elapsed),
-        };
-        check_budget(id, size, elapsed, 1, budget)?;
-        return Ok(1);
+    let (stages, outcome) = match evidence {
+        Calibration::Smoke { .. } => {
+            let elapsed = measure(1).map_err(|error| {
+                context(
+                    id,
+                    size,
+                    HarnessError(format!("smoke preparation count 1 sample 0: {error}")),
+                )
+            })?;
+            *evidence = Calibration::Smoke {
+                elapsed: Some(elapsed),
+            };
+            check_budget(id, size, elapsed, 1, budget)?;
+            return Ok(1);
+        }
+        Calibration::Batches { stages, outcome } => (stages, outcome),
     };
     require(
         stages.is_empty() && *outcome == CalibrationOutcome::Pending,
