@@ -606,11 +606,9 @@ fn java_package_publication_comparison_observes_collection_cancellation() {
             charged_calls - same_length_charges,
             b"package-info.java".len() - 1
         );
-        // expected: Other.java copies seven fewer characters and compares none.
-        assert_eq!(
-            charged_calls - baseline_charges,
-            b"package-info.java".len() + 7
-        );
+        // expected: each name is copied with one charge, whatever its length;
+        // Other.java compares none of its bytes, package-info.java all 17.
+        assert_eq!(charged_calls - baseline_charges, b"package-info.java".len());
     }
 
     let context = DocumentationContext {

@@ -55,13 +55,11 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
     bounds(root, source.len())?;
     let source = SourceContext::with_budget(tree, source, &budget)?;
     let canonical = CanonicalNodes::new(source.node(root)?);
+    // `bytes` polls at every `BYTE_INTERVAL` within one call, so one charge
+    // for the whole name polls as often as one charge per character.
     let logical_filename = if let Some(filename) = &context.logical_filename {
-        let mut copied = String::new();
-        for character in filename.chars() {
-            budget.bytes(character.len_utf8())?;
-            copied.push(character);
-        }
-        Some(copied)
+        budget.bytes(filename.len())?;
+        Some(filename.clone())
     } else {
         None
     };
@@ -410,17 +408,8 @@ impl<'s> Builder<'s> {
                         let node = Node::from_tree_sitter(self.index.canonical.node(id));
                         self.rust_attribute(id, &node, budget)?;
                     }
-                    let record = &self.index.canonical.nodes[id.0];
-                    let complex = record.signature_complex
-                        || matches!(
-                            record.evidence.node().kind(),
-                            "lambda_expression"
-                                | "optional_parameter_declaration"
-                                | "function_definition"
-                                | "declaration"
-                        );
-                    if let Some(parent) = record.parent {
-                        self.index.canonical.nodes[parent.0].signature_complex |= complex;
+                    if self.index.profile == Profile::Doxygen {
+                        self.propagate_complex_signature(id);
                     }
                 }
                 Visit::Enter(id, depth) => {
@@ -654,25 +643,45 @@ impl<'s> Builder<'s> {
         Ok(())
     }
 
+    // Only Doxygen's name index reads `signature_complex`.
+    fn propagate_complex_signature(&mut self, id: NodeId) {
+        let record = &self.index.canonical.nodes[id.0];
+        let complex = record.signature_complex
+            || matches!(
+                record.evidence.node().kind(),
+                "lambda_expression"
+                    | "optional_parameter_declaration"
+                    | "function_definition"
+                    | "declaration"
+            );
+        if let Some(parent) = record.parent {
+            self.index.canonical.nodes[parent.0].signature_complex |= complex;
+        }
+    }
+
     fn inherit_context(&mut self, id: NodeId, node: &Node<'s>) {
         if let Some(parent) = self.index.canonical.nodes[id.0].parent {
             let outer = &self.index.canonical.nodes[parent.0];
-            let scope = if matches!(
-                outer.evidence.node().kind(),
-                "namespace_definition"
-                    | "class_specifier"
-                    | "struct_specifier"
-                    | "union_specifier"
-                    | "function_definition"
-                    | "lambda_expression"
-                    | "compound_statement"
-            ) {
-                parent
-            } else {
-                outer.name_scope
-            };
-            let qualification = outer.qualification;
-            self.index.canonical.nodes[id.0].name_scope = scope;
+            // Only Doxygen's name index reads `name_scope`. A `\fn` reference
+            // picks its scope from a shorter list (`named_document`).
+            if self.index.profile == Profile::Doxygen {
+                let scope = if matches!(
+                    outer.evidence.node().kind(),
+                    "namespace_definition"
+                        | "class_specifier"
+                        | "struct_specifier"
+                        | "union_specifier"
+                        | "function_definition"
+                        | "lambda_expression"
+                        | "compound_statement"
+                ) {
+                    parent
+                } else {
+                    outer.name_scope
+                };
+                self.index.canonical.nodes[id.0].name_scope = scope;
+            }
+            let qualification = self.index.canonical.nodes[parent.0].qualification;
             self.index.canonical.nodes[id.0].qualification = qualification;
         }
         let record = &mut self.index.canonical.nodes[id.0];

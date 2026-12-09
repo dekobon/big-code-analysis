@@ -310,6 +310,12 @@ impl<'s> Builder<'s> {
                 if command.word != b"fn" {
                     return Ok(None);
                 }
+                // A shorter list than `inherit_context`'s on purpose. A block
+                // that is a direct child of a function definition, a union or
+                // a lambda stands in its header, not in its body, and resolves
+                // in the scope around it, where the named declaration is. The
+                // bodies are `compound_statement` or `field_declaration_list`
+                // and resolve as before.
                 let record = &self.index.canonical.nodes[scope.0];
                 let scope = if matches!(
                     record.evidence.node().kind(),

@@ -106,8 +106,8 @@
     {
       "name": "skip-outer-charge",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &canonical.children[outer] {\n        budget.step()?;",
-      "new": "for &child in &canonical.children[outer] {\n        let _ = budget;",
+      "old": "    for &child in canonical.children_of(declaration) {\n        budget.step()?;\n        if canonical.node(child).kind() == \"variable_declaration\" {",
+      "new": "    for &child in canonical.children_of(declaration) {\n        let _ = budget;\n        if canonical.node(child).kind() == \"variable_declaration\" {",
       "expect": [
         "documentation::collector::csharp_tests::csharp_declarator_scan_charges_every_structural_child"
       ]
@@ -142,8 +142,8 @@
     {
       "name": "wrong-name-child",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        match canonical.children[declarator.children.clone()].first() {",
-      "new": "        match canonical.children[declarator.children.clone()].last() {",
+      "old": "        match canonical.children_of(child).first() {",
+      "new": "        match canonical.children_of(child).last() {",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_modifiers_fixed_buffers_comments_and_unicode_keep_name_slots"
       ]

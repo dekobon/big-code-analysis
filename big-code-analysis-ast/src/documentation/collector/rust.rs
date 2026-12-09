@@ -79,7 +79,7 @@ impl<'s> Builder<'s> {
         // bca: suppress(nexits, halstead) -- each uncertain path and unsupported carrier has a distinct early result.
         let canonical = &self.index.canonical;
         let item = &canonical.nodes[id.0];
-        for &child in &canonical.children[item.children.clone()] {
+        for &child in canonical.children_of(id) {
             budget.step()?;
             carrier_children::record();
             let attribute = &canonical.nodes[child.0];

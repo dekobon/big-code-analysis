@@ -535,3 +535,35 @@ fn overlapping_single_candidate_keeps_both_reasons_and_complex_assessment() {
     let index = moved.pop().unwrap();
     assert_eq!(index.qualifications().len(), 2);
 }
+
+// A block in the header of a function definition, a union or a lambda is a
+// child of that node, not of its body, and its `\fn` resolves in the scope
+// around it. Resolving in the node's own scope, as `inherit_context` does for
+// declarations, would leave each of these unresolved.
+#[cfg(feature = "cpp")]
+#[test]
+fn fn_reference_in_a_declaration_header_resolves_in_the_enclosing_scope() {
+    for source in [
+        "void f(int x);\nvoid g() /**@fn void f(int)*/ {}\n",
+        "void f(int x);\nunion /**@fn void f(int)*/ U { int a; };\n",
+        "void f(int x);\nauto l = [] /**@fn void f(int)*/ () {};\n",
+    ] {
+        let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
+        assert!(!parser.root_node().has_error(), "{source}");
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let resolutions: Vec<_> = index
+            .associations()
+            .map(|association| {
+                let association = association.get();
+                (association.resolution, association.owner_count())
+            })
+            .collect();
+        // expected: one association, resolved to the one `void f(int x);`.
+        assert_eq!(resolutions, [(Resolution::Resolved, 1)], "{source}");
+    }
+}

@@ -109,8 +109,8 @@
     {
       "name": "ldoc-declared-list-scan-uncharged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &canonical.children[children] {\n        budget.step()?;\n        let child_kind",
-      "new": "for &child in &canonical.children[children] {\n        let _ = budget;\n        let child_kind",
+      "old": "    for &child in canonical.children_of(declaration) {\n        budget.step()?;\n        let child_kind",
+      "new": "    for &child in canonical.children_of(declaration) {\n        let _ = budget;\n        let child_kind",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_name_scan_charges_and_can_cancel_at_each_child"
       ]

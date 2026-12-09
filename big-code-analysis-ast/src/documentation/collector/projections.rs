@@ -41,7 +41,6 @@ impl Builder<'_> {
         ) {
             return Ok(());
         }
-        let range = self.index.canonical.nodes[id.0].children.clone();
         if self.index.profile == Profile::BcaTypescriptSource
             && node.kind() == "ambient_declaration"
             && !self.ts_ambient_continues(id, budget)?
@@ -49,7 +48,7 @@ impl Builder<'_> {
             return Ok(());
         }
         let mut owners = Vec::new();
-        for &child in &self.index.canonical.children[range] {
+        for &child in self.index.canonical.children_of(id) {
             budget.step()?;
             let record = &self.index.canonical.nodes[child.0];
             if self.index.profile == Profile::Doxygen {
@@ -706,8 +705,7 @@ pub(super) fn csharp_declarator_names<B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<Vec<NodeId>>, B::Error> {
     let mut variables = None;
-    let outer = canonical.nodes[declaration.0].children.clone();
-    for &child in &canonical.children[outer] {
+    for &child in canonical.children_of(declaration) {
         budget.step()?;
         if canonical.node(child).kind() == "variable_declaration" {
             variables = Some(child);
@@ -781,7 +779,7 @@ pub(super) fn js_first_declarator_with_budget<'s, B: WorkBudget>(
         if declarator.evidence.node().kind() != "variable_declarator" {
             continue;
         }
-        for &name in &canonical.children[declarator.children.clone()] {
+        for &name in canonical.children_of(child) {
             budget.step()?;
             let node = canonical.node(name);
             if matches!(node.kind(), "comment" | "html_comment") {
@@ -870,7 +868,7 @@ pub(super) fn declarator_names<B: WorkBudget>(
         if declarator.evidence.node().kind() != "variable_declarator" {
             continue;
         }
-        match canonical.children[declarator.children.clone()].first() {
+        match canonical.children_of(child).first() {
             Some(&name) if canonical.node(name).kind() == "identifier" => {
                 names.push(name);
             }
@@ -984,8 +982,7 @@ pub(super) fn lua_declared_list<B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<NodeId>, B::Error> {
     let kind = canonical.node(declaration).kind();
-    let children = canonical.nodes[declaration.0].children.clone();
-    for &child in &canonical.children[children] {
+    for &child in canonical.children_of(declaration) {
         budget.step()?;
         let child_kind = canonical.node(child).kind();
         if child_kind == "comment" || !canonical.node(child).is_named() {

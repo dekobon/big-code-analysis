@@ -184,8 +184,8 @@
     {
       "name": "logical-filename-copy-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            budget.bytes(character.len_utf8())?;\n            copied.push(character);",
-      "new": "            copied.push(character);",
+      "old": "        budget.bytes(filename.len())?;\n        Some(filename.clone())",
+      "new": "        Some(filename.clone())",
       "expect": [
         "documentation_facade::a_long_logical_filename_is_charged_to_the_collection"
       ]
@@ -193,8 +193,8 @@
     {
       "name": "logical-filename-copy-charged-per-character",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            budget.bytes(character.len_utf8())?;",
-      "new": "            budget.bytes(1)?;",
+      "old": "        budget.bytes(filename.len())?;",
+      "new": "        budget.bytes(filename.chars().count())?;",
       "expect": [
         "documentation_facade::a_long_logical_filename_is_charged_to_the_collection"
       ]

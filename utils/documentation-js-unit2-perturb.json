@@ -79,8 +79,8 @@
     {
       "name": "first-name-only",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        for &name in &canonical.children[declarator.children.clone()] {\n            budget.step()?;\n            let node = canonical.node(name);\n            if matches!(node.kind(), \"comment\" | \"html_comment\") {",
-      "new": "        for &name in &canonical.children[declarator.children.clone()] {\n            budget.step()?;\n            let node = canonical.node(name);\n            if node.kind() == \"identifier\" {",
+      "old": "        for &name in canonical.children_of(child) {\n            budget.step()?;\n            let node = canonical.node(name);\n            if matches!(node.kind(), \"comment\" | \"html_comment\") {",
+      "new": "        for &name in canonical.children_of(child) {\n            budget.step()?;\n            let node = canonical.node(name);\n            if node.kind() == \"identifier\" {",
       "expect": [
         "documentation::collector::js_tests::javascript_variable_binding_owns_first_declarator",
         "documentation::collector::js_tests::mozjs_variable_binding_owns_first_declarator"
@@ -141,8 +141,8 @@
     {
       "name": "inner-child-scan-does-not-charge",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &name in &canonical.children[declarator.children.clone()] {\n            budget.step()?;",
-      "new": "for &name in &canonical.children[declarator.children.clone()] {\n            // Deliberate uncharged inner scan.",
+      "old": "for &name in canonical.children_of(child) {\n            budget.step()?;",
+      "new": "for &name in canonical.children_of(child) {\n            // Deliberate uncharged inner scan.",
       "expect": [
         "documentation::collector::js_tests::javascript_variable_child_scans_charge_each_child",
         "documentation::collector::js_tests::mozjs_variable_child_scans_charge_each_child"
