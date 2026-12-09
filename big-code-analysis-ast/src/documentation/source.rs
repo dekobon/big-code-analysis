@@ -117,7 +117,7 @@ impl<'s> SourceContext<'s> {
         infallible(Self::with_budget(tree, bytes, &NoBudget))
     }
 
-    pub(crate) fn with_budget<B: WorkBudget>(
+    pub(super) fn with_budget<B: WorkBudget>(
         tree: &'s tree_sitter::Tree,
         bytes: &'s [u8],
         budget: &B,
@@ -172,7 +172,7 @@ impl<'s> SourceContext<'s> {
         self.pieces_with_budget(spelling, &NoBudget)
     }
 
-    pub(crate) fn pieces_with_budget<B: WorkBudget>(
+    pub(super) fn pieces_with_budget<B: WorkBudget>(
         &self,
         spelling: Range<usize>,
         budget: &B,
@@ -229,7 +229,7 @@ impl<'s> SourceContext<'s> {
 
     /// Whether the whole interval is available, without joining across a gap.
     #[cfg(test)]
-    pub(crate) fn covers(&self, span: Range<usize>) -> bool {
+    pub(super) fn covers(&self, span: Range<usize>) -> bool {
         infallible(self.covers_with_budget(span, &NoBudget))
     }
 

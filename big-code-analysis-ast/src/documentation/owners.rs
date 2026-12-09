@@ -23,7 +23,7 @@ pub enum Owner<'s> {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Slot<'s> {
-    pub(crate) enclosing: OwnerId,
+    pub(super) enclosing: OwnerId,
     /// The slot's semantic role, independent of grammar kind IDs.
     pub role: SlotRole,
     /// Zero-based ordinal within that enclosing owner's role.
@@ -125,7 +125,7 @@ pub enum Publication {
 /// documentation. It is neither an inferred language nor an invitation to mix
 /// profiles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Convention(pub(crate) Profile);
+pub struct Convention(pub(super) Profile);
 
 impl Convention {
     /// The profile's stable identifier ([`Profile::name`]), such as
@@ -146,8 +146,8 @@ impl Convention {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Association<'s> {
-    pub(crate) document: DocumentId,
-    pub(crate) owners: Vec<OwnerId>,
+    pub(super) document: DocumentId,
+    pub(super) owners: Vec<OwnerId>,
     /// Resolved set versus uncertain alternatives; never an existence boolean.
     pub resolution: Resolution,
     /// Convention responsible for selection and attachment.

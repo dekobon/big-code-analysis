@@ -37,7 +37,7 @@ pub enum AssessmentAxis {
 pub struct Assessment<'s> {
     /// The unfinished decision, independent of other dimensions.
     pub axis: AssessmentAxis,
-    pub(crate) reason: &'static str,
+    pub(super) reason: &'static str,
     /// Canonical evidence when a specific occurrence is known.
     pub node: Option<NodeEvidence<'s>>,
     pub(super) document: Option<DocumentId>,

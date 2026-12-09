@@ -210,9 +210,9 @@ pub fn collect<'s>(
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Fragment<'s> {
-    pub(crate) source: SourcePieces<'s>,
-    pub(crate) node: Option<NodeEvidence<'s>>,
-    pub(crate) form: FragmentForm,
+    source: SourcePieces<'s>,
+    node: Option<NodeEvidence<'s>>,
+    form: FragmentForm,
 }
 
 impl<'s> Fragment<'s> {
@@ -252,17 +252,17 @@ pub enum FragmentForm {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) struct FragmentId(pub(crate) usize);
+struct FragmentId(usize);
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct DocumentId(pub(crate) usize);
+struct DocumentId(usize);
 #[derive(Clone, Copy)]
-pub(crate) struct OwnerId(pub(crate) usize);
+struct OwnerId(usize);
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct AssessmentId(pub(crate) usize);
+struct AssessmentId(usize);
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct AssociationId(pub(crate) usize);
+struct AssociationId(usize);
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct QualificationId(pub(crate) usize);
+struct QualificationId(usize);
 
 /// Give arena ids a `Debug` that names the kind but not the ordinal, so the
 /// derived `Debug` of a public record that holds one exposes no ordinal.
@@ -275,7 +275,7 @@ macro_rules! opaque_id_debug {
         }
     )+};
 }
-pub(crate) use opaque_id_debug;
+use opaque_id_debug;
 
 opaque_id_debug!(
     FragmentId,
@@ -290,10 +290,10 @@ opaque_id_debug!(
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Document<'s> {
-    pub(crate) fragments: Vec<FragmentId>,
-    pub(crate) composition: Composition,
-    pub(crate) role: DocumentRole,
-    pub(crate) content: Content<'s>,
+    fragments: Vec<FragmentId>,
+    composition: Composition,
+    role: DocumentRole,
+    content: Content<'s>,
 }
 
 impl<'s> Document<'s> {
@@ -365,7 +365,7 @@ pub enum DocumentRole {
 impl DocumentRole {
     /// Stable role rank within a source-order key, not an enum discriminant.
     #[must_use]
-    pub(crate) const fn source_rank(self) -> u8 {
+    const fn source_rank(self) -> u8 {
         match self {
             Self::Primary => 0,
             Self::Additional => 1,
@@ -385,10 +385,10 @@ impl DocumentRole {
 #[derive(Debug)]
 pub struct Facts<'s> {
     scope: u8,
-    pub(crate) fragments: Vec<Fragment<'s>>,
-    pub(crate) documents: Vec<Document<'s>>,
-    pub(crate) owners: Vec<Owner<'s>>,
-    pub(crate) associations: Vec<Association<'s>>,
+    fragments: Vec<Fragment<'s>>,
+    documents: Vec<Document<'s>>,
+    owners: Vec<Owner<'s>>,
+    associations: Vec<Association<'s>>,
 }
 
 /// A document's place in source order: its first fragment's start and end, then
@@ -403,7 +403,7 @@ pub struct DocumentOrder {
 }
 
 impl DocumentOrder {
-    pub(crate) const fn new(start: usize, end: usize, rank: u8, creation: usize) -> Self {
+    const fn new(start: usize, end: usize, rank: u8, creation: usize) -> Self {
         Self {
             start,
             end,
@@ -412,13 +412,13 @@ impl DocumentOrder {
         }
     }
 
-    pub(crate) const fn creation(self) -> usize {
+    const fn creation(self) -> usize {
         self.creation
     }
 
     /// The key of the document created `creation`-th, whose first fragment is
     /// `fragment`, or `None` when that fragment has no source piece.
-    pub(crate) fn of(fragment: &Fragment<'_>, role: DocumentRole, creation: usize) -> Option<Self> {
+    fn of(fragment: &Fragment<'_>, role: DocumentRole, creation: usize) -> Option<Self> {
         let span = fragment.source.span()?;
         Some(Self::new(
             span.start,
@@ -487,7 +487,7 @@ impl<'i, T> FactRef<'i, T> {
 
 impl<'s> Facts<'s> {
     /// An empty store; only the collector fills one.
-    pub(crate) fn empty() -> Self {
+    fn empty() -> Self {
         Self {
             scope: 0,
             fragments: Vec::new(),
@@ -566,7 +566,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects handles from another store and absent composition positions.
-    pub(crate) fn document_fragment(
+    fn document_fragment(
         &self,
         document: FactRef<'_, Document<'s>>,
         position: usize,
@@ -584,7 +584,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects foreign handles or an invalid internal document reference.
-    pub(crate) fn associated_document(
+    fn associated_document(
         &self,
         association: FactRef<'_, Association<'s>>,
     ) -> Result<FactRef<'_, Document<'s>>, FactError> {
@@ -597,7 +597,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects foreign handles or an absent owner position.
-    pub(crate) fn associated_owner(
+    fn associated_owner(
         &self,
         association: FactRef<'_, Association<'s>>,
         position: usize,
@@ -615,7 +615,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects a foreign handle, a non-slot owner or an invalid enclosure.
-    pub(crate) fn slot_enclosing(
+    fn slot_enclosing(
         &self,
         owner: FactRef<'_, Owner<'s>>,
     ) -> Result<FactRef<'_, Owner<'s>>, FactError> {
@@ -630,7 +630,7 @@ impl<'s> Facts<'s> {
     ///
     /// # Errors
     /// Rejects foreign handles and a document without a physical fragment.
-    pub(crate) fn document_order(
+    fn document_order(
         &self,
         document: FactRef<'_, Document<'s>>,
     ) -> Result<DocumentOrder, FactError> {

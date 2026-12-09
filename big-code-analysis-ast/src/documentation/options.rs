@@ -7,7 +7,7 @@ use crate::LANG;
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct DocumentationContext {
-    pub(crate) logical_filename: Option<String>,
+    pub(super) logical_filename: Option<String>,
 }
 
 impl DocumentationContext {
@@ -153,9 +153,9 @@ impl Profile {
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct DocumentationOptions {
-    pub(crate) profile: Profile,
-    pub(crate) retain_unbound: bool,
-    pub(crate) retain_directives: bool,
+    pub(super) profile: Profile,
+    pub(super) retain_unbound: bool,
+    pub(super) retain_directives: bool,
 }
 
 impl DocumentationOptions {

@@ -6,10 +6,10 @@ use std::convert::Infallible;
 use super::SourceError;
 
 /// Steps of collection work between two cancellation polls.
-pub(crate) const STEP_INTERVAL: usize = 1_024;
+pub(super) const STEP_INTERVAL: usize = 1_024;
 /// Source bytes charged between two cancellation polls; a bulk copy is split
 /// into chunks of at most this size so a poll is never further away.
-pub(crate) const BYTE_INTERVAL: usize = 16 * 1_024;
+pub(super) const BYTE_INTERVAL: usize = 16 * 1_024;
 
 pub(crate) trait WorkBudget {
     type Error: Into<SourceError>;
@@ -94,7 +94,7 @@ impl WorkBudget for NoBudget {
 }
 
 #[derive(Default)]
-pub(crate) struct CollectionBudget {
+pub(super) struct CollectionBudget {
     steps: Cell<usize>,
     bytes: Cell<usize>,
     phase: Cell<WorkPhase>,

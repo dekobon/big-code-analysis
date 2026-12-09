@@ -18,7 +18,7 @@ pub(crate) enum CandidateView<'s> {
 }
 
 impl CandidateView<'_> {
-    pub(crate) fn marker_with_budget<R: SourceRules, B: WorkBudget>(
+    fn marker_with_budget<R: SourceRules, B: WorkBudget>(
         self,
         node: &Node,
         code: &[u8],
@@ -349,7 +349,7 @@ pub fn source_comment<'s, T: Checker>(
     source_comment_with_budget::<PublicRules<T>, _>(comment, ancestors, request, &NoBudget)
 }
 
-pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
+pub(in crate::documentation) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     comment: &Node<'s>,
     ancestors: Ancestors<'s, '_>,
     request: &mut SourceRequest<'_, 's>,
