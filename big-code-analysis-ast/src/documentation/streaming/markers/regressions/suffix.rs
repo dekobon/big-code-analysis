@@ -6,6 +6,7 @@ fn check_suffix<T: Checker + crate::traits::LanguageInfo>(
     end: usize,
     selection: MarkerSelection,
 ) {
+    // bca: suppress(halstead) -- one case matrix (included end x retention x walk) and its assertions.
     for included_end in [end - 1, end] {
         let parser = restricted(T::lang(), source, &[0..included_end]);
         let truncated =

@@ -1,6 +1,7 @@
 #![allow(clippy::single_range_in_vec_init)]
 
 use super::*;
+use crate::lang_helpers::doc_comment::positional_predecessors;
 use crate::{AnyParser, LANG, Search};
 use std::ops::Range;
 
@@ -451,19 +452,16 @@ fn work<T: Checker + crate::traits::LanguageInfo>(prefix: &str, comment: &str, t
         let source = format!("{prefix}{}{target}", comment.repeat(width));
         let parser = parse(T::lang(), source.as_bytes());
         let before = positional_runs_collected::observed();
-        let probes = doc_comment::positional_predecessors::observed();
+        let probes = positional_predecessors::observed();
         let result = runs::<T>(&parser, false, false);
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].members.len(), width);
         // expected: one final-member scan, width-1 members and the one prefix token.
         assert_eq!(positional_runs_collected::observed() - before, 1);
-        assert_eq!(
-            doc_comment::positional_predecessors::observed() - probes,
-            width
-        );
+        assert_eq!(positional_predecessors::observed() - probes, width);
         let before = evidence_built::observed();
         let scans = positional_runs_collected::observed();
-        let probes = doc_comment::positional_predecessors::observed();
+        let probes = positional_predecessors::observed();
         let mut rows = Vec::new();
         parser.root_node().act_on_node(&mut |node, ancestors| {
             if T::is_comment(node) {
@@ -496,10 +494,7 @@ fn work<T: Checker + crate::traits::LanguageInfo>(prefix: &str, comment: &str, t
         assert_eq!(rows, (1..=width).map(|row| (row, row)).collect::<Vec<_>>());
         assert_eq!(evidence_built::observed() - before, 0);
         assert_eq!(positional_runs_collected::observed() - scans, 1);
-        assert_eq!(
-            doc_comment::positional_predecessors::observed() - probes,
-            width
-        );
+        assert_eq!(positional_predecessors::observed() - probes, width);
     }
 }
 
