@@ -134,7 +134,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             // YARD's `insert_comments` asks a statement for a block that ends
             // on the row above it, then on the row above that.
             crate::LANG::Ruby => crate::checker::ruby::yard_reaches(end_row, row),
-            _ => row == end_row.saturating_add(1),
+            _ => PublicRules::<T>::below(end_row, row),
         }
     }
     fn detached<B: WorkBudget>(
@@ -146,7 +146,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         if T::lang() == crate::LANG::Ruby {
             crate::checker::ruby::source_documents_nothing(first, last, code, budget)
         } else {
-            Ok(false)
+            PublicRules::<T>::detached(first, last, code, budget)
         }
     }
     fn trailing<'s, 'c, B: WorkBudget>(
@@ -158,15 +158,18 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         if T::lang() == crate::LANG::Ruby {
             crate::checker::ruby::source_trailing_with_budget(comment, ancestors, code, budget)
         } else {
-            Ok(None)
+            PublicRules::<T>::trailing(comment, ancestors, code, budget)
         }
     }
     fn joins(prev: &Node<'_>, next: &Node<'_>) -> bool {
         // YARD's `on_comment` appends a row to the block above only at the
         // same column.
-        T::lang() != crate::LANG::Ruby
-            || prev.as_tree_sitter().start_position().column
+        if T::lang() == crate::LANG::Ruby {
+            prev.as_tree_sitter().start_position().column
                 == next.as_tree_sitter().start_position().column
+        } else {
+            PublicRules::<T>::joins(prev, next)
+        }
     }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
         if T::lang() == crate::LANG::Rust && T::is_comment(node) {

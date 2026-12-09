@@ -78,8 +78,8 @@
     {
       "name": "yard-ignores-columns",
       "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "        T::lang() != crate::LANG::Ruby\n            || prev.as_tree_sitter()",
-      "new": "        true\n            || prev.as_tree_sitter()",
+      "old": "        if T::lang() == crate::LANG::Ruby {\n            prev.as_tree_sitter()",
+      "new": "        if false {\n            prev.as_tree_sitter()",
       "expect": [
         "documentation::collector::ruby_tests::ruby_column_change_splits_a_run"
       ]
