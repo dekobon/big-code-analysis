@@ -18,8 +18,7 @@ pub(crate) fn position<B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<usize>, B::Error> {
     for (at, &byte) in bytes.iter().enumerate() {
-        budget.bytes(1)?;
-        bytes_read::record();
+        one(budget)?;
         if predicate(byte) {
             return Ok(Some(at));
         }
@@ -33,8 +32,7 @@ pub(crate) fn rposition<B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<usize>, B::Error> {
     for (at, &byte) in bytes.iter().enumerate().rev() {
-        budget.bytes(1)?;
-        bytes_read::record();
+        one(budget)?;
         if predicate(byte) {
             return Ok(Some(at));
         }
@@ -109,11 +107,34 @@ pub(crate) fn contains_ci<B: WorkBudget>(
     needle: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
+    if needle.is_empty() {
+        return Ok(true);
+    }
     for window in bytes.windows(needle.len()) {
         budget.bytes(needle.len())?;
+        (0..needle.len()).for_each(|_| bytes_read::record());
         if window.eq_ignore_ascii_case(needle) {
             return Ok(true);
         }
     }
     Ok(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::documentation::budget::{NoBudget, infallible};
+
+    #[test]
+    fn contains_ci_observes_what_it_charges_and_takes_an_empty_needle() {
+        let before = bytes_read::observed();
+        assert!(infallible(contains_ci(b"x CODING", b"coding", &NoBudget)));
+        // expected: windows at 0, 1 and 2, six bytes each.
+        assert_eq!(bytes_read::observed() - before, 3 * 6);
+        let before = bytes_read::observed();
+        assert!(infallible(contains_ci(b"ab", b"", &NoBudget)));
+        assert!(infallible(contains_ci(b"", b"", &NoBudget)));
+        assert!(!infallible(contains_ci(b"ab", b"abc", &NoBudget)));
+        assert_eq!(bytes_read::observed() - before, 0);
+    }
 }
