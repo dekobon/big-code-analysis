@@ -62,8 +62,8 @@
     {
       "name": "go-line-marker-three-bytes",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "(if profile == Profile::GoDoc { 2 } else { 3 }, 0, false)",
-      "new": "(if profile == Profile::GoDoc { 3 } else { 3 }, 0, false)",
+      "old": "if profile == Profile::GoDoc { 2 } else { 3 },",
+      "new": "if profile == Profile::GoDoc { 3 } else { 3 },",
       "expect": ["documentation::collector::go_tests::go_text_cleanup_removes_only_the_markers_and_one_space"]
     },
     {
@@ -76,8 +76,8 @@
     {
       "name": "go-block-star-decoration-removed",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "if c_block && profile != Profile::GoDoc {",
-      "new": "if c_block {",
+      "old": "if shape == Delimiters::CBlock && profile != Profile::GoDoc {",
+      "new": "if shape == Delimiters::CBlock {",
       "expect": ["documentation::collector::go_tests::go_text_cleanup_removes_only_the_markers_and_one_space"]
     },
     {

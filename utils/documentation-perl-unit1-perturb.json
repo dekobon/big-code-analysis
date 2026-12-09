@@ -285,15 +285,15 @@
     {
       "name": "perl-begin-comment-is-no-region-opener",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        if pod_comment_command(line, b\"=for\", budget).map_err(source)?\n            || pod_comment_command(line, b\"=begin\", budget).map_err(source)?\n        {",
-      "new": "        if pod_comment_command(line, b\"=for\", budget).map_err(source)? {",
+      "old": "        if pod_comment_command(line, b\"=for\", budget).map_err(Into::into)?\n            || pod_comment_command(line, b\"=begin\", budget).map_err(Into::into)?\n        {",
+      "new": "        if pod_comment_command(line, b\"=for\", budget).map_err(Into::into)? {",
       "expect": ["documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text", "documentation::collector::perl_tests::pod_text_charges_its_lines_and_copies"]
     },
     {
       "name": "perl-for-comment-is-no-region-opener",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        if pod_comment_command(line, b\"=for\", budget).map_err(source)?\n            || pod_comment_command(line, b\"=begin\", budget).map_err(source)?\n        {",
-      "new": "        if pod_comment_command(line, b\"=begin\", budget).map_err(source)? {",
+      "old": "        if pod_comment_command(line, b\"=for\", budget).map_err(Into::into)?\n            || pod_comment_command(line, b\"=begin\", budget).map_err(Into::into)?\n        {",
+      "new": "        if pod_comment_command(line, b\"=begin\", budget).map_err(Into::into)? {",
       "expect": ["documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]
     },
     {
@@ -327,8 +327,8 @@
     {
       "name": "perl-text-reads-a-fragment-with-a-gap",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "    let (Some(first), Some(last), false) = (",
-      "new": "    let (Some(first), Some(last), _) = (",
+      "old": "    let mut lines = lines(bytes, spelling(fragment)?, false, budget)?;",
+      "new": "    let pieces = fragment.source.pieces();\n    let (Some(first), Some(last)) = (pieces.first(), pieces.last()) else {\n        return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));\n    };\n    let mut lines = lines(bytes, first.range().start..last.range().end, false, budget)?;",
       "expect": ["documentation::collector::perl_tests::pod_text_of_a_fragment_with_a_gap_is_unavailable"]
     },
     {
@@ -432,28 +432,28 @@
     {
       "name": "perl-text-fragment-step-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "budget.step().map_err(Into::into)?;\n    let pieces = fragment.source.pieces();",
-      "new": "\n    let pieces = fragment.source.pieces();",
+      "old": "    budget.step().map_err(Into::into)?;\n    let mut lines = lines(bytes, spelling(fragment)?, false, budget)?;",
+      "new": "    let mut lines = lines(bytes, spelling(fragment)?, false, budget)?;",
       "expect": ["documentation::collector::perl_tests::pod_text_charges_its_lines_and_copies"]
     },
     {
       "name": "perl-text-line-split-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "    let mut lines = lines(bytes, first.range().start..last.range().end, false, budget)?;",
-      "new": "    let mut lines = lines(\n        bytes,\n        first.range().start..last.range().end,\n        false,\n        &crate::documentation::budget::NoBudget,\n    )?;",
+      "old": "    let mut lines = lines(bytes, spelling(fragment)?, false, budget)?;",
+      "new": "    let mut lines = lines(\n        bytes,\n        spelling(fragment)?,\n        false,\n        &crate::documentation::budget::NoBudget,\n    )?;",
       "expect": ["documentation::collector::perl_tests::pod_text_charges_its_lines_and_copies"]
     },
     {
       "name": "perl-text-line-step-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        budget.step().map_err(source)?;\n        let line = &bytes[line.content.clone()];",
+      "old": "        budget.step().map_err(Into::into)?;\n        let line = &bytes[line.content.clone()];",
       "new": "        let line = &bytes[line.content.clone()];",
       "expect": ["documentation::collector::perl_tests::pod_text_charges_its_lines_and_copies"]
     },
     {
       "name": "perl-text-comment-commands-are-not-charged",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        if pod_comment_command(line, b\"=for\", budget).map_err(source)?\n            || pod_comment_command(line, b\"=begin\", budget).map_err(source)?\n        {",
+      "old": "        if pod_comment_command(line, b\"=for\", budget).map_err(Into::into)?\n            || pod_comment_command(line, b\"=begin\", budget).map_err(Into::into)?\n        {",
       "new": "        let free = &crate::documentation::budget::NoBudget;\n        if crate::documentation::budget::infallible(pod_comment_command(line, b\"=for\", free))\n            || crate::documentation::budget::infallible(pod_comment_command(line, b\"=begin\", free))\n        {",
       "expect": ["documentation::collector::perl_tests::pod_text_charges_its_lines_and_copies"]
     },

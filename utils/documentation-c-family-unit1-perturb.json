@@ -319,8 +319,8 @@
     {
       "name": "line-comment-prefix-two-bytes",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "(if profile == Profile::GoDoc { 2 } else { 3 }, 0, false)",
-      "new": "(if profile == Profile::GoDoc { 2 } else { 2 }, 0, false)",
+      "old": "if profile == Profile::GoDoc { 2 } else { 3 },",
+      "new": "if profile == Profile::GoDoc { 2 } else { 2 },",
       "expect": [
         "documentation::collector::c_family_tests::c_trailing_block_documents_the_member_before_it",
         "documentation::collector::c_family_tests::cpp_trailing_block_documents_the_member_before_it",

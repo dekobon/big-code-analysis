@@ -219,8 +219,8 @@
     {
       "name": "tcl-continued-member-has-complete-text",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "    if tcl_family::line_continues(&bytes[row.clone()], budget).map_err(source)? {\n",
-      "new": "    if tcl_family::line_continues(&bytes[row.clone()], budget).map_err(source)? && false {\n",
+      "old": "    if tcl_family::line_continues(&bytes[row.clone()], budget).map_err(Into::into)? {\n",
+      "new": "    if tcl_family::line_continues(&bytes[row.clone()], budget).map_err(Into::into)? && false {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_row_that_continues_is_text_of_unknown_extent",
         "documentation::collector::tcl_tests::tcl_ruff_text_charges_a_step_and_the_bytes_it_reads_for_each_row",
@@ -918,7 +918,7 @@
     {
       "name": "tcl-text-backslash-scan-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "    if tcl_family::line_continues(&bytes[row.clone()], budget).map_err(source)? {\n",
+      "old": "    if tcl_family::line_continues(&bytes[row.clone()], budget).map_err(Into::into)? {\n",
       "new": "    if crate::documentation::budget::infallible(tcl_family::line_continues(&bytes[row.clone()], &crate::documentation::budget::NoBudget)) {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_ruff_text_charges_a_step_and_the_bytes_it_reads_for_each_row"
@@ -927,8 +927,8 @@
     {
       "name": "tcl-text-marker-test-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "    let directive = tcl::ruff_row(&bytes[row.clone()], budget).map_err(source)? == RowMark::Opens;\n",
-      "new": "    let directive = crate::documentation::budget::infallible(tcl::ruff_row(&bytes[row.clone()], &crate::documentation::budget::NoBudget)) == RowMark::Opens;\n",
+      "old": "        tcl::ruff_row(&bytes[row.clone()], budget).map_err(Into::into)? == RowMark::Opens;\n",
+      "new": "        crate::documentation::budget::infallible(tcl::ruff_row(&bytes[row.clone()], &crate::documentation::budget::NoBudget)) == RowMark::Opens;\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_ruff_text_charges_a_step_and_the_bytes_it_reads_for_each_row"
       ]

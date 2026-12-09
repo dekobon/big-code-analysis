@@ -21,9 +21,19 @@ pub(super) struct Block {
 }
 
 fn charge<B: WorkBudget>(budget: &B) -> Result<(), TextError> {
-    budget
-        .bytes(1)
-        .map_err(|error| TextError::Source(error.into()))
+    budget.bytes(1).map_err(Into::into)?;
+    Ok(())
+}
+
+// The byte range of a fragment that no excluded gap cuts.
+fn spelling(fragment: &Fragment<'_>) -> Result<Range<usize>, TextError> {
+    let pieces = fragment.source.pieces();
+    match (pieces.first(), pieces.last()) {
+        (Some(first), Some(last)) if !fragment.source.has_excluded_gap() => {
+            Ok(first.range().start..last.range().end)
+        }
+        _ => Err(TextError::Unavailable(UnavailableReason::ExcludedGap)),
+    }
 }
 
 pub(super) fn margin<B: WorkBudget>(bytes: &[u8], budget: &B) -> Result<usize, TextError> {
@@ -36,6 +46,21 @@ pub(super) fn margin<B: WorkBudget>(bytes: &[u8], budget: &B) -> Result<usize, T
         count += 1;
     }
     Ok(count)
+}
+
+/// Whether `bytes` starts with `prefix`, charging each compared byte.
+pub(super) fn starts_with<B: WorkBudget>(
+    bytes: &[u8],
+    prefix: &[u8],
+    budget: &B,
+) -> Result<bool, TextError> {
+    for (actual, expected) in bytes.iter().zip(prefix) {
+        charge(budget)?;
+        if actual != expected {
+            return Ok(false);
+        }
+    }
+    Ok(bytes.len() >= prefix.len())
 }
 
 fn splice(bytes: &[u8], at: usize) -> usize {
@@ -92,21 +117,36 @@ pub(super) fn lines<B: WorkBudget>(
     Ok(lines)
 }
 
+/// The delimiter shape of one comment.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Delimiters {
+    /// A line comment: `//`, `--` or `#`.
+    Line,
+    /// A C block comment, `/* */`.
+    CBlock,
+    /// Any other block: a Lua long comment or a Ruby `=begin` block.
+    Block,
+}
+
 fn delimiters<B: WorkBudget>(
     profile: Profile,
     bytes: &[u8],
     range: Range<usize>,
     budget: &B,
-) -> Result<(Range<usize>, bool, bool), TextError> {
+) -> Result<(Range<usize>, Delimiters), TextError> {
     let raw = &bytes[range.clone()];
-    let (prefix, suffix, block) = if raw.starts_with(b"/*") {
+    let (prefix, suffix, shape) = if raw.starts_with(b"/*") {
         let prefix = if profile == Profile::GoDoc { 2 } else { 3 };
         if !raw.ends_with(b"*/") {
             return Err(TextError::Unavailable(UnavailableReason::GrammarBoundary));
         }
-        (prefix.min(raw.len() - 2), 2, true)
+        (prefix.min(raw.len() - 2), 2, Delimiters::CBlock)
     } else if raw.starts_with(b"//") {
-        (if profile == Profile::GoDoc { 2 } else { 3 }, 0, false)
+        (
+            if profile == Profile::GoDoc { 2 } else { 3 },
+            0,
+            Delimiters::Line,
+        )
     } else if raw.starts_with(b"--[") {
         let mut equals = 3;
         while raw.get(equals) == Some(&b'=') {
@@ -133,18 +173,17 @@ fn delimiters<B: WorkBudget>(
                 prefix += 1;
             }
             let kept = crate::lang_helpers::doc_text::ldoc_read_spelling(raw, budget)
-                .map_err(|error| TextError::Source(error.into()))?
+                .map_err(Into::into)?
                 .len();
             if kept < raw.len() {
                 return Ok((
                     range.start + prefix.min(kept)..range.start + kept,
-                    true,
-                    false,
+                    Delimiters::Block,
                 ));
             }
-            (prefix, close, true)
+            (prefix, close, Delimiters::Block)
         } else {
-            (2, 0, false)
+            (2, 0, Delimiters::Line)
         }
     } else if raw.starts_with(b"--") {
         let mut prefix = 2;
@@ -152,7 +191,7 @@ fn delimiters<B: WorkBudget>(
             charge(budget)?;
             prefix += 1;
         }
-        (prefix, 0, false)
+        (prefix, 0, Delimiters::Line)
     } else if raw.starts_with(b"#") {
         // YARD strips the whole leading run (`^(#+)\s{0,1}`); shdoc, Ruff and
         // iRules read one `#` as the marker. shdoc's own strip after it depends
@@ -163,7 +202,7 @@ fn delimiters<B: WorkBudget>(
             charge(budget)?;
             prefix += 1;
         }
-        (prefix, 0, false)
+        (prefix, 0, Delimiters::Line)
     } else if raw.starts_with(b"=begin") {
         let mut first = 0;
         while first < raw.len() && raw[first] != b'\n' {
@@ -177,8 +216,7 @@ fn delimiters<B: WorkBudget>(
         }
         return Ok((
             range.start + (first + 1).min(raw.len())..range.start + last,
-            true,
-            false,
+            Delimiters::Block,
         ));
     } else {
         return Err(TextError::Unavailable(UnavailableReason::GrammarBoundary));
@@ -188,7 +226,7 @@ fn delimiters<B: WorkBudget>(
     if profile == Profile::Doxygen && bytes.get(start) == Some(&b'<') {
         start += 1;
     }
-    Ok((start.min(end)..end, block, raw.starts_with(b"/*")))
+    Ok((start.min(end)..end, shape))
 }
 
 /// Whether `byte` is the one blank a row's marker takes with it: YARD's
@@ -204,17 +242,7 @@ pub(super) fn prepare<B: WorkBudget>(
     budget: &B,
     source_cleaned: bool,
 ) -> Result<Block, TextError> {
-    if fragment.source.has_excluded_gap() {
-        return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
-    }
-    let pieces = fragment.source.pieces();
-    let Some(first) = pieces.first() else {
-        return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
-    };
-    let Some(last) = pieces.last() else {
-        return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
-    };
-    let raw = first.range().start..last.range().end;
+    let raw = spelling(fragment)?;
     let bytes = context.bytes();
     if profile == Profile::Javadoc && !source_cleaned {
         for pair in bytes[raw.clone()].windows(2) {
@@ -226,10 +254,10 @@ pub(super) fn prepare<B: WorkBudget>(
             }
         }
     }
-    let (body, block, c_block) = delimiters(profile, bytes, raw, budget)?;
+    let (body, shape) = delimiters(profile, bytes, raw, budget)?;
     let mut lines = lines(bytes, body, profile == Profile::Doxygen, budget)?;
-    if profile != Profile::Rust && (profile != Profile::Javadoc || block) {
-        if (c_block || !block)
+    if profile != Profile::Rust && (profile != Profile::Javadoc || shape != Delimiters::Line) {
+        if shape != Delimiters::Block
             && lines.first().is_some_and(|line| {
                 bytes
                     .get(line.content.start)
@@ -238,14 +266,14 @@ pub(super) fn prepare<B: WorkBudget>(
         {
             lines[0].content.start += 1;
         }
-        if c_block
+        if shape == Delimiters::CBlock
             && let Some(last) = lines.last_mut()
             && !last.content.is_empty()
             && bytes[last.content.end - 1] == b' '
         {
             last.content.end -= 1;
         }
-        if c_block && profile != Profile::GoDoc {
+        if shape == Delimiters::CBlock && profile != Profile::GoDoc {
             for line in lines.iter_mut().skip(1) {
                 budget.step().map_err(Into::into)?;
                 let indent = margin(&bytes[line.content.clone()], budget)?;
@@ -263,8 +291,8 @@ pub(super) fn prepare<B: WorkBudget>(
     }
     Ok(Block {
         lines,
-        rust_decoration: profile == Profile::Rust && block,
-        markdown: profile == Profile::Javadoc && !block,
+        rust_decoration: profile == Profile::Rust && shape != Delimiters::Line,
+        markdown: profile == Profile::Javadoc && shape == Delimiters::Line,
     })
 }
 
@@ -333,17 +361,6 @@ fn render_ruff<'s, B: WorkBudget>(
     emit_blocks(Profile::Ruff, context, fragments, &blocks, budget)
 }
 
-// The byte range of a fragment that no excluded gap cuts.
-fn spelling(fragment: &Fragment<'_>) -> Result<Range<usize>, TextError> {
-    let pieces = fragment.source.pieces();
-    match (pieces.first(), pieces.last()) {
-        (Some(first), Some(last)) if !fragment.source.has_excluded_gap() => {
-            Ok(first.range().start..last.range().end)
-        }
-        _ => Err(TextError::Unavailable(UnavailableReason::ExcludedGap)),
-    }
-}
-
 // One row of a Ruff block. `#ruff` and the one separator after it, which
 // Ruff! drops with `string range $rest 1 end`, are the marker of a directive
 // row. Any other row loses `#` and at most one space, so `## x` keeps its
@@ -355,11 +372,11 @@ fn ruff_line<B: WorkBudget>(
     row: Range<usize>,
     budget: &B,
 ) -> Result<Block, TextError> {
-    let source = |error: B::Error| TextError::Source(error.into());
-    if tcl_family::line_continues(&bytes[row.clone()], budget).map_err(source)? {
+    if tcl_family::line_continues(&bytes[row.clone()], budget).map_err(Into::into)? {
         return Err(TextError::Unavailable(UnavailableReason::GrammarBoundary));
     }
-    let directive = tcl::ruff_row(&bytes[row.clone()], budget).map_err(source)? == RowMark::Opens;
+    let directive =
+        tcl::ruff_row(&bytes[row.clone()], budget).map_err(Into::into)? == RowMark::Opens;
     let marker = if directive { tcl::RUFF_MARKER.len() } else { 1 };
     let separated = match bytes[row.clone()].get(marker) {
         Some(&byte) if directive => tcl::ruff_separator(byte),
@@ -414,15 +431,7 @@ fn pod_lines<B: WorkBudget>(
     budget: &B,
 ) -> Result<Vec<Line>, TextError> {
     budget.step().map_err(Into::into)?;
-    let pieces = fragment.source.pieces();
-    let (Some(first), Some(last), false) = (
-        pieces.first(),
-        pieces.last(),
-        fragment.source.has_excluded_gap(),
-    ) else {
-        return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
-    };
-    let mut lines = lines(bytes, first.range().start..last.range().end, false, budget)?;
+    let mut lines = lines(bytes, spelling(fragment)?, false, budget)?;
     if lines.len() > 1
         && lines
             .last()
@@ -438,12 +447,11 @@ fn comment_region_opens<B: WorkBudget>(
     lines: &[Line],
     budget: &B,
 ) -> Result<bool, TextError> {
-    let source = |error: B::Error| TextError::Source(error.into());
     for line in lines {
-        budget.step().map_err(source)?;
+        budget.step().map_err(Into::into)?;
         let line = &bytes[line.content.clone()];
-        if pod_comment_command(line, b"=for", budget).map_err(source)?
-            || pod_comment_command(line, b"=begin", budget).map_err(source)?
+        if pod_comment_command(line, b"=for", budget).map_err(Into::into)?
+            || pod_comment_command(line, b"=begin", budget).map_err(Into::into)?
         {
             return Ok(true);
         }
@@ -579,15 +587,23 @@ pub(super) fn blank<B: WorkBudget>(
         .map_err(Into::into)?
         .is_none());
     }
+    Ok(first_visible(bytes, budget)?.is_none())
+}
+
+/// The first scalar of `bytes` that is not Unicode white space.
+fn first_visible<'b, B: WorkBudget>(
+    bytes: &'b [u8],
+    budget: &B,
+) -> Result<Option<&'b str>, TextError> {
     let mut at = 0;
     while at < bytes.len() {
-        let text = super::utf8_scalar(&bytes[at..], budget)?;
-        if text.chars().any(|character| !character.is_whitespace()) {
-            return Ok(false);
+        let scalar = super::utf8_scalar(&bytes[at..], budget)?;
+        if scalar.chars().any(|character| !character.is_whitespace()) {
+            return Ok(Some(scalar));
         }
-        at += text.len();
+        at += scalar.len();
     }
-    Ok(true)
+    Ok(None)
 }
 
 pub(super) fn rust_fragments<B: WorkBudget>(
@@ -633,15 +649,7 @@ pub(super) fn rust_fragments<B: WorkBudget>(
 }
 
 fn rust_first_line_star<B: WorkBudget>(bytes: &[u8], budget: &B) -> Result<bool, TextError> {
-    let mut at = 0;
-    while at < bytes.len() {
-        let scalar = super::utf8_scalar(&bytes[at..], budget)?;
-        if scalar.chars().any(|character| !character.is_whitespace()) {
-            return Ok(scalar == "*");
-        }
-        at += scalar.len();
-    }
-    Ok(false)
+    Ok(first_visible(bytes, budget)? == Some("*"))
 }
 
 fn beautify<B: WorkBudget>(block: &mut Block, bytes: &[u8], budget: &B) -> Result<bool, TextError> {
@@ -718,16 +726,7 @@ fn beautify<B: WorkBudget>(block: &mut Block, bytes: &[u8], budget: &B) -> Resul
         &bytes[block.lines[start].content.start..block.lines[start].content.start + column];
     for line in &mut block.lines {
         budget.step().map_err(Into::into)?;
-        let content = &bytes[line.content.clone()];
-        let mut matching = content.len() >= prefix.len();
-        for (actual, expected) in content.iter().zip(prefix) {
-            charge(budget)?;
-            if actual != expected {
-                matching = false;
-                break;
-            }
-        }
-        if matching {
+        if starts_with(&bytes[line.content.clone()], prefix, budget)? {
             line.content.start += column;
             let content = &bytes[line.content.clone()];
             if block.rust_decoration

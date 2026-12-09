@@ -310,8 +310,8 @@
     {
       "name": "hash-row-trailing-space-trimmed",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        if c_block\n            && let Some(last) = lines.last_mut()",
-      "new": "        if (c_block || !block)\n            && let Some(last) = lines.last_mut()",
+      "old": "        if shape == Delimiters::CBlock\n            && let Some(last) = lines.last_mut()",
+      "new": "        if shape != Delimiters::Block\n            && let Some(last) = lines.last_mut()",
       "expect": [
         "documentation::collector::ruby_tests::ruby_hash_marker_and_one_space_are_removed"
       ]
