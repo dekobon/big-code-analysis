@@ -491,7 +491,11 @@ impl<'s> DocumentationIndex<'s> {
     ) -> Result<OwnerAssociations<'_, 's>, OwnerError> {
         let id = self.canonical.lookup(node).map_err(OwnerError::Source)?;
         match &self.canonical.nodes[id.0].projection {
-            Projection::Ready(owners) if owners.is_empty() => Err(OwnerError::UnsupportedOwner),
+            Projection::Ready(owners) => match owners.as_slice() {
+                [owner] => Ok(self.prepared_owner(*owner)),
+                [] => Err(OwnerError::UnsupportedOwner),
+                _ => Err(OwnerError::MultipleOwners),
+            },
             Projection::Pending => Ok(OwnerAssociations {
                 index: self,
                 associations: &[],
@@ -500,8 +504,6 @@ impl<'s> DocumentationIndex<'s> {
                 projection_pending: true,
                 qualifications: &self.canonical.nodes[id.0].qualifications,
             }),
-            Projection::Ready(owners) if owners.len() == 1 => Ok(self.prepared_owner(owners[0])),
-            Projection::Ready(_) => Err(OwnerError::MultipleOwners),
             Projection::Unsupported => Err(OwnerError::UnsupportedOwner),
         }
     }
