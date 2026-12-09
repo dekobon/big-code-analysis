@@ -114,6 +114,16 @@ pub struct SourceResult {
     pub policy: &'static str,
 }
 
+impl SourceResult {
+    /// Whether the statistic and bound are finite and the statistic is within it.
+    #[must_use]
+    pub fn passed(&self) -> bool {
+        self.bound.is_finite()
+            && self.statistic.value().is_finite()
+            && self.statistic.value() <= self.bound
+    }
+}
+
 /// Validated source report, kept separate from the legacy result collection.
 #[derive(Clone, Debug)]
 pub struct SourceReport {
@@ -185,14 +195,7 @@ impl SourceReport {
     /// Bound failures only; harness errors prevent report construction entirely.
     #[must_use]
     pub fn failures(&self) -> Vec<&SourceResult> {
-        self.results
-            .iter()
-            .filter(|r| {
-                !r.bound.is_finite()
-                    || !r.statistic.value().is_finite()
-                    || r.statistic.value() > r.bound
-            })
-            .collect()
+        self.results.iter().filter(|r| !r.passed()).collect()
     }
 }
 
@@ -223,7 +226,7 @@ impl fmt::Display for SourceReport {
                     result.bound,
                     if self.mode == Mode::ReportOnly {
                         " report-only; no performance verdict"
-                    } else if result.statistic.value() <= result.bound {
+                    } else if result.passed() {
                         " ok"
                     } else {
                         " OVER BOUND"
@@ -250,11 +253,7 @@ impl fmt::Display for SourceReport {
                     cell.batch_max.as_secs_f64() * 1e6,
                     cell.ns_per_operation
                 )?;
-                write!(f, "    raw-batches-ns:")?;
-                for batch in &cell.batches {
-                    write!(f, " {}:{}", batch.round, batch.elapsed.as_nanos())?;
-                }
-                writeln!(f)?;
+                write_batches(f, &cell.batches)?;
                 write_calibration(f, &cell.calibration, cell.budget)?;
                 writeln!(f, "    dimensions: {:?}", cell.counts)?;
             }
@@ -405,13 +404,17 @@ fn retained_error(error: HarnessError, raw: &[RawCell]) -> HarnessError {
             cell.bytes, cell.segments, cell.counts
         );
         let _ = write_calibration(&mut output, &cell.calibration, cell.budget);
-        let _ = write!(output, "    raw-batches-ns:");
-        for batch in &cell.batches {
-            let _ = write!(output, " {}:{}", batch.round, batch.elapsed.as_nanos());
-        }
-        let _ = writeln!(output);
+        let _ = write_batches(&mut output, &cell.batches);
     }
     HarnessError(output)
+}
+
+fn write_batches(f: &mut impl fmt::Write, batches: &[Batch]) -> fmt::Result {
+    write!(f, "    raw-batches-ns:")?;
+    for batch in batches {
+        write!(f, " {}:{}", batch.round, batch.elapsed.as_nanos())?;
+    }
+    writeln!(f)
 }
 
 fn measure_schedule(
@@ -790,6 +793,19 @@ mod tests {
             Duration::from_micros(200)
         );
         assert!(report.to_string().contains("fixed-K ratio"));
+    }
+
+    #[test]
+    fn report_rows_and_failures_share_one_pass_predicate() {
+        let probe = REGISTRY[18];
+        let mut report = reduce(&[probe], 3, Mode::Gate, raw(&probe, [200_000; 3])).unwrap();
+        assert!(report.results[0].passed());
+        assert!(report.to_string().contains(" ok\n"));
+        report.results[0].bound = f64::INFINITY;
+        assert!(!report.results[0].passed());
+        assert_eq!(report.failures().len(), 1);
+        assert!(!report.to_string().contains(" ok\n"));
+        assert!(report.to_string().contains(" OVER BOUND\n"));
     }
 
     #[test]
