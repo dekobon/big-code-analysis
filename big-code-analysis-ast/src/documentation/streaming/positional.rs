@@ -114,6 +114,8 @@ pub struct RunMember<'s> {
     /// Exact canonical syntax identity and grammar-owned span.
     pub node: NodeEvidence<'s>,
     /// Included comment spelling, without a line-comment LF/CRLF terminator.
+    /// May extend one byte beyond `node` to preserve an included lone CR that
+    /// the grammar left outside the comment node.
     pub source: SourcePieces<'s>,
     /// Whether the language excludes this member from documentation prose.
     pub directive: bool,

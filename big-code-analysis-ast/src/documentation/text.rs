@@ -104,16 +104,17 @@ impl<'s> TextBuilder<'s> {
         if pieces.has_excluded_gap() {
             return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
         }
-        if pieces.pieces().len() > 1 {
-            return self.copied_pieces(pieces, budget);
+        match pieces.pieces() {
+            [] => Ok(()),
+            [piece] => {
+                budget.step().map_err(Into::into)?;
+                let start = self.text.len();
+                self.append_utf8(piece.bytes(), budget)?;
+                self.push_mapping(start, Origin::Copied(piece.clone()));
+                Ok(())
+            }
+            _ => self.copied_pieces(pieces, budget),
         }
-        for piece in pieces.pieces() {
-            budget.step().map_err(Into::into)?;
-            let start = self.text.len();
-            self.append_utf8(piece.bytes(), budget)?;
-            self.push_mapping(start, Origin::Copied(piece.clone()));
-        }
-        Ok(())
     }
 
     fn copied_pieces<B: WorkBudget>(
