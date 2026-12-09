@@ -405,7 +405,7 @@ pub(crate) struct DocstringRun<'a> {
 /// scan included, and the predicates charge their own loops. With
 /// [`NoBudget`] the answer and the scan count are those of the unbudgeted
 /// reader.
-pub(crate) fn docstring_run_with_budget<'a, B: WorkBudget>(
+fn docstring_run_with_budget<'a, B: WorkBudget>(
     value: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,

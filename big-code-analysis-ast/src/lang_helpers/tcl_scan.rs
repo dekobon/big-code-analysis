@@ -20,7 +20,7 @@ use machine::{At, Machine, Mark, Nest, Signal, Text};
 
 /// How many words of a command are listed with their extent: the four of
 /// `proc name args body`, the longest command a reader asks about.
-pub(crate) const LISTED_WORDS: usize = 4;
+const LISTED_WORDS: usize = 4;
 
 /// The words of `proc name args body`.
 pub(crate) const PROC_WORDS: u8 = 4;

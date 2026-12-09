@@ -365,7 +365,7 @@ pub(crate) fn conditional_declares<T: DoxygenRow>(node: &Node, ancestors: Ancest
 /// every conditional's answer is stored, the nested ones' included, so
 /// each is read once per walk; any other caller reads the nest afresh.
 /// One step is charged for each step of the walk and each child read.
-pub(crate) fn conditional_declares_with_budget<T: DoxygenRow, B: WorkBudget>(
+fn conditional_declares_with_budget<T: DoxygenRow, B: WorkBudget>(
     node: &Node,
     ancestors: Ancestors,
     budget: &B,

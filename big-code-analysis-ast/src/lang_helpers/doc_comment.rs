@@ -1027,7 +1027,7 @@ impl<'a> PositionalRun<'a> {
         Ok(members)
     }
 
-    pub(crate) fn members_from<'c>(
+    fn members_from<'c>(
         &self,
         first: Node<'a>,
         ancestors: Ancestors<'a, 'c>,
