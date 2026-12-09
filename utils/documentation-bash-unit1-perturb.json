@@ -1108,7 +1108,7 @@
     {
       "name": "line-feed-behind-unseen-bytes-is-proven",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        if byte == LF && seen && slashes.is_multiple_of(2) {",
+      "old": "        if byte == LF && gap.seen && gap.slashes.is_multiple_of(2) {",
       "new": "        if byte == LF {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_excluded_ranges_are_barriers"
@@ -1117,8 +1117,8 @@
     {
       "name": "open-string-at-an-excluded-byte-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "            && (self.mode != Mode::Code || !self.waiting.is_empty() || self.array || waits)",
-      "new": "            && (!self.waiting.is_empty() || self.array || waits)",
+      "old": "        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {",
+      "new": "        if self.unknown.is_none() && (!self.waiting.is_empty() || self.array || self.awaits_delimiter()) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte",
         "documentation::collector::shdoc_tests::bash_excluded_ranges_are_barriers"
@@ -1127,8 +1127,8 @@
     {
       "name": "waiting-text-at-an-excluded-byte-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "            && (self.mode != Mode::Code || !self.waiting.is_empty() || self.array || waits)",
-      "new": "            && (self.mode != Mode::Code || self.array || waits)",
+      "old": "        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {",
+      "new": "        if self.unknown.is_none() && (self.mode != Mode::Code || self.array || self.awaits_delimiter()) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte"
       ]
@@ -1136,8 +1136,8 @@
     {
       "name": "open-assignment-at-an-excluded-byte-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "            && (self.mode != Mode::Code || !self.waiting.is_empty() || self.array || waits)",
-      "new": "            && (self.mode != Mode::Code || !self.waiting.is_empty() || waits)",
+      "old": "        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {",
+      "new": "        if self.unknown.is_none() && (self.mode != Mode::Code || !self.waiting.is_empty() || self.awaits_delimiter()) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte"
       ]
@@ -1145,8 +1145,8 @@
     {
       "name": "waiting-operator-at-an-excluded-byte-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        let waits = matches!(self.prev, Prev::LessLess | Prev::Operator(_));",
-      "new": "        let waits = self.prev == Prev::Dollar;",
+      "old": "        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {",
+      "new": "        if self.unknown.is_none() && (self.holds_open() || self.prev == Prev::Dollar) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte"
       ]
@@ -1181,8 +1181,8 @@
     {
       "name": "post-gap-opener-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        if self.stop.is_some() || next.is_none() || self.opened_tentative {",
-      "new": "        if self.stop.is_some() || next.is_none() {",
+      "old": "        if self.stop.is_some() || self.opened_tentative {",
+      "new": "        if self.stop.is_some() {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_excluded_ranges_are_barriers"
       ]
@@ -1419,8 +1419,8 @@
     {
       "name": "step-call-1-of-resume-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "            (true, _) => self.resume(at, budget)?,",
-      "new": "            (true, _) => crate::documentation::budget::infallible(self.resume(at, &crate::documentation::budget::NoBudget)),",
+      "old": "            (Some(gap), _) => self.resume(at, gap, budget)?,",
+      "new": "            (Some(gap), _) => crate::documentation::budget::infallible(self.resume(at, gap, &crate::documentation::budget::NoBudget)),",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte"
       ]
@@ -1428,8 +1428,8 @@
     {
       "name": "step-call-2-of-command-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "            (_, Mode::Code) => self.command(at, budget)?,",
-      "new": "            (_, Mode::Code) => crate::documentation::budget::infallible(self.command(at, &crate::documentation::budget::NoBudget)),",
+      "old": "            (None, Mode::Code) => self.command(at, budget)?,",
+      "new": "            (None, Mode::Code) => crate::documentation::budget::infallible(self.command(at, &crate::documentation::budget::NoBudget)),",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_charges_each_byte_once_and_each_open_form_once",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does",
@@ -1442,8 +1442,8 @@
     {
       "name": "step-call-3-of-text-byte-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "            (_, Mode::Text) => self.text_byte(at, budget)?,",
-      "new": "            (_, Mode::Text) => crate::documentation::budget::infallible(self.text_byte(at, &crate::documentation::budget::NoBudget)),",
+      "old": "            (None, Mode::Text) => self.text_byte(at, budget)?,",
+      "new": "            (None, Mode::Text) => crate::documentation::budget::infallible(self.text_byte(at, &crate::documentation::budget::NoBudget)),",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_charges_each_byte_once_and_each_open_form_once",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does",
@@ -1453,8 +1453,8 @@
     {
       "name": "step-call-4-of-double-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "            (_, Mode::Double) => self.double(at, budget)?,",
-      "new": "            (_, Mode::Double) => crate::documentation::budget::infallible(self.double(at, &crate::documentation::budget::NoBudget)),",
+      "old": "            (None, Mode::Double) => self.double(at, budget)?,",
+      "new": "            (None, Mode::Double) => crate::documentation::budget::infallible(self.double(at, &crate::documentation::budget::NoBudget)),",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_charges_each_byte_once_and_each_open_form_once",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"

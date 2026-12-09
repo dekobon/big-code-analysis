@@ -121,6 +121,16 @@ enum Prev {
     Operator(bool),
 }
 
+/// The reading behind an excluded byte, before the state is known again:
+/// where the gap started, the run of backslashes since it, and whether an
+/// included byte was read before them.
+#[derive(Clone, Copy)]
+struct Gap {
+    from: usize,
+    slashes: usize,
+    seen: bool,
+}
+
 /// A form that must close on its row.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Frame {
@@ -221,9 +231,8 @@ pub(crate) struct Scan<'s> {
     at: usize,
     end: usize,
     /// Behind an excluded byte the state is unknown until an unescaped
-    /// line feed that the post-gap reading reaches at command level:
-    /// the run of backslashes since the gap and whether a byte precedes it.
-    unknown: Option<(usize, usize, bool)>,
+    /// line feed that the post-gap reading reaches at command level.
+    unknown: Option<Gap>,
     opened_tentative: bool,
     mode: Mode,
     word: Word,
@@ -259,8 +268,11 @@ impl<'s> Scan<'s> {
             range: 0,
             at: first.start,
             end: first.end,
-            unknown: (first.start > 0 || first.is_empty() && !code.is_empty())
-                .then_some((0, 0, false)),
+            unknown: (first.start > 0 || first.is_empty() && !code.is_empty()).then_some(Gap {
+                from: 0,
+                slashes: 0,
+                seen: false,
+            }),
             opened_tentative: false,
             mode: Mode::Code,
             word: Word::None,
@@ -300,7 +312,7 @@ impl<'s> Scan<'s> {
     pub(crate) fn place(&self, at: usize) -> Place {
         match (self.stop, self.unknown) {
             (Some((stop, reason)), _) if at >= stop => Place::Behind(reason),
-            (_, Some((from, ..))) if at >= from => Place::Unknown,
+            (_, Some(gap)) if at >= gap.from => Place::Unknown,
             _ if at < self.at && self.unit.0.contains(&at) => match self.unit.1 {
                 Place::Comment { .. } if at != self.unit.0.start => Place::Text,
                 inside => inside,
@@ -344,11 +356,11 @@ impl<'s> Scan<'s> {
 
     fn step<B: WorkBudget>(&mut self, budget: &B) -> Result<(), B::Error> {
         let at = self.at;
-        let next = match (self.unknown.is_some(), self.mode) {
-            (true, _) => self.resume(at, budget)?,
-            (_, Mode::Code) => self.command(at, budget)?,
-            (_, Mode::Text) => self.text_byte(at, budget)?,
-            (_, Mode::Double) => self.double(at, budget)?,
+        let next = match (self.unknown, self.mode) {
+            (Some(gap), _) => self.resume(at, gap, budget)?,
+            (None, Mode::Code) => self.command(at, budget)?,
+            (None, Mode::Text) => self.text_byte(at, budget)?,
+            (None, Mode::Double) => self.double(at, budget)?,
             _ => self.literal(at, budget)?,
         };
         if let Some(next) = next {
@@ -360,6 +372,17 @@ impl<'s> Scan<'s> {
         Ok(())
     }
 
+    /// Whether a string, a text, a here-document that waits for its text,
+    /// or a compound assignment is open.
+    fn holds_open(&self) -> bool {
+        self.mode != Mode::Code || !self.waiting.is_empty() || self.array
+    }
+
+    /// Whether `<<` or `<<-` waits for the delimiter word behind it.
+    fn awaits_delimiter(&self) -> bool {
+        matches!(self.prev, Prev::LessLess | Prev::Operator(_))
+    }
+
     /// The included bytes end at `self.end`. If more follow behind
     /// excluded ones, the state is unknown there; if something is open,
     /// it is never known again.
@@ -367,14 +390,15 @@ impl<'s> Scan<'s> {
         if self.end == self.code.len() {
             return;
         }
-        let waits = matches!(self.prev, Prev::LessLess | Prev::Operator(_));
-        if self.unknown.is_none()
-            && (self.mode != Mode::Code || !self.waiting.is_empty() || self.array || waits)
-        {
+        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {
             self.stop = Some((self.end, UnresolvedReason::ExcludedGap));
             return;
         }
-        self.unknown = Some((self.unknown.map_or(self.end, |(from, ..)| from), 0, false));
+        self.unknown = Some(Gap {
+            from: self.unknown.map_or(self.end, |gap| gap.from),
+            slashes: 0,
+            seen: false,
+        });
         self.opened_tentative = false;
         (self.mode, self.word, self.prev) = (Mode::Code, Word::None, Prev::None);
         (self.array, self.dollar, self.line) = (false, false, true);
@@ -388,58 +412,50 @@ impl<'s> Scan<'s> {
     /// A construct opened in those bytes prevents resumption at its
     /// first line feed. Only a proven, unescaped line feed at command level can
     /// restore the state; an open construct there stops with ExcludedGap.
-    fn resume<B: WorkBudget>(&mut self, at: usize, budget: &B) -> Read<B::Error> {
+    fn resume<B: WorkBudget>(&mut self, at: usize, gap: Gap, budget: &B) -> Read<B::Error> {
         // bca: suppress(abc, cognitive, cyclomatic, halstead) -- recovery must check every
         // construct opened while tentatively reading the gap before accepting a line feed.
-        let Some((from, slashes, seen)) = self.unknown else {
-            return Ok(Some(at + 1));
-        };
         self.unknown = None;
         let byte = self.code[at];
-        if !seen && byte == b'\\' {
+        if !gap.seen && byte == b'\\' {
             self.stop = Some((at, UnresolvedReason::ExcludedGap));
             return Ok(None);
         }
         let in_comment = matches!(self.unit.1, Place::Comment { end, .. } if at < end);
-        let was_open = self.mode != Mode::Code
-            || !self.waiting.is_empty()
-            || self.array
-            || !matches!(self.prev, Prev::None)
-            || !self.stack.is_empty();
-        self.unknown = Some((from, slashes, seen));
+        let was_open = self.holds_open() || self.prev != Prev::None;
+        self.unknown = Some(gap);
         let next = self.command(at, budget)?;
         self.unknown = None;
-        self.opened_tentative |= self.mode != Mode::Code
-            || !self.waiting.is_empty()
-            || self.array
-            || !self.stack.is_empty()
-            || matches!(self.prev, Prev::LessLess | Prev::Operator(_));
-        if self.stop.is_some() || next.is_none() || self.opened_tentative {
+        self.opened_tentative |= self.holds_open() || self.awaits_delimiter();
+        // Every read that answers `None` has set `stop`.
+        if self.stop.is_some() || self.opened_tentative {
             self.stop = Some((at, UnresolvedReason::ExcludedGap));
             return Ok(None);
         }
-        if byte == LF && seen && slashes.is_multiple_of(2) {
-            if was_open
-                || self.mode != Mode::Code
-                || !self.waiting.is_empty()
-                || self.array
-                || !matches!(self.prev, Prev::None)
-                || !self.stack.is_empty()
-            {
+        // The Tcl command scan proves a line end by the same rule
+        // (`tcl_scan::machine::Machine::dark`); keep the two in step.
+        if byte == LF && gap.seen && gap.slashes.is_multiple_of(2) {
+            if was_open || self.holds_open() || self.prev != Prev::None {
                 self.stop = Some((at, UnresolvedReason::ExcludedGap));
                 return Ok(None);
             }
-            self.unit = (from..at + 1, Place::Unknown);
+            self.unit = (gap.from..at + 1, Place::Unknown);
             self.opened_tentative = false;
         } else {
-            let (slashes, seen) = if in_comment {
-                (0, seen)
+            self.unknown = Some(if in_comment {
+                Gap { slashes: 0, ..gap }
             } else if byte == b'\\' {
-                (slashes + 1, seen)
+                Gap {
+                    slashes: gap.slashes + 1,
+                    ..gap
+                }
             } else {
-                (0, true)
-            };
-            self.unknown = Some((from, slashes, seen));
+                Gap {
+                    slashes: 0,
+                    seen: true,
+                    ..gap
+                }
+            });
         }
         Ok(next)
     }
