@@ -58,14 +58,13 @@ crate::observation::counter!(parsers_built);
 /// the cached parser and the thread that built it.
 ///
 /// Under a cancelled [`crate::cancel::ParseCancel`] the parse stops and
-/// this returns the tree of an empty input with retained cancelled provenance.
-/// The stop is a
-/// per-call progress callback, not parser state; the parser is reset
-/// after it, because a stopped parser resumes where it left off on the
-/// next call. Nothing in this crate sets a timeout, a cancellation flag,
-/// or included ranges, which *are* parser state: `set_language` does not
-/// clear those, so anything that starts setting one must clear it before
-/// the parser goes back.
+/// this returns the tree of an empty input with retained cancelled
+/// provenance. The stop is a per-call progress callback, not parser
+/// state; the parser is reset after it, because a stopped parser resumes
+/// where it left off on the next call. Nothing in this crate sets a
+/// timeout, a cancellation flag, or included ranges, which *are* parser
+/// state: `set_language` does not clear those, so anything that starts
+/// setting one must clear it before the parser goes back.
 pub(super) fn parse_on_scratch_parser(language: &Language, code: &[u8]) -> (Tree, ParseCompletion) {
     let mut parser = SCRATCH_PARSER
         .try_with(Cell::take)
