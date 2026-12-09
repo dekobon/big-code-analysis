@@ -25,15 +25,15 @@ fn php_file_preamble(node: &Node) -> bool {
 /// two DocBlocks precede it. The backward test stops at the previous
 /// DocBlock, so only the file's first one scans forward. A source gap reached
 /// by either scan leaves the file decision unknown; the legacy view has no gaps.
-fn php_file_docblock<'a>(
-    comment: &Node<'a>,
-    code: &[u8],
-    ancestors: Ancestors<'a, '_>,
-    view: CandidateView,
-) -> Option<bool> {
+fn php_file_docblock<'a>(comment: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
     infallible(php_file_docblock_with_budget(
-        comment, code, ancestors, view, &NoBudget,
+        comment,
+        code,
+        ancestors,
+        CandidateView::Legacy,
+        &NoBudget,
     ))
+    .expect("invariant: only a source view reports an excluded gap")
 }
 
 fn php_file_docblock_with_budget<'a, B: WorkBudget>(
@@ -43,10 +43,7 @@ fn php_file_docblock_with_budget<'a, B: WorkBudget>(
     view: CandidateView,
     budget: &B,
 ) -> Result<Option<bool>, B::Error> {
-    let marker = |n: &Node| match view {
-        CandidateView::Legacy => PhpCode::is_doc_comment(n, code),
-        CandidateView::Source(_) => view.marker::<PhpCode>(n, code, ancestors),
-    };
+    let marker = |n: &Node| view.marker::<PhpCode>(n, code, ancestors);
     let preamble_or_plain =
         |n: Node| php_file_preamble(&n) || (PhpCode::is_comment(&n) && !marker(&n));
     let mut boundary = comment.start_byte();
@@ -169,8 +166,7 @@ impl Checker for PhpCode {
     const DOC_BINDING: Option<DocBinding> = Some(DocBinding {
         forward: |comment, code, ancestors| {
             !php_doc_in_signature(comment, ancestors)
-                && !php_file_docblock(comment, code, ancestors, CandidateView::Legacy)
-                    .unwrap_or(false)
+                && !php_file_docblock(comment, code, ancestors)
         },
         ..DocBinding::new(KeptDocs::Leading {
             hidden: |node, code| !Self::is_doc_comment(node, code),
