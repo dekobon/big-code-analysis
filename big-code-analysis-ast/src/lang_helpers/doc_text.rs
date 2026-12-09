@@ -152,6 +152,12 @@ fn jsdoc_tag_open<'s, B: WorkBudget>(
 /// `@fileoverview`, `@overview` and `@module`.
 const JSDOC_FILE_TAGS: [&[u8]; 4] = [b"file", b"fileoverview", b"overview", b"module"];
 
+/// Whether `title` is one of `names`, in any case, as JSDoc's tag
+/// dictionary `normalize`s titles.
+fn jsdoc_title_in(title: &[u8], names: &[&[u8]]) -> bool {
+    names.iter().any(|name| title.eq_ignore_ascii_case(name))
+}
+
 /// Whether a line of the `/** … */` body `s` opens a tag whose title
 /// `wanted` accepts.
 fn jsdoc_has_tag<B: WorkBudget>(
@@ -243,20 +249,19 @@ pub(crate) fn jsdoc_virtual_with_budget<B: WorkBudget>(
         b"typedef",
         b"callback",
     ];
-    let is = |title: &[u8], names: &[&[u8]]| names.iter().any(|n| title.eq_ignore_ascii_case(n));
     let mut lines = jsdoc_lines(s, budget)?;
     while let Some(line) = lines.next() {
         budget.step()?;
         let Some(JsdocTag { title, text }) = jsdoc_tag_open(line?, budget)? else {
             continue;
         };
-        if is(title, &JSDOC_FILE_TAGS) {
+        if jsdoc_title_in(title, &JSDOC_FILE_TAGS) {
             return Ok(true);
         }
         // The tag's text runs over every line up to the next tag.
         // `jsdoc_names` returns at the first error it reads, so the lines
         // after one are never asked.
-        if is(title, &NAMING) {
+        if jsdoc_title_in(title, &NAMING) {
             let rest = lines.clone().map_while(|line| {
                 line.and_then(|line| Ok(jsdoc_tag_open(line, budget)?.is_none().then_some(line)))
                     .transpose()
@@ -276,15 +281,7 @@ pub(crate) fn jsdoc_file_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
-    jsdoc_has_tag(
-        s,
-        |title| {
-            JSDOC_FILE_TAGS
-                .iter()
-                .any(|name| title.eq_ignore_ascii_case(name))
-        },
-        budget,
-    )
+    jsdoc_has_tag(s, |title| jsdoc_title_in(title, &JSDOC_FILE_TAGS), budget)
 }
 
 /// [`tsdoc_module_with_budget`] without a budget.
