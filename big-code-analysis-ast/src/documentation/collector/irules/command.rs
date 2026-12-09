@@ -52,15 +52,13 @@ impl Builder<'_> {
         if !self.irules_collect_words(children, &mut listed, budget)? {
             return Ok(None);
         }
-        if self.index.canonical.node(id).kind_id() == Irules::WhenEvent as u16 {
+        let complete = if self.index.canonical.node(id).kind_id() == Irules::WhenEvent as u16 {
             // Without a modifier a handler has `HANDLER_WORDS`; a modifier adds two.
-            if listed.count < HANDLER_WORDS {
-                return Ok(None);
-            }
-        } else if listed.count != PROC_WORDS {
-            return Ok(None);
-        }
-        Ok(Some(listed))
+            listed.count >= HANDLER_WORDS
+        } else {
+            listed.count == PROC_WORDS
+        };
+        Ok(complete.then_some(listed))
     }
 
     fn irules_collect_words(

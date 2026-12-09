@@ -6,11 +6,7 @@ impl<'s> Builder<'s> {
         draft: &Draft<'s>,
         budget: &CollectionBudget,
     ) -> Result<bool, CollectionError> {
-        for id in draft
-            .fragments
-            .iter()
-            .take(draft.fragments.len().saturating_sub(1))
-        {
+        for id in &draft.fragments[..draft.fragments.len().saturating_sub(1)] {
             budget.step()?;
             let fragment = &self.index.facts.fragments[id.0];
             let Some(piece) = fragment.source.pieces().first() else {

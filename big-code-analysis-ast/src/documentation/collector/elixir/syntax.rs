@@ -82,19 +82,16 @@ pub(super) fn kind(canonical: &CanonicalNodes<'_>, id: NodeId) -> &'static str {
 // The children of a node that are no comment, in order. The compiler drops a
 // comment, so no count and no position of a child may depend on one. An
 // `ERROR` and a missing child stay.
-pub(super) fn parts<B: WorkBudget>(
+fn parts<B: WorkBudget>(
     canonical: &CanonicalNodes<'_>,
     id: NodeId,
     budget: &B,
 ) -> Result<Vec<NodeId>, B::Error> {
-    let mut parts = Vec::new();
-    for &child in canonical.children_of(id) {
-        budget.step()?;
-        if kind(canonical, child) != "comment" {
-            parts.push(child);
-        }
-    }
-    Ok(parts)
+    crate::documentation::budget::filter(
+        canonical.children_of(id),
+        |&child| Ok(kind(canonical, child) != "comment"),
+        budget,
+    )
 }
 
 fn spelled(index: &DocumentationIndex<'_>, id: NodeId, word: &[u8]) -> bool {
@@ -584,20 +581,6 @@ fn named_call<B: WorkBudget>(
     Ok(arity(index, &list, budget)?.map(|arity| (name, arity)))
 }
 
-// The name and the source-written arity of a simple head: `f`, `f(…)`, or
-// either under one `when`.
-fn head<B: WorkBudget>(
-    index: &DocumentationIndex<'_>,
-    arguments: NodeId,
-    budget: &B,
-) -> Result<Option<(Range<usize>, usize)>, B::Error> {
-    let canonical = &index.canonical;
-    let Some(head) = guarded(canonical, arguments, budget)? else {
-        return Ok(None);
-    };
-    named(index, head, budget)
-}
-
 // The name and the source-written arity of `f` or `f(…)`.
 fn named<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
@@ -654,8 +637,10 @@ pub(super) fn callback<B: WorkBudget>(
     )
 }
 
-// The head of a definition statement: `def HEAD`, `def HEAD, do: …` or
-// `def HEAD do … end`, with the head as the first child of the arguments.
+// The name and the source-written arity of the head of a definition
+// statement: `def HEAD`, `def HEAD, do: …` or `def HEAD do … end`, with the
+// head as the first child of the arguments. Only a simple head is read: `f`,
+// `f(…)`, or either under one `when`.
 pub(super) fn definition<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
     statement: NodeId,
@@ -664,7 +649,10 @@ pub(super) fn definition<B: WorkBudget>(
     let canonical = &index.canonical;
     match *parts(canonical, statement, budget)? {
         [_, arguments] | [_, arguments, _] if kind(canonical, arguments) == "arguments" => {
-            head(index, arguments, budget)
+            match guarded(canonical, arguments, budget)? {
+                Some(head) => named(index, head, budget),
+                None => Ok(None),
+            }
         }
         _ => Ok(None),
     }

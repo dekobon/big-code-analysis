@@ -19,12 +19,12 @@ fn name_piece(node: tree_sitter::Node<'_>) -> bool {
     )
 }
 
-pub(super) fn newline(index: &DocumentationIndex<'_>, id: NodeId) -> bool {
+fn newline(index: &DocumentationIndex<'_>, id: NodeId) -> bool {
     let node = index.canonical.node(id);
     node.kind_id() == BODY_ROW_KINDS.line_feed && !node.is_missing()
 }
 
-pub(super) fn row(
+fn row(
     index: &DocumentationIndex<'_>,
     id: NodeId,
     budget: &CollectionBudget,
@@ -41,7 +41,7 @@ pub(super) fn row(
 /// the comment and only Tcl blanks stand between them: [`row`]'s test, for a
 /// row whose text starts at `from`. The blanks are read only when the source
 /// includes all of those bytes.
-pub(super) fn row_after(
+fn row_after(
     index: &DocumentationIndex<'_>,
     id: NodeId,
     from: usize,
@@ -59,16 +59,12 @@ pub(super) fn row_after(
             budget,
         )?
         .is_none();
-    Ok(if row {
-        Some(spelling_end(index, node, budget)?)
-    } else {
-        None
-    })
+    row.then(|| spelling_end(index, node, budget)).transpose()
 }
 
 // An LF token can cover an arbitrarily large gap. Read its bytes instead of
 // treating its kind as proof that the command above it has ended.
-pub(super) fn independent_row(
+fn independent_row(
     index: &DocumentationIndex<'_>,
     parent: NodeId,
     comment: NodeId,

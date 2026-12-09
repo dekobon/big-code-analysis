@@ -306,11 +306,7 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
         };
         let parts =
             self.part(open, named && open == b'=')? && (quote.parts == 1 || self.second(open)?);
-        Ok(if parts {
-            Some(self.flags(quote.flags)?)
-        } else {
-            None
-        })
+        parts.then(|| self.flags(quote.flags)).transpose()
     }
 
     /// Reads the operator and the delimiter behind it. `None` where the

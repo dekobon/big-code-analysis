@@ -358,8 +358,8 @@
     {
       "name": "charge-unbound-14",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
-      "old": "        {\n            budget.step()?;\n",
-      "new": "        {\n            let _ = budget;\n",
+      "old": "        for id in &draft.fragments[..draft.fragments.len().saturating_sub(1)] {\n            budget.step()?;\n",
+      "new": "        for id in &draft.fragments[..draft.fragments.len().saturating_sub(1)] {\n            let _ = budget;\n",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]

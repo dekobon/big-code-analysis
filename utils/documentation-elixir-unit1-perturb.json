@@ -699,8 +699,8 @@
     {
       "name": "elixir-comment-is-a-structural-child",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        if kind(canonical, child) != \"comment\" {\n            parts.push(child);\n        }\n",
-      "new": "        parts.push(child);\n",
+      "old": "        |&child| Ok(kind(canonical, child) != \"comment\"),\n",
+      "new": "        |_| Ok(true),\n",
       "expect": ["documentation::collector::elixir_tests::elixir_clauses_join_one_group_by_kind_name_and_arity", "documentation::collector::elixir_tests::elixir_plain_string_is_the_only_value_with_text", "documentation::collector::elixir_tests::elixir_attribute_read_with_a_comment_sets_nothing", "documentation::collector::elixir_tests::elixir_comment_is_no_structural_child"]
     },
     {
@@ -1308,8 +1308,8 @@
     {
       "name": "elixir-child-view-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    for &child in canonical.children_of(id) {\n        budget.step()?;\n        if kind(canonical, child) != \"comment\" {\n",
-      "new": "    for &child in canonical.children_of(id) {\n        let _ = budget;\n        if kind(canonical, child) != \"comment\" {\n",
+      "old": "    crate::documentation::budget::filter(\n        canonical.children_of(id),\n        |&child| Ok(kind(canonical, child) != \"comment\"),\n        budget,\n    )\n",
+      "new": "    let _ = budget;\n    Ok(crate::documentation::budget::infallible(crate::documentation::budget::filter(\n        canonical.children_of(id),\n        |&child| Ok(kind(canonical, child) != \"comment\"),\n        &crate::documentation::budget::NoBudget,\n    )))\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1539,8 +1539,8 @@
     {
       "name": "elixir-guard-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    let Some(head) = guarded(canonical, arguments, budget)? else {\n",
-      "new": "    let Some(head) = crate::documentation::budget::infallible(guarded(canonical, arguments, &crate::documentation::budget::NoBudget)) else {\n",
+      "old": "            match guarded(canonical, arguments, budget)? {\n",
+      "new": "            match crate::documentation::budget::infallible(guarded(canonical, arguments, &crate::documentation::budget::NoBudget)) {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1560,8 +1560,8 @@
     {
       "name": "elixir-head-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "            head(index, arguments, budget)\n",
-      "new": "            Ok(crate::documentation::budget::infallible(head(index, arguments, &crate::documentation::budget::NoBudget)))\n",
+      "old": "            match guarded(canonical, arguments, budget)? {\n                Some(head) => named(index, head, budget),\n",
+      "new": "            match crate::documentation::budget::infallible(guarded(canonical, arguments, &crate::documentation::budget::NoBudget)) {\n                Some(head) => Ok(crate::documentation::budget::infallible(named(index, head, &crate::documentation::budget::NoBudget))),\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {

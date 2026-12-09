@@ -20,8 +20,7 @@ impl Builder<'_> {
         scope: NodeId,
         budget: &CollectionBudget,
     ) -> Result<Option<Vec<(NodeId, usize)>>, CollectionError> {
-        let last = self.irules_last_row(target, scope, budget)?;
-        let Some((before, comment, end)) = last else {
+        let Some((before, comment, end)) = self.irules_last_row(target, scope, budget)? else {
             return Ok(None);
         };
         let mut members = vec![(comment, end)];
@@ -42,14 +41,12 @@ impl Builder<'_> {
             if independent_row(&self.index, scope, top, budget)? {
                 break;
             }
-            let mut popped = members.pop();
-            while let Some((id, end)) = popped {
+            while let Some((id, end)) = members.pop() {
                 budget.step()?;
                 let start = self.index.canonical.node(id).start_byte();
                 if !line_continues(&code[start..end], budget)? {
                     break;
                 }
-                popped = members.pop();
             }
         }
         Ok(())
@@ -67,21 +64,15 @@ impl Builder<'_> {
             budget.step()?;
             before -= 1;
         }
-        let comment = before
-            .checked_sub(1)
-            .and_then(|at| children.get(at))
-            .copied();
-        let Some(comment) = comment else {
+        let Some(&comment) = before.checked_sub(1).and_then(|at| children.get(at)) else {
             return Ok(None);
         };
-        let end = row(&self.index, comment, budget)?;
-        match end {
-            Some(end) => {
-                let adjacent = self.irules_adjacent(comment, end, target, budget)?;
-                Ok(adjacent.then_some((before, comment, end)))
+        Ok(match row(&self.index, comment, budget)? {
+            Some(end) if self.irules_adjacent(comment, end, target, budget)? => {
+                Some((before, comment, end))
             }
-            None => Ok(None),
-        }
+            _ => None,
+        })
     }
 
     fn irules_preceding_rows(

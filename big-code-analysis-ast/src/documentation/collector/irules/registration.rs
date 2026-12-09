@@ -53,15 +53,13 @@ impl Builder<'_> {
             .commands
             .command_at(&self.index.source, node.start_byte(), budget)?;
         let expected = self.irules_command(id, budget)?;
-        let certainty = match (listed, expected) {
-            (Listed::Unknown, _) => Some(UnresolvedReason::ExcludedGap),
-            (Listed::Command(actual), Some(expected)) if actual == expected => None,
-            _ => Some(UnresolvedReason::GrammarBoundary),
-        };
-        if certainty.is_some() {
-            return Ok(certainty);
+        match (listed, expected) {
+            (Listed::Unknown, _) => Ok(Some(UnresolvedReason::ExcludedGap)),
+            (Listed::Command(actual), Some(expected)) if actual == expected => {
+                self.irules_declaration_reason(id, next, budget)
+            }
+            _ => Ok(Some(UnresolvedReason::GrammarBoundary)),
         }
-        self.irules_declaration_reason(id, next, budget)
     }
 
     fn irules_declaration_reason(
@@ -100,7 +98,7 @@ impl Builder<'_> {
         Ok(None)
     }
 
-    pub(super) fn irules_braces_match(
+    fn irules_braces_match(
         &self,
         id: NodeId,
         body: NodeId,
@@ -153,7 +151,7 @@ impl Builder<'_> {
         Ok(None)
     }
 
-    pub(super) fn irules_static_name(
+    fn irules_static_name(
         &self,
         children: &[NodeId],
         budget: &CollectionBudget,

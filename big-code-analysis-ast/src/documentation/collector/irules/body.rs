@@ -16,9 +16,9 @@ impl Builder<'_> {
         let Some(body) = self.irules_body(id, budget)? else {
             return Ok(());
         };
-        let first = self.irules_initial_body_rows(body, budget)?;
-        if let Some(comment) = first {
-            self.irules_mark_body_pending(id, comment);
+        if let Some(comment) = self.irules_initial_body_rows(body, budget)? {
+            let evidence = self.index.canonical.nodes[comment.0].evidence;
+            self.pend(id, AssessmentAxis::Occurrence, BODY_PENDING, evidence);
         }
         Ok(())
     }
@@ -95,11 +95,6 @@ impl Builder<'_> {
             return Ok(None);
         }
         super::row_after(&self.index, child, brace.end_byte(), budget)
-    }
-
-    fn irules_mark_body_pending(&mut self, id: NodeId, comment: NodeId) {
-        let evidence = self.index.canonical.nodes[comment.0].evidence;
-        self.pend(id, AssessmentAxis::Occurrence, BODY_PENDING, evidence);
     }
 
     fn irules_body_row(
