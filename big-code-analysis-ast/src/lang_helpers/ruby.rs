@@ -38,16 +38,13 @@ pub(crate) fn source_yard_directive_with_budget<B: WorkBudget>(
         return Ok(false);
     };
     let mut found = false;
-    while let Some(byte) = identifier.first() {
+    while let [byte, rest @ ..] = identifier {
         budget.bytes(2)?;
         if !byte.is_ascii_alphanumeric() && *byte != b'_' {
             break;
         }
         found = true;
-        identifier = &identifier[1..];
-        if identifier.first() == Some(&b'.') {
-            identifier = &identifier[1..];
-        }
+        identifier = rest.strip_prefix(b".").unwrap_or(rest);
     }
     Ok(found && identifier.first().copied().is_none_or(scan::regex_space))
 }
@@ -109,22 +106,22 @@ pub(crate) fn ruby_documented_call_with_budget<B: WorkBudget>(
         | b"module_function"
         | b"private_class_method"
         | b"public_class_method" => {
-            let argument = if let Some(arguments) = node.child_by_field_name("arguments") {
-                child(&arguments, Node::is_named, budget)?
-            } else {
-                None
-            };
             node.child_by_field_name("receiver").is_none()
-                && argument.is_some_and(|argument| {
-                    // role-bypass: allow(FuncOpener, DocTarget) — whether a visibility
-                    // call's argument is a `def` (not a class or an alias, which
-                    // `private` does not take): the call's shape, read by the
-                    // `DocTarget` row's gate, not membership
-                    matches!(
-                        argument.kind_id().into(),
-                        Ruby::Method | Ruby::SingletonMethod
-                    )
-                })
+                && node
+                    .child_by_field_name("arguments")
+                    .map(|arguments| child(&arguments, Node::is_named, budget))
+                    .transpose()?
+                    .flatten()
+                    .is_some_and(|argument| {
+                        // role-bypass: allow(FuncOpener, DocTarget) — whether a visibility
+                        // call's argument is a `def` (not a class or an alias, which
+                        // `private` does not take): the call's shape, read by the
+                        // `DocTarget` row's gate, not membership
+                        matches!(
+                            argument.kind_id().into(),
+                            Ruby::Method | Ruby::SingletonMethod
+                        )
+                    })
         }
         _ => false,
     })
