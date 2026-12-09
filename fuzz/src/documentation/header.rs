@@ -65,11 +65,19 @@ pub(super) enum Mode {
     ActiveScope,
 }
 
+/// The optional checks a header's mode byte selects beyond the default ones.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct ExtraChecks {
+    /// Collect a second time and compare the two indexes.
+    pub repeat: bool,
+    /// Query nodes that hold no documentation.
+    pub identity: bool,
+}
+
 pub(super) struct Input<'a> {
     pub language: LANG,
     pub mode: Mode,
-    pub repeat: bool,
-    pub identity: bool,
+    pub extra: ExtraChecks,
     pub options: DocumentationOptions,
     pub source: &'a [u8],
 }
@@ -96,8 +104,10 @@ impl<'a> Input<'a> {
                 2 => Mode::CancelledScope,
                 _ => Mode::ActiveScope,
             },
-            repeat: mode & 1 != 0,
-            identity: mode & 2 != 0,
+            extra: ExtraChecks {
+                repeat: mode & 1 != 0,
+                identity: mode & 2 != 0,
+            },
             options: DocumentationOptions::default()
                 .with_profile(profile)
                 .with_unbound_evidence(flags & 0x20 != 0)

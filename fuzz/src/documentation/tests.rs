@@ -971,9 +971,17 @@ fn map_origins_must_lie_in_their_own_document() {
         let owned: Vec<Vec<std::ops::Range<usize>>> = index
             .documents()
             .map(|document| {
-                let mut owned = Vec::new();
-                super::maps::fragment_ranges(&index, document, &mut owned).unwrap();
-                owned
+                (0..document.get().fragment_count())
+                    .flat_map(|at| {
+                        let fragment = index.document_fragment(document, at).unwrap();
+                        fragment
+                            .get()
+                            .source()
+                            .pieces()
+                            .iter()
+                            .map(SourcePiece::range)
+                    })
+                    .collect()
             })
             .collect();
         let texts: Vec<_> = index

@@ -30,7 +30,7 @@ fn decoder_mode_table_is_independent() {
         let bytes = [0, byte, 0x61, 0xff, b'\r'];
         let input = Input::decode(&bytes).unwrap();
         assert_eq!(
-            (input.mode, input.repeat, input.identity),
+            (input.mode, input.extra.repeat, input.extra.identity),
             (mode, repeat, identity)
         );
         assert_eq!(input.options.profile(), Profile::Rust);

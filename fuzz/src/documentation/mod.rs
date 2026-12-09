@@ -19,7 +19,7 @@ use big_code_analysis_ast::{
         DocumentationOptions, collect,
     },
 };
-use header::{Input, Mode, expected_profile};
+use header::{ExtraChecks, Input, Mode, expected_profile};
 use observation::Event;
 
 /// Maximum exact source length inspected by the additional documentation operation.
@@ -107,8 +107,7 @@ pub fn check_ast(ast: &Ast) -> Result<Outcome, &'static str> {
             typed: None,
         },
         &DocumentationOptions::default(),
-        false,
-        false,
+        ExtraChecks::default(),
         |_, _| Ok(()),
     )
 }
@@ -169,8 +168,7 @@ fn exercise_with(
                 typed: None,
             },
             &input.options,
-            input.repeat,
-            input.identity,
+            input.extra,
             inspect,
         );
     }
@@ -199,15 +197,7 @@ fn exercise_with(
             "active cancellation not propagated",
         )?;
     }
-    let check = || {
-        check_parse(
-            &parsed,
-            &input.options,
-            input.repeat,
-            input.identity,
-            inspect,
-        )
-    };
+    let check = || check_parse(&parsed, &input.options, input.extra, inspect);
     if input.mode == Mode::ActiveScope {
         let flag = ParseCancel::new();
         flag.run(|| {
@@ -224,10 +214,10 @@ fn exercise_with(
 fn check_parse(
     parsed: &Parsed<'_>,
     options: &DocumentationOptions,
-    repeat: bool,
-    identity: bool,
+    extra: ExtraChecks,
     inspect: impl FnOnce(Option<&DocumentationIndex<'_>>, &tree_sitter::Tree) -> Check,
 ) -> Result<Outcome, &'static str> {
+    let ExtraChecks { repeat, identity } = extra;
     let Parsed {
         language,
         tree,

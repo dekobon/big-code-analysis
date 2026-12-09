@@ -1,6 +1,5 @@
 use big_code_analysis_ast::documentation::{
-    CompleteText, Document, DocumentationIndex, FactRef, Origin, OriginView, SourcePiece,
-    TextRangeError,
+    CompleteText, Origin, OriginView, SourcePiece, TextRangeError,
 };
 use std::ops::Range;
 
@@ -55,33 +54,9 @@ impl<'s> Coverage<'s> {
     }
 }
 
-/// Replace `owned` with the source ranges of `document`'s fragment pieces, in
-/// the source order the fragment-order property checks.
-pub(super) fn fragment_ranges<'s>(
-    index: &DocumentationIndex<'s>,
-    document: FactRef<'_, Document<'s>>,
-    owned: &mut Vec<Range<usize>>,
-) -> Check {
-    owned.clear();
-    for at in 0..document.get().fragment_count() {
-        let fragment = index
-            .document_fragment(document, at)
-            .map_err(|_| "document fragment navigation")?;
-        owned.extend(
-            fragment
-                .get()
-                .source()
-                .pieces()
-                .iter()
-                .map(SourcePiece::range),
-        );
-    }
-    Ok(())
-}
-
 /// Check that the maps partition `complete` and that every origin piece is
 /// in-bounds source inside one of `owned`, the document's sorted, disjoint
-/// fragment pieces ([`fragment_ranges`]).
+/// fragment pieces.
 pub(super) fn validate(
     complete: CompleteText<'_, '_>,
     coverage: &Coverage<'_>,

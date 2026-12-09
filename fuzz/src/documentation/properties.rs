@@ -1,6 +1,6 @@
 use big_code_analysis_ast::documentation::{
     Content, DocumentationIndex, FactError, Owner, OwnerError, QualificationSubject, SourceError,
-    UnresolvedReason,
+    SourcePiece, UnresolvedReason,
 };
 use std::collections::HashMap;
 
@@ -65,6 +65,7 @@ pub(super) fn check(
             "document has no fragments",
         )?;
         let mut fragment_end = 0;
+        fragment_pieces.clear();
         for at in 0..document.get().fragment_count() {
             let fragment = index
                 .document_fragment(document, at)
@@ -80,6 +81,7 @@ pub(super) fn check(
                 "document fragment order",
             )?;
             fragment_end = pieces.last().ok_or("empty fragment")?.range().end;
+            fragment_pieces.extend(pieces.iter().map(SourcePiece::range));
         }
         require(
             index
@@ -88,7 +90,6 @@ pub(super) fn check(
                 == Some(FactError::MissingRecord),
             "missing fragment accepted",
         )?;
-        maps::fragment_ranges(index, document, &mut fragment_pieces)?;
         let complete = index
             .complete_text(document)
             .map_err(|_| "same-index text handle rejected")?;
@@ -499,18 +500,8 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
             "nondeterministic retained fragments",
         )?;
     }
-    let first_owners: HashMap<_, _> = first
-        .facts()
-        .owners()
-        .enumerate()
-        .map(|(at, owner)| (address(owner), at))
-        .collect();
-    let second_owners: HashMap<_, _> = second
-        .facts()
-        .owners()
-        .enumerate()
-        .map(|(at, owner)| (address(owner), at))
-        .collect();
+    let first_owners = comparison::ordinals(first.facts().owners());
+    let second_owners = comparison::ordinals(second.facts().owners());
     comparison::owners(first, second, &first_owners, &second_owners)?;
     let first_documents = comparison::ordinals(first.documents());
     let second_documents = comparison::ordinals(second.documents());
