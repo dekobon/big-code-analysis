@@ -139,8 +139,8 @@
     {
       "name": "yard-later-member-is-not-first-only",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
-      "old": "for member in run.members.iter().skip(1) {",
-      "new": "for member in run.members.iter().skip(1).take(0) {",
+      "old": "work::position(later, directive, budget)",
+      "new": "work::position(&later[..0], directive, budget)",
       "expect": ["documentation::streaming::positional::tests::remediation::yard_later_directives_follow_trivia_or_prose"]
     },
     {

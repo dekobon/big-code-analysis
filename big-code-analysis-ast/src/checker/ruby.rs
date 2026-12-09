@@ -2,7 +2,7 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
+use crate::documentation::budget::{self as work, NoBudget, WorkBudget, child, infallible};
 use crate::documentation::byte_scan as scan;
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::lang_helpers::doc_text::ruby_magic_comment_with_budget;
@@ -65,12 +65,6 @@ fn ruby_documented_core<'a, 'c, B: WorkBudget>(
     }
 }
 
-/// The first statement of a `then` wrapper (`Then`, 243 — `Then2`, 55, is
-/// the keyword token, never a wrapper), or `None` for any other node.
-fn ruby_then_first_statement<'a>(node: &Node<'a>) -> Option<Node<'a>> {
-    infallible(ruby_then_with_budget(node, &NoBudget))
-}
-
 pub(crate) fn start_row_with_budget<B: WorkBudget>(
     node: &Node<'_>,
     budget: &B,
@@ -80,6 +74,8 @@ pub(crate) fn start_row_with_budget<B: WorkBudget>(
         .start_row())
 }
 
+/// The first statement of a `then` wrapper (`Then`, 243 — `Then2`, 55, is
+/// the keyword token, never a wrapper), or `None` for any other node.
 fn ruby_then_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
     budget: &B,
@@ -89,17 +85,6 @@ fn ruby_then_with_budget<'a, B: WorkBudget>(
     } else {
         Ok(None)
     }
-}
-
-fn ruby_doc_target<'a>(
-    node: &Node<'a>,
-    code: &[u8],
-    ancestors: Ancestors<'a, '_>,
-    view: RubyView,
-) -> bool {
-    infallible(ruby_doc_target_with_budget(
-        node, code, ancestors, view, &NoBudget,
-    ))
 }
 
 /// The `DocTarget` question of the source view: the YARD reading of
@@ -139,15 +124,18 @@ fn ruby_core_answer<'a, B: WorkBudget>(
 ) -> Result<Option<YardScope>, B::Error> {
     // bca: suppress(abc, cognitive) -- one memoised question: the memo hit, the `then` and wrapper descent, and the answer written for every wrapper.
     let source = view == RubyView::Source;
-    let target_memo = source
-        .then(|| ancestors.node_memo(MemoQuestion::DocCoreTarget))
+    // Lent together, and written together for the same nodes, below.
+    let memos = source
+        .then(|| {
+            ancestors
+                .node_memo(MemoQuestion::DocCoreTarget)
+                .zip(ancestors.node_memo(MemoQuestion::DocCoreNamespace))
+        })
         .flatten();
-    let namespace_memo = source
-        .then(|| ancestors.node_memo(MemoQuestion::DocCoreNamespace))
-        .flatten();
-    if let Some(target) = target_memo.and_then(|memo| memo.get(node)) {
-        // Both memos are written together for the same nodes, below.
-        let namespace = namespace_memo.and_then(|memo| memo.get(node)) == Some(true);
+    if let Some((targets, namespaces)) = memos
+        && let Some(target) = targets.get(node)
+    {
+        let namespace = namespaces.get(node) == Some(true);
         return Ok(target.then_some(if namespace {
             YardScope::Namespace
         } else {
@@ -179,20 +167,16 @@ fn ruby_core_answer<'a, B: WorkBudget>(
     };
     let needs = YardScope::of(&core);
     let namespace = needs == YardScope::Namespace;
-    if let Some(memo) = target_memo {
-        memo.set(node, target);
-    }
-    if let Some(memo) = namespace_memo {
-        memo.set(node, namespace);
-    }
+    let record = |at: &Node<'_>| {
+        if let Some((targets, namespaces)) = memos {
+            targets.set(at, target);
+            namespaces.set(at, namespace);
+        }
+    };
+    record(node);
     for wrapper in wrappers {
         budget.step()?;
-        if let Some(memo) = target_memo {
-            memo.set(&wrapper, target);
-        }
-        if let Some(memo) = namespace_memo {
-            memo.set(&wrapper, namespace);
-        }
+        record(&wrapper);
     }
     Ok(target.then_some(needs))
 }
@@ -213,20 +197,14 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     ancestors: Ancestors<'a, '_>,
     budget: &B,
 ) -> Result<Option<OpenerReason>, B::Error> {
-    let Some(first) = run.members.first() else {
+    let [first, later @ ..] = run.members else {
         return Ok(None);
     };
-    let mut opens = rdoc_opener(node_bytes(first, run.code()))
-        || source_yard_directive_with_budget(first, run.code(), budget)?;
-    if !opens {
-        for member in run.members.iter().skip(1) {
-            budget.step()?;
-            if source_yard_directive_with_budget(member, run.code(), budget)? {
-                opens = true;
-                break;
-            }
-        }
-    }
+    let code = run.code();
+    let directive = |member: &Node<'a>| source_yard_directive_with_budget(member, code, budget);
+    let opens = rdoc_opener(node_bytes(first, code))
+        || directive(first)?
+        || work::position(later, directive, budget)?.is_some();
     Ok((opens
         && ruby_yard_reads_with_budget(
             YardScope::Namespace,
@@ -241,7 +219,7 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
 /// Whether YARD refuses the block that `last` ends: `add_comment` returns
 /// before it attaches a block whose last line is `#-`, so the block documents
 /// nothing, not even through a directive.
-pub(crate) fn source_detached_with_budget<B: WorkBudget>(
+fn source_detached_with_budget<B: WorkBudget>(
     last: &Node<'_>,
     code: &[u8],
     budget: &B,
@@ -518,11 +496,17 @@ impl Checker for RubyCode {
     // node's chain, where the comment sits. The candidate test goes
     // first, so the scope fold runs only for one.
     fn is_doc_target<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
-        ruby_doc_target(node, code, ancestors, RubyView::Legacy)
+        infallible(ruby_doc_target_with_budget(
+            node,
+            code,
+            ancestors,
+            RubyView::Legacy,
+            &NoBudget,
+        ))
     }
 
     fn doc_target_start_row(node: &Node) -> usize {
-        ruby_then_first_statement(node).unwrap_or(*node).start_row()
+        infallible(start_row_with_budget(node, &NoBudget))
     }
 
     // The `DocRunDirective` and `DocRunOpener` rows of `roles/ruby.rs`
@@ -624,7 +608,7 @@ mod tests {
         let mut unwrapped = 0;
         for_each_node_with_chain::<RubyCode>(source, |node, chain| {
             let ancestors = Ancestors::known(chain);
-            let (statement, then_chain) = match ruby_then_first_statement(node) {
+            let (statement, then_chain) = match infallible(ruby_then_with_budget(node, &NoBudget)) {
                 Some(first) => (first, Some(ancestors.of_children(node))),
                 None => (*node, None),
             };
