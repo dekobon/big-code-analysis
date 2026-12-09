@@ -1117,8 +1117,8 @@
     {
       "name": "open-string-at-an-excluded-byte-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {",
-      "new": "        if self.unknown.is_none() && (!self.waiting.is_empty() || self.array || self.awaits_delimiter()) {",
+      "old": "        if self.unknown.is_none() && (self.holds_open() || self.prev.awaits_delimiter()) {",
+      "new": "        if self.unknown.is_none() && (!self.waiting.is_empty() || self.array || self.prev.awaits_delimiter()) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte",
         "documentation::collector::shdoc_tests::bash_excluded_ranges_are_barriers"
@@ -1127,8 +1127,8 @@
     {
       "name": "waiting-text-at-an-excluded-byte-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {",
-      "new": "        if self.unknown.is_none() && (self.mode != Mode::Code || self.array || self.awaits_delimiter()) {",
+      "old": "        if self.unknown.is_none() && (self.holds_open() || self.prev.awaits_delimiter()) {",
+      "new": "        if self.unknown.is_none() && (self.mode != Mode::Code || self.array || self.prev.awaits_delimiter()) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte"
       ]
@@ -1136,8 +1136,8 @@
     {
       "name": "open-assignment-at-an-excluded-byte-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {",
-      "new": "        if self.unknown.is_none() && (self.mode != Mode::Code || !self.waiting.is_empty() || self.awaits_delimiter()) {",
+      "old": "        if self.unknown.is_none() && (self.holds_open() || self.prev.awaits_delimiter()) {",
+      "new": "        if self.unknown.is_none() && (self.mode != Mode::Code || !self.waiting.is_empty() || self.prev.awaits_delimiter()) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte"
       ]
@@ -1145,7 +1145,7 @@
     {
       "name": "waiting-operator-at-an-excluded-byte-is-forgotten",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
-      "old": "        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {",
+      "old": "        if self.unknown.is_none() && (self.holds_open() || self.prev.awaits_delimiter()) {",
       "new": "        if self.unknown.is_none() && (self.holds_open() || self.prev == Prev::Dollar) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_scan_reads_no_excluded_byte"

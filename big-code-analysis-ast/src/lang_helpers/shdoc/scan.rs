@@ -122,10 +122,17 @@ enum Prev {
     Operator(bool),
 }
 
+impl Prev {
+    /// Whether `<<` or `<<-` waits for the delimiter word behind it.
+    fn awaits_delimiter(self) -> bool {
+        matches!(self, Self::LessLess | Self::Operator(_))
+    }
+}
+
 /// The reading behind an excluded byte, before the state is known again:
 /// where the gap started, the run of backslashes since it, and whether an
 /// included byte was read before them.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Gap {
     from: usize,
     slashes: usize,
@@ -269,11 +276,7 @@ impl<'s> Scan<'s> {
             range: 0,
             at: first.start,
             end: first.end,
-            unknown: (first.start > 0 || (first.is_empty() && !code.is_empty())).then_some(Gap {
-                from: 0,
-                slashes: 0,
-                seen: false,
-            }),
+            unknown: (first.start > 0 || (first.is_empty() && !code.is_empty())).then(Gap::default),
             opened_tentative: false,
             mode: Mode::Code,
             word: Word::None,
@@ -379,11 +382,6 @@ impl<'s> Scan<'s> {
         self.mode != Mode::Code || !self.waiting.is_empty() || self.array
     }
 
-    /// Whether `<<` or `<<-` waits for the delimiter word behind it.
-    fn awaits_delimiter(&self) -> bool {
-        matches!(self.prev, Prev::LessLess | Prev::Operator(_))
-    }
-
     /// The included bytes end at `self.end`. If more follow behind
     /// excluded ones, the state is unknown there; if something is open,
     /// it is never known again.
@@ -391,14 +389,14 @@ impl<'s> Scan<'s> {
         if self.end == self.code.len() {
             return;
         }
-        if self.unknown.is_none() && (self.holds_open() || self.awaits_delimiter()) {
+        if self.unknown.is_none() && (self.holds_open() || self.prev.awaits_delimiter()) {
             self.stop = Some((self.end, UnresolvedReason::ExcludedGap));
             return;
         }
+        let from = self.unknown.map_or(self.end, |gap| gap.from);
         self.unknown = Some(Gap {
-            from: self.unknown.map_or(self.end, |gap| gap.from),
-            slashes: 0,
-            seen: false,
+            from,
+            ..Gap::default()
         });
         self.opened_tentative = false;
         (self.mode, self.word, self.prev) = (Mode::Code, Word::None, Prev::None);
@@ -414,7 +412,7 @@ impl<'s> Scan<'s> {
     /// first line feed. Only a proven, unescaped line feed at command level can
     /// restore the state; an open construct there stops with ExcludedGap.
     fn resume<B: WorkBudget>(&mut self, at: usize, gap: Gap, budget: &B) -> Read<B::Error> {
-        // bca: suppress(abc, cognitive, cyclomatic, halstead) -- recovery must check every
+        // bca: suppress(cyclomatic, halstead) -- recovery must check every
         // construct opened while tentatively reading the gap before accepting a line feed.
         self.unknown = None;
         let byte = self.code[at];
@@ -427,7 +425,7 @@ impl<'s> Scan<'s> {
         self.unknown = Some(gap);
         let next = self.command(at, budget)?;
         self.unknown = None;
-        self.opened_tentative |= self.holds_open() || self.awaits_delimiter();
+        self.opened_tentative |= self.holds_open() || self.prev.awaits_delimiter();
         // Every read that answers `None` has set `stop`.
         if self.stop.is_some() || self.opened_tentative {
             self.stop = Some((at, UnresolvedReason::ExcludedGap));
@@ -436,26 +434,25 @@ impl<'s> Scan<'s> {
         // The Tcl command scan proves a line end by the same rule
         // (`tcl_scan::machine::Machine::dark`); keep the two in step.
         if byte == LF && gap.seen && gap.slashes.is_multiple_of(2) {
-            if was_open || self.holds_open() || self.prev != Prev::None {
+            // Nothing is held open here: the test above returned.
+            if was_open || self.prev != Prev::None {
                 self.stop = Some((at, UnresolvedReason::ExcludedGap));
                 return Ok(None);
             }
             self.unit = (gap.from..at + 1, Place::Unknown);
             self.opened_tentative = false;
         } else {
-            self.unknown = Some(if in_comment {
-                Gap { slashes: 0, ..gap }
-            } else if byte == b'\\' {
-                Gap {
-                    slashes: gap.slashes + 1,
-                    ..gap
-                }
-            } else {
-                Gap {
-                    slashes: 0,
-                    seen: true,
-                    ..gap
-                }
+            // A backslash adds to the run, any other byte ends it and is a
+            // byte read; in a comment a backslash escapes nothing.
+            let (slashes, seen) = match byte {
+                _ if in_comment => (0, gap.seen),
+                b'\\' => (gap.slashes + 1, gap.seen),
+                _ => (0, true),
+            };
+            self.unknown = Some(Gap {
+                slashes,
+                seen,
+                ..gap
             });
         }
         Ok(next)

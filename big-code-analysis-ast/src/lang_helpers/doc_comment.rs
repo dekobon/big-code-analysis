@@ -1101,17 +1101,22 @@ pub(crate) fn positional_run_with_budget<'a, R: SourceRules, B: WorkBudget>(
     } else {
         RunEnd::Token
     };
-    let start = collect_positional_prefix::<R, B>(comment, code, ancestors, view, budget)?;
+    let RunStart {
+        first,
+        first_eligible,
+        code_before,
+        prefix_gap,
+    } = collect_positional_prefix::<R, B>(comment, code, ancestors, view, budget)?;
     let suffix_gap = next.is_none()
         && suffix_gap_with_budget(comment, comment.end_byte(), code, ancestors, view, budget)?;
     Ok(Some(PositionalRun {
-        first: start.first,
+        first,
         last: *comment,
-        first_eligible: start.first_eligible,
+        first_eligible,
         next,
         below: below.filter(|_| continuous),
-        code_before: start.code_before,
-        prefix_gap: start.prefix_gap,
+        code_before,
+        prefix_gap,
         suffix_gap,
         end,
     }))
