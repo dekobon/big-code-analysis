@@ -30,6 +30,7 @@ impl LdocText {
         bytes: &[u8],
         budget: &B,
     ) -> Result<(), B::Error> {
+        // bca: suppress(nexits) -- one exit for each charged scan of a line; the reader has no other.
         for line in scan::lines(bytes, budget) {
             budget.step()?;
             let body = ldoc_line_body(line?, budget)?;

@@ -206,6 +206,7 @@ pub(crate) fn ruby_yard_reads_with_budget<'a, B: WorkBudget>(
     view: RubyView,
     budget: &B,
 ) -> Result<bool, B::Error> {
+    // bca: suppress(nargs) -- the scope a statement needs, the statement, its chain, the view and a budget.
     // Read upward, the rule is: the nearest namespace admits the
     // statement; a method body met first rejects it if it needs a
     // namespace; a singleton class or conditional on the way makes it

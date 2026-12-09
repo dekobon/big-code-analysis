@@ -139,6 +139,7 @@ fn ruby_core_answer<'a, B: WorkBudget>(
     view: RubyView,
     budget: &B,
 ) -> Result<Option<YardScope>, B::Error> {
+    // bca: suppress(abc, cognitive) -- one memoised question: the memo hit, the `then` and wrapper descent, and the answer written for every wrapper.
     let source = view == RubyView::Source;
     let target_memo = source
         .then(|| ancestors.node_memo(MemoQuestion::DocCoreTarget))
