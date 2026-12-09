@@ -275,17 +275,11 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         .unwrap_or_else(|| PublicRules::<T>::skips(node, ancestors, budget))
     }
     fn gathers<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
-        if matches!(
-            T::lang(),
-            crate::LANG::C | crate::LANG::Cpp | crate::LANG::Mozcpp | crate::LANG::Objc
-        ) {
-            doxygen::doxygen_standalone_with_budget(
-                crate::lang_helpers::doc_comment::node_bytes(node, code),
-                budget,
-            )
-        } else {
-            PublicRules::<T>::gathers(node, code, budget)
-        }
+        per_doxygen_row!(|_Row| doxygen::doxygen_standalone_with_budget(
+            crate::lang_helpers::doc_comment::node_bytes(node, code),
+            budget,
+        ))
+        .unwrap_or_else(|| PublicRules::<T>::gathers(node, code, budget))
     }
     fn opener<'s, B: WorkBudget>(
         run: &RunContext<'_, 's>,
