@@ -580,7 +580,10 @@ mod tests {
                         }
                     })
                     .collect(),
-                statistic: Statistic::FixedOutputRatio(2.0),
+                statistic: Statistic {
+                    class: super::super::StatisticClass::FixedOutputRatio,
+                    value: 2.0,
+                },
                 bound: 1.5,
                 dimensions: "",
                 timing: "",

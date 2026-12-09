@@ -66,33 +66,21 @@ pub struct SourceCell {
 
 /// Class-specific result. A ratio is never stored in a legacy exponent field.
 #[derive(Clone, Copy, Debug)]
-pub enum Statistic {
-    /// Least-squares log-size slope.
-    Exponent(f64),
-    /// Largest/smallest per-rung median.
-    FixedOutputRatio(f64),
-    /// Largest/smallest median after division by log2(S+1).
-    LogMapRatio(f64),
-}
-
-impl Statistic {
-    /// Numeric value interpreted according to this statistic's variant.
-    #[must_use]
-    pub fn value(self) -> f64 {
-        match self {
-            Self::Exponent(x) | Self::FixedOutputRatio(x) | Self::LogMapRatio(x) => x,
-        }
-    }
+pub struct Statistic {
+    /// Which statistic `value` holds, from the probe's declared class.
+    pub class: StatisticClass,
+    /// The slope or ratio derived from raw batches.
+    pub value: f64,
 }
 
 impl fmt::Display for Statistic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = match self {
-            Self::Exponent(_) => "exponent",
-            Self::FixedOutputRatio(_) => "fixed-K ratio",
-            Self::LogMapRatio(_) => "log-map ratio",
+        let name = match self.class {
+            StatisticClass::Exponent => "exponent",
+            StatisticClass::FixedOutputRatio => "fixed-K ratio",
+            StatisticClass::LogMapRatio => "log-map ratio",
         };
-        write!(f, "{name} {:.4}", self.value())
+        write!(f, "{name} {:.4}", self.value)
     }
 }
 
@@ -120,8 +108,8 @@ impl SourceResult {
     #[must_use]
     pub fn passed(&self) -> bool {
         self.bound.is_finite()
-            && self.statistic.value().is_finite()
-            && self.statistic.value() <= self.bound
+            && self.statistic.value.is_finite()
+            && self.statistic.value <= self.bound
     }
 }
 
@@ -179,14 +167,11 @@ impl SourceReport {
                     "source cell summary differs from raw batches",
                 )?;
             }
-            let class = match result.statistic {
-                Statistic::Exponent(_) => StatisticClass::Exponent,
-                Statistic::FixedOutputRatio(_) => StatisticClass::FixedOutputRatio,
-                Statistic::LogMapRatio(_) => StatisticClass::LogMapRatio,
-            };
             require(
-                statistic(class, &result.cells)?.value().to_bits()
-                    == result.statistic.value().to_bits(),
+                statistic(result.statistic.class, &result.cells)?
+                    .value
+                    .to_bits()
+                    == result.statistic.value.to_bits(),
                 "source statistic differs from validated cells",
             )?;
         }
@@ -653,11 +638,7 @@ pub(super) fn statistic(
             / values.iter().copied().fold(f64::INFINITY, f64::min)
     };
     require(value.is_finite(), "nonfinite source statistic")?;
-    Ok(match class {
-        StatisticClass::Exponent => Statistic::Exponent(value),
-        StatisticClass::FixedOutputRatio => Statistic::FixedOutputRatio(value),
-        StatisticClass::LogMapRatio => Statistic::LogMapRatio(value),
-    })
+    Ok(Statistic { class, value })
 }
 
 #[cfg(test)]
@@ -780,7 +761,7 @@ mod tests {
             cell.calibration = target_trace(SOURCE_MAX_ITERATIONS);
         }
         let report = reduce(&[probe], 3, Mode::Gate, cells).unwrap();
-        assert!((report.results[0].statistic.value() - 4.0).abs() < 1e-12);
+        assert!((report.results[0].statistic.value - 4.0).abs() < 1e-12);
         assert_eq!(report.failures().len(), 1);
         assert!(report.results[0].cells[0].ns_per_operation < 1.0);
         assert_eq!(
@@ -815,7 +796,7 @@ mod tests {
             let report = reduce(&[probe], 3, Mode::Gate, cells).unwrap();
             // Doubling both batch time and work keeps cost fixed; holding
             // batch time fixed while quadrupling work gives a fourfold ratio.
-            assert!((report.results[0].statistic.value() - expected_ratio).abs() < 1e-12);
+            assert!((report.results[0].statistic.value - expected_ratio).abs() < 1e-12);
             assert_eq!(report.failures().len(), usize::from(expected_ratio > 1.5));
             for (cell, iterations) in report.results[0].cells.iter().zip([1, 2, 4]) {
                 assert_eq!(cell.iterations, iterations);
@@ -833,7 +814,7 @@ mod tests {
             raw(&probe, [200_000, 400_000, 800_000]),
         )
         .unwrap();
-        assert!((report.results[0].statistic.value() - 1.0).abs() < 1e-12);
+        assert!((report.results[0].statistic.value - 1.0).abs() < 1e-12);
         for bad in [f64::NAN, f64::INFINITY, 0.0, -1.0] {
             let mut cells = report.results[0].cells.clone();
             cells[0].ns_per_operation = bad;
@@ -846,7 +827,7 @@ mod tests {
         assert!(
             (statistic(StatisticClass::LogMapRatio, &cells)
                 .unwrap()
-                .value()
+                .value
                 - 1.0)
                 .abs()
                 < 1e-12
@@ -877,7 +858,7 @@ mod tests {
             let mut invalid = report.clone();
             match mutation {
                 0 => invalid.results[0].cells[0].ns_per_operation = f64::NAN,
-                1 => invalid.results[0].statistic = Statistic::FixedOutputRatio(f64::INFINITY),
+                1 => invalid.results[0].statistic.value = f64::INFINITY,
                 2 => invalid.results[0].bound = f64::NAN,
                 3 => invalid.results[0].cells[0].batches.clear(),
                 4 => invalid.results[0].cells[0].iterations = SOURCE_MAX_ITERATIONS + 1,
