@@ -146,8 +146,8 @@
     {
       "name": "prefix-gap-is-not-preceding-code",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
-      "old": "prefix_gap = true;\n            break;",
-      "new": "prefix_gap = true;\n            before = Some(sibling);\n            break;",
+      "old": "            prefix_gap = true;\n            break;",
+      "new": "            prefix_gap = true;\n            before = Some(sibling);\n            break;",
       "expect": ["documentation::streaming::markers::regressions::typescript_source_prefix_gap_is_not_preceding_code", "documentation::streaming::markers::regressions::tsx_source_prefix_gap_is_not_preceding_code", "documentation::streaming::markers::regressions::php_source_prefix_gap_keeps_unknown_direction_out_of_selection"]
     },
     {

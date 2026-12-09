@@ -13,6 +13,7 @@ use crate::checker::Checker;
 use crate::documentation::budget::{self as work, NoBudget, WorkBudget, infallible};
 use crate::documentation::recognition::{PublicRules, SourceRules, source_target};
 use crate::documentation::streaming::markers::{CandidateView, legacy_marker};
+use crate::documentation::streaming::positional::RunEnd;
 use crate::node::{Ancestors, FoldLane, Node};
 
 /// How a language's tool attaches a doc comment to the declaration after
@@ -197,18 +198,6 @@ pub(crate) fn outside_function_bodies_with_budget<'a, T: Checker, B: WorkBudget>
     )?)
 }
 
-/// [`held_in_body_with_budget`] without a budget.
-fn held_in_body<'a, T: Checker>(
-    node: &Node<'a>,
-    code: &[u8],
-    skip: usize,
-    ancestors: Ancestors<'a, '_>,
-) -> bool {
-    infallible(held_in_body_with_budget::<T, _>(
-        node, code, skip, ancestors, &NoBudget,
-    ))
-}
-
 /// Whether an ancestor of `node`, past the `skip` nearest ones, holds it
 /// in a function body. One step closure for the shared
 /// [`FoldLane::DocInBody`] memo: `fold_down` serves a cached answer to
@@ -278,7 +267,9 @@ pub(crate) fn documents_where_it_sits<'a, T: Checker>(
         }
         below = ancestor;
     }
-    !held_in_body::<T>(node, code, 2, ancestors)
+    !infallible(held_in_body_with_budget::<T, _>(
+        node, code, 2, ancestors, &NoBudget,
+    ))
 }
 
 /// Whether a doc comment documents without a following declaration,
@@ -422,19 +413,16 @@ pub(crate) fn select_bound_with_budget<'a, T: Checker, B: WorkBudget>(
         next,
         target,
     } = boundaries;
-    let (mut eligible_end, mut after_code_row) = (stretch.len(), None);
-    let nodes = match kept {
-        KeptDocs::All => work::filter(stretch, &forward, budget)?,
-        KeptDocs::Last { joins } => {
-            let nodes;
-            (nodes, eligible_end) = bind_last::<T, B>(stretch, code, joins, forward, budget)?;
-            nodes
-        }
-        KeptDocs::Nearest { hidden } => {
+    let mut after_code_row = None;
+    let (nodes, eligible_end) = match kept {
+        KeptDocs::All => (work::filter(stretch, &forward, budget)?, stretch.len()),
+        KeptDocs::Last { joins } => bind_last::<T, B>(stretch, code, joins, forward, budget)?,
+        KeptDocs::Nearest { hidden } => (
             bind_nearest::<T, B>(stretch, next, hidden, forward, budget)?
                 .into_iter()
-                .collect()
-        }
+                .collect(),
+            stretch.len(),
+        ),
         KeptDocs::Leading {
             hidden,
             joins,
@@ -447,10 +435,7 @@ pub(crate) fn select_bound_with_budget<'a, T: Checker, B: WorkBudget>(
                 .filter(|_| !after_code(&target))
                 .map(|before| before.end_row());
             let attaches = |n: &Node<'a>| Ok(forward(n)? && Some(n.start_row()) != after_code_row);
-            let nodes;
-            (nodes, eligible_end) =
-                bind_leading::<T, B>(stretch, code, hidden, joins, attaches, budget)?;
-            nodes
+            bind_leading::<T, B>(stretch, code, hidden, joins, attaches, budget)?
         }
     };
     Ok(BoundSelection {
@@ -524,7 +509,6 @@ pub(crate) fn stretch_end_with_budget<'a, R: SourceRules, B: WorkBudget>(
         );
     };
     let mut boundary = comment.start_byte();
-    let mut continuous = true;
     let mut target = None;
     for n in after {
         budget.step()?;
@@ -533,18 +517,16 @@ pub(crate) fn stretch_end_with_budget<'a, R: SourceRules, B: WorkBudget>(
         } else {
             n.end_byte()
         };
-        continuous = view.covers_with_budget(boundary..end, budget)?;
+        if !view.covers_with_budget(boundary..end, budget)? {
+            return Ok(StretchEnd::ExcludedGap);
+        }
         boundary = n.end_byte();
-        if !continuous
-            || (!skips(&n, ancestors)?
-                && !read_past_error_with_budget::<R, _>(&n, code, ancestors, view, budget)?)
+        if !skips(&n, ancestors)?
+            && !read_past_error_with_budget::<R, _>(&n, code, ancestors, view, budget)?
         {
             target = Some(n);
             break;
         }
-    }
-    if !continuous {
-        return Ok(StretchEnd::ExcludedGap);
     }
     Ok(match target {
         Some(target) if R::Checker::is_comment(&target) => StretchEnd::Undecided,
@@ -790,16 +772,15 @@ pub(crate) fn bind_gathered_with_budget<'a, B: WorkBudget>(
     forward: impl Fn(&Node<'a>) -> Result<bool, B::Error>,
     budget: &B,
 ) -> Result<Gathered<'a>, B::Error> {
-    let mut gatherer = None;
-    for (at, n) in stretch.iter().enumerate().rev() {
-        budget.step()?;
-        gatherer_probes::record();
-        if marker(n)? && gathers(n)? {
-            gatherer = Some(at);
-            break;
-        }
-    }
-    let Some(gatherer) = gatherer else {
+    let Some(gatherer) = work::rposition(
+        stretch,
+        |n| {
+            gatherer_probes::record();
+            Ok(marker(n)? && gathers(n)?)
+        },
+        budget,
+    )?
+    else {
         return Ok(Gathered::default());
     };
     let line = |n: &Node| node_bytes(n, code).starts_with(b"//");
@@ -899,12 +880,7 @@ fn joined_run<'a, B: WorkBudget>(
         budget.step()?;
         first -= 1;
     }
-    let mut nodes = Vec::with_capacity(last + 1 - first);
-    for node in &before[first..=last] {
-        budget.step()?;
-        nodes.push(*node);
-    }
-    Ok(nodes)
+    work::filter(&before[first..=last], |_| Ok(true), budget)
 }
 
 /// [`KeptDocs::Nearest`] over a stretch in source order whose last
@@ -1005,7 +981,7 @@ pub(crate) struct PositionalRun<'a> {
     pub(crate) code_before: Option<Node<'a>>,
     pub(crate) prefix_gap: bool,
     pub(crate) suffix_gap: bool,
-    pub(crate) end: crate::documentation::streaming::positional::RunEnd,
+    pub(crate) end: RunEnd,
 }
 
 impl<'a> PositionalRun<'a> {
@@ -1072,12 +1048,11 @@ pub(crate) fn positional_run_with_budget<'a, R: SourceRules, B: WorkBudget>(
     view: CandidateView<'_>,
     budget: &B,
 ) -> Result<Option<PositionalRun<'a>>, B::Error> {
-    use crate::documentation::streaming::positional::RunEnd;
     let next = ancestors
         .siblings_after_with_budget(comment, budget)?
         .next();
     let continuous = view.covers_with_budget(
-        comment.start_byte()..next.map_or(comment.end_byte(), |n| n.end_byte()),
+        comment.start_byte()..next.unwrap_or(*comment).end_byte(),
         budget,
     )?;
     if continuous
@@ -1149,13 +1124,11 @@ fn collect_positional_prefix<'a, R: SourceRules, B: WorkBudget>(
     };
     let mut clean_first = None;
     let mut row_first = *comment;
-    let mut stopped = false;
     for prev in ancestors.siblings_before_with_budget(comment, budget)? {
         budget.step()?;
         positional_predecessors::record();
         if !view.covers_with_budget(prev.start_byte()..row_first.end_byte(), budget)? {
             run.prefix_gap = true;
-            stopped = true;
             break;
         }
         if !R::Checker::is_comment(&prev) {
@@ -1163,12 +1136,10 @@ fn collect_positional_prefix<'a, R: SourceRules, B: WorkBudget>(
             if prev.end_row() >= row_first.start_row() {
                 run.first_eligible = clean_first;
             }
-            stopped = true;
             break;
         }
         if !run_continues_with_budget::<R, _>(&prev, &row_first, code, budget)? {
             run.code_before = Some(prev);
-            stopped = true;
             break;
         }
         if prev.end_row() < row_first.start_row() {
@@ -1177,7 +1148,7 @@ fn collect_positional_prefix<'a, R: SourceRules, B: WorkBudget>(
         row_first = prev;
         run.first_eligible = Some(row_first);
     }
-    if !stopped && matches!(view, CandidateView::Source(_)) {
+    if matches!(view, CandidateView::Source(_)) && run.code_before.is_none() && !run.prefix_gap {
         let start = source_scope_bounds(comment, code, ancestors).start;
         run.prefix_gap = !view.covers_with_budget(start..row_first.start_byte(), budget)?;
     }

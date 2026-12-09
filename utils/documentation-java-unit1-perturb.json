@@ -186,8 +186,8 @@
     {
       "name": "java-forward-scan-reads-past-unnamed-tokens",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
-      "old": "            || (!skips(&n, ancestors)?\n                && !read_past_error_with_budget::<R, _>(&n, code, ancestors, view, budget)?)",
-      "new": "            || (n.is_named()\n                && !skips(&n, ancestors)?\n                && !read_past_error_with_budget::<R, _>(&n, code, ancestors, view, budget)?)",
+      "old": "        if !skips(&n, ancestors)?\n            && !read_past_error_with_budget::<R, _>(&n, code, ancestors, view, budget)?",
+      "new": "        if n.is_named()\n            && !skips(&n, ancestors)?\n            && !read_past_error_with_budget::<R, _>(&n, code, ancestors, view, budget)?",
       "expect": [
         "documentation::collector::java_tests::java_comments_without_a_declaration_produce_no_document",
         "documentation::collector::java_tests::java_comment_inside_a_field_declaration_does_not_document_it"
@@ -337,8 +337,8 @@
     {
       "name": "java-excluded-gap-ignored",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
-      "old": "        continuous = view.covers_with_budget(boundary..end, budget)?;",
-      "new": "        continuous = view.covers_with_budget(n.start_byte()..end, budget)?;",
+      "old": "        if !view.covers_with_budget(boundary..end, budget)? {",
+      "new": "        if !view.covers_with_budget(n.start_byte()..end, budget)? {",
       "expect": [
         "documentation::collector::java_tests::java_excluded_gap_before_package_prevents_attachment"
       ]
