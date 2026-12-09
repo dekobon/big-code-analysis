@@ -565,22 +565,22 @@
     {
       "name": "perl-format-name-takes-no-package-separator",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_format.rs",
-      "old": "matches!(byte, b'_' | b':' | b'\\'')",
-      "new": "byte == b'_'",
+      "old": "    let named = |byte: u8| name(byte) || matches!(byte, b':' | b'\\'');",
+      "new": "    let named = |byte: u8| name(byte) || matches!(byte, b'_');",
       "expect": ["documentation::collector::perl_tests::perl_pod_in_a_format_is_withheld", "documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
     {
       "name": "perl-format-name-takes-no-digit",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_format.rs",
-      "old": "    let named = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b':' | b'\\'');",
-      "new": "    let named = |byte: u8| byte.is_ascii_alphabetic() || matches!(byte, b'_' | b':' | b'\\'');",
+      "old": "    let named = |byte: u8| name(byte) || matches!(byte, b':' | b'\\'');",
+      "new": "    let named = |byte: u8| (name(byte) && !byte.is_ascii_digit()) || matches!(byte, b':' | b'\\'');",
       "expect": ["documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
     {
       "name": "perl-format-name-takes-no-underscore",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_format.rs",
-      "old": "matches!(byte, b'_' | b':' | b'\\'')",
-      "new": "matches!(byte, b':' | b'\\'')",
+      "old": "    let named = |byte: u8| name(byte) || matches!(byte, b':' | b'\\'');",
+      "new": "    let named = |byte: u8| (name(byte) && byte != b'_') || matches!(byte, b':' | b'\\'');",
       "expect": ["documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
     {

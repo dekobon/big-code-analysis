@@ -154,7 +154,9 @@ pub(super) fn operator(word: &[u8]) -> bool {
     )
 }
 
-fn name(byte: u8) -> bool {
+/// Whether `byte` is a byte of a Perl identifier: an ASCII letter or digit,
+/// or `_`.
+pub(super) fn name(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
 

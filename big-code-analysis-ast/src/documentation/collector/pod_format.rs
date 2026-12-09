@@ -8,6 +8,7 @@
 
 use std::ops::Range;
 
+use super::pod_literal::name;
 use crate::documentation::budget::WorkBudget;
 use crate::documentation::byte_scan as scan;
 
@@ -26,7 +27,7 @@ pub(super) fn format_body<B: WorkBudget>(
 
 /// The offset behind the `=` of a format's opener.
 fn format_equals<B: WorkBudget>(after: &[u8], budget: &B) -> Result<Option<usize>, B::Error> {
-    let named = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b':' | b'\'');
+    let named = |byte: u8| name(byte) || matches!(byte, b':' | b'\'');
     let name = space(after, budget)?;
     let rest = &after[name..];
     let word = name + scan::position(rest, |byte| !named(byte), budget)?.unwrap_or(rest.len());
@@ -141,7 +142,6 @@ fn sigil(byte: u8) -> bool {
 /// names behind `$`, `@`, `%` or `:`, and `,`, `;`, blanks, tabs and
 /// carriage returns. Such a line opens nothing and ends at its line feed.
 fn listed(before: u8, byte: u8) -> bool {
-    let name = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
     match byte {
         b':' => true,
         b'$' | b'@' | b'%' | b',' | b';' | b' ' | b'\t' | b'\r' => !sigil(before),

@@ -19,7 +19,7 @@ use std::collections::VecDeque;
 use std::ops::Range;
 
 use super::pod_format::{format_body, format_end};
-use super::pod_literal::{LONGEST_OPERATOR, Quote, Reading, operator};
+use super::pod_literal::{LONGEST_OPERATOR, Quote, Reading, name, operator};
 use crate::documentation::SourceContext;
 use crate::documentation::budget::WorkBudget;
 use crate::documentation::byte_scan as scan;
@@ -381,9 +381,7 @@ fn tag_word(rest: &[u8]) -> Option<&[u8]> {
         [b'"' | b'\'' | b'`', ..] => None,
         word if blanks == 0 => {
             let word = word.strip_prefix(b"\\").unwrap_or(word);
-            let named = word
-                .iter()
-                .all(|&byte| byte.is_ascii_alphanumeric() || byte == b'_');
+            let named = word.iter().all(|&byte| name(byte));
             (named && !word.is_empty()).then_some(word)
         }
         _ => None,
