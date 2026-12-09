@@ -21,13 +21,39 @@ mod suffix;
     feature = "php"
 ))]
 fn runs<T: Checker>(parser: &AnyParser, retain_unbound: bool) -> Vec<MarkerRun<'_>> {
+    runs_with::<T>(parser, retain_unbound, false)
+}
+
+/// The marker runs of `parser`, each comment visited with the walk's chain or,
+/// when `chainless`, with `Ancestors::unknown()`.
+#[cfg(any(
+    feature = "java",
+    feature = "rust",
+    feature = "typescript",
+    feature = "groovy",
+    feature = "c",
+    feature = "cpp",
+    feature = "mozcpp",
+    feature = "objc",
+    feature = "csharp",
+    feature = "php"
+))]
+fn runs_with<T: Checker>(
+    parser: &AnyParser,
+    retain_unbound: bool,
+    chainless: bool,
+) -> Vec<MarkerRun<'_>> {
     let context = SourceContext::new(parser.ts_tree(), parser.code());
     let mut runs = Vec::new();
     parser.root_node().act_on_node(&mut |node, ancestors| {
         if T::is_comment(node) {
             source_comment::<T>(
                 node,
-                ancestors,
+                if chainless {
+                    Ancestors::unknown()
+                } else {
+                    ancestors
+                },
                 &mut SourceRequest {
                     context: &context,
                     retain_unbound,

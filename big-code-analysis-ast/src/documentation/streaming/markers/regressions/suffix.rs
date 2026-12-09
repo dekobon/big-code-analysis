@@ -10,9 +10,10 @@ fn check_suffix<T: Checker + crate::traits::LanguageInfo>(
         let parser = restricted(T::lang(), source, &[0..included_end]);
         let truncated =
             AnyParser::parse(T::lang(), source[..included_end].to_vec(), None, None).unwrap();
-        for retain in [false, true] {
-            let result = runs::<T>(&parser, retain);
-            let control = runs::<T>(&truncated, retain);
+        // A chainless walk reads the same suffix from the full buffer.
+        for (retain, chainless) in [(false, false), (true, false), (false, true), (true, true)] {
+            let result = runs_with::<T>(&parser, retain, chainless);
+            let control = runs_with::<T>(&truncated, retain, chainless);
             let count = usize::from(retain || selection == MarkerSelection::Selected);
             assert_eq!(result.len(), count);
             assert_eq!(control.len(), count);

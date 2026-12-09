@@ -211,7 +211,7 @@
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "None => node.parent().filter(|parent| parent.parent().is_some()),",
       "new": "None => node.parent(),",
-      "expect": ["documentation::streaming::markers::regressions::cycle2::rust_chainless_marker_prefix_uses_full_buffer", "documentation::streaming::markers::regressions::cycle2::java_chainless_marker_prefix_uses_full_buffer", "documentation::streaming::markers::regressions::cycle2::rust_chainless_marker_suffix_uses_full_buffer", "documentation::streaming::markers::regressions::cycle2::java_chainless_marker_suffix_uses_full_buffer"]
+      "expect": ["documentation::streaming::markers::regressions::cycle2::rust_chainless_marker_prefix_uses_full_buffer", "documentation::streaming::markers::regressions::cycle2::java_chainless_marker_prefix_uses_full_buffer", "documentation::streaming::markers::regressions::suffix::rust_local_selection_keeps_suffix_composition_gap", "documentation::streaming::markers::regressions::suffix::java_unattached_exhaustion_keeps_unknown_suffix"]
     }
   ]
 }

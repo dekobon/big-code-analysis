@@ -1,27 +1,6 @@
 use super::*;
 
 #[cfg(any(feature = "rust", feature = "java"))]
-fn chainless_runs<T: Checker>(parser: &AnyParser, retain: bool) -> Vec<MarkerRun<'_>> {
-    let context = SourceContext::new(parser.ts_tree(), parser.code());
-    let mut result = Vec::new();
-    parser.root_node().act_on_node(&mut |node, _| {
-        if T::is_comment(node) {
-            source_comment::<T>(
-                node,
-                Ancestors::unknown(),
-                &mut SourceRequest {
-                    context: &context,
-                    retain_unbound: retain,
-                    sink: &mut |run| result.push(run),
-                },
-            )
-            .unwrap();
-        }
-    });
-    result
-}
-
-#[cfg(any(feature = "rust", feature = "java"))]
 fn prefix<T: Checker + crate::traits::LanguageInfo>(
     source: &[u8],
     kind: &str,
@@ -30,10 +9,8 @@ fn prefix<T: Checker + crate::traits::LanguageInfo>(
 ) {
     let parser = restricted(T::lang(), source, &[2..source.len()]);
     for retain in [false, true] {
-        for result in [
-            runs::<T>(&parser, retain),
-            chainless_runs::<T>(&parser, retain),
-        ] {
+        for chainless in [false, true] {
+            let result = runs_with::<T>(&parser, retain, chainless);
             assert_eq!(result.len(), 1);
             let run = &result[0];
             assert!(run.prefix_gap);
@@ -69,46 +46,4 @@ fn java_chainless_marker_prefix_uses_full_buffer() {
         2..11,
         &("class_declaration", 12..22),
     );
-}
-
-#[cfg(any(feature = "rust", feature = "java"))]
-fn suffix<T: Checker + crate::traits::LanguageInfo>(
-    source: &[u8],
-    end: usize,
-    selection: MarkerSelection,
-) {
-    let parser = restricted(T::lang(), source, &[0..end]);
-    for retain in [false, true] {
-        for result in [
-            runs::<T>(&parser, retain),
-            chainless_runs::<T>(&parser, retain),
-        ] {
-            assert_eq!(
-                result.len(),
-                usize::from(retain || selection == MarkerSelection::Selected)
-            );
-            if result.is_empty() {
-                continue;
-            }
-            assert!(result[0].suffix_gap);
-            assert_eq!(result[0].members.len(), 1);
-            assert_eq!(result[0].members[0].selection, selection);
-            assert_eq!(
-                result[0].members[0].uncertainty,
-                Some(UnresolvedReason::ExcludedGap)
-            );
-            assert!(result[0].target.is_none());
-        }
-    }
-}
-
-#[cfg(feature = "rust")]
-#[test]
-fn rust_chainless_marker_suffix_uses_full_buffer() {
-    suffix::<crate::RustCode>(b"//! audit\nfn f() {}", 10, MarkerSelection::Selected);
-}
-#[cfg(feature = "java")]
-#[test]
-fn java_chainless_marker_suffix_uses_full_buffer() {
-    suffix::<crate::JavaCode>(b"/// audit\nclass C {}", 10, MarkerSelection::Unattached);
 }
