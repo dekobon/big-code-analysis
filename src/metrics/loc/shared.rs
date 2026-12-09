@@ -139,14 +139,44 @@ fn add_cloc_lines(stats: &mut Stats, start: usize, end: usize) {
 // Records a span of comment rows exactly as `add_cloc_lines` does and,
 // when they are documentation, the same rows in the `dloc` set that
 // `loc.dloc` reports, so `dloc() <= cloc()` holds by construction
-// (#1597). The callers are `add_comment_lines` below, Rust's
-// line-comment arm and Python's bare-string arms. The `dloc` set's two
-// other writers, `add_positional_comment` and Python's documentation-string
-// and Sphinx-comment runs, only re-bill rows already billed here.
+// (#1597). Every comment arm reaches it with a `LegacyEvent::Comment`:
+// through `bill_legacy_event` (`add_comment_lines`,
+// `add_positional_comment`), or, for Rust, from its own `marker_comment`
+// arm; Python's bare-string arms call it directly. Every other `dloc`
+// write — a `BoundComment` or `Coverage` event, Rust's bound members,
+// Python's documentation-string and Sphinx-comment runs — re-bills rows
+// a comment arm already billed here.
 pub(crate) fn add_comment_rows(stats: &mut Stats, start: usize, end: usize, documentation: bool) {
     add_cloc_lines(stats, start, end);
     if documentation {
         stats.dloc.lines.insert_range(start, end);
+    }
+}
+
+#[inline]
+// Bills one event of the AST's ordered legacy stream, the comment node's
+// own rows exactly as `init` hands them to every comment arm. The marker
+// stream never yields `Coverage` and a positional language binds no doc
+// comment, so one handler is exact for both streams.
+fn bill_legacy_event(stats: &mut Stats, event: LegacyEvent<'_>) {
+    match event {
+        LegacyEvent::Comment {
+            node, by_placement, ..
+        } => add_comment_rows(stats, node.start_row(), node.end_row(), by_placement),
+        LegacyEvent::BoundComment(member) => {
+            stats
+                .dloc
+                .lines
+                .insert_range(member.start_row(), member.end_row());
+        }
+        LegacyEvent::Coverage {
+            kind: CoverageKind::LeadingRun,
+            first,
+            last,
+        } => {
+            stats.dloc.lines.insert_range(first, last);
+        }
+        _ => {}
     }
 }
 
@@ -163,54 +193,27 @@ pub(crate) fn add_positional_comment<'a, T: Checker>(
     ancestors: Ancestors<'a, '_>,
     stats: &mut Stats,
 ) {
-    // Positional languages attach no doc comment to a following declaration,
-    // so the stream never yields `BoundComment` here.
-    debug_assert!(T::DOC_BINDING.is_none(), "a positional language binds docs");
-    positional_comment::<T>(node, code, ancestors, |event| match event {
-        LegacyEvent::Comment {
-            node, by_placement, ..
-        } => add_comment_rows(stats, node.start_row(), node.end_row(), by_placement),
-        LegacyEvent::Coverage {
-            kind: CoverageKind::LeadingRun,
-            first,
-            last,
-        } => {
-            stats.dloc.lines.insert_range(first, last);
-        }
-        _ => {}
+    positional_comment::<T>(node, code, ancestors, |event| {
+        bill_legacy_event(stats, event);
     });
 }
 
 #[inline]
-// Bills a comment node's rows from the AST's ordered legacy stream.
-// Every language's comment arm routes here — Rust's comment
-// arm bills through `add_comment_rows` itself, since its
-// `Checker::is_doc_comment` answer also sizes its row span — so "which
-// comments are documentation" is answered in one place per language, in
-// the `Checker` impl, and never drifts from `is_comment` (#1597).
-//
-// The rows are the comment node's own, exactly as `init` hands them to
-// every comment arm; reading them here keeps each call site to the node
-// and its context.
+// Documentation by marker: bills a comment node's rows, and the rows of
+// the doc comments it binds to the declaration after it. Every comment arm
+// but Rust's and the positional languages' routes here — Rust's arm reads
+// `marker_comment` itself, since a line doc comment's marker also sizes its
+// row span (`rendered_rows`) — so "which comments are documentation" is
+// answered in one place per language, in the `Checker` impl, and never
+// drifts from `is_comment` (#1597).
 pub(crate) fn add_comment_lines<'a, T: Checker>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
     stats: &mut Stats,
 ) {
-    marker_comment::<T>(node, code, ancestors, |event| match event {
-        LegacyEvent::Comment {
-            node, by_placement, ..
-        } => {
-            add_comment_rows(stats, node.start_row(), node.end_row(), by_placement);
-        }
-        LegacyEvent::BoundComment(member) => {
-            stats
-                .dloc
-                .lines
-                .insert_range(member.start_row(), member.end_row());
-        }
-        _ => {}
+    marker_comment::<T>(node, code, ancestors, |event| {
+        bill_legacy_event(stats, event);
     });
 }
 

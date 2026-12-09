@@ -14,10 +14,10 @@ use super::min_or_zero;
 /// docstring are the constructs recorded here, and their rows are
 /// exactly the rows the same arms also record as comment lines, so
 /// `dloc() <= cloc()` holds by construction — `add_comment_rows` inserts
-/// into both, and `add_positional_comment` (Go, Ruby, Lua),
-/// `add_comment_lines`' bound events (the doc comments Rust, Java, Kotlin, Groovy, C#,
-/// PHP and the JS family attach to the declaration after them, #1613)
-/// and Python's
+/// into both, and the leading-run coverage `add_positional_comment` bills
+/// (Go, Ruby, Lua), the bound doc comments `add_comment_lines` and Rust's
+/// own arm bill (the ones Rust, Java, Kotlin, Groovy, C#, PHP and the JS
+/// family attach to the declaration after them, #1613) and Python's
 /// `add_sphinx_doc_comment` (`#:` comments) re-bill only rows a comment
 /// arm already recorded. A language without a
 /// documentation syntax this crate recognises reports `0`; Elixir's

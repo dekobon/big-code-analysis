@@ -69,10 +69,10 @@ impl Loc for RustCode {
             // A line doc comment renders on fewer rows than its node spans
             // (`rendered_rows`), so both kinds bill their rendered rows here
             // rather than through `add_comment_lines`, and a doc comment
-            // bound to an item is billed across the same rows.
-            // `is_doc_comment` opens a cursor over the node's children, so
-            // it is asked once here and its answer handed down; a member
-            // `bound_doc_run` credits has already passed that test.
+            // bound to an item is billed across the same rows. The
+            // `Comment` event carries the marker answer `marker_comment`
+            // asked once; a member `bound_doc_run` credits has already
+            // passed that test.
             BlockComment | LineComment => {
                 marker_comment::<Self>(node, code, ancestors, |event| match event {
                     LegacyEvent::Comment {
