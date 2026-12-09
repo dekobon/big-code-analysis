@@ -643,7 +643,7 @@ fn source_scope_bounds<'a>(
     scope.map_or(0..code.len(), |scope| scope.start_byte()..scope.end_byte())
 }
 
-crate::observation::counter!(source_scope_reads, cfg(any(test, feature = "test-support")));
+crate::observation::counter!(source_scope_reads);
 
 /// The stretch `comment` ends, in source order, and the sibling before it:
 /// `comment` and the siblings before it that are comments or skipped,
@@ -817,7 +817,7 @@ pub(crate) struct Gathered<'a> {
     pub(crate) gatherer: Option<Node<'a>>,
 }
 
-crate::observation::counter!(gatherer_probes, cfg(any(test, feature = "test-support")));
+crate::observation::counter!(gatherer_probes);
 
 pub(crate) fn bind_gathered<'a>(
     stretch: &[Node<'a>],
@@ -1135,10 +1135,7 @@ crate::observation::counter!(
     positional_runs_collected,
     cfg(any(test, feature = "test-support"))
 );
-crate::observation::counter!(
-    positional_predecessors,
-    cfg(any(test, feature = "test-support"))
-);
+crate::observation::counter!(positional_predecessors);
 // Counts actual node-buffer pushes; legacy boundary and coverage paths never call it.
 crate::observation::counter!(
     members_materialized,

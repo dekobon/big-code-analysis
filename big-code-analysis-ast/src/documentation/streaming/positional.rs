@@ -8,9 +8,7 @@ use super::markers::CandidateView;
 use crate::documentation::budget::{NoBudget, WorkBudget};
 use crate::documentation::recognition::{PublicRules, SourceRules};
 
-pub use doc_comment::{
-    members_materialized, positional_predecessors, positional_runs_collected, source_scope_reads,
-};
+pub use doc_comment::{members_materialized, positional_runs_collected};
 crate::observation::counter!(evidence_built, cfg(any(test, feature = "test-support")));
 
 /// Why the final comment cannot defer to another member.

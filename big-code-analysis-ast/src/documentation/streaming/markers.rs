@@ -63,7 +63,7 @@ pub(crate) fn legacy_marker<T: Checker>(node: &Node, code: &[u8], ancestors: Anc
 // The result cannot reveal extra marker reads or evidence built then discarded.
 crate::observation::counter!(marker_reads, cfg(any(test, feature = "test-support")));
 crate::observation::counter!(evidence_built, cfg(any(test, feature = "test-support")));
-pub use doc_comment::{gatherer_probes, stretches_collected};
+pub use doc_comment::stretches_collected;
 
 /// Explicit source-only request for a language's native marker binding profile.
 /// The caller visits comments once in source order, with its walk's caches.
