@@ -55,19 +55,11 @@ fn key<B: WorkBudget>(
     budget: &B,
 ) -> Result<(u64, Vec<u8>), B::Error> {
     super::budget::in_phase(budget, super::budget::WorkPhase::Names, || {
-        normalized_key(bytes, hasher, budget)
+        let Some(tokens) = tokens::tokens(bytes, budget)? else {
+            return Ok((0, Vec::new()));
+        };
+        emit_key(&tokens, hasher, budget)
     })
-}
-
-fn normalized_key<B: WorkBudget>(
-    bytes: &[u8],
-    hasher: &RandomState,
-    budget: &B,
-) -> Result<(u64, Vec<u8>), B::Error> {
-    let Some(tokens) = tokens::tokens(bytes, budget)? else {
-        return Ok((0, Vec::new()));
-    };
-    emit_key(&tokens, hasher, budget)
 }
 
 /// The key of a reference or a signature the grammar has read, from its key
@@ -199,20 +191,15 @@ impl Names {
         budget: &B,
     ) -> Result<(), B::Error> {
         let (hash, name) = key(name, &self.hasher, budget)?;
-        let signature = match signature {
-            Some(signature) => {
-                if let Some(tokens) = tokens::tokens(signature, budget)?
-                    && tokens.len() > 1
-                    && let Some(reference) = tokens::reference(&tokens, budget)?
-                {
-                    Some(reference_key(&reference, &self.hasher, budget)?)
-                } else {
-                    None
-                }
-            }
-            None => None,
+        let signature = if let Some(signature) = signature
+            && let Some(tokens) = tokens::tokens(signature, budget)?
+            && tokens.len() > 1
+            && let Some(reference) = tokens::reference(&tokens, budget)?
+        {
+            Some(reference_key(&reference, &self.hasher, budget)?)
+        } else {
+            None
         };
-        let signature = signature.filter(|(_, key)| !key.is_empty());
         let id = CandidateId(self.candidates.len());
         self.candidates.push(owner);
         insert_entry(
@@ -267,7 +254,7 @@ impl Names {
                 pending: true,
             });
         };
-        let (hash, key) = reference_key(&read, &self.hasher, budget)?;
+        let (hash, spelling) = reference_key(&read, &self.hasher, budget)?;
         let signatures = tokens.len() > 1;
         let index = if signatures {
             &self.signatures
@@ -276,7 +263,7 @@ impl Names {
         };
         let mut owners = Vec::new();
         let mut pending = false;
-        if let Some(entry) = lookup(index.get(&(scope, hash)), &key, budget)? {
+        if let Some(entry) = lookup(index.get(&(scope, hash)), &spelling, budget)? {
             if !signatures {
                 pending = !entry.complex.is_empty();
             }
@@ -286,7 +273,7 @@ impl Names {
             }
         }
         if signatures {
-            let (name_hash, name_key) = key_name(read.name, &self.hasher, budget)?;
+            let (name_hash, name_key) = key(read.name, &self.hasher, budget)?;
             if let Some(entry) =
                 lookup(self.identifiers.get(&(scope, name_hash)), &name_key, budget)?
             {
@@ -308,14 +295,6 @@ impl Names {
             pending,
         })
     }
-}
-
-fn key_name<B: WorkBudget>(
-    name: &[u8],
-    hasher: &RandomState,
-    budget: &B,
-) -> Result<(u64, Vec<u8>), B::Error> {
-    key(name, hasher, budget)
 }
 
 #[cfg(test)]
