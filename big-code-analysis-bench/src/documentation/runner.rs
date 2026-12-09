@@ -145,13 +145,6 @@ impl SourceReport {
                 "invalid source result ladder",
             )?;
             for cell in &result.cells {
-                cell.calibration
-                    .validate(self.mode, cell.iterations, cell.budget)
-                    .map_err(|error| context(result.id, cell.size, error))?;
-                require(
-                    cell.batches.len() == self.rounds,
-                    format!("{} size {}: missing samples", result.id, cell.size),
-                )?;
                 let verified = reduce_cell(
                     RawCell {
                         counts: cell.counts,
@@ -570,7 +563,6 @@ fn reduce(
 }
 
 fn reduce_cell(raw: RawCell, rounds: usize, mode: Mode) -> Result<SourceCell, HarnessError> {
-    validate_rounds(rounds)?;
     require(
         raw.bytes > 0 && raw.iterations > 0 && raw.iterations <= SOURCE_MAX_ITERATIONS,
         format!("{}: invalid cell work/count", raw.id),

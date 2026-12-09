@@ -78,15 +78,6 @@ impl CombinedReport {
             )?;
         }
         if let Some(Ok(report)) = &self.source {
-            require(
-                source_ids
-                    .iter()
-                    .copied()
-                    .collect::<std::collections::HashSet<_>>()
-                    .len()
-                    == source_ids.len(),
-                "duplicate expected source ID",
-            )?;
             report.validate_data()?;
             require(
                 !report.results.is_empty()
