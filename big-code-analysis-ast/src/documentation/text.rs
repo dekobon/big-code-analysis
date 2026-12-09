@@ -133,14 +133,19 @@ impl<'s> TextBuilder<'s> {
                 buffer.extend_from_slice(chunk);
                 budget.checkpoint().map_err(Into::into)?;
                 budget.bytes(buffer.len()).map_err(Into::into)?;
-                let valid = match std::str::from_utf8(&buffer) {
-                    Ok(text) => text.len(),
-                    Err(error) if error.error_len().is_none() => error.valid_up_to(),
+                let complete = match std::str::from_utf8(&buffer) {
+                    Ok(text) => text,
+                    Err(error) if error.error_len().is_none() => {
+                        std::str::from_utf8(&buffer[..error.valid_up_to()]).map_err(|_| {
+                            TextError::Unavailable(UnavailableReason::InvalidEncoding)
+                        })?
+                    }
                     Err(_) => {
                         return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding));
                     }
                 };
-                self.append_utf8(&buffer[..valid], budget)?;
+                let valid = complete.len();
+                self.append_validated(complete, budget)?;
                 buffer.drain(..valid);
             }
             let end = output + piece.bytes().len();
@@ -212,6 +217,21 @@ impl<'s> TextBuilder<'s> {
             self.copied(&context.pieces_with_budget(range, budget)?, budget)?;
         }
         Ok(())
+    }
+
+    /// Append `text`, which the caller has already validated and charged, at
+    /// most one byte interval long: only the copy is charged.
+    fn append_validated<B: WorkBudget>(&mut self, text: &str, budget: &B) -> Result<(), TextError> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        super::budget::in_phase(budget, super::budget::WorkPhase::Text, || {
+            budget.checkpoint().map_err(Into::into)?;
+            budget.bytes(text.len()).map_err(Into::into)?;
+            self.text.push_str(text);
+            copy_chunks::record();
+            Ok(())
+        })
     }
 
     fn append_utf8<B: WorkBudget>(&mut self, bytes: &[u8], budget: &B) -> Result<(), TextError> {

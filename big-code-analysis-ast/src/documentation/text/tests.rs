@@ -375,3 +375,75 @@ fn rust_cleanup_keeps_unicode_blank_lines_and_removes_only_assembly_newline() {
         );
     }
 }
+
+#[cfg(feature = "rust")]
+#[test]
+fn multi_piece_copy_validates_each_buffer_once() {
+    #[derive(Default)]
+    struct Counting {
+        bytes: std::cell::Cell<usize>,
+        steps: std::cell::Cell<usize>,
+        checkpoints: std::cell::Cell<usize>,
+    }
+    impl WorkBudget for Counting {
+        type Error = SourceError;
+        fn checkpoint(&self) -> Result<(), SourceError> {
+            self.checkpoints.set(self.checkpoints.get() + 1);
+            Ok(())
+        }
+        fn step(&self) -> Result<(), SourceError> {
+            self.steps.set(self.steps.get() + 1);
+            Ok(())
+        }
+        fn bytes(&self, count: usize) -> Result<(), SourceError> {
+            self.bytes.set(self.bytes.get() + count);
+            Ok(())
+        }
+    }
+    // `xé` with the scalar divided between two included pieces.
+    let source = "xé".as_bytes();
+    let point = |at| tree_sitter::Point::new(0, at);
+    let mut parser = tree_sitter::Parser::new();
+    parser
+        .set_language(&LANG::Rust.tree_sitter_language().unwrap())
+        .unwrap();
+    parser
+        .set_included_ranges(&[
+            tree_sitter::Range {
+                start_byte: 0,
+                end_byte: 2,
+                start_point: point(0),
+                end_point: point(2),
+            },
+            tree_sitter::Range {
+                start_byte: 2,
+                end_byte: 3,
+                start_point: point(2),
+                end_point: point(3),
+            },
+        ])
+        .unwrap();
+    let tree = parser.parse(source, None).unwrap();
+    let context = SourceContext::new(&tree, source);
+    let pieces = context.pieces(0..3).unwrap();
+    assert_eq!(pieces.pieces().len(), 2);
+    let budget = Counting::default();
+    let copies = copy_chunks::observed();
+    let mut builder = TextBuilder::default();
+    builder.copied(&pieces, &budget).unwrap();
+    assert_eq!(complete(&builder.finish()).text(), "xé");
+    // expected: piece 0 (`x` and the lead byte of `é`) reads 2 bytes, validates
+    // the 2-byte buffer and appends `x` (1); piece 1 reads 1 byte, validates the
+    // 2-byte buffer and appends `é` (2). 2 + 2 + 1 + 1 + 2 + 2 = 10 bytes, with
+    // one read, one validation and one append checkpoint per piece. Each
+    // appended text is charged once, after the one validation of its buffer.
+    assert_eq!(
+        (
+            budget.bytes.get(),
+            budget.steps.get(),
+            budget.checkpoints.get()
+        ),
+        (10, 2, 6)
+    );
+    assert_eq!(copy_chunks::observed() - copies, 2);
+}
