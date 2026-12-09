@@ -304,6 +304,25 @@ pub(crate) fn filter<T: Copy, B: WorkBudget>(
     Ok(kept)
 }
 
+/// Whether `left` and `right` hold the same bytes: one byte charged for
+/// each pair compared, and none when the lengths differ.
+pub(crate) fn same_bytes<B: WorkBudget>(
+    left: &[u8],
+    right: &[u8],
+    budget: &B,
+) -> Result<bool, B::Error> {
+    if left.len() != right.len() {
+        return Ok(false);
+    }
+    for (l, r) in left.iter().zip(right) {
+        budget.bytes(1)?;
+        if l != r {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 impl From<Infallible> for SourceError {
     fn from(never: Infallible) -> Self {
         match never {}

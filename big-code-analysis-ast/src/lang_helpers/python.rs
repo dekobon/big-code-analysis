@@ -2,7 +2,7 @@
 //! of a docstring.
 
 use crate::Python;
-use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
+use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible, same_bytes};
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::node::{AncestorIter, Ancestors, Cursor, FoldLane, Node};
 use std::ops::Range;
@@ -623,7 +623,7 @@ impl Attributes<'_> {
 
 /// Whether `leaf` is an attribute of the name `receiver` spells:
 /// `self.x` for the receiver `self`. The two spellings are compared under
-/// the budget ([`same_spelling`]).
+/// the budget ([`same_bytes`]).
 fn is_attribute_of<B: WorkBudget>(
     leaf: &Node,
     receiver: &[u8],
@@ -635,7 +635,7 @@ fn is_attribute_of<B: WorkBudget>(
     }
     match leaf.child_by_field_name("object") {
         Some(object) if object.kind_id() == Python::Identifier => {
-            same_spelling(node_bytes(&object, code), receiver, budget)
+            same_bytes(node_bytes(&object, code), receiver, budget)
         }
         _ => Ok(false),
     }
@@ -735,24 +735,6 @@ fn first_parameter_name_with_budget<'code, B: WorkBudget>(
     Ok(name
         .filter(|name| name.kind_id() == Python::Identifier)
         .map(|name| node_bytes(&name, code)))
-}
-
-/// Whether two spellings are the same bytes, compared under the budget.
-/// Spellings of different length differ at no charge. Otherwise each pair
-/// of bytes is charged before it is compared, and the first pair that
-/// differs ends the comparison. With [`NoBudget`] the answer is that of
-/// `==`.
-fn same_spelling<B: WorkBudget>(left: &[u8], right: &[u8], budget: &B) -> Result<bool, B::Error> {
-    if left.len() != right.len() {
-        return Ok(false);
-    }
-    for (left, right) in left.iter().zip(right) {
-        budget.bytes(1)?;
-        if left != right {
-            return Ok(false);
-        }
-    }
-    Ok(true)
 }
 
 /// Whether `value` is a literal Python stores as a docstring: a `str`, not
