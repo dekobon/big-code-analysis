@@ -196,6 +196,17 @@ fn scope_assessments<'i>(
     })
 }
 
+/// References to stored associations, each recorded as one association read.
+fn association_refs<'i, 's>(
+    index: &'i DocumentationIndex<'s>,
+    ids: &'i [AssociationId],
+) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> + 'i {
+    ids.iter().map(|&AssociationId(ordinal)| {
+        association_reads::record();
+        index.facts.at(&index.facts.associations, ordinal)
+    })
+}
+
 crate::observation::counter!(
     assessment_scope_reads,
     cfg(any(test, feature = "test-support"))
@@ -218,7 +229,7 @@ impl<'i, 's> OwnerAssociations<'i, 's> {
     }
     /// Known association records, without scanning other owners.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> + '_ {
-        self.index.association_refs(self.associations)
+        association_refs(self.index, self.associations)
     }
 
     /// Pending assessments affecting this owner, visible under default options.
@@ -416,17 +427,7 @@ impl<'s> DocumentationIndex<'s> {
 
     /// Associations in document order, then owner anchor and slot order.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Association<'s>>> {
-        self.association_refs(&self.associations_ordered)
-    }
-
-    fn association_refs<'i>(
-        &'i self,
-        ids: &'i [AssociationId],
-    ) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> {
-        ids.iter().map(|&AssociationId(ordinal)| {
-            association_reads::record();
-            self.facts.at(&self.facts.associations, ordinal)
-        })
+        association_refs(self, &self.associations_ordered)
     }
 
     /// Constant-time access to validated complete text. Other content states

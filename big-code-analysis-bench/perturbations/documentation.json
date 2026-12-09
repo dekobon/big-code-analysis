@@ -106,8 +106,8 @@
     {
       "name": "scan all associations",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "        self.index.association_refs(self.associations)",
-      "new": "        for association in self.index.associations() { std::hint::black_box(association); }\n        self.index.association_refs(self.associations)",
+      "old": "        association_refs(self.index, self.associations)",
+      "new": "        for association in self.index.associations() { std::hint::black_box(association); }\n        association_refs(self.index, self.associations)",
       "expect": ["documentation::tests::prepared_query_counters_charge_only_declared_output"]
     },
     {
