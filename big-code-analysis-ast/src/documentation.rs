@@ -368,7 +368,7 @@ pub enum DocumentRole {
 impl DocumentRole {
     /// Stable role rank within a source-order key, not an enum discriminant.
     #[must_use]
-    pub const fn source_rank(self) -> u8 {
+    pub(crate) const fn source_rank(self) -> u8 {
         match self {
             Self::Primary => 0,
             Self::Additional => 1,
