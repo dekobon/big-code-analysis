@@ -80,6 +80,16 @@ pub(super) fn documents(
     Ok(())
 }
 
+/// Records the pending query on the last function returns: two per
+/// populated ancestor scope for the ancestry ladder, two otherwise.
+pub(super) fn pending_output(fixture: Fixture, size: usize) -> usize {
+    if fixture == Fixture::Additional(AdditionalFixture::PendingAncestry) {
+        2 * size
+    } else {
+        2
+    }
+}
+
 pub(super) fn fixture(
     probe: &SourceProbe,
     size: usize,
@@ -195,12 +205,10 @@ fn additional_fixture(
                 .ok_or_else(|| HarnessError("pending query leaf absent".into()))?
                 .0;
             let query = index.node_associations(leaf).map_err(failure)?;
-            let expected = if fixture == A::PendingAncestry {
-                2 * size
-            } else {
-                2
-            };
-            require(query.assessments().count() == expected, "pending output K")?;
+            require(
+                query.assessments().count() == pending_output(Fixture::Additional(fixture), size),
+                "pending output K",
+            )?;
             require(count("mod_item") == size, "pending lexical depth")?;
             require(
                 index.assessments().len()

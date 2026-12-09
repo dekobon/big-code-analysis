@@ -300,14 +300,8 @@ impl<'i, 's> Prepared<'i, 's> {
             | Operation::MapPieces
             | Operation::OwnerQualifications
             | Operation::DocumentQualifications => 1,
-            Operation::Pending => {
-                if probe.fixture == Fixture::Additional(AdditionalFixture::PendingAncestry) {
-                    size * 2
-                } else {
-                    2
-                }
-            }
-            _ => 0,
+            Operation::Pending => super::validation::pending_output(probe.fixture, size),
+            Operation::Collect | Operation::Render | Operation::EvidencePair => 0,
         };
         Ok(prepared)
     }
@@ -315,7 +309,8 @@ impl<'i, 's> Prepared<'i, 's> {
     #[allow(clippy::too_many_lines)] // Each operation has an independent untimed output control.
     fn validate_operation(&self, size: usize) -> Result<(), HarnessError> {
         match self.probe.operation {
-            Operation::Collect | Operation::EvidencePair => {}
+            // Fixture validation has already checked the pending query's output.
+            Operation::Collect | Operation::EvidencePair | Operation::Pending => {}
             Operation::Owner => {
                 let node = self
                     .node
@@ -361,20 +356,6 @@ impl<'i, 's> Prepared<'i, 's> {
                     text == retained.text() && mappings == retained.mappings(),
                     "fresh render text/map mismatch",
                 )?;
-            }
-            Operation::Pending => {
-                let node = self
-                    .node
-                    .ok_or_else(|| HarnessError("pending node absent".into()))?;
-                let query = self.index.node_associations(node).map_err(failure)?;
-                let expected = if self.probe.fixture
-                    == Fixture::Additional(AdditionalFixture::PendingAncestry)
-                {
-                    size * 2
-                } else {
-                    2
-                };
-                require(query.assessments().count() == expected, "pending query K")?;
             }
             Operation::OwnerQualifications => {
                 let owner = self
