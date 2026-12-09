@@ -1,17 +1,16 @@
 //! Narrow lexical keys for exact static C-family signatures.
 //! Each consumed input byte is charged once in this scanner, including delimiters.
 
-use crate::documentation::SourceError;
 use crate::documentation::budget::WorkBudget;
 
 pub(super) fn tokens<'s, B: WorkBudget>(
     bytes: &'s [u8],
     budget: &B,
-) -> Result<Option<Vec<&'s [u8]>>, SourceError> {
+) -> Result<Option<Vec<&'s [u8]>>, B::Error> {
     let mut result = Vec::new();
     let mut at = 0;
     while at < bytes.len() {
-        budget.bytes(1).map_err(Into::into)?;
+        budget.bytes(1)?;
         super::name_bytes::record();
         if bytes[at].is_ascii_whitespace() {
             at += 1;
@@ -21,7 +20,7 @@ pub(super) fn tokens<'s, B: WorkBudget>(
         if bytes[at].is_ascii_alphanumeric() || bytes[at] == b'_' {
             at += 1;
             while at < bytes.len() && (bytes[at].is_ascii_alphanumeric() || bytes[at] == b'_') {
-                budget.bytes(1).map_err(Into::into)?;
+                budget.bytes(1)?;
                 super::name_bytes::record();
                 at += 1;
             }
@@ -46,14 +45,14 @@ pub(super) fn tokens<'s, B: WorkBudget>(
         } else {
             return Ok(None);
         }
-        budget.step().map_err(Into::into)?;
+        budget.step()?;
         result.push(&bytes[start..at]);
     }
     Ok(Some(result))
 }
 
-fn charge<B: WorkBudget>(count: usize, budget: &B) -> Result<(), SourceError> {
-    budget.bytes(count).map_err(Into::into)?;
+fn charge<B: WorkBudget>(count: usize, budget: &B) -> Result<(), B::Error> {
+    budget.bytes(count)?;
     for _ in 0..count {
         super::name_bytes::record();
     }
@@ -72,7 +71,7 @@ pub(super) struct Reference<'s> {
 pub(super) fn reference<'s, B: WorkBudget>(
     tokens: &[&'s [u8]],
     budget: &B,
-) -> Result<Option<Reference<'s>>, SourceError> {
+) -> Result<Option<Reference<'s>>, B::Error> {
     // bca: suppress(nexits) -- one exit for each rejected part and each charged read.
     if tokens.len() == 1 && super::grammar::identifier(tokens[0]) {
         return Ok(Some(Reference {
@@ -103,13 +102,10 @@ pub(super) fn reference<'s, B: WorkBudget>(
 /// Where the `(` of a signature stands: the one `(` of `tokens`, with at
 /// least a return type and a name before it, `)` as the last token and no
 /// `::`. `None` for any other form. Charged one step for each token.
-fn signature_open<B: WorkBudget>(
-    tokens: &[&[u8]],
-    budget: &B,
-) -> Result<Option<usize>, SourceError> {
+fn signature_open<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<usize>, B::Error> {
     let mut open = None;
     for (at, token) in tokens.iter().enumerate() {
-        budget.step().map_err(Into::into)?;
+        budget.step()?;
         if *token == b"::" {
             return Ok(None);
         }

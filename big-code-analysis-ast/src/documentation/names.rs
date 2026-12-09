@@ -7,7 +7,7 @@ use std::hash::{BuildHasher, Hasher};
 use super::budget::WorkBudget;
 use super::canonical::NodeId;
 use super::qualifications::QualificationSet;
-use super::{OwnerId, SourceError, UnresolvedReason};
+use super::{OwnerId, UnresolvedReason};
 
 #[cfg(test)]
 mod budget_tests;
@@ -53,7 +53,7 @@ fn key<B: WorkBudget>(
     bytes: &[u8],
     hasher: &RandomState,
     budget: &B,
-) -> Result<(u64, Vec<u8>), SourceError> {
+) -> Result<(u64, Vec<u8>), B::Error> {
     super::budget::in_phase(budget, super::budget::WorkPhase::Names, || {
         normalized_key(bytes, hasher, budget)
     })
@@ -63,7 +63,7 @@ fn normalized_key<B: WorkBudget>(
     bytes: &[u8],
     hasher: &RandomState,
     budget: &B,
-) -> Result<(u64, Vec<u8>), SourceError> {
+) -> Result<(u64, Vec<u8>), B::Error> {
     let Some(tokens) = tokens::tokens(bytes, budget)? else {
         return Ok((0, Vec::new()));
     };
@@ -76,7 +76,7 @@ fn reference_key<B: WorkBudget>(
     reference: &tokens::Reference<'_>,
     hasher: &RandomState,
     budget: &B,
-) -> Result<(u64, Vec<u8>), SourceError> {
+) -> Result<(u64, Vec<u8>), B::Error> {
     super::budget::in_phase(budget, super::budget::WorkPhase::Names, || {
         emit_key(&reference.key, hasher, budget)
     })
@@ -86,20 +86,20 @@ fn emit_key<B: WorkBudget>(
     tokens: &[&[u8]],
     hasher: &RandomState,
     budget: &B,
-) -> Result<(u64, Vec<u8>), SourceError> {
+) -> Result<(u64, Vec<u8>), B::Error> {
     let mut hash = hasher.build_hasher();
     let mut key = Vec::new();
     for (position, token) in tokens.iter().enumerate() {
-        budget.step().map_err(Into::into)?;
+        budget.step()?;
         if position != 0 {
-            budget.bytes(2).map_err(Into::into)?;
+            budget.bytes(2)?;
             name_bytes::record();
             name_bytes::record();
             hash.write_u8(0);
             key.push(0);
         }
         for &byte in *token {
-            budget.bytes(2).map_err(Into::into)?;
+            budget.bytes(2)?;
             name_bytes::record();
             name_bytes::record();
             hash.write_u8(byte);
@@ -109,17 +109,13 @@ fn emit_key<B: WorkBudget>(
     Ok((hash.finish(), key))
 }
 
-fn same_spelling<B: WorkBudget>(
-    left: &[u8],
-    right: &[u8],
-    budget: &B,
-) -> Result<bool, SourceError> {
+fn same_spelling<B: WorkBudget>(left: &[u8], right: &[u8], budget: &B) -> Result<bool, B::Error> {
     name_candidates::record();
     if left.len() != right.len() {
         return Ok(false);
     }
     for (left, right) in left.iter().zip(right) {
-        budget.bytes(1).map_err(Into::into)?;
+        budget.bytes(1)?;
         name_bytes::record();
         if left != right {
             return Ok(false);
@@ -134,9 +130,9 @@ fn insert_entry<B: WorkBudget>(
     owner: CandidateId,
     complex: bool,
     budget: &B,
-) -> Result<(), SourceError> {
+) -> Result<(), B::Error> {
     for entry in bucket.iter_mut() {
-        budget.step().map_err(Into::into)?;
+        budget.step()?;
         if same_spelling(&entry.spelling, &spelling, budget)? {
             entry.owners.push(owner);
             if complex {
@@ -146,7 +142,7 @@ fn insert_entry<B: WorkBudget>(
         }
     }
     for _ in &spelling {
-        budget.bytes(1).map_err(Into::into)?;
+        budget.bytes(1)?;
         key_bytes_stored::record();
     }
     bucket.push(NameEntry {
@@ -161,10 +157,10 @@ fn lookup<'a, B: WorkBudget>(
     bucket: Option<&'a Vec<NameEntry>>,
     key: &[u8],
     budget: &B,
-) -> Result<Option<&'a NameEntry>, SourceError> {
+) -> Result<Option<&'a NameEntry>, B::Error> {
     if let Some(bucket) = bucket {
         for entry in bucket {
-            budget.step().map_err(Into::into)?;
+            budget.step()?;
             if same_spelling(&entry.spelling, key, budget)? {
                 return Ok(Some(entry));
             }
@@ -181,7 +177,7 @@ impl Names {
         signature: &[u8],
         owner: OwnerId,
         budget: &B,
-    ) -> Result<(), SourceError> {
+    ) -> Result<(), B::Error> {
         self.insert_candidate(
             name,
             Some(signature),
@@ -201,7 +197,7 @@ impl Names {
         scope: NodeId,
         owner: NamedOwner,
         budget: &B,
-    ) -> Result<(), SourceError> {
+    ) -> Result<(), B::Error> {
         let (hash, name) = key(name, &self.hasher, budget)?;
         let signature = match signature {
             Some(signature) => {
@@ -243,7 +239,7 @@ impl Names {
         &self,
         reference: &[u8],
         budget: &B,
-    ) -> Result<(Vec<OwnerId>, Option<UnresolvedReason>), SourceError> {
+    ) -> Result<(Vec<OwnerId>, Option<UnresolvedReason>), B::Error> {
         let result = self.resolve_in(reference, NodeId(0), budget)?;
         Ok((
             result.owners.into_iter().map(|owner| owner.owner).collect(),
@@ -256,7 +252,7 @@ impl Names {
         reference: &[u8],
         scope: NodeId,
         budget: &B,
-    ) -> Result<NameResolution, SourceError> {
+    ) -> Result<NameResolution, B::Error> {
         let Some(tokens) = tokens::tokens(reference, budget)? else {
             return Ok(NameResolution {
                 owners: Vec::new(),
@@ -285,7 +281,7 @@ impl Names {
                 pending = !entry.complex.is_empty();
             }
             for &owner in &entry.owners {
-                budget.step().map_err(Into::into)?;
+                budget.step()?;
                 owners.push(self.candidates[owner.0]);
             }
         }
@@ -296,7 +292,7 @@ impl Names {
             {
                 pending = !entry.complex.is_empty();
                 for &owner in &entry.complex {
-                    budget.step().map_err(Into::into)?;
+                    budget.step()?;
                     owners.push(self.candidates[owner.0]);
                 }
             }
@@ -318,7 +314,7 @@ fn key_name<B: WorkBudget>(
     name: &[u8],
     hasher: &RandomState,
     budget: &B,
-) -> Result<(u64, Vec<u8>), SourceError> {
+) -> Result<(u64, Vec<u8>), B::Error> {
     key(name, hasher, budget)
 }
 

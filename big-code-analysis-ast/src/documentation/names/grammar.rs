@@ -11,7 +11,6 @@
 //! the parameter itself (`stripIrrelevantConstVolatile`), and with sole void as
 //! an empty list.
 
-use crate::documentation::SourceError;
 use crate::documentation::budget::WorkBudget;
 
 const BUILTINS: &[&[&[u8]]] = &[
@@ -175,9 +174,9 @@ fn cv<B: WorkBudget>(
     at: &mut usize,
     seen: &mut u8,
     budget: &B,
-) -> Result<bool, SourceError> {
+) -> Result<bool, B::Error> {
     while let Some(token) = tokens.get(*at) {
-        budget.step().map_err(Into::into)?;
+        budget.step()?;
         let bit = match *token {
             b"const" => 1,
             b"volatile" => 2,
@@ -204,7 +203,7 @@ struct TypeEnd {
     own: usize,
 }
 
-fn type_end<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<TypeEnd>, SourceError> {
+fn type_end<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<TypeEnd>, B::Error> {
     let mut at = 0;
     let mut seen = 0;
     if !cv(tokens, &mut at, &mut seen, budget)? {
@@ -237,7 +236,7 @@ fn type_end<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<TypeEn
                     | b"double"
             )
         }) {
-            budget.step().map_err(Into::into)?;
+            budget.step()?;
             at += 1;
             if at - start > 4 {
                 return Ok(None);
@@ -253,7 +252,7 @@ fn type_end<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<TypeEn
     let mut own = 0;
     let mut pointer = false;
     while tokens.get(at) == Some(&b"*".as_slice()) {
-        budget.step().map_err(Into::into)?;
+        budget.step()?;
         pointer = true;
         at += 1;
         own = at;
@@ -278,10 +277,7 @@ fn type_end<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<TypeEn
     }))
 }
 
-pub(super) fn return_type<B: WorkBudget>(
-    tokens: &[&[u8]],
-    budget: &B,
-) -> Result<bool, SourceError> {
+pub(super) fn return_type<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<bool, B::Error> {
     Ok(type_end(tokens, budget)?.is_some_and(|parsed| parsed.end == tokens.len()))
 }
 
@@ -292,14 +288,14 @@ pub(super) fn return_type<B: WorkBudget>(
 pub(super) fn parameter_key<'s, B: WorkBudget>(
     tokens: &[&'s [u8]],
     budget: &B,
-) -> Result<Option<Vec<&'s [u8]>>, SourceError> {
+) -> Result<Option<Vec<&'s [u8]>>, B::Error> {
     let mut key = Vec::new();
     if tokens.is_empty() || tokens == [b"void".as_slice()] {
         return Ok(Some(key));
     }
     let mut start = 0;
     for end in 0..=tokens.len() {
-        budget.step().map_err(Into::into)?;
+        budget.step()?;
         if end < tokens.len() && tokens[end] != b"," {
             continue;
         }
@@ -323,7 +319,7 @@ fn parameter<'s, B: WorkBudget>(
     tokens: &[&'s [u8]],
     key: &mut Vec<&'s [u8]>,
     budget: &B,
-) -> Result<bool, SourceError> {
+) -> Result<bool, B::Error> {
     let Some(parsed) = type_end(tokens, budget)? else {
         return Ok(false);
     };
@@ -332,7 +328,7 @@ fn parameter<'s, B: WorkBudget>(
         return Ok(false);
     }
     for (position, &token) in tokens[..at].iter().enumerate() {
-        budget.step().map_err(Into::into)?;
+        budget.step()?;
         if position < parsed.own || !matches!(token, b"const" | b"volatile") {
             key.push(token);
         }

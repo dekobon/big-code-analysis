@@ -1,4 +1,5 @@
 use super::*;
+use crate::documentation::SourceError;
 use std::cell::Cell;
 
 #[derive(Default)]
