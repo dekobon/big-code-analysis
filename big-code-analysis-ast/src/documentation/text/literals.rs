@@ -106,17 +106,14 @@ pub(super) fn decode<'s, B: WorkBudget>(
                 Some(scalar)
             }
             _ if matches!(policy, LiteralPolicy::PythonCooked) => {
-                at = start + 1 + scalar_width(&bytes[start + 1..interior.end])?;
+                at = start + 1 + super::utf8_scalar(&bytes[start + 1..interior.end], budget)?.len();
                 output.source(context, start..at, budget)?;
                 None
             }
             _ => {
-                let width = scalar_width(&bytes[start + 1..interior.end])?;
-                at = start + 1 + width;
-                std::str::from_utf8(&bytes[start + 1..at])
-                    .map_err(|_| TextError::Unavailable(UnavailableReason::InvalidEncoding))?
-                    .chars()
-                    .next()
+                let scalar = super::utf8_scalar(&bytes[start + 1..interior.end], budget)?;
+                at = start + 1 + scalar.len();
+                scalar.chars().next()
             }
         };
         if let Some(scalar) = scalar {
@@ -188,22 +185,6 @@ fn tcl_variable(bytes: &[u8]) -> bool {
                 || matches!(byte, b'_' | b'{' | b'(')
                 || bytes.get(1..3) == Some(b"::")
         })
-}
-
-fn scalar_width(bytes: &[u8]) -> Result<usize, TextError> {
-    let width = match bytes.first() {
-        Some(0..=0x7f) => 1,
-        Some(0xc2..=0xdf) => 2,
-        Some(0xe0..=0xef) => 3,
-        Some(0xf0..=0xf4) => 4,
-        _ => return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding)),
-    };
-    let scalar = bytes
-        .get(..width)
-        .ok_or(TextError::Unavailable(UnavailableReason::InvalidEncoding))?;
-    std::str::from_utf8(scalar)
-        .map_err(|_| TextError::Unavailable(UnavailableReason::InvalidEncoding))?;
-    Ok(width)
 }
 
 fn hexadecimal<B: WorkBudget>(
