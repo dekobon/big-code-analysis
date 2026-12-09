@@ -10,6 +10,7 @@ use big_code_analysis_ast::documentation::{
 };
 use big_code_analysis_ast::tree_sitter::{Node, Point};
 
+use super::fixtures::{Fixture, RustFixture};
 use super::validation::{Nodes, node_at};
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 
@@ -32,7 +33,7 @@ struct Expected {
 
 impl Expected {
     #[allow(clippy::too_many_lines)] // Keep each independent source family's bytes and map formulas together.
-    fn new(key: &str, n: usize) -> Result<Self, HarnessError> {
+    fn new(fixture: RustFixture, n: usize) -> Self {
         let mut expected = Self {
             source: Vec::new(),
             text: String::new(),
@@ -40,10 +41,10 @@ impl Expected {
             fragments: Vec::new(),
             function: 0..0,
             depth: 0,
-            split: key == "rust-escapes-split",
+            split: fixture == RustFixture::EscapesSplit,
         };
-        match key {
-            "rust-mixed" => {
+        match fixture {
+            RustFixture::Mixed => {
                 for _ in 0..n {
                     expected
                         .source
@@ -76,8 +77,8 @@ impl Expected {
                 ));
                 expected.function = 30 * n..30 * n + 19;
             }
-            "rust-cooked" | "rust-raw" => {
-                let raw = key == "rust-raw";
+            RustFixture::Cooked | RustFixture::Raw => {
+                let raw = fixture == RustFixture::Raw;
                 expected.source.extend_from_slice(if raw {
                     b"#[doc = r###\""
                 } else {
@@ -116,9 +117,19 @@ impl Expected {
                 ));
                 expected.function = 7 * n + end + 1..7 * n + end + 10;
             }
-            "rust-attribute-width" | "rust-attribute-depth" | "rust-attribute-depth-width" => {
-                let d = if key == "rust-attribute-width" { 0 } else { n };
-                let w = if key == "rust-attribute-depth" { 1 } else { n };
+            RustFixture::AttributeWidth
+            | RustFixture::AttributeDepth
+            | RustFixture::AttributeDepthWidth => {
+                let d = if fixture == RustFixture::AttributeWidth {
+                    0
+                } else {
+                    n
+                };
+                let w = if fixture == RustFixture::AttributeDepth {
+                    1
+                } else {
+                    n
+                };
                 expected.depth = d;
                 for _ in 0..d {
                     expected.source.extend_from_slice(b"mod m {");
@@ -145,7 +156,7 @@ impl Expected {
                 }
                 expected.function = 7 * d + 13 * w..7 * d + 13 * w + 9;
             }
-            "rust-escapes-contiguous" | "rust-escapes-split" => {
+            RustFixture::EscapesContiguous | RustFixture::EscapesSplit => {
                 expected.source.extend_from_slice(b"#[doc = \"");
                 for _ in 0..n {
                     expected.source.extend_from_slice(b"\\x41");
@@ -160,9 +171,8 @@ impl Expected {
                     .collect();
                 expected.function = 12 + 4 * n..21 + 4 * n;
             }
-            _ => return Err(HarnessError(format!("unregistered Rust oracle {key}"))),
         }
-        Ok(expected)
+        expected
     }
 }
 
@@ -514,7 +524,10 @@ fn validate_with<'s>(
     index: &DocumentationIndex<'s>,
     evidence: &EvidenceCheck<impl Fn(EvidenceRole, NodeEvidence<'s>) -> NodeEvidence<'s>>,
 ) -> Result<(), HarnessError> {
-    let expected = Expected::new(probe.key, n)?;
+    let Fixture::Rust(fixture) = probe.fixture else {
+        return Err(HarnessError(format!("{} has no Rust oracle", probe.id)));
+    };
+    let expected = Expected::new(fixture, n);
     require(
         parsed.source() == expected.source && index.source() == parsed.source(),
         "Rust exact supplied source",
@@ -606,7 +619,7 @@ mod tests {
     #[test]
     fn full_validator_rejects_same_id_edited_evidence_at_every_role() {
         for key in ["rust-mixed", "rust-attribute-depth-width"] {
-            let probe = REGISTRY.iter().find(|p| p.key == key).unwrap();
+            let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
             let parsed = Parsed::new(probe, 2).unwrap();
             let index = parsed.collect(probe).unwrap();
             validate(probe, 2, &parsed, &index).unwrap();

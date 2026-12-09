@@ -53,8 +53,8 @@
     {
       "name": "bypass new exact structural attachment validation",
       "file": "big-code-analysis-bench/src/documentation/attachment_validation.rs",
-      "old": "let recovery = key == \"recovery-depth\";",
-      "new": "if !key.is_empty() { return Ok(()); }\n    let recovery = key == \"recovery-depth\";",
+      "old": "let recovery = fixture == AdditionalFixture::RecoveryDepth;",
+      "new": "if size > 0 { return Ok(()); }\n    let recovery = fixture == AdditionalFixture::RecoveryDepth;",
       "expect": ["documentation::tests::recovery_and_conditional_semantics_reject_shape_preserving_substitutions"]
     },
     {

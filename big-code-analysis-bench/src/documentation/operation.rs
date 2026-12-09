@@ -10,7 +10,7 @@ use big_code_analysis_ast::documentation::{
 };
 use big_code_analysis_ast::{LANG, tree_sitter};
 
-use super::fixtures::Operation;
+use super::fixtures::{AdditionalFixture, Fixture, Operation, OriginalFixture, RustFixture};
 use super::{HarnessError, SourceProbe, failure, require};
 
 /// Owned parse storage. Restricted cells retain their exact tree and source.
@@ -35,10 +35,7 @@ impl Parsed {
     /// Rejects invalid fixture generation, grammar setup and incomplete parses.
     pub fn new(probe: &SourceProbe, size: usize) -> Result<Self, HarnessError> {
         let source = probe.source(size)?;
-        if !matches!(
-            probe.key,
-            "ranges" | "multiline-adjacent-ranges" | "rust-escapes-split"
-        ) {
+        if !probe.fixture.restricted_parse() {
             return Ast::parse(Source::new(probe.language, &source))
                 .map(Self::Ordinary)
                 .map_err(failure);
@@ -47,7 +44,10 @@ impl Parsed {
         parser
             .set_language(&probe.language.tree_sitter_language().map_err(failure)?)
             .map_err(failure)?;
-        let ranges = included_ranges(&source, probe.key == "ranges");
+        let ranges = included_ranges(
+            &source,
+            probe.fixture == Fixture::Additional(AdditionalFixture::Ranges),
+        );
         parser.set_included_ranges(&ranges).map_err(failure)?;
         let tree = parser
             .parse(&source, None)
@@ -114,7 +114,7 @@ impl Parsed {
     }
 
     #[allow(clippy::trivially_copy_pass_by_ref)] // Preserve the borrowed production options boundary inside timing.
-    fn collect_with(
+    pub(super) fn collect_with(
         &self,
         context: &DocumentationContext,
         options: &DocumentationOptions,
@@ -301,7 +301,7 @@ impl<'i, 's> Prepared<'i, 's> {
             | Operation::OwnerQualifications
             | Operation::DocumentQualifications => 1,
             Operation::Pending => {
-                if probe.key == "pending-ancestry" {
+                if probe.fixture == Fixture::Additional(AdditionalFixture::PendingAncestry) {
                     size * 2
                 } else {
                     2
@@ -320,10 +320,15 @@ impl<'i, 's> Prepared<'i, 's> {
                 let node = self
                     .node
                     .ok_or_else(|| HarnessError("owner node absent".into()))?;
-                let expected = match self.probe.key {
-                    "width" => (size - 1) * 19 + 9,
-                    "rust-mixed" => 30 * size,
-                    _ => 5 * size,
+                let expected = match self.probe.fixture {
+                    Fixture::Original(OriginalFixture::Width) => (size - 1) * 19 + 9,
+                    Fixture::Rust(RustFixture::Mixed) => 30 * size,
+                    Fixture::Additional(AdditionalFixture::Prepared) => 5 * size,
+                    fixture => {
+                        return Err(HarnessError(format!(
+                            "no prepared owner anchor for {fixture:?}"
+                        )));
+                    }
                 };
                 require(
                     node.start_byte() == expected,
@@ -362,7 +367,9 @@ impl<'i, 's> Prepared<'i, 's> {
                     .node
                     .ok_or_else(|| HarnessError("pending node absent".into()))?;
                 let query = self.index.node_associations(node).map_err(failure)?;
-                let expected = if self.probe.key == "pending-ancestry" {
+                let expected = if self.probe.fixture
+                    == Fixture::Additional(AdditionalFixture::PendingAncestry)
+                {
                     size * 2
                 } else {
                     2

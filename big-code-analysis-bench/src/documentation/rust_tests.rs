@@ -26,7 +26,7 @@ fn rust_unit1_full_rungs_validate_source_text_maps_and_identity() {
 fn rust_origin_validator_rejects_wrong_token_with_unchanged_counts_and_text() {
     let probe = REGISTRY
         .iter()
-        .find(|p| p.key == "rust-escapes-split")
+        .find(|p| p.key() == "rust-escapes-split")
         .unwrap();
     let parsed = Parsed::new(probe, 2).unwrap();
     let index = parsed.collect(probe).unwrap();
@@ -53,7 +53,7 @@ fn rust_origin_validator_rejects_wrong_token_with_unchanged_counts_and_text() {
 
 #[test]
 fn rust_graph_validator_rejects_equal_source_with_foreign_canonical_links() {
-    let probe = REGISTRY.iter().find(|p| p.key == "rust-mixed").unwrap();
+    let probe = REGISTRY.iter().find(|p| p.key() == "rust-mixed").unwrap();
     let parsed = Parsed::new(probe, 2).unwrap();
     let other = Parsed::new(probe, 2).unwrap();
     let index = other.collect(probe).unwrap();
@@ -100,7 +100,7 @@ fn rust_work_counters_separate_depth_width_and_piece_axes() {
             let before = observations();
             let index = parsed.collect(probe).unwrap();
             let after = observations();
-            let (attributes, units, copies, projections, pieces, visits) = match probe.key {
+            let (attributes, units, copies, projections, pieces, visits) = match probe.key() {
                 // expected: block copies three runs, attribute copies temporary/projected z,
                 // two joins per unit and one final inner-comment copy. Only z is decoded/projected.
                 "rust-mixed" => (n, n, 7 * n + 1, n, 0, 4 * n + 1),
@@ -112,7 +112,7 @@ fn rust_work_counters_separate_depth_width_and_piece_axes() {
                 // both passes append 2n+1 runs, projection adds 2n lookaheads.
                 "rust-raw" => (1, 6 * n + 1, 4 * n + 2, 4 * n + 1, n, 2 * n + 1),
                 "rust-attribute-width" | "rust-attribute-depth" | "rust-attribute-depth-width" => {
-                    let w = if probe.key == "rust-attribute-depth" {
+                    let w = if probe.key() == "rust-attribute-depth" {
                         1
                     } else {
                         n
@@ -121,7 +121,7 @@ fn rust_work_counters_separate_depth_width_and_piece_axes() {
                     (w, w, 3 * w - 1, w, 0, w)
                 }
                 "rust-escapes-contiguous" | "rust-escapes-split" => {
-                    let split = probe.key == "rust-escapes-split";
+                    let split = probe.key() == "rust-escapes-split";
                     // expected: n token appends plus one projected line; split cursor visits
                     // nine prefix pieces and four responsible bytes plus lookahead per token.
                     (
@@ -248,10 +248,11 @@ fn infrastructure_registry_preserves_every_original_cell_and_policy() {
                 options.directive_evidence(),
                 p.dimensions,
                 p.timing,
-                p.key,
+                p.key(),
                 p.policy,
                 options.profile(),
-                p.evidence,
+                // The former evidence flag, which only these two options set.
+                options.unbound_evidence() || options.directive_evidence(),
                 source
             )
             .unwrap();

@@ -1,5 +1,6 @@
 //! Exact source-derived attachment oracles for combined structural ladders.
 
+use super::fixtures::AdditionalFixture;
 use super::validation::{Nodes, node_at};
 use super::{HarnessError, Parsed, failure, require};
 use big_code_analysis_ast::documentation::{
@@ -75,12 +76,12 @@ fn comment_text<'s>(
 
 #[allow(clippy::too_many_lines)] // Shared fixture oracle keeps source ranges and the corresponding owner identities together.
 pub(super) fn validate(
-    key: &str,
+    fixture: AdditionalFixture,
     size: usize,
     parsed: &Parsed,
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
-    let recovery = key == "recovery-depth";
+    let recovery = fixture == AdditionalFixture::RecoveryDepth;
     let count = if recovery { 32 } else { 1 };
     require(
         index.documents().len() == count && index.associations().len() == count,

@@ -5,7 +5,7 @@ use big_code_analysis_ast::documentation::*;
 #[test]
 fn recovery_and_conditional_semantics_reject_shape_preserving_substitutions() {
     for key in ["recovery-depth", "conditional-depth"] {
-        let probe = REGISTRY.iter().find(|p| p.key == key).unwrap();
+        let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
         for size in [4, 32] {
             let source = String::from_utf8(probe.source(size).unwrap()).unwrap();
             for replacement in ["wrong", "@file", "@fn absent"] {
@@ -138,7 +138,7 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                 assert_eq!(pair[0].query_output, pair[1].query_output, "{}", probe.id);
             }
             if matches!(
-                probe.key,
+                probe.key(),
                 "width"
                     | "qualified-unrelated"
                     | "qualified-candidates"
@@ -152,7 +152,7 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                 );
             }
             if matches!(
-                probe.key,
+                probe.key(),
                 "wide-depth"
                     | "pending-ancestry"
                     | "pending-late"
@@ -165,7 +165,7 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                     probe.id
                 );
             }
-            match probe.key {
+            match probe.key() {
                 "qualified-candidates" | "qualified-unrelated" => {
                     assert_eq!(pair[1].qualifications, pair[0].qualifications * 2);
                     assert_eq!(pair[1].edges, pair[0].edges * 2);
@@ -260,7 +260,7 @@ fn prepared_query_counters_charge_only_declared_output() {
                 Operation::Pending => {
                     // Two records plus one exhausted-scope read per populated
                     // ancestor, and the final None read; the query starts at leaf.
-                    let expected = if probe.key == "pending-ancestry" {
+                    let expected = if probe.key() == "pending-ancestry" {
                         3 * size + 1
                     } else {
                         4
@@ -327,8 +327,8 @@ fn added_collection_axes_charge_actual_visits_and_qualification_memberships() {
                 "{}",
                 probe.id
             );
-            if probe.key.starts_with("qualified-") {
-                let q = if probe.key == "qualified-references" {
+            if probe.key().starts_with("qualified-") {
+                let q = if probe.key() == "qualified-references" {
                     2 * size
                 } else {
                     size
@@ -339,7 +339,7 @@ fn added_collection_axes_charge_actual_visits_and_qualification_memberships() {
                     3 * q
                 );
                 assert_eq!(index.qualifications().len(), q);
-                if probe.key == "qualified-candidates" {
+                if probe.key() == "qualified-candidates" {
                     // Per candidate: name key 3, one signature scan 12, and
                     // the hash/copy of void\0f\0(\0), as (void) keys as (), 20.
                     // Repeated keys compare 11 bytes; the single `f` reference
@@ -360,7 +360,7 @@ fn preserved_scope_folds_and_field_axes_charge_search_work() {
             ("go-fold", 4 * (size / 16) + 5),
             ("ruby-fold", 4 * (size / 16) - 1),
         ] {
-            let probe = REGISTRY.iter().find(|p| p.key == key).unwrap();
+            let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
             let parsed = Parsed::new(probe, size).unwrap();
             let before = observations();
             let index = parsed.collect(probe).unwrap();
@@ -373,7 +373,7 @@ fn preserved_scope_folds_and_field_axes_charge_search_work() {
         }
         let probe = REGISTRY
             .iter()
-            .find(|p| p.key == "java-undocumented")
+            .find(|p| p.key() == "java-undocumented")
             .unwrap();
         let parsed = Parsed::new(probe, size).unwrap();
         let before = observations();
@@ -386,7 +386,7 @@ fn preserved_scope_folds_and_field_axes_charge_search_work() {
         assert_eq!(index.facts().owners().len(), size + 2);
         let probe = REGISTRY
             .iter()
-            .find(|p| p.key == "visible-declarator-depth")
+            .find(|p| p.key() == "visible-declarator-depth")
             .unwrap();
         let parsed = Parsed::new(probe, size).unwrap();
         let before = observations();
@@ -402,7 +402,7 @@ fn preserved_scope_folds_and_field_axes_charge_search_work() {
 
 #[test]
 fn documented_wide_batch_slot_search_is_independent_of_lexical_depth() {
-    let probe = REGISTRY.iter().find(|p| p.key == "wide-depth").unwrap();
+    let probe = REGISTRY.iter().find(|p| p.key() == "wide-depth").unwrap();
     let mut expected = None;
     for depth in [32, 64, 128] {
         let parsed = Parsed::new(probe, depth).unwrap();
@@ -438,7 +438,7 @@ fn fresh_render_axes_build_once_and_fanout_keeps_one_text() {
             assert_eq!(after.renders - before.renders, 1);
             assert_eq!(
                 after.copy_chunks - before.copy_chunks,
-                if probe.key == "prepared" {
+                if probe.key() == "prepared" {
                     2 * size - 1
                 } else {
                     1
@@ -505,17 +505,17 @@ fn evidence_pair_executes_both_off_and_on_collections() {
         );
         assert_eq!(
             after.renders - before.renders,
-            if probe.key == "rejected" { 2 } else { 0 }
+            if probe.key() == "rejected" { 2 } else { 0 }
         );
         // Off/on materializes one selected Java member plus all 32 members,
         // or zero Go directives plus all 32 directives.
         assert_eq!(
             markers::evidence_built::observed() - marker_evidence,
-            if probe.key == "rejected" { 33 } else { 0 }
+            if probe.key() == "rejected" { 33 } else { 0 }
         );
         assert_eq!(
             positional::evidence_built::observed() - positional_evidence,
-            if probe.key == "directives" { 32 } else { 0 }
+            if probe.key() == "directives" { 32 } else { 0 }
         );
     }
 }
@@ -523,7 +523,7 @@ fn evidence_pair_executes_both_off_and_on_collections() {
 #[test]
 fn new_generated_names_keep_affine_bytes() {
     for key in ["qualified-unrelated", "missing-name"] {
-        let probe = REGISTRY.iter().find(|p| p.key == key).unwrap();
+        let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
         let [a, b, c] = probe.sizes.map(|size| probe.source(size).unwrap().len());
         assert_eq!(c - b, 2 * (b - a), "{key}");
     }
@@ -531,7 +531,7 @@ fn new_generated_names_keep_affine_bytes() {
 
 #[test]
 fn missing_name_source_retains_distinct_keys_without_owner_edges() {
-    let probe = REGISTRY.iter().find(|p| p.key == "missing-name").unwrap();
+    let probe = REGISTRY.iter().find(|p| p.key() == "missing-name").unwrap();
     for size in [32, 64, 128] {
         let parsed = Parsed::new(probe, size).unwrap();
         let before = observations();
@@ -625,13 +625,13 @@ fn candidate_reference_overlap_and_unknown_signature_controls_are_distinct() {
 
 #[test]
 fn semantic_validation_rejects_a_fixture_with_its_measured_axis_removed() {
-    let probe = REGISTRY.iter().find(|p| p.key == "width").unwrap();
+    let probe = REGISTRY.iter().find(|p| p.key() == "width").unwrap();
     let parsed = Parsed::new(probe, 32).unwrap();
     let index = parsed.collect(probe).unwrap();
     assert!(Prepared::new(probe, 64, &parsed, &index).is_err());
     let probe = REGISTRY
         .iter()
-        .find(|p| p.key == "qualified-candidates")
+        .find(|p| p.key() == "qualified-candidates")
         .unwrap();
     let parsed = Parsed::new(probe, 32).unwrap();
     let index = parsed.collect(probe).unwrap();
