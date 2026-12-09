@@ -156,31 +156,22 @@ struct Builder<'s> {
     shdoc: crate::lang_helpers::shdoc::Reading<'s>,
 }
 
-trait OwnerCandidates: Checker {
-    fn owner_candidate<'s>(
-        node: &Node<'s>,
-        code: &[u8],
-        ancestors: Ancestors<'s, '_>,
-        budget: &CollectionBudget,
-    ) -> Result<bool, SourceError>;
-}
-
-impl<T: Checker + crate::traits::LanguageInfo> OwnerCandidates for T {
-    fn owner_candidate<'s>(
-        node: &Node<'s>,
-        code: &[u8],
-        ancestors: Ancestors<'s, '_>,
-        budget: &CollectionBudget,
-    ) -> Result<bool, SourceError> {
-        match T::lang() {
-            crate::LANG::Typescript => {
-                crate::roles::typescript::doc_target_with_budget(node, code, ancestors, budget)
-            }
-            crate::LANG::Tsx => {
-                crate::roles::tsx::doc_target_with_budget(node, code, ancestors, budget)
-            }
-            _ => NativeRules::<T>::target(node, code, ancestors, budget),
+// `NativeRules::target` without the TS export/ambient exclusion: the owner
+// test for a child of a wrapper.
+fn wrapped_target<'s, T: Checker + crate::traits::LanguageInfo>(
+    node: &Node<'s>,
+    code: &[u8],
+    ancestors: Ancestors<'s, '_>,
+    budget: &CollectionBudget,
+) -> Result<bool, SourceError> {
+    match T::lang() {
+        crate::LANG::Typescript => {
+            crate::roles::typescript::doc_target_with_budget(node, code, ancestors, budget)
         }
+        crate::LANG::Tsx => {
+            crate::roles::tsx::doc_target_with_budget(node, code, ancestors, budget)
+        }
+        _ => NativeRules::<T>::target(node, code, ancestors, budget),
     }
 }
 
@@ -525,7 +516,7 @@ impl<'s> Builder<'s> {
         let qualifies = if typescript_child {
             true
         } else if wrapper_child {
-            T::owner_candidate(node, self.index.source.bytes(), ancestors, budget)?
+            wrapped_target::<T>(node, self.index.source.bytes(), ancestors, budget)?
         } else {
             NativeRules::<T>::target(node, self.index.source.bytes(), ancestors, budget)?
         };
@@ -781,7 +772,7 @@ impl<'s> Builder<'s> {
                     pending: false,
                     gap: run.prefix_gap || run.suffix_gap,
                 };
-                self.local_target(&mut draft, local_node, member.placement, budget)?;
+                self.local_target(&mut draft, local_node, budget)?;
                 if self.index.profile == Profile::BcaPhpSource
                     && draft.role == DocumentRole::FilePackage
                     && let Some(target) = target
@@ -796,7 +787,7 @@ impl<'s> Builder<'s> {
                 }
                 if self.index.profile == Profile::Doxygen {
                     let raw = &self.index.source.bytes()[member.node.node().byte_range()];
-                    if matches!(raw.get(..4), Some(b"///<" | b"//!<" | b"/**<" | b"/*!<")) {
+                    if crate::lang_helpers::doxygen::doxygen_member_after(raw) {
                         let mut trailing = code_before;
                         if let Some(comma) = code_before
                             && self.index.canonical.node(comma).kind() == ","
@@ -895,7 +886,6 @@ impl<'s> Builder<'s> {
         &self,
         draft: &mut Draft<'s>,
         node: NodeEvidence<'s>,
-        placement: markers::MarkerPlacement<'s>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         budget.step()?;
@@ -916,14 +906,6 @@ impl<'s> Builder<'s> {
                 }
                 return Ok(());
             }
-        }
-        if self.index.profile == Profile::Doxygen
-            && !matches!(
-                placement,
-                markers::MarkerPlacement::Gatherer | markers::MarkerPlacement::Gathered(_)
-            )
-        {
-            draft.pending = true;
         }
         match self.index.profile {
             Profile::Rust => {

@@ -230,8 +230,8 @@
     {
       "name": "wrapper-child-is-no-owner-candidate-typescript",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                crate::roles::typescript::doc_target_with_budget(node, code, ancestors, budget)",
-      "new": "                NativeRules::<T>::target(node, code, ancestors, budget)",
+      "old": "            crate::roles::typescript::doc_target_with_budget(node, code, ancestors, budget)",
+      "new": "            NativeRules::<T>::target(node, code, ancestors, budget)",
       "expect": [
         "documentation::collector::ts_tests::typescript_block_before_export_or_declare_documents_the_wrapped_declaration",
         "documentation::collector::ts_tests::typescript_block_before_a_decorator_documents_the_decorated_class_or_member"
@@ -240,8 +240,8 @@
     {
       "name": "wrapper-child-is-no-owner-candidate-tsx",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                crate::roles::tsx::doc_target_with_budget(node, code, ancestors, budget)",
-      "new": "                NativeRules::<T>::target(node, code, ancestors, budget)",
+      "old": "            crate::roles::tsx::doc_target_with_budget(node, code, ancestors, budget)",
+      "new": "            NativeRules::<T>::target(node, code, ancestors, budget)",
       "expect": [
         "documentation::collector::ts_tests::tsx_block_before_export_or_declare_documents_the_wrapped_declaration",
         "documentation::collector::ts_tests::tsx_block_before_a_decorator_documents_the_decorated_class_or_member",
