@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use super::fixtures::{AdditionalFixture, FANOUT_TEXT_WORDS, Fixture, OriginalFixture as O};
+use super::fixtures::{
+    AdditionalFixture, FANOUT_TEXT_WORDS, Fixture, INNER_WIDTH, OriginalFixture as O,
+};
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 use big_code_analysis_ast::documentation::{
     AssessmentAxis, Content, DocumentationIndex, DocumentationOptions, OriginView, Owner,
@@ -221,9 +223,9 @@ fn additional_fixture(
             )?;
         }
         A::WideDepth => {
-            documents(index, 32, 1, 1, "audit")?;
+            documents(index, INNER_WIDTH, 1, 1, "audit")?;
             require(
-                count("mod_item") == size && count("function_item") == 32,
+                count("mod_item") == size && count("function_item") == INNER_WIDTH,
                 "wide-depth shape",
             )?;
         }
@@ -233,7 +235,7 @@ fn additional_fixture(
         }
         A::RecoveryDepth => {
             require(
-                count("field_declaration") == size + 31,
+                count("field_declaration") == size + INNER_WIDTH - 1,
                 "nested struct fields plus recovery sibling width",
             )?;
             require(count("struct_specifier") == size, "recovery struct depth")?;
@@ -246,7 +248,10 @@ fn additional_fixture(
                 }),
                 "deep recovered sibling parent absent",
             )?;
-            require(index.documents().len() == 32, "recovery document count")?;
+            require(
+                index.documents().len() == INNER_WIDTH,
+                "recovery document count",
+            )?;
             super::attachment_validation::validate(fixture, size, parsed, index)?;
         }
         A::ConditionalDepth => {

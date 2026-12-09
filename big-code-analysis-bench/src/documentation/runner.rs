@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::time::{Duration, Instant};
 
+use super::fixtures::MAX_FIXTURE_SIZE;
 use super::{HarnessError, Parsed, Prepared, SourceCounts, SourceProbe, StatisticClass, require};
 use crate::cli::Mode;
 use crate::scaling::{MAX_CELL_WALK, SMOKE_SIZES, WARMUP_ROUNDS, schedule};
@@ -490,7 +491,7 @@ fn validate_registry(probes: &[SourceProbe], rounds: usize) -> Result<(), Harnes
         )?;
         require(
             probe.sizes[0] > 0
-                && probe.sizes[2] <= 1 << 20
+                && probe.sizes[2] <= MAX_FIXTURE_SIZE
                 && probe
                     .sizes
                     .windows(2)

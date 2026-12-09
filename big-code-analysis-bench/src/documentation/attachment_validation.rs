@@ -1,6 +1,6 @@
 //! Exact source-derived attachment oracles for combined structural ladders.
 
-use super::fixtures::AdditionalFixture;
+use super::fixtures::{AdditionalFixture, INNER_WIDTH};
 use super::validation::{Nodes, node_at};
 use super::{HarnessError, Parsed, failure, require};
 use big_code_analysis_ast::documentation::{
@@ -82,7 +82,7 @@ pub(super) fn validate(
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
     let recovery = fixture == AdditionalFixture::RecoveryDepth;
-    let count = if recovery { 32 } else { 1 };
+    let count = if recovery { INNER_WIDTH } else { 1 };
     require(
         index.documents().len() == count && index.associations().len() == count,
         "combined fixture D/A count",
@@ -111,8 +111,8 @@ pub(super) fn validate(
     let base = if recovery { 11 * size + 2 } else { 20 * size };
     let scope_range = if recovery {
         // The final opener's brace is two bytes before the 11n prefix end;
-        // 32 leaf units and the first closing brace end this field list.
-        11 * size - 2..base + 32 * 18 + 1
+        // INNER_WIDTH leaf units and the first closing brace end this field list.
+        11 * size - 2..base + INNER_WIDTH * 18 + 1
     } else {
         // #if FLAG\n is nine bytes; the leaf unit is 21 and #endif is six.
         base - 9..base + 21 + 6

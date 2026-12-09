@@ -224,7 +224,11 @@ const fn probe(
                 StatisticClass::Exponent
             }
             Operation::Map | Operation::MapPieces => StatisticClass::LogMapRatio,
-            _ => StatisticClass::FixedOutputRatio,
+            Operation::Owner
+            | Operation::Pending
+            | Operation::OwnerQualifications
+            | Operation::DocumentQualifications
+            | Operation::Retained => StatisticClass::FixedOutputRatio,
         },
         bound: 1.50,
         dimensions,
@@ -236,7 +240,13 @@ const fn probe(
             Operation::Render => {
                 "parse/index/validated fragment preparation excluded; fresh render and content drop included"
             }
-            _ => {
+            Operation::Owner
+            | Operation::Pending
+            | Operation::OwnerQualifications
+            | Operation::DocumentQualifications
+            | Operation::Map
+            | Operation::MapPieces
+            | Operation::Retained => {
                 "parse/index/query handles excluded; lookup and lazy record consumption included; borrowed result drop included"
             }
         },
@@ -248,6 +258,13 @@ const fn probe(
 /// Words in the comment of `fanout-fixed-text`, held fixed so that only the
 /// slot fanout grows with the size.
 pub(super) const FANOUT_TEXT_WORDS: usize = 1_024;
+
+/// The largest size any fixture is generated at.
+pub(super) const MAX_FIXTURE_SIZE: usize = 1 << 20;
+
+/// Documented siblings in the innermost scope of `wide-depth` and
+/// `recovery-depth`, held fixed so that only the depth grows.
+pub(super) const INNER_WIDTH: usize = 32;
 
 /// One documented function of the `width` and `ranges` fixtures; `ranges`
 /// gives each unit its own included range.
@@ -752,7 +769,7 @@ impl SourceProbe {
         use {AdditionalFixture as A, OriginalFixture as O, RustFixture as R};
 
         require(
-            size > 0 && size <= 1 << 20,
+            size > 0 && size <= MAX_FIXTURE_SIZE,
             "source fixture size must be in 1..=2^20",
         )?;
         let depth = size / 16;
@@ -876,13 +893,13 @@ impl SourceProbe {
             Fixture::Additional(A::WideDepth) => format!(
                 "{}{}{}",
                 "mod m {".repeat(size),
-                "///audit\nfn f() {}\n".repeat(32),
+                WIDTH_UNIT.repeat(INNER_WIDTH),
                 "}".repeat(size)
             ),
             Fixture::Additional(A::RecoveryDepth) => format!(
                 "{}@ {}{}",
                 "struct S {\n".repeat(size),
-                "/**audit*/\nint x;\n".repeat(32),
+                "/**audit*/\nint x;\n".repeat(INNER_WIDTH),
                 "};\n".repeat(size)
             ),
             Fixture::Additional(A::CommentRunDepth) => format!(
