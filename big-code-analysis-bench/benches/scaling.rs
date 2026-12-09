@@ -2,7 +2,9 @@
 
 use std::process::ExitCode;
 
-use big_code_analysis_bench::cli::{Action, HARNESS_ERROR, Mode, USAGE, parse_args};
+use big_code_analysis_bench::cli::{
+    Action, HARNESS_ERROR, Mode, USAGE, effective_mode, parse_args,
+};
 use big_code_analysis_bench::documentation::{
     REGISTRY,
     combined::{CombinedReport, SourceOutcome, source_outcome},
@@ -26,8 +28,7 @@ fn main() -> ExitCode {
             return ExitCode::from(HARNESS_ERROR);
         }
     };
-    let optimized = !cfg!(debug_assertions);
-    let mode = if optimized { args.mode } else { Mode::Smoke };
+    let mode = effective_mode(args.mode, !cfg!(debug_assertions));
     eprintln!(
         "scope {:?}, mode {:?}; legacy {} workloads, source {} workloads",
         args.scope,
@@ -61,7 +62,7 @@ fn main() -> ExitCode {
         None
     };
     let source = if args.scope.includes_source() {
-        match source_outcome(runner::run(REGISTRY, args.rounds, mode), mode, optimized) {
+        match source_outcome(runner::run(REGISTRY, args.rounds, mode), mode) {
             Ok(outcome) => {
                 match &outcome {
                     SourceOutcome::Measured(report) => print!("{report}"),
@@ -85,7 +86,7 @@ fn main() -> ExitCode {
         return harness_error(&error.to_string(), report.legacy, mode);
     }
     print!("{}", report.final_summary(mode));
-    ExitCode::from(report.exit_code(mode, optimized))
+    ExitCode::from(report.exit_code(mode))
 }
 
 /// Exit for a harness that could not run, first printing any legacy verdict

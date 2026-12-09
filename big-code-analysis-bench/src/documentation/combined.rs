@@ -26,19 +26,19 @@ pub enum SourceOutcome {
 
 /// What a scaling gate makes of a source run: its report, an abandoned run that
 /// counts as one performance failure, or a harness error. A cell over its work
-/// budget is a verdict only in an optimized gate run, as for a legacy walk;
-/// anywhere else it stays a harness error, like every other source failure.
+/// budget is a verdict only in a gate run, as for a legacy walk; anywhere else
+/// it stays a harness error, like every other source failure. Only an
+/// optimized build runs a gate ([`crate::cli::effective_mode`]).
 ///
 /// # Errors
 /// Returns the run's error unless it is a gate's abandoned cell.
 pub fn source_outcome(
     result: Result<SourceReport, HarnessError>,
     mode: Mode,
-    optimized: bool,
 ) -> Result<SourceOutcome, HarnessError> {
     match result {
         Ok(report) => Ok(SourceOutcome::Measured(report)),
-        Err(error) if mode == Mode::Gate && optimized && error.is_abandoned_cell() => {
+        Err(error) if mode == Mode::Gate && error.is_abandoned_cell() => {
             Ok(SourceOutcome::Abandoned(error))
         }
         Err(error) => Err(error),
@@ -114,8 +114,8 @@ impl CombinedReport {
     /// Harness errors are represented by failed construction/validation and use
     /// [`crate::cli::HARNESS_ERROR`] upstream.
     #[must_use]
-    pub fn exit_code(&self, mode: Mode, optimized: bool) -> u8 {
-        if mode == Mode::Gate && optimized && self.failures() > 0 {
+    pub fn exit_code(&self, mode: Mode) -> u8 {
+        if mode == Mode::Gate && self.failures() > 0 {
             GATE_FAILURE
         } else {
             0
@@ -494,7 +494,7 @@ mod tests {
             .unwrap();
         assert!(report.validate(Scope::Legacy, &["legacy"], &[]).is_err());
         assert_eq!(report.failures(), 1);
-        assert_eq!(report.exit_code(Mode::Gate, true), GATE_FAILURE);
+        assert_eq!(report.exit_code(Mode::Gate), GATE_FAILURE);
         let summary = report.final_summary(Mode::Gate);
         assert!(summary.contains(
             "FAIL source run abandoned: source probe size 32: AbandonedCell: probe size 32"
@@ -507,6 +507,7 @@ mod tests {
     /// stay harness errors (exit 2).
     #[test]
     fn only_an_optimized_gate_counts_an_abandoned_cell() {
+        use crate::cli::effective_mode;
         use std::time::Duration;
 
         let abandoned = || {
@@ -520,7 +521,7 @@ mod tests {
             .unwrap_err()
         };
         assert!(matches!(
-            source_outcome(Err(abandoned()), Mode::Gate, true),
+            source_outcome(Err(abandoned()), effective_mode(Mode::Gate, true)),
             Ok(SourceOutcome::Abandoned(error)) if error.is_abandoned_cell()
         ));
         for (mode, optimized) in [
@@ -529,13 +530,13 @@ mod tests {
             (Mode::Smoke, true),
         ] {
             assert!(
-                matches!(source_outcome(Err(abandoned()), mode, optimized), Err(error) if error.is_abandoned_cell()),
+                matches!(source_outcome(Err(abandoned()), effective_mode(mode, optimized)), Err(error) if error.is_abandoned_cell()),
                 "{mode:?} optimized={optimized}"
             );
         }
         let unresolved = HarnessError("CalibrationUnresolved: probe".into());
         assert!(matches!(
-            source_outcome(Err(unresolved), Mode::Gate, true),
+            source_outcome(Err(unresolved), Mode::Gate),
             Err(error) if !error.is_abandoned_cell()
         ));
     }
@@ -596,13 +597,13 @@ mod tests {
                 .is_ok()
         );
         assert_eq!(report.failures(), 1);
-        assert_eq!(report.exit_code(Mode::Gate, true), 1);
-        assert_eq!(report.exit_code(Mode::ReportOnly, true), 0);
-        assert_eq!(report.exit_code(Mode::Smoke, true), 0);
+        assert_eq!(report.exit_code(Mode::Gate), 1);
+        assert_eq!(report.exit_code(Mode::ReportOnly), 0);
+        assert_eq!(report.exit_code(Mode::Smoke), 0);
         report.legacy.as_mut().unwrap().probes[0].over_budget =
             Some((256, std::time::Duration::from_secs(21)));
         assert_eq!(report.failures(), 2);
-        assert_eq!(report.exit_code(Mode::Gate, true), 1);
+        assert_eq!(report.exit_code(Mode::Gate), 1);
         assert!(
             report
                 .validate(Scope::All, &["legacy"], &["different"])

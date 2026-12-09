@@ -64,8 +64,8 @@
     {
       "name": "ignore gate exit failure",
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
-      "old": "if mode == Mode::Gate && optimized && self.failures() > 0 {",
-      "new": "if mode == Mode::Gate && optimized && self.failures() > usize::MAX {",
+      "old": "if mode == Mode::Gate && self.failures() > 0 {",
+      "new": "if mode == Mode::Gate && self.failures() > usize::MAX {",
       "expect": ["documentation::combined::tests::combined_membership_and_source_failure_cannot_hide_behind_legacy_pass"]
     },
     {
@@ -127,8 +127,8 @@
     {
       "name": "abandoned cell is a verdict outside a gate",
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
-      "old": "        Err(error) if mode == Mode::Gate && optimized && error.is_abandoned_cell() => {",
-      "new": "        Err(error) if optimized && error.is_abandoned_cell() => {",
+      "old": "        Err(error) if mode == Mode::Gate && error.is_abandoned_cell() => {",
+      "new": "        Err(error) if error.is_abandoned_cell() => {",
       "expect": ["documentation::combined::tests::only_an_optimized_gate_counts_an_abandoned_cell"]
     }
   ]

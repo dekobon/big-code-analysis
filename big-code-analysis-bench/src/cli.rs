@@ -46,6 +46,13 @@ pub enum Mode {
     Smoke,
 }
 
+/// The mode a run actually uses: an unoptimised build always smokes,
+/// because its timings would mean nothing whatever was requested.
+#[must_use]
+pub fn effective_mode(requested: Mode, optimized: bool) -> Mode {
+    if optimized { requested } else { Mode::Smoke }
+}
+
 /// A parsed invocation.
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub struct Args {
@@ -233,6 +240,15 @@ mod tests {
                 parse_args(argv.into_iter().map(str::to_owned)),
                 Err(message.to_owned())
             );
+        }
+    }
+
+    #[test]
+    fn only_an_optimized_build_keeps_the_requested_mode() {
+        use super::effective_mode;
+        for mode in [Mode::Gate, Mode::ReportOnly, Mode::Smoke] {
+            assert_eq!(effective_mode(mode, true), mode);
+            assert_eq!(effective_mode(mode, false), Mode::Smoke);
         }
     }
 
