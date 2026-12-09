@@ -127,7 +127,7 @@ impl Expected {
                 }
                 expected.source.extend_from_slice(b"fn f() {}");
                 expected.source.extend(std::iter::repeat_n(b'}', d));
-                expected.text = std::iter::repeat_n("a", w).collect::<Vec<_>>().join("\n");
+                expected.text = vec!["a"; w].join("\n");
                 for j in 0..w {
                     let s = 7 * d + 13 * j;
                     expected
@@ -323,12 +323,11 @@ fn shape<'s>(parsed: &'s Parsed, expected: &Expected) -> Result<Nodes<'s>, Harne
             == attributes,
         "Rust clean literal carriers",
     )?;
-    let mut points = vec![Point::new(0, 0)];
-    for byte in parsed.source() {
-        let mut point = *points
-            .last()
-            .ok_or_else(|| HarnessError("Rust source point absent".into()))?;
-        if *byte == b'\n' {
+    let mut point = Point::new(0, 0);
+    let mut points = Vec::with_capacity(parsed.source().len() + 1);
+    points.push(point);
+    for &byte in parsed.source() {
+        if byte == b'\n' {
             point.row += 1;
             point.column = 0;
         } else {

@@ -113,15 +113,7 @@ fn additional_fixture(
     match probe.key {
         "ranges" => documents(index, size, 1, 1, "audit")?,
         "prepared" => {
-            documents(
-                index,
-                1,
-                size,
-                1,
-                &std::iter::repeat_n("a", size)
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            )?;
+            documents(index, 1, size, 1, &vec!["a"; size].join("\n"))?;
             let doc = index
                 .documents()
                 .next()
@@ -150,7 +142,7 @@ fn additional_fixture(
                 "prepared function anchor",
             )?;
         }
-        "inline-spans" => documents(index, 1, 1, 1, &"`x` ".repeat(size)[..size * 4 - 1])?,
+        "inline-spans" => documents(index, 1, 1, 1, &vec!["`x`"; size].join(" "))?,
         "gathered-disposition" => {
             require(index.documents().len() == 1, "gathered document count")?;
             require(
@@ -192,15 +184,7 @@ fn additional_fixture(
                 )?;
             }
         }
-        "multiline-adjacent-ranges" => documents(
-            index,
-            1,
-            1,
-            1,
-            &std::iter::repeat_n("audit", size)
-                .collect::<Vec<_>>()
-                .join("\n"),
-        )?,
+        "multiline-adjacent-ranges" => documents(index, 1, 1, 1, &vec!["audit"; size].join("\n"))?,
         "qualified-candidates" | "qualified-references" | "qualified-unrelated" => {
             qualifications(probe, size, index)?;
         }
@@ -237,15 +221,7 @@ fn additional_fixture(
             )?;
         }
         "comment-run-depth" => {
-            documents(
-                index,
-                1,
-                size,
-                1,
-                &std::iter::repeat_n("a", size)
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            )?;
+            documents(index, 1, size, 1, &vec!["a"; size].join("\n"))?;
             require(count("mod_item") == size, "comment-run depth")?;
         }
         "recovery-depth" => {
@@ -493,29 +469,21 @@ fn original_fixture(
             documents(index, 1, 1, 1, "audit")?;
         }
         "width" => documents(index, size, 1, 1, "audit")?,
-        "fragments" => documents(
-            index,
-            1,
-            size,
-            1,
-            &std::iter::repeat_n("audit", size)
-                .collect::<Vec<_>>()
-                .join("\n"),
-        )?,
+        "fragments" => documents(index, 1, size, 1, &vec!["audit"; size].join("\n"))?,
         "c-slots" => documents(index, 1, 1, size, "audit")?,
         "single-line-lua" | "single-line-ruby" => {
             documents(index, 1, 1, 1, &"audit ".repeat(size))?;
         }
         "single-line-jsdoc" | "single-line-php" | "single-line-doxygen" => {
-            documents(index, 1, 1, 1, &"audit ".repeat(size)[..size * 6 - 1])?;
+            documents(index, 1, 1, 1, &vec!["audit"; size].join(" "))?;
         }
-        "text-fixed-fanout" => documents(index, 1, 1, 2, &"audit ".repeat(size)[..size * 6 - 1])?,
+        "text-fixed-fanout" => documents(index, 1, 1, 2, &vec!["audit"; size].join(" "))?,
         "fanout-fixed-text" => documents(
             index,
             1,
             1,
             size,
-            &"audit ".repeat(FANOUT_TEXT_WORDS)[..FANOUT_TEXT_WORDS * 6 - 1],
+            &vec!["audit"; FANOUT_TEXT_WORDS].join(" "),
         )?,
         "java-undocumented" => {
             require(
