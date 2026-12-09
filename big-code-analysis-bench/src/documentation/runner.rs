@@ -295,7 +295,6 @@ pub fn run(
 /// As [`run`], including every abandoned cell, which this returns as an error in
 /// every mode; the scaling gate's [`super::combined::source_outcome`] then counts
 /// it as a performance failure in an optimized gate run.
-#[allow(clippy::too_many_lines)] // Parse, index and prepared borrows must remain in separate ordered lifetime layers.
 pub fn run_with_budget(
     probes: &[SourceProbe],
     rounds: usize,
@@ -316,52 +315,46 @@ pub fn run_with_budget(
             }
         })
         .collect();
-    let mut parsed = Vec::new();
-    for probe in &probes {
-        for size in probe.sizes {
-            parsed.push(Parsed::new(probe, size).map_err(|e| context(probe.id, size, e))?);
-        }
-    }
+    let cells: Vec<(&SourceProbe, usize)> = probes
+        .iter()
+        .flat_map(|probe| probe.sizes.map(|size| (probe, size)))
+        .collect();
+    let parsed = cells
+        .iter()
+        .map(|&(probe, size)| Parsed::new(probe, size).map_err(|e| context(probe.id, size, e)))
+        .collect::<Result<Vec<_>, _>>()?;
     let mut indexes = Vec::new();
-    for (at, parse) in parsed.iter().enumerate() {
+    for (&(probe, size), parse) in cells.iter().zip(&parsed) {
         let started = Instant::now();
         indexes.push(
             parse
-                .collect(&probes[at / 3])
-                .map_err(|e| context(probes[at / 3].id, probes[at / 3].sizes[at % 3], e))?,
+                .collect(probe)
+                .map_err(|e| context(probe.id, size, e))?,
         );
-        check_budget(
-            probes[at / 3].id,
-            probes[at / 3].sizes[at % 3],
-            started.elapsed(),
-            1,
-            budget,
-        )?;
+        check_budget(probe.id, size, started.elapsed(), 1, budget)?;
     }
-    let mut prepared = Vec::new();
-    for (at, (parse, index)) in parsed.iter().zip(&indexes).enumerate() {
-        let probe = &probes[at / 3];
-        prepared.push(
-            Prepared::new(probe, probe.sizes[at % 3], parse, index)
-                .map_err(|e| context(probe.id, probe.sizes[at % 3], e))?,
-        );
-    }
-    let mut raw = Vec::new();
-    for (at, operation) in prepared.iter().enumerate() {
-        let probe = &probes[at / 3];
-        let size = probe.sizes[at % 3];
-        raw.push(RawCell {
+    let prepared = cells
+        .iter()
+        .zip(parsed.iter().zip(&indexes))
+        .map(|(&(probe, size), (parse, index))| {
+            Prepared::new(probe, size, parse, index).map_err(|e| context(probe.id, size, e))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut raw: Vec<_> = cells
+        .iter()
+        .zip(parsed.iter().zip(&prepared))
+        .map(|(&(probe, size), (parse, operation))| RawCell {
             counts: operation.counts(),
             id: probe.id,
             size,
-            bytes: parsed[at].source().len(),
+            bytes: parse.source().len(),
             segments: operation.segments(),
             iterations: 1,
             calibration: Calibration::new(mode),
             budget,
             batches: Vec::with_capacity(rounds),
-        });
-    }
+        })
+        .collect();
     calibrate_cells(&mut raw, |at, count| batch(&prepared[at], count))?;
     measure_schedule(&prepared, &mut raw, rounds, budget)?;
     reduce(&probes, rounds, mode, raw.clone()).map_err(|error| retained_error(error, &raw))
@@ -529,7 +522,10 @@ fn reduce(
     raw: Vec<RawCell>,
 ) -> Result<SourceReport, HarnessError> {
     validate_registry(probes, rounds)?;
-    require(raw.len() == probes.len() * 3, "missing/extra source cells")?;
+    require(
+        raw.len() == probes.iter().map(|p| p.sizes.len()).sum::<usize>(),
+        "missing/extra source cells",
+    )?;
     let mut results = Vec::new();
     let mut raw = raw.into_iter();
     for probe in probes {
