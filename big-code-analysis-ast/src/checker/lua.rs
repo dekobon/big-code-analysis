@@ -276,18 +276,19 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     };
     if let Some(above) = ancestors.siblings_before_with_budget(first, budget)?.next()
         && LuaCode::is_comment(&above)
-        && let Some(source) = run.source
-        && !source.covers_with_budget(above.start_byte()..first.end_byte(), budget)?
+        && !run
+            .source
+            .covers_with_budget(above.start_byte()..first.end_byte(), budget)?
     {
         return Ok(Err(crate::documentation::UnresolvedReason::ExcludedGap));
     }
-    if !crate::roles::lua::opens_with_budget(first, run.code, ancestors, budget)? {
+    if !crate::roles::lua::opens_with_budget(first, run.code(), ancestors, budget)? {
         return Ok(Ok(None));
     }
     let mut text = LdocText::default();
     for member in run.members {
         budget.step()?;
-        let spelling = node_bytes(member, run.code);
+        let spelling = node_bytes(member, run.code());
         text.read_with_budget(
             crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?,
             budget,
@@ -296,7 +297,7 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     if !text.text {
         return Ok(Ok(None));
     }
-    match lua_first_block_with_budget(first, run.code, ancestors, run.source, budget)? {
+    match lua_first_block_with_budget(first, run.code(), ancestors, Some(run.source), budget)? {
         Ok(true) => return Ok(Ok(Some(OpenerReason::FirstFile))),
         Err(reason) => return Ok(Err(reason)),
         Ok(false) => {}

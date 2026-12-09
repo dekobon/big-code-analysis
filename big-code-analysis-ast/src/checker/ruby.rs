@@ -192,7 +192,7 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
         return Ok(None);
     };
     let mut opens = crate::lang_helpers::doc_text::ruby_directive_opener_with_budget(
-        crate::lang_helpers::doc_comment::node_bytes(first, run.code),
+        crate::lang_helpers::doc_comment::node_bytes(first, run.code()),
         budget,
     )? && crate::lang_helpers::ruby::yard_reads_with_budget(
         YardScope::Namespace,
@@ -205,7 +205,9 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
         for member in run.members.iter().skip(1) {
             budget.step()?;
             if crate::lang_helpers::ruby::source_yard_directive_with_budget(
-                member, run.code, budget,
+                member,
+                run.code(),
+                budget,
             )? {
                 opens = true;
                 break;

@@ -596,7 +596,9 @@ pub trait Checker {
         Ok(run
             .members
             .first()
-            .filter(|first| Self::is_doc_run_opener(first, run.below.as_ref(), run.code, ancestors))
+            .filter(|first| {
+                Self::is_doc_run_opener(first, run.below.as_ref(), run.code(), ancestors)
+            })
             .map(|_| crate::documentation::streaming::positional::OpenerReason::Explicit))
     }
     /// Whether `node` opens a space by its kind alone: a function,

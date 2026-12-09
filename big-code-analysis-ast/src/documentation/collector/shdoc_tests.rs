@@ -5448,8 +5448,7 @@ fn shdoc_rules_charge_the_budget_they_are_given() {
     let run = RunContext {
         members: &members,
         below: Some(below),
-        code: source,
-        source: Some(&context),
+        source: &context,
     };
     let (found, steps, read) = counted(|budget| Rules::opener(&run, chainless, budget));
     assert_eq!(found, Ok(Some(OpenerReason::FollowingItem)));
@@ -5467,8 +5466,7 @@ fn shdoc_rules_charge_the_budget_they_are_given() {
     let run = RunContext {
         members: &members,
         below: Some(nodes_of(&parser, "function_definition")[0]),
-        code: source,
-        source: Some(&context),
+        source: &context,
     };
     let (found, steps, read) = counted(|budget| Rules::opener(&run, chainless, budget));
     // expected: one row; 2 bytes for the directive test and 2 for the row class.

@@ -61,8 +61,8 @@ fn run_rows<B: WorkBudget>(run: &RunContext<'_, '_>, budget: &B) -> Result<RunRo
     let mut rows = RunRows::default();
     for member in run.members {
         budget.step()?;
-        if !directive_with_budget(member, run.code, budget)? {
-            let row = shdoc_row_with_budget(node_bytes(member, run.code), budget)?;
+        if !directive_with_budget(member, run.code(), budget)? {
+            let row = shdoc_row_with_budget(node_bytes(member, run.code()), budget)?;
             rows.opening.get_or_insert(row);
             rows.tagged |= row != ShdocRow::Text;
             rows.file |= row == ShdocRow::FileTag;

@@ -61,10 +61,16 @@ pub struct RunContext<'r, 't> {
     /// classification: on the next row, on any later row for LDoc, and up to
     /// two rows below for YARD.
     pub below: Option<Node<'t>>,
+    /// Included-range context over the actual parsed buffer.
+    pub source: &'r SourceContext<'t>,
+}
+
+impl<'t> RunContext<'_, 't> {
     /// Actual parsed buffer.
-    pub code: &'r [u8],
-    /// Source-only included-range context; absent on the legacy path.
-    pub source: Option<&'r SourceContext<'t>>,
+    #[must_use]
+    pub fn code(&self) -> &'t [u8] {
+        self.source.bytes()
+    }
 }
 
 /// A source request. Rejected runs and directive-only members are independently
@@ -328,8 +334,7 @@ impl<'t, 'c> SourceDecision<'t, 'c> {
         let context = RunContext {
             members: &collected.nodes[collected.eligible_start..],
             below: run.below,
-            code: source.bytes(),
-            source: Some(source),
+            source,
         };
         match R::opener(&context, ancestors, budget)? {
             Ok(Some(reason)) => decision.selection = RunSelection::Opener(reason),
