@@ -68,6 +68,20 @@ pub enum Scope {
     Source,
 }
 
+impl Scope {
+    /// Whether the metric-walk and VCS ladders run.
+    #[must_use]
+    pub fn includes_legacy(self) -> bool {
+        matches!(self, Self::All | Self::Legacy)
+    }
+
+    /// Whether the source-documentation ladders run.
+    #[must_use]
+    pub fn includes_source(self) -> bool {
+        matches!(self, Self::All | Self::Source)
+    }
+}
+
 /// What the caller should do with a parsed command line.
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub enum Action {
@@ -117,11 +131,12 @@ pub fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Action, Stri
                     Some("all") => Scope::All,
                     Some("legacy") => Scope::Legacy,
                     Some("source") => Scope::Source,
-                    other => {
+                    Some(other) => {
                         return Err(format!(
-                            "--scope requires all, legacy, or source; got {other:?}"
+                            "--scope requires all, legacy, or source; got {other}"
                         ));
                     }
+                    None => return Err("--scope needs a value".to_owned()),
                 };
             }
             "--rounds" => {
@@ -206,6 +221,30 @@ mod tests {
             vec!["--scope", "soruce"],
         ] {
             assert!(parse_args(argv.into_iter().map(str::to_owned)).is_err());
+        }
+        for (argv, message) in [
+            (vec!["--scope"], "--scope needs a value"),
+            (
+                vec!["--scope", "soruce"],
+                "--scope requires all, legacy, or source; got soruce",
+            ),
+        ] {
+            assert_eq!(
+                parse_args(argv.into_iter().map(str::to_owned)),
+                Err(message.to_owned())
+            );
+        }
+    }
+
+    #[test]
+    fn scope_selects_each_registry_set() {
+        for (scope, legacy, source) in [
+            (Scope::All, true, true),
+            (Scope::Legacy, true, false),
+            (Scope::Source, false, true),
+        ] {
+            assert_eq!(scope.includes_legacy(), legacy, "{scope:?}");
+            assert_eq!(scope.includes_source(), source, "{scope:?}");
         }
     }
 

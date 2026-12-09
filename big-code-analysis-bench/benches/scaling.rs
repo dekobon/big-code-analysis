@@ -2,7 +2,7 @@
 
 use std::process::ExitCode;
 
-use big_code_analysis_bench::cli::{Action, HARNESS_ERROR, Mode, Scope, USAGE, parse_args};
+use big_code_analysis_bench::cli::{Action, HARNESS_ERROR, Mode, USAGE, parse_args};
 use big_code_analysis_bench::documentation::{
     REGISTRY,
     combined::{CombinedReport, source_outcome},
@@ -32,29 +32,22 @@ fn main() -> ExitCode {
         "scope {:?}, mode {:?}; legacy {} workloads, source {} workloads",
         args.scope,
         mode,
-        if args.scope == Scope::Source {
-            0
-        } else {
+        if args.scope.includes_legacy() {
             PROBES.len() + VCS_PROBES.len()
-        },
-        if args.scope == Scope::Legacy {
-            0
         } else {
+            0
+        },
+        if args.scope.includes_source() {
             REGISTRY.len()
+        } else {
+            0
         }
     );
-    let legacy = if args.scope == Scope::Source {
-        None
-    } else {
-        let probes = if mode == Mode::Smoke {
-            scaling::smoke_probes(PROBES)
+    let legacy = if args.scope.includes_legacy() {
+        let (probes, ranking) = if mode == Mode::Smoke {
+            (scaling::smoke_probes(PROBES), vcs::smoke_probes(VCS_PROBES))
         } else {
-            PROBES.to_vec()
-        };
-        let ranking = if mode == Mode::Smoke {
-            vcs::smoke_probes(VCS_PROBES)
-        } else {
-            VCS_PROBES.to_vec()
+            (PROBES.to_vec(), VCS_PROBES.to_vec())
         };
         match scaling::run(&probes, args.rounds) {
             Ok(mut report) => {
@@ -64,10 +57,10 @@ fn main() -> ExitCode {
             }
             Err(error) => return harness_error(&error.to_string(), None, mode),
         }
-    };
-    let source = if args.scope == Scope::Legacy {
-        None
     } else {
+        None
+    };
+    let source = if args.scope.includes_source() {
         match source_outcome(runner::run(REGISTRY, args.rounds, mode), mode, optimized) {
             Ok(Ok(report)) => {
                 print!("{report}");
@@ -79,6 +72,8 @@ fn main() -> ExitCode {
             }
             Err(error) => return harness_error(&error.to_string(), legacy, mode),
         }
+    } else {
+        None
     };
     let report = CombinedReport { legacy, source };
     let legacy_ids: Vec<_> = PROBES

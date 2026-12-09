@@ -50,11 +50,11 @@ impl CombinedReport {
         source_ids: &[&str],
     ) -> Result<(), HarnessError> {
         require(
-            self.legacy.is_some() == (scope != Scope::Source),
+            self.legacy.is_some() == scope.includes_legacy(),
             "legacy report scope mismatch",
         )?;
         require(
-            self.source.is_some() == (scope != Scope::Legacy),
+            self.source.is_some() == scope.includes_source(),
             "source report scope mismatch",
         )?;
         if let Some(report) = &self.legacy {
