@@ -93,13 +93,14 @@ fn pod_rows(
     }
 }
 
-/// `^=[a-zA-Z][a-zA-Z0-9]*(\s|$)`, `=cut` aside: a line that opens a
-/// POD block outside one. Perl's `\s` takes a vertical tab, which
-/// `is_ascii_whitespace` does not.
+/// [`opens_pod_with_budget`] without a budget.
 fn opens_pod(line: &[u8]) -> bool {
     infallible(opens_pod_with_budget(line, &NoBudget))
 }
 
+/// `^=[a-zA-Z][a-zA-Z0-9]*(\s|$)`, `=cut` aside: a line that opens a
+/// POD block outside one. Perl's `\s` takes a vertical tab, which
+/// `is_ascii_whitespace` does not.
 pub(crate) fn opens_pod_with_budget<B: WorkBudget>(
     line: &[u8],
     budget: &B,

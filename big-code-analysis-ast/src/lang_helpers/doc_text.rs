@@ -206,6 +206,12 @@ fn jsdoc_names<'a, B: WorkBudget>(
     Ok(false)
 }
 
+/// [`jsdoc_virtual_with_budget`] without a budget.
+#[must_use]
+pub(crate) fn jsdoc_virtual(s: &[u8]) -> bool {
+    infallible(jsdoc_virtual_with_budget(s, &NoBudget))
+}
+
 /// A JSDoc *virtual* comment, which stands alone: it documents the symbol
 /// its tags name rather than the code after it, and the code after it gets
 /// no doc from it (`createSymbolDoclet` drops a comment that set a name).
@@ -213,11 +219,6 @@ fn jsdoc_names<'a, B: WorkBudget>(
 /// tags that take a name set one only when given it. `@license` sets none,
 /// so a licence comment documents what follows like any other (#1613).
 /// Titles match in any case, as the tag dictionary's `normalize` does.
-#[must_use]
-pub(crate) fn jsdoc_virtual(s: &[u8]) -> bool {
-    infallible(jsdoc_virtual_with_budget(s, &NoBudget))
-}
-
 pub(crate) fn jsdoc_virtual_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -286,14 +287,15 @@ pub(crate) fn jsdoc_file_with_budget<B: WorkBudget>(
     )
 }
 
-/// A TypeDoc module comment: one carrying `@module` or
-/// `@packageDocumentation`, which `getCommentImpl` withholds from any
-/// declaration and reads as the file's documentation (#1613).
+/// [`tsdoc_module_with_budget`] without a budget.
 #[must_use]
 pub(crate) fn tsdoc_module(s: &[u8]) -> bool {
     infallible(tsdoc_module_with_budget(s, &NoBudget))
 }
 
+/// A TypeDoc module comment: one carrying `@module` or
+/// `@packageDocumentation`, which `getCommentImpl` withholds from any
+/// declaration and reads as the file's documentation (#1613).
 pub(crate) fn tsdoc_module_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -305,15 +307,16 @@ pub(crate) fn tsdoc_module_with_budget<B: WorkBudget>(
     )
 }
 
-/// A go/doc directive line, part of a lead comment group but not of
-/// its text (go.dev/doc/comment, "Directives"): `//go:build`,
-/// `//line `, `//extern `, `//export `, and the general
-/// `//[a-z0-9]+:[a-z0-9]` form. A directive has no space after `//`.
+/// [`go_directive_with_budget`] without a budget.
 #[must_use]
 pub(crate) fn go_directive(s: &[u8]) -> bool {
     infallible(go_directive_with_budget(s, &NoBudget))
 }
 
+/// A go/doc directive line, part of a lead comment group but not of
+/// its text (go.dev/doc/comment, "Directives"): `//go:build`,
+/// `//line `, `//extern `, `//export `, and the general
+/// `//[a-z0-9]+:[a-z0-9]` form. A directive has no space after `//`.
 pub(crate) fn go_directive_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -337,6 +340,12 @@ pub(crate) fn go_directive_with_budget<B: WorkBudget>(
             .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
 }
 
+/// [`ruby_directive_opener_with_budget`] without a budget.
+#[must_use]
+pub(crate) fn ruby_directive_opener(s: &[u8]) -> bool {
+    infallible(ruby_directive_opener_with_budget(s, &NoBudget))
+}
+
 /// A Ruby comment that opens a documentation block whatever follows it:
 /// RDoc's `##`, which introduces a metaprogrammed method's docs
 /// (`RDoc::Parser::Ruby`), or a YARD `@!` directive (`# @!method`,
@@ -344,11 +353,6 @@ pub(crate) fn go_directive_with_budget<B: WorkBudget>(
 /// rather than a `def` (#1597). The `##` is exactly two `#`: YARD sets its
 /// hash flag only for a `##` prefix and RDoc reads a lone `##` line, so a
 /// `####…` banner or a `##### Helpers #####` divider opens nothing.
-#[must_use]
-pub(crate) fn ruby_directive_opener(s: &[u8]) -> bool {
-    infallible(ruby_directive_opener_with_budget(s, &NoBudget))
-}
-
 pub(crate) fn ruby_directive_opener_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -363,6 +367,12 @@ pub(crate) fn ruby_directive_opener_with_budget<B: WorkBudget>(
         .is_some_and(|at| rest[at..].starts_with(b"@!")))
 }
 
+/// [`ruby_magic_comment_with_budget`] without a budget.
+#[must_use]
+pub(crate) fn ruby_magic_comment(s: &[u8]) -> bool {
+    infallible(ruby_magic_comment_with_budget(s, &NoBudget))
+}
+
 /// The comment lines YARD drops before documenting: a shebang, an
 /// encoding line and the `frozen_string_literal` magic comment, as
 /// YARD's `SHEBANG_LINE`, `ENCODING_LINE` and `FROZEN_STRING_LINE` name
@@ -373,11 +383,6 @@ pub(crate) fn ruby_directive_opener_with_budget<B: WorkBudget>(
 /// and a documentation row that only mentions an encoding (`# Encoding:
 /// defaults to UTF-8.`) stays documentation. What this loses is a
 /// comment that repeats a magic line mid-file.
-#[must_use]
-pub(crate) fn ruby_magic_comment(s: &[u8]) -> bool {
-    infallible(ruby_magic_comment_with_budget(s, &NoBudget))
-}
-
 pub(crate) fn ruby_magic_comment_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -434,6 +439,12 @@ fn ruby_magic_setting<B: WorkBudget>(body: &[u8], budget: &B) -> Result<bool, B:
         .is_none())
 }
 
+/// [`pod_comment_region_with_budget`] without a budget.
+#[must_use]
+pub(crate) fn pod_comment_region(s: &[u8]) -> bool {
+    infallible(pod_comment_region_with_budget(s, &NoBudget))
+}
+
 /// A POD block that is nothing but `comment` regions — `=begin comment`
 /// … `=end comment` or a `=for comment` paragraph — which perlpod leaves
 /// to no formatter and perlfaq7 recommends for commenting code out: POD
@@ -441,11 +452,6 @@ fn ruby_magic_setting<B: WorkBudget>(body: &[u8], budget: &B) -> Result<bool, B:
 /// perlpod scopes it: a `=for comment` paragraph ends at the next blank
 /// line and a `=begin comment` region at its `=end comment`, so a block
 /// that goes on to document something (`=head1 NAME` …) is documentation.
-#[must_use]
-pub(crate) fn pod_comment_region(s: &[u8]) -> bool {
-    infallible(pod_comment_region_with_budget(s, &NoBudget))
-}
-
 pub(crate) fn pod_comment_region_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -610,13 +616,14 @@ pub(crate) fn ldoc_opener_with_budget<B: WorkBudget>(
     Ok(s.starts_with(b"---") && !ldoc_end_marker(s, budget)?)
 }
 
-/// A Lua long comment, `--[[ … ]]` or a levelled `--[==[ … ]==]`, as
-/// opposed to a line comment that merely starts `--[`.
+/// [`lua_long_comment_with_budget`] without a budget.
 #[must_use]
 pub(crate) fn lua_long_comment(s: &[u8]) -> bool {
     infallible(lua_long_comment_with_budget(s, &NoBudget))
 }
 
+/// A Lua long comment, `--[[ … ]]` or a levelled `--[==[ … ]==]`, as
+/// opposed to a line comment that merely starts `--[`.
 pub(crate) fn lua_long_comment_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
