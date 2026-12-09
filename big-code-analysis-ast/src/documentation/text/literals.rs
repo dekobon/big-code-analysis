@@ -2,7 +2,7 @@
 
 use super::{TextBuilder, TextError};
 use crate::documentation::budget::WorkBudget;
-use crate::documentation::{Content, Origin, SourceContext, UnavailableReason};
+use crate::documentation::{Origin, SourceContext, UnavailableReason};
 use std::ops::Range;
 
 #[derive(Clone, Copy)]
@@ -243,53 +243,12 @@ fn hexadecimal<B: WorkBudget>(
     Ok((scalar, count))
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "a shared literal kernel no adapter reads yet")
-)]
-pub(super) fn expand_tabs<'s, B: WorkBudget>(
-    context: &SourceContext<'s>,
-    interior: Range<usize>,
-    budget: &B,
-) -> Result<Content<'s>, TextError> {
-    if !context
-        .covers_with_budget(interior.clone(), budget)
-        .map_err(Into::into)?
-    {
-        return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
-    }
-    let mut output = TextBuilder::default();
-    let mut start = interior.start;
-    let mut column = 0;
-    for at in interior.clone() {
-        budget.bytes(1).map_err(Into::into)?;
-        match context.bytes()[at] {
-            b'\t' => {
-                output.source(context, start..at, budget)?;
-                let count = super::TAB_STOP - column % super::TAB_STOP;
-                output.transformed(
-                    &super::TAB_SPACES[..count],
-                    Origin::Expanded(context.pieces_with_budget(at..at + 1, budget)?),
-                    budget,
-                )?;
-                column += count;
-                start = at + 1;
-            }
-            b'\n' | b'\r' => column = 0,
-            byte if byte & 0xc0 != 0x80 => column += 1,
-            _ => {}
-        }
-    }
-    output.source(context, start..interior.end, budget)?;
-    Ok(output.finish())
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::similar_names)]
     use super::*;
     use crate::documentation::budget::NoBudget;
-    use crate::documentation::{CompleteText, OriginView};
+    use crate::documentation::{CompleteText, Content, OriginView};
     use crate::{AnyParser, LANG};
 
     #[cfg(any(feature = "python", feature = "tcl"))]
@@ -362,22 +321,6 @@ mod tests {
             .unwrap();
             assert_eq!(view(&builder.finish()).text(), expected);
         }
-    }
-
-    #[cfg(feature = "python")]
-    #[test]
-    fn tab_expansion_maps_every_space_to_the_responsible_token() {
-        let source = b"\"a\tb\"";
-        let parser = AnyParser::parse(LANG::Python, source.to_vec(), None, None).unwrap();
-        let context = SourceContext::new(parser.ts_tree(), source);
-        let content = expand_tabs(&context, 1..4, &NoBudget).unwrap();
-        let text = view(&content);
-        assert_eq!(text.text(), "a       b");
-        let portion = text.origins(3..4).unwrap().next().unwrap();
-        let OriginView::Expanded(pieces) = portion.origin else {
-            panic!("expanded tab")
-        };
-        assert_eq!(pieces[0].range(), 2..3);
     }
 
     #[cfg(feature = "bash")]

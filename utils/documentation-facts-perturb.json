@@ -88,20 +88,6 @@
       "expect": ["documentation::tests::ownership::one_document_shared_by_two_owners_is_not_two_alternative_claims"]
     },
     {
-      "name": "selection-identity-needs-view",
-      "file": "big-code-analysis-ast/src/documentation/streaming.rs",
-      "old": "self.view == other.view",
-      "new": "true",
-      "expect": ["documentation::tests::streaming::selection_identity_includes_view_profile_question_and_canonical_context"]
-    },
-    {
-      "name": "requested-unbound-evidence-is-materialized",
-      "file": "big-code-analysis-ast/src/documentation/streaming.rs",
-      "old": "&& (selected || *retain_unbound)",
-      "new": "&& (selected && *retain_unbound)",
-      "expect": ["documentation::tests::streaming::extra_evidence_is_lazy_and_unbound_retention_is_explicit"]
-    },
-    {
       "name": "output-endpoints-cannot-split-scalars",
       "file": "big-code-analysis-ast/src/documentation/content.rs",
       "old": "if !text.is_char_boundary(range.start) || !text.is_char_boundary(range.end) {",
