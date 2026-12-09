@@ -756,6 +756,7 @@ crate::observation::counter!(
 /// below it, which a line-comment tool reads as one block with it. The
 /// gathering comment does not bind forward, so `forward` drops it; it
 /// documents where it sits.
+#[derive(Default)]
 pub(crate) struct Gathered<'a> {
     pub(crate) kept: Vec<Node<'a>>,
     pub(crate) gatherer: Option<Node<'a>>,
@@ -799,10 +800,7 @@ pub(crate) fn bind_gathered_with_budget<'a, B: WorkBudget>(
         }
     }
     let Some(gatherer) = gatherer else {
-        return Ok(Gathered {
-            kept: Vec::new(),
-            gatherer: None,
-        });
+        return Ok(Gathered::default());
     };
     let line = |n: &Node| node_bytes(n, code).starts_with(b"//");
     // Only a line-comment gatherer reads the line doc comments below it
