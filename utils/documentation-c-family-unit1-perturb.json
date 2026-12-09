@@ -199,8 +199,8 @@
     {
       "name": "file-command-is-not-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                if command == b\"file\" {",
-      "new": "                if command == b\"mainpage\" {",
+      "old": "                if command.word == b\"file\" {",
+      "new": "                if command.word == b\"mainpage\" {",
       "expect": [
         "documentation::collector::c_family_tests::c_file_command_documents_the_file",
         "documentation::collector::c_family_tests::cpp_file_command_documents_the_file",
@@ -235,8 +235,8 @@
     {
       "name": "fn-command-not-resolved",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "                if command != b\"fn\" {",
-      "new": "                if command == b\"fn\" {",
+      "old": "                if command.word != b\"fn\" {",
+      "new": "                if command.word == b\"fn\" {",
       "expect": [
         "documentation::collector::c_family_tests::c_fn_command_resolves_by_signature",
         "documentation::collector::c_family_tests::cpp_fn_command_resolves_by_signature",

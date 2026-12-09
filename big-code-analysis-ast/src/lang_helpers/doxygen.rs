@@ -8,7 +8,7 @@
 use crate::checker::Checker;
 use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
 use crate::documentation::byte_scan as scan;
-use crate::lang_helpers::doc_comment::node_bytes;
+use crate::lang_helpers::doc_comment::{node_bytes, outside_function_bodies_with_budget};
 use crate::node::{Ancestors, MemoQuestion, Node, NodeMemo};
 
 /// A Doxygen block written after the member it documents: `/**<`,
@@ -45,6 +45,7 @@ pub(crate) fn doxygen_standalone(s: &[u8]) -> bool {
     infallible(doxygen_standalone_with_budget(s, &NoBudget))
 }
 
+/// [`doxygen_standalone`] under a budget.
 pub(crate) fn doxygen_standalone_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -52,19 +53,32 @@ pub(crate) fn doxygen_standalone_with_budget<B: WorkBudget>(
     Ok(structural_command_at(s, budget)?.is_some())
 }
 
-#[allow(clippy::type_complexity)]
+/// The structural command of a block that stands alone: its word
+/// (`file`, `fn`, …) and the argument on the rest of its line.
+pub(crate) struct StructuralCommand<'s> {
+    pub(crate) word: &'s [u8],
+    pub(crate) argument: &'s [u8],
+}
+
 pub(crate) fn structural_command_with_budget<'s, B: WorkBudget>(
     s: &'s [u8],
     budget: &B,
-) -> Result<Option<(&'s [u8], &'s [u8])>, B::Error> {
+) -> Result<Option<StructuralCommand<'s>>, B::Error> {
     let Some((word, at)) = structural_command_at(s, budget)? else {
         return Ok(None);
     };
-    let end =
-        scan::position(&s[at..], |byte| byte == b'\n', budget)?.map_or(s.len(), |end| at + end);
-    let argument = scan::trim(&s[at..end], budget)?;
-    let argument = scan::trim_end(argument.strip_suffix(b"*/").unwrap_or(argument), budget)?;
-    Ok(Some((word, argument)))
+    Ok(Some(StructuralCommand {
+        word,
+        argument: command_argument(&s[at..], budget)?,
+    }))
+}
+
+/// The argument of a command whose word ends where `after` starts: the
+/// rest of its line, trimmed, the comment's closing `*/` left out.
+fn command_argument<'s, B: WorkBudget>(after: &'s [u8], budget: &B) -> Result<&'s [u8], B::Error> {
+    let end = scan::position(after, |b| b == b'\n', budget)?.unwrap_or(after.len());
+    let line = scan::trim(&after[..end], budget)?;
+    scan::trim_end(line.strip_suffix(b"*/").unwrap_or(line), budget)
 }
 
 fn structural_command_at<'s, B: WorkBudget>(
@@ -278,12 +292,9 @@ fn block_end<B: WorkBudget>(
     Ok(s.len())
 }
 
-/// Whether a naming command has an argument: anything on the rest of its
-/// line but the comment's closing `*/`.
+/// Whether a naming command has an argument ([`command_argument`]).
 fn names_something<B: WorkBudget>(after: &[u8], budget: &B) -> Result<bool, B::Error> {
-    let end = scan::position(after, |b| b == b'\n', budget)?.unwrap_or(after.len());
-    let line = scan::trim(&after[..end], budget)?;
-    Ok(!scan::trim(line.strip_suffix(b"*/").unwrap_or(line), budget)?.is_empty())
+    Ok(!command_argument(after, budget)?.is_empty())
 }
 
 /// The command word at `s[at]` when a Doxygen command starts there: `@` or
@@ -352,6 +363,8 @@ pub(crate) fn conditional_declares<T: DoxygenRow>(node: &Node, ancestors: Ancest
     ))
 }
 
+/// [`conditional_declares`] under a budget: one step for each step of the
+/// walk and each child read.
 pub(crate) fn conditional_declares_with_budget<T: DoxygenRow, B: WorkBudget>(
     node: &Node,
     ancestors: Ancestors,
@@ -544,8 +557,8 @@ pub(crate) const DOXYGEN_SKIP_KINDS: &[&str] = &[
 /// `#import`, `#pragma` and the other directives that declare nothing, an
 /// empty statement, a `static_assert`, a namespace alias, an access
 /// specifier, a preprocessor conditional that holds no entry, a parse
-/// error holding no entry ([`no_entry_inside`]), and a statement the
-/// grammar had to end itself ([`unterminated`]).
+/// error holding no entry ([`no_entry_inside_with_budget`]), and a
+/// statement the grammar had to end itself ([`unterminated_with_budget`]).
 #[must_use]
 pub(crate) fn doxygen_skips<T: DoxygenRow>(node: &Node, ancestors: Ancestors) -> bool {
     infallible(doxygen_skips_with_budget::<T, _>(
@@ -553,6 +566,7 @@ pub(crate) fn doxygen_skips<T: DoxygenRow>(node: &Node, ancestors: Ancestors) ->
     ))
 }
 
+/// [`doxygen_skips`] under a budget.
 pub(crate) fn doxygen_skips_with_budget<T: DoxygenRow, B: WorkBudget>(
     node: &Node,
     ancestors: Ancestors,
@@ -560,8 +574,8 @@ pub(crate) fn doxygen_skips_with_budget<T: DoxygenRow, B: WorkBudget>(
 ) -> Result<bool, B::Error> {
     Ok(match node.kind() {
         kind if DOXYGEN_SKIP_KINDS.contains(&kind) => true,
-        "expression_statement" => !statement_with_budget(node, budget)?,
-        "ERROR" => no_entry_with_budget::<T, B>(node, ancestors, budget)?,
+        "expression_statement" => !statement_is_macro_call_with_budget(node, budget)?,
+        "ERROR" => no_entry_inside_with_budget::<T, B>(node, ancestors, budget)?,
         _ => {
             preproc_conditional::<T>(node)
                 && !conditional_declares_with_budget::<T, B>(node, ancestors, budget)?
@@ -577,12 +591,7 @@ pub(crate) fn doxygen_skips_with_budget<T: DoxygenRow, B: WorkBudget>(
 /// ending in the error, as a conditional's children are
 /// ([`chain_below`]), not with the error's own, under which its
 /// `parent` would be the error's (lesson 103).
-#[cfg(test)]
-pub(crate) fn no_entry_inside<T: DoxygenRow>(error: &Node, ancestors: Ancestors) -> bool {
-    infallible(no_entry_with_budget::<T, _>(error, ancestors, &NoBudget))
-}
-
-fn no_entry_with_budget<T: DoxygenRow, B: WorkBudget>(
+fn no_entry_inside_with_budget<T: DoxygenRow, B: WorkBudget>(
     error: &Node,
     ancestors: Ancestors,
     budget: &B,
@@ -633,10 +642,14 @@ fn unterminated_with_budget<B: WorkBudget>(statement: &Node, budget: &B) -> Resu
 /// what `doxygen_skips` reads past.
 #[must_use]
 pub(crate) fn statement_is_macro_call(statement: &Node) -> bool {
-    infallible(statement_with_budget(statement, &NoBudget))
+    infallible(statement_is_macro_call_with_budget(statement, &NoBudget))
 }
 
-fn statement_with_budget<B: WorkBudget>(statement: &Node, budget: &B) -> Result<bool, B::Error> {
+/// [`statement_is_macro_call`] under a budget: one step for each child.
+fn statement_is_macro_call_with_budget<B: WorkBudget>(
+    statement: &Node,
+    budget: &B,
+) -> Result<bool, B::Error> {
     Ok(statement.child_count() > 1 && !unterminated_with_budget(statement, budget)?)
 }
 
@@ -658,22 +671,26 @@ pub(crate) fn doxygen_target<'a, T: DoxygenRow>(
     ))
 }
 
+/// [`doxygen_target`] under a budget.
 pub(crate) fn doxygen_target_with_budget<'a, T: DoxygenRow, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
     budget: &B,
 ) -> Result<bool, B::Error> {
-    // role-bypass: allow(DocTarget) — the `ERROR` sentinel holding an
-    // entry: recovery, not a kind a row can own
+    // The row's two unbounded gates, asked here under the budget; the row
+    // would ask them unbudgeted. `doxygen_target_agrees_with_the_row`
+    // (`roles/doc_tests/doxygen.rs`) holds the answers equal.
     if preproc_conditional::<T>(node) {
         return conditional_declares_with_budget::<T, B>(node, ancestors, budget);
     }
     if node.kind() == "expression_statement" {
-        return statement_with_budget(node, budget);
+        return statement_is_macro_call_with_budget(node, budget);
     }
+    // role-bypass: allow(DocTarget) — the `ERROR` sentinel holding an
+    // entry: recovery, not a kind a row can own
     Ok(T::doc_target_row(node, code, ancestors)
-        || (node.is_error() && !no_entry_with_budget::<T, B>(node, ancestors, budget)?))
+        || (node.is_error() && !no_entry_inside_with_budget::<T, B>(node, ancestors, budget)?))
 }
 
 /// What Doxygen documents from a doc block before it, short of a
@@ -685,7 +702,7 @@ pub(crate) fn doxygen_target_with_budget<'a, T: DoxygenRow, B: WorkBudget>(
 /// [`conditional_declares`] gate is never reached through this fn. Each
 /// path to the row makes that test on its own, and neither covers the
 /// other: this fn's, which the walk reaches through an error's sole
-/// child ([`no_entry_inside`]), and [`children_declare`]'s, which asks
+/// child ([`no_entry_inside_with_budget`]), and [`children_declare`]'s, which asks
 /// [`non_conditional_entry`] of a conditional's other children only.
 /// Code the grammar could not parse, often behind a macro Doxygen's
 /// preprocessor would expand, is given the benefit of the doubt, as
@@ -701,7 +718,9 @@ fn doxygen_entry<T: DoxygenRow, B: WorkBudget>(
 
 /// [`doxygen_entry`] of a node its caller has already found is no
 /// conditional: the row, or a parse error holding an entry (an `ERROR`
-/// is never a conditional kind).
+/// is never a conditional kind). An `expression_statement` is asked the
+/// row's statement gate ([`statement_is_macro_call_with_budget`])
+/// directly, under the budget, where the row would ask it unbudgeted.
 ///
 /// The row is asked with no bytes, which is exact because no C-family
 /// `DocTarget` gate reads any — `impl_doxygen_row!` in
@@ -718,10 +737,12 @@ fn non_conditional_entry<T: DoxygenRow, B: WorkBudget>(
     budget: &B,
 ) -> Result<bool, B::Error> {
     if node.is_error() {
-        return Ok(!no_entry_with_budget::<T, B>(node, ancestors, budget)?);
+        return Ok(!no_entry_inside_with_budget::<T, B>(
+            node, ancestors, budget,
+        )?);
     }
     if node.kind() == "expression_statement" {
-        return statement_with_budget(node, budget);
+        return statement_is_macro_call_with_budget(node, budget);
     }
     Ok(T::doc_target_row(node, &[], ancestors))
 }
@@ -731,8 +752,8 @@ fn non_conditional_entry<T: DoxygenRow, B: WorkBudget>(
 /// conditionals through; implemented by `impl_doxygen_row!`
 /// (`checker/doxygen_doc_binding.rs`) beside the Checker that composes
 /// it. Not a `Checker` supertrait: of the helpers bounded on this, only
-/// [`doxygen_binds_forward`] reads a `Checker` method, and it names both
-/// bounds.
+/// [`doxygen_binds_forward_with_budget`] reads a `Checker` method, and it
+/// names both bounds.
 pub(crate) trait DoxygenRow {
     /// The dialect's `doc_target::owns`.
     fn doc_target_row<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool;
@@ -753,12 +774,13 @@ pub(crate) fn doxygen_binds_forward<'a, T: Checker + DoxygenRow>(
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
 ) -> bool {
-    infallible(doxygen_forward_with_budget::<T, _>(
+    infallible(doxygen_binds_forward_with_budget::<T, _>(
         comment, code, ancestors, &NoBudget,
     ))
 }
 
-pub(crate) fn doxygen_forward_with_budget<'a, T: Checker + DoxygenRow, B: WorkBudget>(
+/// [`doxygen_binds_forward`] under a budget.
+pub(crate) fn doxygen_binds_forward_with_budget<'a, T: Checker + DoxygenRow, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -770,9 +792,7 @@ pub(crate) fn doxygen_forward_with_budget<'a, T: Checker + DoxygenRow, B: WorkBu
         && ancestors
             .parent(comment)
             .is_some_and(|parent| doxygen_container::<T>(&parent))
-        && crate::lang_helpers::doc_comment::outside_function_bodies_with_budget::<T, _>(
-            comment, code, ancestors, budget,
-        )?)
+        && outside_function_bodies_with_budget::<T, _>(comment, code, ancestors, budget)?)
 }
 
 #[cfg(test)]
@@ -1078,7 +1098,7 @@ mod tests {
         }
     }
 
-    /// `no_entry_inside` asks the row of an error's sole named child
+    /// `no_entry_inside_with_budget` asks the row of an error's sole named child
     /// with a chain ending in the *error* — the child's parent — not
     /// the error's own chain, under which `parent` would be the error's
     /// parent (lesson 103). No C-family gate reads the chain today, so
@@ -1118,10 +1138,11 @@ mod tests {
             chain.truncate(depth);
             if node.is_error() {
                 errors += 1;
-                assert!(no_entry_inside::<ParentChecked>(
+                assert!(infallible(no_entry_inside_with_budget::<ParentChecked, _>(
                     &node,
-                    Ancestors::known(&chain)
-                ));
+                    Ancestors::known(&chain),
+                    &NoBudget,
+                )));
             }
             chain.push(node);
             stack.extend(node.children().map(|c| (c, depth + 1)));

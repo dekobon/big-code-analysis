@@ -1570,7 +1570,7 @@ mod tests {
         // An unclosed anonymous `struct {` makes recovery wrap everything
         // after it in one `ERROR` whose only named child is the outermost
         // conditional — a tag name would be a second and make the error
-        // itself a target (`no_entry_inside`). The nest's bottom holds no
+        // itself a target (`no_entry_inside_with_budget`). The nest's bottom holds no
         // declaration, so the error holds no target and is read past.
         let source = format!(
             "struct {{\n{}#include <x.h>\n{}",

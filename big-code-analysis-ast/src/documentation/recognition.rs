@@ -241,17 +241,13 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         ancestors: Ancestors<'s, '_>,
         budget: &B,
     ) -> Result<Option<bool>, B::Error> {
-        if let Some(forward) =
-            per_doxygen_row!(|Row| doxygen::doxygen_forward_with_budget::<Row, _>(
-                node,
-                context.bytes(),
-                ancestors,
-                budget
-            ))
-        {
+        let code = context.bytes();
+        if let Some(forward) = per_doxygen_row!(|Row| {
+            doxygen::doxygen_binds_forward_with_budget::<Row, _>(node, code, ancestors, budget)
+        }) {
             return Ok(Some(forward?));
         }
-        let bytes = crate::lang_helpers::doc_comment::node_bytes(node, context.bytes());
+        let bytes = crate::lang_helpers::doc_comment::node_bytes(node, code);
         match T::lang() {
             crate::LANG::Php => {
                 crate::checker::php::source_forward_with_budget(node, context, ancestors, budget)

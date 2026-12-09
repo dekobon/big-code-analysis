@@ -408,7 +408,7 @@ fn defensive_c() -> Vec<u16> {
 
 /// The `ERROR` clause is the Checker's, never the row's. The outer
 /// error here holds several named children (a type, a name, an
-/// inner error, a parameter), which `no_entry_inside` reads as "too
+/// inner error, a parameter), which `no_entry_inside_with_budget` reads as "too
 /// much to be nothing" — Doxygen's benefit of the doubt — so it is
 /// a target by the Checker's clause while the row answers `false`;
 /// the inner one holds exactly one named non-error child, a
@@ -687,3 +687,60 @@ fn objc_rows_answer_the_table() {
         ],
     );
 }
+
+/// `doxygen_target_with_budget` asks the row's conditional and statement
+/// gates itself, under the budget, before it asks the row. For every node
+/// but an `ERROR` (the Checker's own clause, which no row owns) it must
+/// answer what the dialect's `DocTarget` row answers, over each dialect's
+/// fixture and a recovery fixture, so a gate added to one side only cannot
+/// drift unseen.
+macro_rules! doxygen_target_agrees_with_the_row {
+    ($name:ident, $code:ident, [$($source:expr),+]) => {
+        #[test]
+        fn $name() {
+            use crate::documentation::budget::{NoBudget, infallible};
+            use crate::lang_helpers::doxygen::{DoxygenRow, doxygen_target_with_budget};
+            use crate::test_support::for_each_node_with_chain_tolerating_errors;
+            for source in [$($source),+] {
+                let (mut statements, mut conditionals) = (0, 0);
+                for_each_node_with_chain_tolerating_errors::<crate::$code>(source, |node, chain| {
+                    if node.is_error() {
+                        return;
+                    }
+                    let ancestors = Ancestors::known(chain);
+                    let budgeted = infallible(doxygen_target_with_budget::<crate::$code, _>(
+                        node, source, ancestors, &NoBudget,
+                    ));
+                    let row = <crate::$code as DoxygenRow>::doc_target_row(node, source, ancestors);
+                    assert_eq!(budgeted, row, "{} at {}", node.kind(), node.start_byte());
+                    statements += usize::from(node.kind() == "expression_statement");
+                    conditionals += usize::from(
+                        <crate::$code as DoxygenRow>::conditional_kind(node.kind_id()),
+                    );
+                });
+                assert!(statements > 0 && conditionals > 0);
+            }
+        }
+    };
+}
+
+#[cfg(feature = "c")]
+doxygen_target_agrees_with_the_row!(c_doxygen_target_agrees_with_the_row, CCode, [C_SOURCE]);
+#[cfg(feature = "cpp")]
+doxygen_target_agrees_with_the_row!(
+    cpp_doxygen_target_agrees_with_the_row,
+    CppCode,
+    [CPP_SOURCE]
+);
+#[cfg(feature = "mozcpp")]
+doxygen_target_agrees_with_the_row!(
+    mozcpp_doxygen_target_agrees_with_the_row,
+    MozcppCode,
+    [CPP_SOURCE]
+);
+#[cfg(feature = "objc")]
+doxygen_target_agrees_with_the_row!(
+    objc_doxygen_target_agrees_with_the_row,
+    ObjcCode,
+    [OBJC_SOURCE]
+);

@@ -903,10 +903,10 @@ impl<'s> Builder<'s> {
         }
         if self.index.profile == Profile::Doxygen {
             let raw = &self.index.source.bytes()[node.node().byte_range()];
-            if let Some((command, _)) =
+            if let Some(command) =
                 crate::lang_helpers::doxygen::structural_command_with_budget(raw, budget)?
             {
-                if command == b"file" {
+                if command.word == b"file" {
                     draft.target = Some(NodeId(0));
                     draft.role = DocumentRole::FilePackage;
                 } else {

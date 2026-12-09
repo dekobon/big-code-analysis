@@ -313,10 +313,10 @@ impl<'s> Builder<'s> {
                 return Ok(None);
             }
             let raw = &self.index.source.bytes()[node.node().byte_range()];
-            if let Some((command, name)) =
+            if let Some(command) =
                 crate::lang_helpers::doxygen::structural_command_with_budget(raw, budget)?
             {
-                if command != b"fn" {
+                if command.word != b"fn" {
                     return Ok(None);
                 }
                 let record = &self.index.canonical.nodes[scope.0];
@@ -332,7 +332,7 @@ impl<'s> Builder<'s> {
                     record.name_scope
                 };
                 let qualification = record.qualification;
-                let mut result = self.names.resolve_in(name, scope, budget)?;
+                let mut result = self.names.resolve_in(command.argument, scope, budget)?;
                 self.reference_qualifications(document, node, qualification, budget)?;
                 if result.reason != Some(UnresolvedReason::Ambiguous) && !result.pending {
                     result.reason = qualification.headline().or(result.reason);
