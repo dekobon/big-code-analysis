@@ -6,7 +6,6 @@ use crate::{Ancestors, Node};
 #[derive(Clone, Copy)]
 pub(super) enum CommentAssessment {
     Implemented,
-    Ineligible,
     /// A recognized carrier whose selection the adapter has not settled.
     Pending(&'static str),
     /// Documentation of a binding whose owner the adapter cannot project yet.
@@ -98,19 +97,6 @@ pub(super) fn assess<'s, B: super::budget::WorkBudget>(
         ),
         Profile::Ldoc if matches!(parent, Some("parameters" | "field" | "table_constructor")) => {
             CommentAssessment::Pending("Native LDoc parameter/table comment awaits adapter context")
-        }
-        Profile::Javadoc | Profile::Groovydoc | Profile::CsharpXml
-            if matches!(
-                parent,
-                Some(
-                    "formal_parameters"
-                        | "parameter_list"
-                        | "accessor_list"
-                        | "accessor_declaration"
-                )
-            ) =>
-        {
-            CommentAssessment::Ineligible
         }
         _ => CommentAssessment::Implemented,
     })
