@@ -547,7 +547,6 @@ impl<'a> Node<'a> {
     #[inline]
     #[must_use]
     pub fn child(&self, pos: usize) -> Option<Node<'a>> {
-        child_lookups::record();
         self.0.child(pos as u32).map(Node)
     }
 
@@ -787,7 +786,6 @@ impl<'a> Node<'a> {
 }
 
 crate::observation::counter!(field_lookups, cfg(any(test, feature = "test-support")));
-crate::observation::counter!(child_lookups, cfg(any(test, feature = "test-support")));
 
 /// Pre-order iterator over a node and its descendants, returned by
 /// [`Node::preorder`].

@@ -4,7 +4,9 @@
 //! Tested in the parent module's `tests`.
 
 use super::Ancestors;
-use crate::documentation::budget::{NoBudget, WorkBudget, binary_search_end, infallible};
+use crate::documentation::budget::{
+    NoBudget, WorkBudget, WorkPhase, binary_search_end, in_phase, infallible,
+};
 use crate::node::Node;
 
 impl<'tree, 'chain> Ancestors<'tree, 'chain> {
@@ -205,15 +207,15 @@ pub(super) enum Lookup<'tree, 'chain> {
 #[doc(hidden)]
 pub const WIDE_PARENT: usize = 64;
 
-// `node`'s index in `children`, a parent's children in order. Their start
-// bytes never decrease, so a binary search lands on the first child
-// starting where `node` does; only zero-width children, which recovery
-// inserts, can share that byte with it.
 #[cfg(test)]
 pub(super) fn position_by_start(children: &[Node], node: &Node) -> Option<usize> {
     infallible(position_with_budget(children, node, &NoBudget))
 }
 
+// `node`'s index in `children`, a parent's children in order. Their start
+// bytes never decrease, so a binary search lands on the first child
+// starting where `node` does; only zero-width children, which recovery
+// inserts, can share that byte with it.
 fn position_with_budget<B: WorkBudget>(
     children: &[Node],
     node: &Node,
@@ -282,29 +284,22 @@ impl<'tree> SiblingCache<'tree> {
         depth: usize,
         children: impl IntoIterator<Item = Node<'tree>>,
     ) {
-        crate::documentation::budget::infallible(self.record_with_budget(
-            node,
-            depth,
-            children,
-            &crate::documentation::budget::NoBudget,
-        ));
+        infallible(self.record_with_budget(node, depth, children, &NoBudget));
     }
 
-    pub(crate) fn record_with_budget<B: crate::documentation::budget::WorkBudget>(
+    pub(crate) fn record_with_budget<B: WorkBudget>(
         &mut self,
         node: &Node<'tree>,
         depth: usize,
         children: impl IntoIterator<Item = Node<'tree>>,
         budget: &B,
     ) -> Result<(), B::Error> {
-        crate::documentation::budget::in_phase(
-            budget,
-            crate::documentation::budget::WorkPhase::Batch,
-            || self.record_batch(node, depth, children, budget),
-        )
+        in_phase(budget, WorkPhase::Batch, || {
+            self.record_batch(node, depth, children, budget)
+        })
     }
 
-    fn record_batch<B: crate::documentation::budget::WorkBudget>(
+    fn record_batch<B: WorkBudget>(
         &mut self,
         node: &Node<'tree>,
         depth: usize,

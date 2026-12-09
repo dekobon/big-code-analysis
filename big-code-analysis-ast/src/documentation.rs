@@ -109,8 +109,6 @@ pub struct Observations {
     pub assessment_scope_reads: usize,
     /// Dependency field lookups made by recognition callbacks.
     pub field_lookups: usize,
-    /// Dependency indexed child lookups made by recognition callbacks.
-    pub child_lookups: usize,
     /// Cached per-node answers probed, including source classification.
     pub memo_probes: usize,
     /// Ancestor fold state slots examined.
@@ -166,7 +164,6 @@ pub fn observations() -> Observations {
         fragment_piece_visits: text::source_cursor::fragment_piece_visits::observed(),
         assessment_scope_reads: index::assessment_scope_reads::observed(),
         field_lookups: crate::node::field_lookups::observed(),
-        child_lookups: crate::node::child_lookups::observed(),
         memo_probes: crate::node::memo_probes::observed(),
         fold_slot_probes: crate::node::fold_slot_probes::observed(),
         sibling_slot_probes: crate::node::sibling_slot_probes::observed(),
