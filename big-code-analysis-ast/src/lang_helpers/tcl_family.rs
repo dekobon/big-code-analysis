@@ -749,11 +749,9 @@ pub(crate) fn backslash_before_crlf(code: &[u8], span: Range<usize>) -> bool {
 /// reading as `continuing_backslash` in the root crate's LOC metric, which
 /// this crate cannot call.
 pub(crate) fn line_continues<B: WorkBudget>(spelling: &[u8], budget: &B) -> Result<bool, B::Error> {
-    let run = match byte_scan::rposition(spelling, |byte| byte != b'\\', budget)? {
-        Some(last) => spelling.len() - 1 - last,
-        None => spelling.len(),
-    };
-    Ok(run % 2 == 1)
+    let kept =
+        byte_scan::rposition(spelling, |byte| byte != b'\\', budget)?.map_or(0, |last| last + 1);
+    Ok(!(spelling.len() - kept).is_multiple_of(2))
 }
 
 /// Counts the line ends in `gap` that no backslash escapes, and stops at

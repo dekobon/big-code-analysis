@@ -581,8 +581,8 @@
     {
       "name": "tcl-continuation-scan-is-not-charged",
       "file": "big-code-analysis-ast/src/lang_helpers/tcl_family.rs",
-      "old": "    let run = match byte_scan::rposition(spelling, |byte| byte != b'\\\\', budget)? {\n",
-      "new": "    let _ = budget;\n    let run = match crate::documentation::budget::infallible(byte_scan::rposition(\n        spelling,\n        |byte| byte != b'\\\\',\n        &crate::documentation::budget::NoBudget,\n    )) {\n",
+      "old": "    let kept =\n        byte_scan::rposition(spelling, |byte| byte != b'\\\\', budget)?.map_or(0, |last| last + 1);\n",
+      "new": "    let _ = budget;\n    let kept = crate::documentation::budget::infallible(byte_scan::rposition(\n        spelling,\n        |byte| byte != b'\\\\',\n        &crate::documentation::budget::NoBudget,\n    ))\n    .map_or(0, |last| last + 1);\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_byte_scans_charge_every_byte_they_read",
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads",

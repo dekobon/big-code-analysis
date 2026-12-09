@@ -336,10 +336,10 @@ impl Machine {
             (Text::Bare, _) if tcl_blank(byte) => self.marks(At::Gap, Mark::Ends(0)),
             (Text::Bare, b'\n' | b';') => self.marks(At::Lead, Mark::Closes(0)),
             (Text::Bare, b']') if self.nested => self.nests(Nest::Shut),
-            (Text::Quoted, b'"') => {
-                let (star, slash) = (false, false);
-                self.to(At::Closed { star, slash })
-            }
+            (Text::Quoted, b'"') => self.to(At::Closed {
+                star: false,
+                slash: false,
+            }),
             (Text::Index, b')') => self.nests(Nest::Shut),
             _ => self.to(At::Text(kind)),
         }
