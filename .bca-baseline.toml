@@ -215,13 +215,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/checker.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 525.0
+value = 524.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1353.0
+value = 1352.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker.rs"
@@ -311,7 +311,7 @@ value = 14.0
 path = "big-code-analysis-ast/src/checker/ruby.rs"
 qualified = "ruby_core_answer"
 metric = "halstead.effort"
-value = 105839.85665674614
+value = 89162.46808209608
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker/ruby.rs"
@@ -333,12 +333,6 @@ value = 5.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker/ruby.rs"
-qualified = "source_opener_with_budget"
-metric = "nexits"
-value = 5.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/checker/ruby.rs"
 qualified = "yard_lookup"
 metric = "nexits"
 value = 7.0
@@ -353,13 +347,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1294.0
+value = 1268.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1372.0
+value = 1346.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -371,7 +365,7 @@ value = 38.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>"
 metric = "wmc"
-value = 185.0
+value = 182.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -382,14 +376,8 @@ value = 8.0
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::local_target"
-metric = "abc"
-value = 40.50925820105819
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/collector.rs"
-qualified = "Builder<'s>::local_target"
 metric = "cognitive"
-value = 27.0
+value = 21.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -401,7 +389,7 @@ value = 15.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::local_target"
 metric = "halstead.effort"
-value = 100861.46642360992
+value = 90338.58326562136
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -413,7 +401,7 @@ value = 6.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::marker_run"
 metric = "cognitive"
-value = 53.0
+value = 48.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -425,7 +413,7 @@ value = 23.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::marker_run"
 metric = "halstead.effort"
-value = 284545.07477754395
+value = 264045.79513364943
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -437,25 +425,25 @@ value = 7.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::order_results"
 metric = "abc"
-value = 46.400431032480725
+value = 45.39823785126467
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::order_results"
 metric = "halstead.effort"
-value = 104240.7986767378
+value = 93189.34773731629
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::order_results"
 metric = "nexits"
-value = 12.0
+value = 11.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::recognize"
 metric = "halstead.effort"
-value = 107869.80510189483
+value = 102981.95455821524
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -467,7 +455,7 @@ value = 13.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::record_children"
 metric = "halstead.effort"
-value = 123120.1464196539
+value = 119730.61675383757
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -515,7 +503,7 @@ value = 11.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::rust_attribute"
 metric = "halstead.effort"
-value = 87692.75627416509
+value = 65165.9360578577
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -539,7 +527,7 @@ value = 19.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::walk"
 metric = "halstead.effort"
-value = 314955.8808374799
+value = 303232.1709873926
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -551,13 +539,13 @@ value = 18.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "collect_typed"
 metric = "abc"
-value = 56.302753041036986
+value = 52.583267300539625
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "collect_typed"
 metric = "halstead.effort"
-value = 85546.52986422247
+value = 79536.23147453743
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -569,7 +557,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "collect_typed"
 metric = "nexits"
-value = 14.0
+value = 12.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -593,43 +581,37 @@ value = 6.0
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>"
 metric = "wmc"
-value = 89.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
-qualified = "Builder<'s>::coalesce_rust"
-metric = "halstead.effort"
-value = 48218.38058500087
+value = 88.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::combine_pending"
 metric = "halstead.effort"
-value = 74436.41610815194
+value = 73165.34010572554
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "abc"
-value = 58.532042506647585
+value = 58.008620049092706
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "cognitive"
-value = 29.0
+value = 28.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "cyclomatic"
-value = 27.0
+value = 26.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "halstead.effort"
-value = 174125.18083177393
+value = 157167.873241022
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -677,7 +659,7 @@ value = 48224.763574947276
 path = "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 541.0
+value = 530.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/irules.rs"
@@ -716,12 +698,6 @@ metric = "nexits"
 value = 5.0
 
 [[entry]]
-path = "big-code-analysis-ast/src/documentation/collector/irules/command.rs"
-qualified = "Builder<'_>::irules_command"
-metric = "nexits"
-value = 5.0
-
-[[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/irules/leading.rs"
 qualified = "Builder<'_>::irules_publish_leading"
 metric = "nargs"
@@ -731,7 +707,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector/irules/registration.rs"
 qualified = "Builder<'_>::irules_braces_match"
 metric = "halstead.effort"
-value = 51131.544688146765
+value = 48773.1705271222
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/irules/registration.rs"
@@ -743,7 +719,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector/irules/registration.rs"
 qualified = "Builder<'_>::irules_owner_reason"
 metric = "nexits"
-value = 8.0
+value = 7.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs"
@@ -756,12 +732,6 @@ path = "big-code-analysis-ast/src/documentation/collector/pod_literal.rs"
 qualified = "Quote::reading"
 metric = "halstead.effort"
 value = 49871.55796616661
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/collector/pod_literal.rs"
-qualified = "Reader<'_, '_, B>::ends"
-metric = "nexits"
-value = 5.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
@@ -959,7 +929,7 @@ value = 16.0
 path = "big-code-analysis-ast/src/documentation/names.rs"
 qualified = "Names::resolve_in"
 metric = "halstead.effort"
-value = 77413.86480866573
+value = 74758.75885591874
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names.rs"
@@ -1019,7 +989,7 @@ value = 9.0
 path = "big-code-analysis-ast/src/documentation/recognition.rs"
 qualified = "NativeRules<T>::target"
 metric = "halstead.effort"
-value = 67525.26571175481
+value = 65146.32681134069
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/recognition.rs"
@@ -1043,7 +1013,7 @@ value = 9.0
 path = "big-code-analysis-ast/src/documentation/streaming/markers.rs"
 qualified = "RunSelection<'t>::select"
 metric = "halstead.effort"
-value = 141386.03222558985
+value = 122118.75453022493
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/markers.rs"
@@ -1131,13 +1101,13 @@ value = 8.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/cleanup.rs"
-qualified = "Projection<'_, 's>::copy"
+qualified = "Projection<'i, 's>::copy"
 metric = "halstead.effort"
 value = 77075.53720675639
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/cleanup.rs"
-qualified = "Projection<'_, 's>::copy"
+qualified = "Projection<'i, 's>::copy"
 metric = "nexits"
 value = 5.0
 
@@ -1193,7 +1163,7 @@ value = 9.0
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 672.0
+value = 647.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
@@ -1367,13 +1337,13 @@ value = 7.0
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
 qualified = "rust_fragments"
 metric = "cognitive"
-value = 16.0
+value = 15.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/literals.rs"
 qualified = "decode"
 metric = "abc"
-value = 71.14773362518304
+value = 68.59300255857006
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/literals.rs"
@@ -1391,7 +1361,7 @@ value = 31.0
 path = "big-code-analysis-ast/src/documentation/text/literals.rs"
 qualified = "decode"
 metric = "halstead.effort"
-value = 253118.91614390837
+value = 218381.93548387097
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/literals.rs"
@@ -1457,7 +1427,7 @@ value = 101217.532578918
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 874.0
+value = 847.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
@@ -1469,7 +1439,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
 qualified = "bind_gathered_with_budget"
 metric = "halstead.effort"
-value = 74369.22649315884
+value = 59560.67297153812
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
@@ -1589,7 +1559,7 @@ value = 6.0
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
 qualified = "positional_run_with_budget"
 metric = "halstead.effort"
-value = 81220.79268864334
+value = 74093.3868970264
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
@@ -1619,7 +1589,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
 qualified = "select_bound_with_budget"
 metric = "halstead.effort"
-value = 53090.1266439203
+value = 47882.549906770306
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
@@ -1637,7 +1607,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
 qualified = "stretch_end_with_budget"
 metric = "abc"
-value = 40.8166632639171
+value = 40.01249804748511
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
@@ -1649,13 +1619,13 @@ value = 17.0
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
 qualified = "stretch_end_with_budget"
 metric = "cyclomatic"
-value = 17.0
+value = 16.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
 qualified = "stretch_end_with_budget"
 metric = "halstead.effort"
-value = 123841.80744856672
+value = 119680.66218485525
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
@@ -1677,15 +1647,9 @@ value = 6.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 528.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"
 qualified = "jsdoc_names"
 metric = "cognitive"
-value = 22.0
+value = 19.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"
@@ -1716,12 +1680,6 @@ path = "big-code-analysis-ast/src/lang_helpers/doxygen.rs"
 qualified = "code_span_close"
 metric = "nexits"
 value = 6.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/lang_helpers/doxygen.rs"
-qualified = "conditional_declares_with_budget"
-metric = "halstead.effort"
-value = 48258.766765046166
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doxygen.rs"
@@ -1901,12 +1859,6 @@ value = 5.0
 path = "big-code-analysis-ast/src/preproc.rs"
 qualified = "record_indirect_includes"
 metric = "nargs"
-value = 5.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/roles/lua.rs"
-qualified = "assigns_one_name_with_budget"
-metric = "nexits"
 value = 5.0
 
 [[entry]]
