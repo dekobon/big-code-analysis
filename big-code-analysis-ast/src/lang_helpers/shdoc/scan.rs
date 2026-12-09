@@ -265,6 +265,9 @@ pub(crate) struct Scan<'s> {
 
 type Read<E> = Result<Option<usize>, E>;
 
+// bca: suppress-file(nom) -- `Scan` is a byte-at-a-time lexer with one reader per
+// Bash quoting mode and form, so its method count is the state machine's. A
+// function-scope marker cannot reach an impl; the file's other impls are tiny.
 impl<'s> Scan<'s> {
     /// `ranges` are the included bytes of `code`, in order, without gaps
     /// inside a range.
