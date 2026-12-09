@@ -51,6 +51,8 @@ const BUILTINS: &[&[&[u8]]] = &[
     &[b"double"],
     &[b"long", b"double"],
 ];
+/// The most words in one `BUILTINS` entry.
+const MAX_BUILTIN_WORDS: usize = 4;
 
 pub(super) fn identifier(token: &[u8]) -> bool {
     token
@@ -216,29 +218,13 @@ fn type_end<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<TypeEn
     if identifier(base) {
         at += 1;
     } else {
-        while tokens.get(at).is_some_and(|token| {
-            matches!(
-                *token,
-                b"void"
-                    | b"bool"
-                    | b"_Bool"
-                    | b"char"
-                    | b"wchar_t"
-                    | b"char8_t"
-                    | b"char16_t"
-                    | b"char32_t"
-                    | b"short"
-                    | b"signed"
-                    | b"unsigned"
-                    | b"int"
-                    | b"long"
-                    | b"float"
-                    | b"double"
-            )
-        }) {
+        while tokens
+            .get(at)
+            .is_some_and(|token| BUILTINS.iter().any(|words| words.contains(token)))
+        {
             budget.step()?;
             at += 1;
-            if at - start > 4 {
+            if at - start > MAX_BUILTIN_WORDS {
                 return Ok(None);
             }
         }
