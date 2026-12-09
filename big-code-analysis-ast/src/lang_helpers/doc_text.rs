@@ -337,12 +337,6 @@ pub(crate) fn go_directive_with_budget<B: WorkBudget>(
             .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit()))
 }
 
-/// [`ruby_directive_opener_with_budget`] without a budget.
-#[must_use]
-pub(crate) fn ruby_directive_opener(s: &[u8]) -> bool {
-    infallible(ruby_directive_opener_with_budget(s, &NoBudget))
-}
-
 /// A Ruby comment that opens a documentation block whatever follows it:
 /// RDoc's `##`, which introduces a metaprogrammed method's docs
 /// (`RDoc::Parser::Ruby`), or a YARD `@!` directive (`# @!method`,
@@ -350,18 +344,16 @@ pub(crate) fn ruby_directive_opener(s: &[u8]) -> bool {
 /// rather than a `def` (#1597). The `##` is exactly two `#`: YARD sets its
 /// hash flag only for a `##` prefix and RDoc reads a lone `##` line, so a
 /// `####…` banner or a `##### Helpers #####` divider opens nothing.
-pub(crate) fn ruby_directive_opener_with_budget<B: WorkBudget>(
-    s: &[u8],
-    budget: &B,
-) -> Result<bool, B::Error> {
+#[must_use]
+pub(crate) fn ruby_directive_opener(s: &[u8]) -> bool {
     if s.starts_with(b"##") && s.get(2) != Some(&b'#') {
-        return Ok(true);
+        return true;
     }
-    let Some(rest) = s.strip_prefix(b"#") else {
-        return Ok(false);
-    };
-    Ok(scan::position(rest, |b| b != b' ' && b != b'\t', budget)?
-        .is_some_and(|at| rest[at..].starts_with(b"@!")))
+    s.strip_prefix(b"#").is_some_and(|rest| {
+        rest.iter()
+            .position(|b| *b != b' ' && *b != b'\t')
+            .is_some_and(|at| rest[at..].starts_with(b"@!"))
+    })
 }
 
 /// [`ruby_magic_comment_with_budget`] without a budget.
