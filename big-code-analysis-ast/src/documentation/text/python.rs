@@ -40,10 +40,8 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
         {
             return Ok(Content::PendingAdapter);
         }
-        match literal {
-            Some(literal) => literals.push(literal),
-            None => undefined = true,
-        }
+        undefined |= literal.is_none();
+        literals.extend(literal);
     }
     // The value from the start of its first fragment to the end of its last. A
     // document has a fragment and a fragment has a piece, so no parsed source gives

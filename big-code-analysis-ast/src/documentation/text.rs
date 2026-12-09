@@ -27,6 +27,19 @@ impl From<SourceError> for TextError {
     }
 }
 
+/// The complete scalars at the start of a carry buffer; a scalar cut off by
+/// the buffer's end waits for the next piece, any other bad byte is final.
+fn complete_prefix(buffer: &[u8]) -> Result<&str, TextError> {
+    let invalid = || TextError::Unavailable(UnavailableReason::InvalidEncoding);
+    match std::str::from_utf8(buffer) {
+        Ok(text) => Ok(text),
+        Err(error) if error.error_len().is_none() => {
+            std::str::from_utf8(&buffer[..error.valid_up_to()]).map_err(|_| invalid())
+        }
+        Err(_) => Err(invalid()),
+    }
+}
+
 pub(super) fn utf8_scalar<'a, B: WorkBudget>(
     bytes: &'a [u8],
     budget: &B,
@@ -133,17 +146,7 @@ impl<'s> TextBuilder<'s> {
                 buffer.extend_from_slice(chunk);
                 budget.checkpoint().map_err(Into::into)?;
                 budget.bytes(buffer.len()).map_err(Into::into)?;
-                let complete = match std::str::from_utf8(&buffer) {
-                    Ok(text) => text,
-                    Err(error) if error.error_len().is_none() => {
-                        std::str::from_utf8(&buffer[..error.valid_up_to()]).map_err(|_| {
-                            TextError::Unavailable(UnavailableReason::InvalidEncoding)
-                        })?
-                    }
-                    Err(_) => {
-                        return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding));
-                    }
-                };
+                let complete = complete_prefix(&buffer)?;
                 let valid = complete.len();
                 self.append_validated(complete, budget)?;
                 buffer.drain(..valid);
