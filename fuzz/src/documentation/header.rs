@@ -151,10 +151,10 @@ pub(super) fn expected_profile(
         (language, profile),
         (LANG::Php, Profile::PhpDocumentor) | (LANG::Ruby, Profile::Rdoc)
     );
-    if profile != default && !alternate {
-        Err(CollectionError::unsupported_profile(language, profile))
-    } else if alternate {
+    if alternate {
         Err(CollectionError::adapter_unavailable(language, profile))
+    } else if profile != default {
+        Err(CollectionError::unsupported_profile(language, profile))
     } else {
         Ok(profile)
     }

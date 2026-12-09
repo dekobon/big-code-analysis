@@ -27,25 +27,21 @@ pub(super) enum Event {
 
 #[cfg(test)]
 thread_local! {
-    static RECORDING: std::cell::RefCell<Option<Recording>> = const { std::cell::RefCell::new(None) };
+    static RECORDING: std::cell::RefCell<Option<Vec<Event>>> = const { std::cell::RefCell::new(None) };
 }
 
 #[cfg(test)]
-struct Recording {
-    events: [Option<Event>; 64],
-    length: usize,
-}
+const RECORDING_LIMIT: usize = 64;
 
 pub(super) fn record(event: Event) {
     #[cfg(test)]
     RECORDING.with_borrow_mut(|recording| {
-        if let Some(recording) = recording {
+        if let Some(events) = recording {
             assert!(
-                recording.length < recording.events.len(),
+                events.len() < RECORDING_LIMIT,
                 "bounded operation recorder overflow"
             );
-            recording.events[recording.length] = Some(event);
-            recording.length += 1;
+            events.push(event);
         }
     });
     #[cfg(not(test))]
@@ -83,26 +79,16 @@ pub(super) fn active_witness(
 
 #[cfg(test)]
 pub(super) fn capture<T>(action: impl FnOnce() -> T) -> (T, Vec<Event>) {
-    struct Restore(Option<Recording>);
+    struct Restore(Option<Vec<Event>>);
     impl Drop for Restore {
         fn drop(&mut self) {
             RECORDING.with_borrow_mut(|current| *current = self.0.take());
         }
     }
-    let previous = RECORDING.with_borrow_mut(|current| {
-        current.replace(Recording {
-            events: [None; 64],
-            length: 0,
-        })
-    });
+    let previous =
+        RECORDING.with_borrow_mut(|current| current.replace(Vec::with_capacity(RECORDING_LIMIT)));
     let _restore = Restore(previous);
     let result = action();
-    let events = RECORDING.with_borrow(|current| {
-        let current = current.as_ref().unwrap();
-        current.events[..current.length]
-            .iter()
-            .map(|event| event.unwrap())
-            .collect()
-    });
+    let events = RECORDING.with_borrow_mut(|current| current.take().unwrap());
     (result, events)
 }

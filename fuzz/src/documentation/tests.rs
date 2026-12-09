@@ -13,25 +13,6 @@ fn range(value: &Value) -> std::ops::Range<usize> {
     number(&value[0])..number(&value[1])
 }
 
-fn nodes(tree: &tree_sitter::Tree) -> Vec<tree_sitter::Node<'_>> {
-    let mut nodes = Vec::new();
-    let mut cursor = tree.walk();
-    loop {
-        nodes.push(cursor.node());
-        if cursor.goto_first_child() {
-            continue;
-        }
-        loop {
-            if cursor.goto_next_sibling() {
-                break;
-            }
-            if !cursor.goto_parent() {
-                return nodes;
-            }
-        }
-    }
-}
-
 fn text<'i, 's>(index: &'i DocumentationIndex<'s>) -> CompleteText<'i, 's> {
     index
         .complete_text(index.documents().next().unwrap())
@@ -174,7 +155,7 @@ fn registry_executes_every_dispatch_and_edge_assertion() {
                 let row = &inventory[language];
                 if matches!(language, "tcl" | "irules") {
                     assert!(
-                        nodes(tree)
+                        properties::preorder(tree)
                             .iter()
                             .any(|node| node.is_missing() && node.kind() == "\n")
                     );
@@ -186,7 +167,9 @@ fn registry_executes_every_dispatch_and_edge_assertion() {
                 assert!(dispatch.insert(header[0]));
                 if let Some(kind) = row["selected_owner_kind"].as_str() {
                     assert!(
-                        nodes(tree).iter().any(|node| node.kind() == kind),
+                        properties::preorder(tree)
+                            .iter()
+                            .any(|node| node.kind() == kind),
                         "{name}: expected parsed declaration"
                     );
                 }
@@ -283,7 +266,7 @@ fn rust_included_literal_seed(
         }
     }
     assert_eq!(tree.included_ranges(), expected_ranges);
-    let canonical = nodes(tree);
+    let canonical = properties::preorder(tree);
     assert!(
         canonical
             .iter()
@@ -775,7 +758,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert!(index.assessments().next().is_some());
         }
         "pending-owner" => {
-            let node = nodes(tree)
+            let node = properties::preorder(tree)
                 .into_iter()
                 .find(|node| node.kind() == "class_parameter")
                 .unwrap();
@@ -785,7 +768,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
         }
         "known-and-pending" => {
             assert_eq!(index.documents().len(), 2);
-            let node = nodes(tree)
+            let node = properties::preorder(tree)
                 .into_iter()
                 .find(|node| node.kind() == "function_declaration")
                 .unwrap();

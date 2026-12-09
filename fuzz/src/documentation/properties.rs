@@ -152,7 +152,7 @@ pub(super) fn check(
             .map_err(|_| "candidate evidence navigation")?;
     }
     owner_queries(index, source.first().copied().unwrap_or(0))?;
-    node_queries(index, tree, source.last().copied().unwrap_or(0))
+    node_queries(index, &preorder(tree), source.last().copied().unwrap_or(0))
 }
 
 fn owner_anchor(owner: &Owner<'_>) -> (usize, usize) {
@@ -317,7 +317,7 @@ fn owner_queries(index: &DocumentationIndex<'_>, selector: u8) -> Check {
     Ok(())
 }
 
-fn node_queries(index: &DocumentationIndex<'_>, tree: &tree_sitter::Tree, selector: u8) -> Check {
+pub(super) fn preorder(tree: &tree_sitter::Tree) -> Vec<tree_sitter::Node<'_>> {
     let mut nodes = Vec::new();
     let mut cursor = tree.walk();
     loop {
@@ -330,13 +330,13 @@ fn node_queries(index: &DocumentationIndex<'_>, tree: &tree_sitter::Tree, select
                 break;
             }
             if !cursor.goto_parent() {
-                return selected_nodes(index, &nodes, selector);
+                return nodes;
             }
         }
     }
 }
 
-fn selected_nodes(
+fn node_queries(
     index: &DocumentationIndex<'_>,
     nodes: &[tree_sitter::Node<'_>],
     selector: u8,
