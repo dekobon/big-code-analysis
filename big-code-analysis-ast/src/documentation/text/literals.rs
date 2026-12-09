@@ -453,7 +453,7 @@ mod tests {
                 &NoBudget,
             )
             .unwrap();
-            let content = crate::documentation::text::cleanup::ruff(builder, &NoBudget).unwrap();
+            let content = crate::documentation::text::cleanup::ruff(&builder, &NoBudget).unwrap();
             let text = view(&content);
             assert_eq!(text.text(), "# Heading\n  detail");
             let OriginView::Decoded(pieces) = text.origins(9..10).unwrap().next().unwrap().origin

@@ -141,10 +141,10 @@ fn copy_pieces<'s, B: WorkBudget>(
 }
 
 pub(super) fn python<'s, B: WorkBudget>(
-    value: TextBuilder<'s>,
+    value: &TextBuilder<'s>,
     budget: &B,
 ) -> Result<Content<'s>, TextError> {
-    let mut input = Projection::new(&value);
+    let mut input = Projection::new(value);
     let mut output = TextBuilder::default();
     let mut start = 0;
     let mut column = 0;
@@ -163,11 +163,11 @@ pub(super) fn python<'s, B: WorkBudget>(
         }
     }
     input.copy(start..value.text.len(), &mut output, budget)?;
-    python_margin(output, budget)
+    python_margin(&output, budget)
 }
 
 fn python_margin<'s, B: WorkBudget>(
-    value: TextBuilder<'s>,
+    value: &TextBuilder<'s>,
     budget: &B,
 ) -> Result<Content<'s>, TextError> {
     let text = &value.text;
@@ -221,7 +221,7 @@ fn python_margin<'s, B: WorkBudget>(
         budget.step().map_err(Into::into)?;
         end -= 1;
     }
-    let mut input = Projection::new(&value);
+    let mut input = Projection::new(value);
     let mut output = TextBuilder::default();
     for (position, line) in lines[first..end].iter().enumerate() {
         if position != 0 {
@@ -248,7 +248,7 @@ fn python_space(scalar: char) -> bool {
     )
 )]
 pub(super) fn ruff<'s, B: WorkBudget>(
-    value: TextBuilder<'s>,
+    value: &TextBuilder<'s>,
     budget: &B,
 ) -> Result<Content<'s>, TextError> {
     let text = value.text.as_bytes();
@@ -279,7 +279,7 @@ pub(super) fn ruff<'s, B: WorkBudget>(
         budget.step().map_err(Into::into)?;
         end -= 1;
     }
-    let mut input = Projection::new(&value);
+    let mut input = Projection::new(value);
     let mut output = TextBuilder::default();
     for (position, line) in lines[first..end].iter().enumerate() {
         input.copy(line.content.clone(), &mut output, budget)?;
@@ -347,7 +347,7 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, mappings } = python(builder, budget)? else {
+        let Content::Complete { text, mappings } = python(&builder, budget)? else {
             panic!("complete value")
         };
         let runs = mappings
@@ -388,7 +388,7 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, mappings } = python(builder, &NoBudget).unwrap() else {
+        let Content::Complete { text, mappings } = python(&builder, &NoBudget).unwrap() else {
             panic!("complete value")
         };
         assert_eq!(text, "first\nsecond  \n  third");
@@ -421,7 +421,7 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, .. } = python(builder, &NoBudget).unwrap() else {
+        let Content::Complete { text, .. } = python(&builder, &NoBudget).unwrap() else {
             panic!("complete value")
         };
         assert_eq!(text, "alpha\nbeta");
