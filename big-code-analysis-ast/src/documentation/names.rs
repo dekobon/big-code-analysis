@@ -45,6 +45,17 @@ pub(super) struct NameResolution {
     pub(super) pending: bool,
 }
 
+impl NameResolution {
+    /// A reference the narrow grammar cannot read: no owner and no reason.
+    fn pending() -> Self {
+        Self {
+            owners: Vec::new(),
+            reason: None,
+            pending: true,
+        }
+    }
+}
+
 crate::observation::counter!(name_bytes, cfg(any(test, feature = "test-support")));
 crate::observation::counter!(name_candidates, cfg(any(test, feature = "test-support")));
 crate::observation::counter!(key_bytes_stored, cfg(any(test, feature = "test-support")));
@@ -241,18 +252,10 @@ impl Names {
         budget: &B,
     ) -> Result<NameResolution, B::Error> {
         let Some(tokens) = tokens::tokens(reference, budget)? else {
-            return Ok(NameResolution {
-                owners: Vec::new(),
-                reason: None,
-                pending: true,
-            });
+            return Ok(NameResolution::pending());
         };
         let Some(read) = tokens::reference(&tokens, budget)? else {
-            return Ok(NameResolution {
-                owners: Vec::new(),
-                reason: None,
-                pending: true,
-            });
+            return Ok(NameResolution::pending());
         };
         let (hash, spelling) = reference_key(&read, &self.hasher, budget)?;
         let signatures = tokens.len() > 1;
