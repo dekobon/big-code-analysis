@@ -277,6 +277,24 @@ fn yard_later_directive_cleanup_is_bounded() {
         let result = runs::<crate::RubyCode>(&parser, false, false);
         assert_eq!(result.len(), usize::from(selected), "{line}");
     }
+    // The first member reads `@!` as a later one does (YARD 0.9.46
+    // `on_comment` strips the hashes and at most one blank, then
+    // `META_MATCH`); only RDoc's `##` opens without it.
+    for (line, selected) in [
+        ("# @!method ghost", true),
+        ("#@!method ghost", true),
+        ("###@!method ghost", true),
+        ("##", true),
+        ("#  @!method ghost", false),
+        ("#\t\t@!method ghost", false),
+        ("# @!", false),
+        ("# @!method-bad", false),
+    ] {
+        let source = format!("{line}\n# prose\n");
+        let parser = parse(LANG::Ruby, source.as_bytes());
+        let result = runs::<crate::RubyCode>(&parser, false, false);
+        assert_eq!(result.len(), usize::from(selected), "{line}");
+    }
     for source in [
         b"X = 1 # @!method ghost\n# prose".as_slice(),
         b"foo do\n# prose\n# @!method ghost\nend",

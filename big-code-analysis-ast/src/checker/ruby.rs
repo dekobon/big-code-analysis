@@ -7,9 +7,7 @@ use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::documentation::byte_scan as scan;
 use crate::documentation::streaming::positional::{OpenerReason, RunContext};
 use crate::lang_helpers::doc_comment::node_bytes;
-use crate::lang_helpers::doc_text::{
-    ruby_directive_opener_with_budget, ruby_magic_comment_with_budget,
-};
+use crate::lang_helpers::doc_text::ruby_magic_comment_with_budget;
 use crate::lang_helpers::ruby::{
     RubyView, YardScope, ruby_documented_call_with_budget, ruby_yard_reads_with_budget,
     source_yard_directive_with_budget,
@@ -189,9 +187,17 @@ fn ruby_core_answer<'a, B: WorkBudget>(
     Ok(target.then_some(needs))
 }
 
+/// Whether a comment opens with RDoc's `##`: exactly two hashes, the half
+/// of `doc_text::ruby_directive_opener` that does not read `@!`.
+fn rdoc_opener(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"##") && bytes.get(2) != Some(&b'#')
+}
+
 /// Whether the run opens a directive block YARD reads: its first member is
-/// RDoc's `##` or a YARD `@!` directive, or a later member is a directive,
-/// and the block sits where YARD reads one.
+/// RDoc's `##`, or any member is a YARD `@!` directive, and the block sits
+/// where YARD reads one. Every member reads `@!` as `on_comment` leaves it,
+/// after at most one blank, so `#  @!method` is prose here; the legacy
+/// `DocRunOpener` row, which the LOC metric reads, keeps its wider reading.
 pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     run: &RunContext<'_, 'a>,
     ancestors: Ancestors<'a, '_>,
@@ -200,9 +206,8 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     let Some(first) = run.members.first() else {
         return Ok(None);
     };
-    // The source scope implies the legacy one: the source fold differs only
-    // by reading a call's block as no scope, and every arm is monotone.
-    let mut opens = ruby_directive_opener_with_budget(node_bytes(first, run.code()), budget)?;
+    let mut opens = rdoc_opener(node_bytes(first, run.code()))
+        || source_yard_directive_with_budget(first, run.code(), budget)?;
     if !opens {
         for member in run.members.iter().skip(1) {
             budget.step()?;
