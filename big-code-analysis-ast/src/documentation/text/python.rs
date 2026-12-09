@@ -83,7 +83,7 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
             budget,
         )?;
     }
-    cleanup::python(builder.finish(), budget)
+    cleanup::python(builder, budget)
 }
 
 #[cfg(all(test, feature = "python"))]
@@ -179,7 +179,7 @@ mod tests {
             let envelope = nodes[0].start_byte()..nodes[fragments - 1].end_byte();
             assert_eq!(context.covers_with_budget(envelope, &parts), Ok(true));
             let Content::Complete { text: expected, .. } =
-                cleanup::python(builder.finish(), &parts).unwrap()
+                cleanup::python(builder, &parts).unwrap()
             else {
                 panic!("complete text")
             };

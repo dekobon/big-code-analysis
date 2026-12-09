@@ -1,8 +1,8 @@
 //! Mapping-preserving cleanup of decoded values supplied by language adapters.
 
-use super::{TextBuilder, TextError};
+use super::{TextBuilder, TextError, comments};
 use crate::documentation::budget::WorkBudget;
-use crate::documentation::{Content, Mapping, Origin, SourcePieces, TextRange, UnavailableReason};
+use crate::documentation::{Content, Mapping, Origin, SourcePieces, TextRange};
 use std::ops::Range;
 
 pub(super) struct Projection<'i, 's> {
@@ -143,21 +143,14 @@ fn copy_pieces<'s, B: WorkBudget>(
 }
 
 pub(super) fn python<'s, B: WorkBudget>(
-    value: Content<'s>,
+    value: TextBuilder<'s>,
     budget: &B,
 ) -> Result<Content<'s>, TextError> {
-    let Content::Complete { text, mappings } = value else {
-        return Ok(value);
-    };
-    let mut input = Projection {
-        text: &text,
-        mappings: &mappings,
-        at: 0,
-    };
+    let mut input = Projection::new(&value);
     let mut output = TextBuilder::default();
     let mut start = 0;
     let mut column = 0;
-    for (at, scalar) in text.char_indices() {
+    for (at, scalar) in value.text.char_indices() {
         budget.bytes(scalar.len_utf8()).map_err(Into::into)?;
         match scalar {
             '\t' => {
@@ -171,17 +164,15 @@ pub(super) fn python<'s, B: WorkBudget>(
             _ => column += 1,
         }
     }
-    input.copy(start..text.len(), &mut output, budget)?;
-    python_margin(output.finish(), budget)
+    input.copy(start..value.text.len(), &mut output, budget)?;
+    python_margin(output, budget)
 }
 
 fn python_margin<'s, B: WorkBudget>(
-    value: Content<'s>,
+    value: TextBuilder<'s>,
     budget: &B,
 ) -> Result<Content<'s>, TextError> {
-    let Content::Complete { text, mappings } = value else {
-        return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding));
-    };
+    let text = &value.text;
     let mut lines = Vec::new();
     let mut start = 0;
     for (at, byte) in text.bytes().enumerate() {
@@ -232,11 +223,7 @@ fn python_margin<'s, B: WorkBudget>(
         budget.step().map_err(Into::into)?;
         end -= 1;
     }
-    let mut input = Projection {
-        text: &text,
-        mappings: &mappings,
-        at: 0,
-    };
+    let mut input = Projection::new(&value);
     let mut output = TextBuilder::default();
     for (position, line) in lines[first..end].iter().enumerate() {
         if position != 0 {
@@ -263,77 +250,43 @@ fn python_space(scalar: char) -> bool {
     )
 )]
 pub(super) fn ruff<'s, B: WorkBudget>(
-    value: Content<'s>,
+    value: TextBuilder<'s>,
     budget: &B,
 ) -> Result<Content<'s>, TextError> {
-    let Content::Complete { text, mappings } = value else {
-        return Ok(value);
-    };
-    let mut lines = Vec::new();
-    let mut start = 0;
-    for (at, byte) in text.bytes().enumerate() {
-        budget.bytes(1).map_err(Into::into)?;
-        if byte == b'\n' {
-            let end = if at > start && text.as_bytes()[at - 1] == b'\r' {
-                at - 1
-            } else {
-                at
-            };
-            lines.push((start..end, end..at + 1));
-            start = at + 1;
-        }
-    }
-    lines.push((start..text.len(), text.len()..text.len()));
-    let mut prefix = "";
-    for (line, _) in &lines {
+    let text = value.text.as_bytes();
+    let mut lines = comments::lines(text, 0..text.len(), false, budget)?;
+    let mut prefix: &[u8] = &[];
+    for line in &lines {
         budget.step().map_err(Into::into)?;
-        let bytes = &text.as_bytes()[line.clone()];
-        let margin = crate::documentation::byte_scan::position(
-            bytes,
-            |byte| !matches!(byte, b' ' | b'\t'),
-            budget,
-        )
-        .map_err(Into::into)?
-        .unwrap_or(bytes.len());
+        let bytes = &text[line.content.clone()];
+        let margin = comments::margin(bytes, budget)?;
         if margin < bytes.len() {
-            prefix = &text[line.start..line.start + margin];
+            prefix = &bytes[..margin];
             break;
         }
     }
-    for (line, _) in &mut lines {
+    for line in &mut lines {
         budget.step().map_err(Into::into)?;
-        let mut matching = line.len() >= prefix.len();
-        for (actual, expected) in text.as_bytes()[line.clone()].iter().zip(prefix.bytes()) {
-            budget.bytes(1).map_err(Into::into)?;
-            if *actual != expected {
-                matching = false;
-                break;
-            }
-        }
-        if matching {
-            line.start += prefix.len();
+        if comments::starts_with(&text[line.content.clone()], prefix, budget)? {
+            line.content.start += prefix.len();
         }
     }
     let mut first = 0;
     let mut end = lines.len();
-    while first < end && lines[first].0.is_empty() {
+    while first < end && lines[first].content.is_empty() {
         budget.step().map_err(Into::into)?;
         first += 1;
     }
-    while end > first && lines[end - 1].0.is_empty() {
+    while end > first && lines[end - 1].content.is_empty() {
         budget.step().map_err(Into::into)?;
         end -= 1;
     }
-    let mut input = Projection {
-        text: &text,
-        mappings: &mappings,
-        at: 0,
-    };
+    let mut input = Projection::new(&value);
     let mut output = TextBuilder::default();
-    for (position, (line, ending)) in lines[first..end].iter().enumerate() {
-        input.copy(line.clone(), &mut output, budget)?;
+    for (position, line) in lines[first..end].iter().enumerate() {
+        input.copy(line.content.clone(), &mut output, budget)?;
         if position + first + 1 < end {
-            input.newline(ending.clone(), &mut output, budget)?;
+            input.newline(line.ending.clone(), &mut output, budget)?;
         }
     }
     Ok(output.finish())
@@ -396,7 +349,7 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, mappings } = python(builder.finish(), budget)? else {
+        let Content::Complete { text, mappings } = python(builder, budget)? else {
             panic!("complete value")
         };
         let runs = mappings
@@ -437,8 +390,7 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, mappings } = python(builder.finish(), &NoBudget).unwrap()
-        else {
+        let Content::Complete { text, mappings } = python(builder, &NoBudget).unwrap() else {
             panic!("complete value")
         };
         assert_eq!(text, "first\nsecond  \n  third");
@@ -471,7 +423,7 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, .. } = python(builder.finish(), &NoBudget).unwrap() else {
+        let Content::Complete { text, .. } = python(builder, &NoBudget).unwrap() else {
             panic!("complete value")
         };
         assert_eq!(text, "alpha\nbeta");

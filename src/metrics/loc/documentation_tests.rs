@@ -8692,14 +8692,10 @@ fn documentation_python_docstring_source_and_legacy_views_are_independent() {
             parser.root_node().preorder().count(),
             "{name}"
         );
-        // expected: 3 text builds for each document with complete text (decoded value,
-        // tab expansion, margin) and none for a document without it.
+        // expected: 1 completed render for each document with complete text, at the end
+        // of its margin pass, and none for a document without it.
         let complete = row.documents.iter().filter(|document| document.1.is_some());
-        assert_eq!(
-            collected.renders - idle.renders,
-            3 * complete.count(),
-            "{name}"
-        );
+        assert_eq!(collected.renders - idle.renders, complete.count(), "{name}");
         // expected: 0 and 0, because `analyze` builds no documentation index.
         assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
         assert_eq!(analyzed.renders - collected.renders, 0, "{name}");

@@ -1394,9 +1394,9 @@ fn python_long_run_is_one_scan_and_one_text_build_per_document() {
         .unwrap();
     // expected: 1, the scan at the last member of the one run.
     assert_eq!(docstring_runs_scanned::observed() - scans, 1);
-    // expected: 900 = 300 documents x 3 TextBuilder::finish calls (decoded value, tab
-    // expansion, margin).
-    assert_eq!(observations().renders - renders, 900);
+    // expected: 300 = 300 documents x 1 completed render: the decoded value and the
+    // tab-expanded value stay builders, and only the margin pass finishes its text.
+    assert_eq!(observations().renders - renders, 300);
     let view = published(&index);
     assert_eq!(view.documents.len(), 300);
     for (at, document) in view.documents.iter().enumerate() {
@@ -1597,12 +1597,12 @@ fn python_recognition_observes_cancellation_before_text() {
         // whose hook charges more than one poll interval.
         assert_eq!(observations().visits - before.visits, 3);
         // The control of the zero above: the same collection, not cancelled, builds
-        // text. expected: 3 text builds for each document (decoded value, tab
-        // expansion, margin).
+        // text. expected: 1 completed render for each document, at the end of the
+        // margin pass.
         let before = observations().renders;
         let index = parser.documentation(&context, &options).unwrap();
         assert_ne!(index.documents().len(), 0);
-        assert_eq!(observations().renders - before, 3 * index.documents().len());
+        assert_eq!(observations().renders - before, index.documents().len());
     };
     // The look-ahead at `"doc"` tests the next statement, a concatenation of 1,500
     // fragments: more than the 1,024 steps of one poll interval.
