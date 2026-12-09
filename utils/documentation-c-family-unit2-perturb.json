@@ -16,8 +16,8 @@
     {
       "name": "at-target-gatherer-disabled",
       "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
-      "old": "            let gathered = if binding.gathers.is_some() {",
-      "new": "            let gathered = if false {",
+      "old": "        let gathered = if binding.gathers.is_some() {\n            if matches!(end, StretchEnd::AtTarget { .. }) {",
+      "new": "        let gathered = if binding.gathers.is_some() && !matches!(end, StretchEnd::AtTarget { .. }) {\n            if matches!(end, StretchEnd::AtTarget { .. }) {",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_quoted_fixture",
         "documentation::collector::c_family_tests::cpp_unit2_quoted_fixture",
@@ -36,8 +36,8 @@
     {
       "name": "gathered-tail-reselected",
       "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
-      "old": "                &stretch[bound_offset..],",
-      "new": "                stretch,",
+      "old": "            &stretch[bound_offset..],",
+      "new": "            stretch,",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_quoted_fixture",
         "documentation::collector::c_family_tests::cpp_unit2_quoted_fixture",
@@ -52,8 +52,8 @@
     {
       "name": "gathered-kept-lost",
       "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
-      "old": "            kept.append(&mut bound.nodes);",
-      "new": "            kept.clear();\n            kept.append(&mut bound.nodes);",
+      "old": "        kept.append(&mut bound.nodes);",
+      "new": "        kept.clear();\n        kept.append(&mut bound.nodes);",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_quoted_fixture",
         "documentation::collector::c_family_tests::cpp_unit2_quoted_fixture",
@@ -202,8 +202,8 @@
     {
       "name": "gather-call-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
-      "old": "            let gathered = if binding.gathers.is_some() {\n                budget.step()?;",
-      "new": "            let gathered = if binding.gathers.is_some() {",
+      "old": "            if matches!(end, StretchEnd::AtTarget { .. }) {\n                budget.step()?;\n            }\n",
+      "new": "",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_selection_budget_has_two_sides_and_cancels_each_step"
       ]
@@ -211,8 +211,8 @@
     {
       "name": "gather-offset-search-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
-      "old": "                for (at, node) in stretch.iter().enumerate() {\n                    budget.step()?;",
-      "new": "                for (at, node) in stretch.iter().enumerate() {",
+      "old": "            for (at, node) in stretch.iter().enumerate() {\n                budget.step()?;",
+      "new": "            for (at, node) in stretch.iter().enumerate() {",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_selection_budget_has_two_sides_and_cancels_each_step"
       ]

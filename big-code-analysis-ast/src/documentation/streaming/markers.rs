@@ -140,7 +140,6 @@ struct RunSelection<'t> {
 }
 
 impl<'t> RunSelection<'t> {
-    #[allow(clippy::too_many_lines)]
     fn select<R: SourceRules, B: WorkBudget>(
         collected: &doc_comment::CollectedStretch<'t>,
         end: StretchEnd<'t>,
@@ -158,99 +157,85 @@ impl<'t> RunSelection<'t> {
         let forward = |n: &Node<'t>| {
             Ok(marker(n)? && R::forward(n, context, ancestors, budget)? == Some(true))
         };
-        if let StretchEnd::AtTarget { next, target } = end {
-            let gathered = if binding.gathers.is_some() {
+        let gathered = if binding.gathers.is_some() {
+            if matches!(end, StretchEnd::AtTarget { .. }) {
                 budget.step()?;
-                doc_comment::bind_gathered_with_budget(
-                    stretch,
-                    code,
-                    |node| R::gathers(node, code, budget),
-                    marker,
-                    forward,
-                    budget,
-                )?
-            } else {
-                doc_comment::Gathered {
-                    kept: Vec::new(),
-                    gatherer: None,
-                }
-            };
-            let mut bound_offset = 0;
-            if let Some(gatherer) = gathered.gatherer {
-                let end_gathered = gathered
-                    .kept
-                    .last()
-                    .copied()
-                    .filter(|node| node.start_byte() > gatherer.start_byte())
-                    .unwrap_or(gatherer);
-                for (at, node) in stretch.iter().enumerate() {
-                    budget.step()?;
-                    if node.id() == end_gathered.id() {
-                        bound_offset = at + 1;
-                        break;
-                    }
-                }
             }
-            // Only a leading-trivia policy that rejects after-code comments
-            // needs the missing prefix; later rows already have a line break.
-            let prefix_gap_row = match binding.kept {
-                doc_comment::KeptDocs::Leading { after_code, .. }
-                    if collected.prefix_gap && !after_code(&target) =>
-                {
-                    stretch.first().map(Node::start_row)
-                }
-                _ => None,
-            };
-            let mut bound = doc_comment::select_bound_with_budget::<R::Checker, B>(
-                &stretch[bound_offset..],
-                code,
-                binding.kept,
-                doc_comment::StretchBounds {
-                    code_before,
-                    next,
-                    target,
-                },
-                forward,
-                budget,
-            )?;
-            let mut kept = gathered.kept;
-            kept.append(&mut bound.nodes);
-            return Ok(Self {
-                kept,
-                target: Some(target),
-                gatherer: gathered.gatherer,
-                bound: Some(bound),
-                bound_offset,
-                gap: false,
-                suffix_gap: false,
-                prefix_gap_row,
-            });
-        }
-        let result = if binding.gathers.is_some() {
-            Some(doc_comment::bind_gathered_with_budget(
+            doc_comment::bind_gathered_with_budget(
                 stretch,
                 code,
                 |node| R::gathers(node, code, budget),
                 marker,
                 forward,
                 budget,
-            )?)
+            )?
         } else {
-            None
+            doc_comment::Gathered {
+                kept: Vec::new(),
+                gatherer: None,
+            }
         };
-        let doc_comment::Gathered { kept, gatherer } = result.unwrap_or(doc_comment::Gathered {
-            kept: Vec::new(),
-            gatherer: None,
-        });
+        let StretchEnd::AtTarget { next, target } = end else {
+            return Ok(Self {
+                kept: gathered.kept,
+                target: None,
+                gatherer: gathered.gatherer,
+                bound: None,
+                bound_offset: 0,
+                gap: matches!(end, StretchEnd::ExcludedGap),
+                suffix_gap: matches!(end, StretchEnd::SuffixGap),
+                prefix_gap_row: None,
+            });
+        };
+        let mut bound_offset = 0;
+        if let Some(gatherer) = gathered.gatherer {
+            let end_gathered = gathered
+                .kept
+                .last()
+                .copied()
+                .filter(|node| node.start_byte() > gatherer.start_byte())
+                .unwrap_or(gatherer);
+            for (at, node) in stretch.iter().enumerate() {
+                budget.step()?;
+                if node.id() == end_gathered.id() {
+                    bound_offset = at + 1;
+                    break;
+                }
+            }
+        }
+        // Only a leading-trivia policy that rejects after-code comments
+        // needs the missing prefix; later rows already have a line break.
+        let prefix_gap_row = match binding.kept {
+            doc_comment::KeptDocs::Leading { after_code, .. }
+                if collected.prefix_gap && !after_code(&target) =>
+            {
+                stretch.first().map(Node::start_row)
+            }
+            _ => None,
+        };
+        let mut bound = doc_comment::select_bound_with_budget::<R::Checker, B>(
+            &stretch[bound_offset..],
+            code,
+            binding.kept,
+            doc_comment::StretchBounds {
+                code_before,
+                next,
+                target,
+            },
+            forward,
+            budget,
+        )?;
+        let mut kept = gathered.kept;
+        kept.append(&mut bound.nodes);
         Ok(Self {
             kept,
-            target: None,
-            gatherer,
-            bound: None,
-            bound_offset: 0,
-            gap: matches!(end, StretchEnd::ExcludedGap),
-            suffix_gap: matches!(end, StretchEnd::SuffixGap),
-            prefix_gap_row: None,
+            target: Some(target),
+            gatherer: gathered.gatherer,
+            bound: Some(bound),
+            bound_offset,
+            gap: false,
+            suffix_gap: false,
+            prefix_gap_row,
         })
     }
 
@@ -274,15 +259,7 @@ impl<'t> RunSelection<'t> {
                 .map_err(Into::into)?
             {
                 if request.retain_unbound && R::Checker::is_comment(node) {
-                    let mut evidence = member(
-                        request.context,
-                        node,
-                        MarkerSelection::Unattached,
-                        MarkerPlacement::Unknown,
-                        budget,
-                    )?;
-                    evidence.uncertainty = Some(super::super::UnresolvedReason::ExcludedGap);
-                    members.push(evidence);
+                    members.push(excluded_member(request.context, node, budget)?);
                 }
                 continue;
             }
@@ -300,15 +277,7 @@ impl<'t> RunSelection<'t> {
                 R::forward(node, request.context, ancestors, budget).map_err(Into::into)?
             else {
                 if request.retain_unbound {
-                    let mut evidence = member(
-                        request.context,
-                        node,
-                        MarkerSelection::Unattached,
-                        MarkerPlacement::Unknown,
-                        budget,
-                    )?;
-                    evidence.uncertainty = Some(super::super::UnresolvedReason::ExcludedGap);
-                    members.push(evidence);
+                    members.push(excluded_member(request.context, node, budget)?);
                 }
                 continue;
             };
@@ -480,6 +449,24 @@ fn member<'s, B: WorkBudget>(
         selection,
         placement,
         uncertainty: None,
+    })
+}
+
+/// An unattached member whose marker or direction excluded source hides.
+fn excluded_member<'s, B: WorkBudget>(
+    context: &SourceContext<'s>,
+    node: &Node<'s>,
+    budget: &B,
+) -> Result<MarkerMember<'s>, SourceError> {
+    Ok(MarkerMember {
+        uncertainty: Some(super::super::UnresolvedReason::ExcludedGap),
+        ..member(
+            context,
+            node,
+            MarkerSelection::Unattached,
+            MarkerPlacement::Unknown,
+            budget,
+        )?
     })
 }
 

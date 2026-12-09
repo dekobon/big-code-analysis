@@ -132,8 +132,8 @@
     {
       "name": "gatherer-search-must-not-repeat",
       "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
-      "old": "let result = if binding.gathers.is_some() {\n            Some(doc_comment::bind_gathered_with_budget(",
-      "new": "let result = if binding.gathers.is_some() {\n            let _ = doc_comment::bind_gathered_with_budget(stretch, code, |node| R::gathers(node, code, budget), &marker, &forward, budget)?;\n            Some(doc_comment::bind_gathered_with_budget(",
+      "old": "            doc_comment::bind_gathered_with_budget(\n                stretch,",
+      "new": "            let _ = doc_comment::bind_gathered_with_budget(stretch, code, |node| R::gathers(node, code, budget), &marker, &forward, budget)?;\n            doc_comment::bind_gathered_with_budget(\n                stretch,",
       "expect": ["documentation::streaming::markers::regressions::c_gatherer_search_is_once_per_stretch", "documentation::streaming::markers::regressions::cpp_gatherer_search_is_once_per_stretch", "documentation::streaming::markers::regressions::mozcpp_gatherer_search_is_once_per_stretch", "documentation::streaming::markers::regressions::objc_gatherer_search_is_once_per_stretch"]
     },
     {
