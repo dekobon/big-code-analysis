@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use super::fixtures::MAX_FIXTURE_SIZE;
 use super::{HarnessError, Parsed, Prepared, SourceCounts, SourceProbe, StatisticClass, require};
 use crate::cli::Mode;
-use crate::scaling::{MAX_CELL_WALK, SMOKE_SIZES, WARMUP_ROUNDS, schedule};
+use crate::scaling::{MAX_CELL_WALK, MAX_ROUNDS, SMOKE_SIZES, WARMUP_ROUNDS, schedule};
 
 mod calibration;
 #[cfg(test)]
@@ -139,8 +139,8 @@ impl SourceReport {
                 result.cells[0].size > 0
                     && result
                         .cells
-                        .windows(2)
-                        .all(|pair| pair[0].size.checked_mul(2) == Some(pair[1].size)),
+                        .array_windows()
+                        .all(|[a, b]| a.size.checked_mul(2) == Some(b.size)),
                 "invalid source result ladder",
             )?;
             for cell in &result.cells {
@@ -479,8 +479,8 @@ fn validate_registry(probes: &[SourceProbe], rounds: usize) -> Result<(), Harnes
                 && probe.sizes[2] <= MAX_FIXTURE_SIZE
                 && probe
                     .sizes
-                    .windows(2)
-                    .all(|s| s[0].checked_mul(2) == Some(s[1])),
+                    .array_windows()
+                    .all(|&[a, b]| a.checked_mul(2) == Some(b)),
             format!("{}: invalid size ladder", probe.id),
         )?;
         require(
@@ -493,11 +493,8 @@ fn validate_registry(probes: &[SourceProbe], rounds: usize) -> Result<(), Harnes
 
 fn validate_rounds(rounds: usize) -> Result<(), HarnessError> {
     require(
-        rounds > 0 && rounds % 2 == 1 && rounds <= crate::scaling::MAX_ROUNDS,
-        format!(
-            "source rounds must be odd in 1..={}",
-            crate::scaling::MAX_ROUNDS
-        ),
+        rounds % 2 == 1 && rounds <= MAX_ROUNDS,
+        format!("source rounds must be odd in 1..={MAX_ROUNDS}"),
     )
 }
 
@@ -609,7 +606,7 @@ pub(super) fn statistic(
         "invalid source statistic inputs",
     )?;
     require(
-        cells[0].size > 0 && cells.windows(2).all(|pair| pair[0].size < pair[1].size),
+        cells[0].size > 0 && cells.array_windows().all(|[a, b]| a.size < b.size),
         "degenerate source statistic ladder",
     )?;
     let mut values = Vec::new();
