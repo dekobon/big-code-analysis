@@ -341,8 +341,8 @@
     {
       "name": "packagedocumentation-tag-not-recognized",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
-      "old": "            && (title == b\"module\" || title == b\"packageDocumentation\")",
-      "new": "            && title == b\"module\"",
+      "old": "        |title| title == b\"module\" || title == b\"packageDocumentation\",",
+      "new": "        |title| title == b\"module\",",
       "expect": [
         "documentation::collector::ts_tests::typescript_module_tag_makes_the_block_a_file_document",
         "documentation::collector::ts_tests::tsx_module_tag_makes_the_block_a_file_document"
@@ -351,8 +351,8 @@
     {
       "name": "module-tag-not-recognized",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
-      "old": "            && (title == b\"module\" || title == b\"packageDocumentation\")",
-      "new": "            && title == b\"packageDocumentation\"",
+      "old": "        |title| title == b\"module\" || title == b\"packageDocumentation\",",
+      "new": "        |title| title == b\"packageDocumentation\",",
       "expect": [
         "documentation::collector::ts_tests::typescript_module_tag_makes_the_block_a_file_document",
         "documentation::collector::ts_tests::tsx_module_tag_makes_the_block_a_file_document"

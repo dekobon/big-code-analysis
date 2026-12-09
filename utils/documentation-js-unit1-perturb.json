@@ -236,8 +236,8 @@
     {
       "name": "file-tag-list-lacks-file",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
-      "old": "&& [b\"file\".as_slice(), b\"fileoverview\", b\"overview\", b\"module\"]",
-      "new": "&& [b\"fileoverview\".as_slice(), b\"overview\", b\"module\"]",
+      "old": "const JSDOC_FILE_TAGS: [&[u8]; 4] = [b\"file\", b\"fileoverview\", b\"overview\", b\"module\"];",
+      "new": "const JSDOC_FILE_TAGS: [&[u8]; 3] = [b\"fileoverview\", b\"overview\", b\"module\"];",
       "expect": [
         "documentation::collector::js_tests::javascript_file_tag_documents_the_file",
         "documentation::collector::js_tests::mozjs_file_tag_documents_the_file"
@@ -246,8 +246,8 @@
     {
       "name": "file-tag-list-lacks-fileoverview",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
-      "old": "&& [b\"file\".as_slice(), b\"fileoverview\", b\"overview\", b\"module\"]",
-      "new": "&& [b\"file\".as_slice(), b\"overview\", b\"module\"]",
+      "old": "const JSDOC_FILE_TAGS: [&[u8]; 4] = [b\"file\", b\"fileoverview\", b\"overview\", b\"module\"];",
+      "new": "const JSDOC_FILE_TAGS: [&[u8]; 3] = [b\"file\", b\"overview\", b\"module\"];",
       "expect": [
         "documentation::collector::js_tests::javascript_file_tag_documents_the_file",
         "documentation::collector::js_tests::mozjs_file_tag_documents_the_file"
@@ -256,8 +256,8 @@
     {
       "name": "file-tag-list-lacks-overview",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
-      "old": "&& [b\"file\".as_slice(), b\"fileoverview\", b\"overview\", b\"module\"]",
-      "new": "&& [b\"file\".as_slice(), b\"fileoverview\", b\"module\"]",
+      "old": "const JSDOC_FILE_TAGS: [&[u8]; 4] = [b\"file\", b\"fileoverview\", b\"overview\", b\"module\"];",
+      "new": "const JSDOC_FILE_TAGS: [&[u8]; 3] = [b\"file\", b\"fileoverview\", b\"module\"];",
       "expect": [
         "documentation::collector::js_tests::javascript_file_tag_documents_the_file",
         "documentation::collector::js_tests::mozjs_file_tag_documents_the_file"
@@ -266,8 +266,8 @@
     {
       "name": "file-tag-list-lacks-module",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
-      "old": "&& [b\"file\".as_slice(), b\"fileoverview\", b\"overview\", b\"module\"]",
-      "new": "&& [b\"file\".as_slice(), b\"fileoverview\", b\"overview\"]",
+      "old": "const JSDOC_FILE_TAGS: [&[u8]; 4] = [b\"file\", b\"fileoverview\", b\"overview\", b\"module\"];",
+      "new": "const JSDOC_FILE_TAGS: [&[u8]; 3] = [b\"file\", b\"fileoverview\", b\"overview\"];",
       "expect": [
         "documentation::collector::js_tests::javascript_file_tag_documents_the_file",
         "documentation::collector::js_tests::mozjs_file_tag_documents_the_file"

@@ -126,18 +126,47 @@ fn jsdoc_lines<'s, 'b, B: WorkBudget>(
     Ok(scan::lines(&body[start..end], budget).map(move |line| jsdoc_line(line?, budget)))
 }
 
-/// The `(title, text)` a line opens when it starts a tag.
-#[allow(clippy::type_complexity)]
+/// A tag that a line opens: its title and the text after it on the line.
+struct JsdocTag<'s> {
+    title: &'s [u8],
+    text: &'s [u8],
+}
+
+/// The tag a line opens, if it starts one.
 fn jsdoc_tag_open<'s, B: WorkBudget>(
     line: &'s [u8],
     budget: &B,
-) -> Result<Option<(&'s [u8], &'s [u8])>, B::Error> {
+) -> Result<Option<JsdocTag<'s>>, B::Error> {
     let Some(tag) = scan::trim_start(line, budget)?.strip_prefix(b"@") else {
         return Ok(None);
     };
     let title =
         scan::position(tag, |byte| byte.is_ascii_whitespace(), budget)?.unwrap_or(tag.len());
-    Ok((title > 0).then(|| tag.split_at(title)))
+    Ok((title > 0).then(|| {
+        let (title, text) = tag.split_at(title);
+        JsdocTag { title, text }
+    }))
+}
+
+/// The JSDoc tags that always make a comment a file's: `@file`,
+/// `@fileoverview`, `@overview` and `@module`.
+const JSDOC_FILE_TAGS: [&[u8]; 4] = [b"file", b"fileoverview", b"overview", b"module"];
+
+/// Whether a line of the `/** … */` body `s` opens a tag whose title
+/// `wanted` accepts.
+fn jsdoc_has_tag<B: WorkBudget>(
+    s: &[u8],
+    wanted: impl Fn(&[u8]) -> bool,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    for line in jsdoc_lines(s, budget)? {
+        if let Some(tag) = jsdoc_tag_open(line?, budget)?
+            && wanted(tag.title)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// Whether a JSDoc tag's text names a symbol: anything left once the
@@ -193,7 +222,6 @@ pub(crate) fn jsdoc_virtual_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
-    const ALWAYS: [&[u8]; 4] = [b"file", b"fileoverview", b"overview", b"module"];
     const NAMING: [&[u8]; 18] = [
         b"name",
         b"function",
@@ -218,30 +246,19 @@ pub(crate) fn jsdoc_virtual_with_budget<B: WorkBudget>(
     let mut lines = jsdoc_lines(s, budget)?;
     while let Some(line) = lines.next() {
         budget.step()?;
-        let Some((title, text)) = jsdoc_tag_open(line?, budget)? else {
+        let Some(JsdocTag { title, text }) = jsdoc_tag_open(line?, budget)? else {
             continue;
         };
-        if is(title, &ALWAYS) {
+        if is(title, &JSDOC_FILE_TAGS) {
             return Ok(true);
         }
         // The tag's text runs over every line up to the next tag.
+        // `jsdoc_names` returns at the first error it reads, so the lines
+        // after one are never asked.
         if is(title, &NAMING) {
-            let mut ended = false;
-            let rest = lines.clone().scan(&mut ended, |ended, line| {
-                if **ended {
-                    return None;
-                }
-                match line.and_then(|line| Ok((line, jsdoc_tag_open(line, budget)?.is_some()))) {
-                    Ok((_, true)) => {
-                        **ended = true;
-                        None
-                    }
-                    Ok((line, false)) => Some(Ok(line)),
-                    Err(error) => {
-                        **ended = true;
-                        Some(Err(error))
-                    }
-                }
+            let rest = lines.clone().map_while(|line| {
+                line.and_then(|line| Ok(jsdoc_tag_open(line, budget)?.is_none().then_some(line)))
+                    .transpose()
             });
             if jsdoc_names(std::iter::once(Ok(text)).chain(rest), budget)? {
                 return Ok(true);
@@ -251,20 +268,22 @@ pub(crate) fn jsdoc_virtual_with_budget<B: WorkBudget>(
     Ok(false)
 }
 
+/// Whether a JSDoc comment carries a file tag (`@file`, `@fileoverview`,
+/// `@overview` or `@module`, in any case), which makes it the file's
+/// documentation.
 pub(crate) fn jsdoc_file_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
-    for line in jsdoc_lines(s, budget)? {
-        if let Some((title, _)) = jsdoc_tag_open(line?, budget)?
-            && [b"file".as_slice(), b"fileoverview", b"overview", b"module"]
+    jsdoc_has_tag(
+        s,
+        |title| {
+            JSDOC_FILE_TAGS
                 .iter()
                 .any(|name| title.eq_ignore_ascii_case(name))
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+        },
+        budget,
+    )
 }
 
 /// A TypeDoc module comment: one carrying `@module` or
@@ -279,14 +298,11 @@ pub(crate) fn tsdoc_module_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
-    for line in jsdoc_lines(s, budget)? {
-        if let Some((title, _)) = jsdoc_tag_open(line?, budget)?
-            && (title == b"module" || title == b"packageDocumentation")
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    jsdoc_has_tag(
+        s,
+        |title| title == b"module" || title == b"packageDocumentation",
+        budget,
+    )
 }
 
 /// A go/doc directive line, part of a lead comment group but not of
