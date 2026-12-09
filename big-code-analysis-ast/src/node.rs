@@ -30,6 +30,7 @@ use tree_sitter::Tree as OtherTree;
 use tree_sitter::TreeCursor;
 
 use crate::checker::Checker;
+use crate::parser::ParseCompletion;
 use crate::traits::{LanguageInfo, Search};
 
 use parser_cache::parse_on_scratch_parser;
@@ -91,7 +92,7 @@ crate::observation::counter!(child_scan_cursors, cfg(any(test, feature = "test-s
 #[derive(Clone, Debug)]
 pub(crate) struct Tree {
     tree: OtherTree,
-    completion: crate::parser::ParseCompletion,
+    completion: ParseCompletion,
 }
 
 impl Tree {
@@ -120,7 +121,7 @@ impl Tree {
     pub(crate) fn from_ts_tree(tree: OtherTree) -> Self {
         Self {
             tree,
-            completion: crate::parser::ParseCompletion::Adopted,
+            completion: ParseCompletion::Adopted,
         }
     }
 
@@ -132,7 +133,7 @@ impl Tree {
         &self.tree
     }
 
-    pub(crate) fn completion(&self) -> crate::parser::ParseCompletion {
+    pub(crate) fn completion(&self) -> ParseCompletion {
         self.completion
     }
 }

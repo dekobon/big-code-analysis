@@ -98,7 +98,7 @@ fn php_file_docblock_with_budget<'a, B: WorkBudget>(
 
 pub(crate) fn source_forward_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
-    context: &crate::documentation::SourceContext<'a>,
+    context: &SourceContext<'a>,
     ancestors: Ancestors<'a, '_>,
     budget: &B,
 ) -> Result<Option<bool>, B::Error> {
@@ -145,7 +145,7 @@ impl Checker for PhpCode {
 
     fn source_doc_binds_forward<'a>(
         node: &Node<'a>,
-        context: &crate::documentation::SourceContext<'a>,
+        context: &SourceContext<'a>,
         ancestors: Ancestors<'a, '_>,
     ) -> Option<bool> {
         infallible(source_forward_with_budget(

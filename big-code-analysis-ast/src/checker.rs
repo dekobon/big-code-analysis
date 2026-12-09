@@ -14,8 +14,8 @@ use aho_corasick::AhoCorasick;
 use regex::bytes::Regex;
 
 use crate::cfg_predicate::attribute_marks_test as rust_attribute_marks_test;
-use crate::documentation::UnresolvedReason;
 use crate::documentation::streaming::positional::{OpenerReason, PositionalDocs, RunContext};
+use crate::documentation::{SourceContext, UnresolvedReason};
 use crate::lang_helpers::{DocBinding, KeptDocs};
 use crate::*;
 
@@ -427,7 +427,7 @@ pub trait Checker {
     #[must_use]
     fn source_doc_binds_forward<'a>(
         node: &Node<'a>,
-        context: &crate::documentation::SourceContext<'a>,
+        context: &SourceContext<'a>,
         ancestors: Ancestors<'a, '_>,
     ) -> Option<bool> {
         Some(
@@ -452,9 +452,8 @@ pub trait Checker {
         node: &Node<'a>,
         _: &[u8],
         _: Ancestors<'a, '_>,
-    ) -> Option<crate::documentation::UnresolvedReason> {
-        node.is_error()
-            .then_some(crate::documentation::UnresolvedReason::GrammarBoundary)
+    ) -> Option<UnresolvedReason> {
+        node.is_error().then_some(UnresolvedReason::GrammarBoundary)
     }
     /// Whether a doc comment inside a function or closure body is still
     /// documentation. `false` where it is better read as a working note,

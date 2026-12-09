@@ -2,10 +2,8 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::UnresolvedReason;
 use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::documentation::byte_scan as scan;
-use crate::documentation::streaming::positional::{OpenerReason, RunContext};
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::lang_helpers::doc_text::ruby_magic_comment_with_budget;
 use crate::lang_helpers::ruby::{

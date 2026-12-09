@@ -125,7 +125,7 @@
     {
       "name": "rust-recovery-keeps-default-uncertainty",
       "file": "big-code-analysis-ast/src/checker/rust.rs",
-      "old": "node.is_error()\n                    .then_some(crate::documentation::UnresolvedReason::GrammarBoundary)",
+      "old": "node.is_error().then_some(UnresolvedReason::GrammarBoundary)",
       "new": "None",
       "expect": ["documentation::streaming::markers::regressions::rust_recovery_target_retains_grammar_uncertainty"]
     },

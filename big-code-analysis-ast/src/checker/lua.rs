@@ -2,12 +2,10 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::UnresolvedReason;
 use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::documentation::byte_scan as scan;
 use crate::documentation::recognition::NativeRules;
 use crate::documentation::streaming::markers::CandidateView;
-use crate::documentation::streaming::positional::{OpenerReason, RunContext};
 use crate::lang_helpers::doc_comment::{lua_long_comment, node_bytes, run_continues_with_budget};
 use crate::lang_helpers::doc_text;
 

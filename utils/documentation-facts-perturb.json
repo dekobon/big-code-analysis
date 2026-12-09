@@ -13,8 +13,8 @@
     {
       "name": "adoption-is-not-internally-verified",
       "file": "big-code-analysis-ast/src/node.rs",
-      "old": "completion: crate::parser::ParseCompletion::Adopted,",
-      "new": "completion: crate::parser::ParseCompletion::Complete,",
+      "old": "completion: ParseCompletion::Adopted,",
+      "new": "completion: ParseCompletion::Complete,",
       "expect": ["documentation::tests::provenance::adopted_restricted_parse_retains_caller_provenance"]
     },
     {

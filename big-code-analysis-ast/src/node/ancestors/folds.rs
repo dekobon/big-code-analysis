@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use super::Ancestors;
 use super::chain::Chain;
 use crate::checker::Checker;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
+use crate::documentation::budget::{NoBudget, WorkBudget, infallible, reverse};
 use crate::node::Node;
 
 impl<'tree, 'chain> Ancestors<'tree, 'chain> {
@@ -420,7 +420,7 @@ where
         budget.step()?;
         climbed.push(ancestor);
     }
-    crate::documentation::budget::reverse(&mut climbed, budget)?;
+    reverse(&mut climbed, budget)?;
     let end = climbed.len().saturating_sub(skip);
     (0..end).try_fold(init, |state, depth| {
         budget.step()?;

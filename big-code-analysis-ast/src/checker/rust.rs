@@ -69,13 +69,10 @@ impl Checker for RustCode {
         node: &Node<'a>,
         _: &[u8],
         ancestors: Ancestors<'a, '_>,
-    ) -> Option<crate::documentation::UnresolvedReason> {
+    ) -> Option<UnresolvedReason> {
         rust_doc_in_macro(node, ancestors)
-            .then_some(crate::documentation::UnresolvedReason::Expansion)
-            .or_else(|| {
-                node.is_error()
-                    .then_some(crate::documentation::UnresolvedReason::GrammarBoundary)
-            })
+            .then_some(UnresolvedReason::Expansion)
+            .or_else(|| node.is_error().then_some(UnresolvedReason::GrammarBoundary))
     }
 
     // rustc lints a doc comment on a statement or expression as unused and

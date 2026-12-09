@@ -19,6 +19,9 @@ use crate::alterator::Alterator;
 use crate::getter::Getter;
 
 use crate::c_macro;
+use crate::documentation::{
+    CollectionError, DocumentationContext, DocumentationIndex, DocumentationOptions,
+};
 use crate::langs::*;
 use crate::node::{Node, Tree};
 use crate::preproc::{PreprocResults, visible_macros};
@@ -311,12 +314,11 @@ impl<T: 'static + LanguageInfo + Alterator + Checker + Getter> Parser<T> {
     /// Rejects retained parse cancellation and every raw collection failure.
     pub fn documentation(
         &self,
-        context: &crate::documentation::DocumentationContext,
-        options: &crate::documentation::DocumentationOptions,
-    ) -> Result<crate::documentation::DocumentationIndex<'_>, crate::documentation::CollectionError>
-    {
+        context: &DocumentationContext,
+        options: &DocumentationOptions,
+    ) -> Result<DocumentationIndex<'_>, CollectionError> {
         if self.parse_completion() == ParseCompletion::Cancelled {
-            return Err(crate::documentation::CollectionError::Cancelled);
+            return Err(CollectionError::Cancelled);
         }
         crate::documentation::collect(T::lang(), self.ts_tree(), &self.code, context, options)
     }
