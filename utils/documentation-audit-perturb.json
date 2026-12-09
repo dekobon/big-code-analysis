@@ -28,7 +28,7 @@
       "name": "rdoc-alternate-is-empty-success",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
       "old": "        if alternate {\n            return Err(CollectionError::AdapterUnavailable { language, profile });",
-      "new": "        if false {\n            return Err(CollectionError::AdapterUnavailable { language, profile });",
+      "new": "        if alternate {\n            return Ok(profile);",
       "expect": ["documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available"]
     },
     {

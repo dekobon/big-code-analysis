@@ -137,11 +137,11 @@ impl Profile {
             (language, profile),
             (LANG::Php, Self::PhpDocumentor) | (LANG::Ruby, Self::Rdoc)
         );
-        if profile != default && !alternate {
-            return Err(CollectionError::UnsupportedProfile { language, profile });
-        }
         if alternate {
             return Err(CollectionError::AdapterUnavailable { language, profile });
+        }
+        if profile != default {
+            return Err(CollectionError::UnsupportedProfile { language, profile });
         }
         Ok(profile)
     }
