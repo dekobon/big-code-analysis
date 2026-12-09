@@ -393,7 +393,7 @@
     },
     {
       "name": "kernel-irules-3",
-      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl_rows.rs",
       "old": "crate::documentation::byte_scan::rposition(\n        &code[..start],\n        |byte| byte == b'\\n' || byte == b'\\r',\n        budget,\n    )?",
       "new": "crate::documentation::byte_scan::rposition(\n        &code[..start],\n        |byte| byte == b'\\n' || byte == b'\\r',\n        &crate::documentation::budget::NoBudget,\n    ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
       "expect": [
@@ -402,7 +402,7 @@
     },
     {
       "name": "kernel-irules-4",
-      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl_rows.rs",
       "old": "index.source.covers_with_budget(end..end + 1, budget)?",
       "new": "index.source.covers_with_budget(end..end + 1, &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
       "expect": [

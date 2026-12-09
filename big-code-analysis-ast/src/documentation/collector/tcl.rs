@@ -532,7 +532,8 @@ fn plain_word<'s, B: WorkBudget>(
 }
 
 // Whether `comment` is a `#ruff` row as Ruff! reads one: it splits the body
-// text at LF and trims each line, so only blanks may stand before the marker.
+// text at each line end and trims each row, so only Tcl blanks (`tcl_blank`)
+// may stand before the marker.
 fn opens_ruff_block(
     index: &DocumentationIndex<'_>,
     comment: tree_sitter::Node<'_>,
@@ -546,21 +547,12 @@ fn opens_ruff_block(
     {
         return Ok(false);
     }
-    let end = super::irules::spelling_end(index, comment, budget)?;
+    let end = tcl_rows::spelling_end(index, comment, budget)?;
     if ruff_row(&code[comment.start_byte()..end], budget)? != RowMark::Opens {
         return Ok(false);
     }
-    let line = crate::documentation::byte_scan::rposition(
-        &code[..comment.start_byte()],
-        |byte| byte == b'\n',
-        budget,
-    )?
-    .map_or(0, |lf| lf + 1);
-    Ok(index
-        .source
-        .covers_with_budget(line..comment.start_byte(), budget)?
-        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?
-            .is_empty())
+    let row = tcl_rows::row_beginning(code, comment.start_byte(), budget)?;
+    tcl_rows::blank_span(index, row..comment.start_byte(), budget).map_err(Into::into)
 }
 
 // The first comment row of a TclOO `method`, `constructor` or `destructor`

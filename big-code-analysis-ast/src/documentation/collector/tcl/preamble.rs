@@ -10,8 +10,6 @@
 //! walk has not entered it when it leaves the `set` node.
 
 use super::*;
-use crate::lang_helpers::tcl_family::tcl_blank;
-use std::ops::Range;
 
 /// The value word of the `set` node `set` when it sets `_ruff_preamble`
 /// under any namespace qualification and holds its value.
@@ -49,7 +47,7 @@ pub(super) fn parted_preamble<B: WorkBudget>(
     };
     let parted = match preamble_name(index, set, budget)? {
         Some(Name { end, value: None }) => {
-            blank(index, end..canonical.node(command).start_byte(), budget)?
+            tcl_rows::blank_span(index, end..canonical.node(command).start_byte(), budget)?
         }
         _ => false,
     };
@@ -126,20 +124,4 @@ fn previous_sibling<B: WorkBudget>(
         }
     }
     Ok(None)
-}
-
-// Whether the source includes these bytes and all of them are blanks: the
-// two parts stand on one row of one command.
-fn blank<B: WorkBudget>(
-    index: &DocumentationIndex<'_>,
-    gap: Range<usize>,
-    budget: &B,
-) -> Result<bool, B::Error> {
-    Ok(index.source.covers_with_budget(gap.clone(), budget)?
-        && crate::documentation::byte_scan::position(
-            &index.source.bytes()[gap],
-            |byte| !tcl_blank(byte),
-            budget,
-        )?
-        .is_none())
 }

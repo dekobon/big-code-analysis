@@ -23,6 +23,7 @@ mod python;
 pub(super) mod qualifications;
 mod rust;
 mod tcl;
+mod tcl_rows;
 #[cfg(any(test, feature = "test-support"))]
 pub(super) use rust::{attribute_children, carrier_children};
 

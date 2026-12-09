@@ -199,8 +199,8 @@
     {
       "name": "nested-ruff-behind-code",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?\n            .is_empty())",
-      "new": "        && crate::documentation::byte_scan::trim_start(&code[line..comment.start_byte()], budget)?\n            .len() < usize::MAX)",
+      "old": "    tcl_rows::blank_span(index, row..comment.start_byte(), budget).map_err(Into::into)",
+      "new": "    tcl_rows::blank_span(index, row..comment.start_byte(), budget).map(|_| true).map_err(Into::into)",
       "expect": [
         "documentation::collector::tcl_tests::tcl_nested_ruff_row_leaves_its_lead_text_incomplete"
       ]

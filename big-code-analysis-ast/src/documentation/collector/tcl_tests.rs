@@ -1199,6 +1199,41 @@ fn tcl_nested_ruff_row_leaves_its_lead_text_incomplete() {
 
 #[cfg(feature = "tcl")]
 #[test]
+fn tcl_nested_ruff_row_after_a_tcl_blank_or_a_lone_cr_starts_its_row() {
+    // Ruff! trims each row with `string trim`, which strips a vertical tab too, and Tcl
+    // reads a CR alone as a line end. So both rows below open a Ruff! block.
+    let nested = |node: Range<usize>| {
+        vec![pending(
+            AssessmentAxis::Composition,
+            NESTED,
+            Some(("comment", node)),
+            None,
+        )]
+    };
+    let lead = || rows([12..18], "lead", [(0..4, Copied(14..18))]);
+    assert_views([
+        // expected: `if 1 {` is 19..25, the vertical tab 26, `#ruff` 27..32; the procedure
+        // is 0..40.
+        (
+            b"proc f {} {\n# lead\nif 1 {\n\x0b#ruff\n# n\n}\n}\n",
+            View {
+                assessments: nested(27..32),
+                ..owned(lead(), 0..40)
+            },
+        ),
+        // expected: the CR is 25, so `#ruff` is 26..31; the procedure is 0..35.
+        (
+            b"proc f {} {\n# lead\nif 1 {\r#ruff\n}\n}\n",
+            View {
+                assessments: nested(26..31),
+                ..owned(lead(), 0..35)
+            },
+        ),
+    ]);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
 #[allow(clippy::too_many_lines)]
 fn tcl_ruff_row_in_the_text_of_a_word_leaves_the_text_incomplete() {
     // Ruff! splits the body text at each line end, so it also reads a `#ruff` row that
