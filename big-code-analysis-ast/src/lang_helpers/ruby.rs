@@ -10,7 +10,7 @@
 //! a reader of the comparison expects, but nothing checks it (#1701).
 
 use crate::Ruby;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
+use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::documentation::byte_scan as scan;
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::node::{Ancestors, FoldLane, Node};
@@ -110,7 +110,7 @@ pub(crate) fn ruby_documented_call_with_budget<B: WorkBudget>(
         | b"private_class_method"
         | b"public_class_method" => {
             let argument = if let Some(arguments) = node.child_by_field_name("arguments") {
-                crate::documentation::budget::child(&arguments, Node::is_named, budget)?
+                child(&arguments, Node::is_named, budget)?
             } else {
                 None
             };

@@ -508,16 +508,7 @@ pub(in crate::documentation::collector) fn same<B: WorkBudget>(
     right: Range<usize>,
     budget: &B,
 ) -> Result<bool, B::Error> {
-    if left.len() != right.len() {
-        return Ok(false);
-    }
-    for (left, right) in source[left].iter().zip(&source[right]) {
-        budget.bytes(1)?;
-        if left != right {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+    crate::documentation::budget::same_bytes(&source[left], &source[right], budget)
 }
 
 // The head of a definition: the first child of its arguments, or what stands

@@ -278,8 +278,8 @@
     },
     {
       "name": "elixir-names-are-compared-by-length",
-      "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        if left != right {\n            return Ok(false);\n        }\n",
+      "file": "big-code-analysis-ast/src/documentation/budget.rs",
+      "old": "        if l != r {\n            return Ok(false);\n        }\n",
       "new": "",
       "expect": ["documentation::collector::elixir_tests::elixir_gap_string_and_name_scans_read_each_byte_once"]
     },
@@ -1483,8 +1483,8 @@
     {
       "name": "elixir-name-comparison-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    for (left, right) in source[left].iter().zip(&source[right]) {\n        budget.bytes(1)?;\n",
-      "new": "    for (left, right) in source[left].iter().zip(&source[right]) {\n        let _ = budget;\n",
+      "old": "    crate::documentation::budget::same_bytes(&source[left], &source[right], budget)\n",
+      "new": "    crate::documentation::budget::same_bytes(&source[left], &source[right], &crate::documentation::budget::NoBudget)\n        .map_err(|never| match never {})\n",
       "expect": ["documentation::collector::elixir_tests::elixir_gap_string_and_name_scans_read_each_byte_once", "documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
