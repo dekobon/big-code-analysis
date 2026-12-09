@@ -188,10 +188,7 @@ fn jsdoc_names<'a, B: WorkBudget>(
     for line in lines {
         for &byte in line? {
             budget.bytes(1)?;
-            if leading && byte.is_ascii_whitespace() {
-                continue;
-            }
-            if leading {
+            if leading && !byte.is_ascii_whitespace() {
                 leading = false;
                 if byte == b'{' {
                     depth = 1;
@@ -645,8 +642,7 @@ pub(crate) fn ldoc_read_spelling<'s, B: WorkBudget>(
         return Ok(s);
     }
     Ok(match scan::rposition(s, |b| b == b'\n', budget)? {
-        Some(lf) if lf > 0 && s[lf - 1] == b'\r' => &s[..lf - 1],
-        Some(lf) => &s[..lf],
+        Some(lf) => s[..lf].strip_suffix(b"\r").unwrap_or(&s[..lf]),
         None => s,
     })
 }

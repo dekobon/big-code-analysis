@@ -607,17 +607,15 @@ fn no_entry_inside_with_budget<T: DoxygenRow, B: WorkBudget>(
         }
         only = Some(child);
     }
-    match only {
-        None => Ok(true),
-        Some(only) => {
-            let parent = [*error];
-            Ok(!doxygen_entry::<T, B>(
-                &only,
-                chain_below(ancestors, &parent),
-                budget,
-            )?)
-        }
-    }
+    let Some(only) = only else {
+        return Ok(true);
+    };
+    let parent = [*error];
+    Ok(!doxygen_entry::<T, B>(
+        &only,
+        chain_below(ancestors, &parent),
+        budget,
+    )?)
 }
 
 /// A statement whose `;` the grammar had to invent: `FOO`, `42`, the
