@@ -12,7 +12,7 @@ mod body;
 pub(super) mod syntax;
 
 use body::{Carrier, Group, Reading};
-use syntax::{Attribute, Gap, Kind, Word, at_operator, attribute, covers, kind, step};
+use syntax::{Attribute, Gap, Kind, Word, at_operator, attribute, kind};
 
 const NOT_A_STATEMENT: &str = "Elixir documentation attribute that is not a statement of a defmodule do-block awaits interpretation";
 const TEMPLATE: &str =
@@ -95,7 +95,7 @@ struct Attachment {
 }
 
 // The text of one plain string, or why the attributes have none yet.
-fn content<'s, B: WorkBudget>(
+fn content<'s, B: WorkBudget<Error = SourceError>>(
     index: &DocumentationIndex<'s>,
     carriers: &[Carrier],
     budget: &B,
@@ -109,7 +109,7 @@ fn content<'s, B: WorkBudget>(
         let reason = if carriers.len() == 1 { VALUE } else { SEVERAL };
         return Ok((Content::PendingAdapter, Some(reason)));
     };
-    if syntax::rejected(&index.source.bytes()[text.clone()], budget).map_err(Into::into)? {
+    if syntax::rejected(&index.source.bytes()[text.clone()], budget)? {
         return Ok((Content::PendingAdapter, Some(VALUE)));
     }
     let mut builder = TextBuilder::default();
@@ -121,11 +121,11 @@ impl Builder<'_> {
     // A second pass over the recorded tree, top down, so that a `quote` and
     // a joined statement are known before what they hold. It reads nothing
     // that it or `finish` writes.
-    pub(super) fn elixir_attributes<B: WorkBudget>(
+    pub(super) fn elixir_attributes<B: WorkBudget<Error = SourceError>>(
         &mut self,
         budget: &B,
     ) -> Result<(), SourceError> {
-        let tear = syntax::tear(&self.index.canonical, budget).map_err(Into::into)?;
+        let tear = syntax::tear(&self.index.canonical, budget)?;
         let mut stack = vec![Visit {
             id: NodeId(0),
             place: Place::Code,
@@ -139,19 +139,19 @@ impl Builder<'_> {
     }
 
     // Reads one node and pushes its children, the first on top.
-    fn elixir_visit<B: WorkBudget>(
+    fn elixir_visit<B: WorkBudget<Error = SourceError>>(
         &mut self,
         mut visit: Visit,
         tear: Option<usize>,
         stack: &mut Vec<Visit>,
         budget: &B,
     ) -> Result<(), SourceError> {
-        step(budget)?;
+        budget.step()?;
         let inner = self.elixir_node(&visit, budget)?;
         let gaps = self.elixir_gaps(&mut visit, inner, tear, budget)?;
         let children = self.index.canonical.children_of(visit.id);
         for (at, &child) in children.iter().enumerate().rev() {
-            step(budget)?;
+            budget.step()?;
             stack.push(Visit {
                 id: child,
                 place: inner.of(child),
@@ -163,14 +163,14 @@ impl Builder<'_> {
     }
 
     // Reads one node and answers where its children stand.
-    fn elixir_node<B: WorkBudget>(
+    fn elixir_node<B: WorkBudget<Error = SourceError>>(
         &mut self,
         visit: &Visit,
         budget: &B,
     ) -> Result<Place, SourceError> {
         let &Visit { id, place, gap, .. } = visit;
         let joined = gap == Some(Gap::Joined);
-        let attribute = at_operator(&self.index.canonical, id, budget).map_err(Into::into)?;
+        let attribute = at_operator(&self.index.canonical, id, budget)?;
         // The body pass has read an attribute that is a statement.
         if attribute && place != Place::Statement {
             self.elixir_stray(id, place.reason(joined), budget)?;
@@ -195,7 +195,7 @@ impl Builder<'_> {
     // children stand to the statements before them. The body of a module is
     // read with the same answers, so no pass reads a statement that another
     // found joined.
-    fn elixir_gaps<B: WorkBudget>(
+    fn elixir_gaps<B: WorkBudget<Error = SourceError>>(
         &mut self,
         visit: &mut Visit,
         inner: Place,
@@ -207,9 +207,8 @@ impl Builder<'_> {
         }
         let canonical = &self.index.canonical;
         // A statement below a broken one is in doubt already.
-        visit.doubt = visit.doubt
-            || visit.gap.is_some()
-                && syntax::broken(canonical, visit.id, budget).map_err(Into::into)?;
+        visit.doubt =
+            visit.doubt || visit.gap.is_some() && syntax::broken(canonical, visit.id, budget)?;
         let gaps = syntax::gaps(&self.index, visit.id, tear, budget)?;
         if let Place::Body(module) = visit.place {
             self.elixir_module(module, visit, &gaps, budget)?;
@@ -220,7 +219,7 @@ impl Builder<'_> {
     // Reads a call by its first word. A joined call is a statement that the
     // compiler does not reach: nothing below it is read, and a module or a
     // definition stays visible as a pending owner.
-    fn elixir_call<B: WorkBudget>(
+    fn elixir_call<B: WorkBudget<Error = SourceError>>(
         &mut self,
         id: NodeId,
         place: Place,
@@ -234,7 +233,7 @@ impl Builder<'_> {
         if !joined && word == Word::Module {
             let body = syntax::module_body(&self.index.canonical, id, budget);
             // The body is read when the pass reaches it.
-            if let Some(body) = body.map_err(Into::into)? {
+            if let Some(body) = body? {
                 return Ok(Place::Module { call: id, body });
             }
         }
@@ -251,16 +250,16 @@ impl Builder<'_> {
     }
 
     // A documentation attribute that no body pass reads.
-    fn elixir_stray<B: WorkBudget>(
+    fn elixir_stray<B: WorkBudget<Error = SourceError>>(
         &mut self,
         id: NodeId,
         reason: &'static str,
         budget: &B,
     ) -> Result<(), SourceError> {
         let range = self.index.canonical.node(id).byte_range();
-        if covers(&self.index, range, budget)?
+        if self.index.source.covers_with_budget(range, budget)?
             && matches!(
-                attribute(&self.index, id, budget).map_err(Into::into)?,
+                attribute(&self.index, id, budget)?,
                 Attribute::Doc | Attribute::Moduledoc | Attribute::Typedoc
             )
         {
@@ -272,7 +271,7 @@ impl Builder<'_> {
     }
 
     // Reads the body of a module and files what its statements document.
-    fn elixir_module<B: WorkBudget>(
+    fn elixir_module<B: WorkBudget<Error = SourceError>>(
         &mut self,
         module: NodeId,
         body: &Visit,
@@ -283,7 +282,9 @@ impl Builder<'_> {
         let mut reading = body::read(&self.index, body.id, gaps, budget)?;
         let owner = self.elixir_module_owner(module, &mut reading, budget)?;
         self.elixir_marks(module, &reading, budget)?;
-        if !reading.moduledocs.is_empty() {
+        if let Some(owner) = owner
+            && !reading.moduledocs.is_empty()
+        {
             let attachment = Attachment {
                 role: DocumentRole::FilePackage,
                 binding: None,
@@ -298,25 +299,27 @@ impl Builder<'_> {
 
     // The module owns its documentation unless it holds a syntax error or
     // excluded bytes. Its statements are read either way.
-    fn elixir_module_owner<B: WorkBudget>(
+    fn elixir_module_owner<B: WorkBudget<Error = SourceError>>(
         &mut self,
         module: NodeId,
         reading: &mut Reading,
         budget: &B,
-    ) -> Result<OwnerId, SourceError> {
+    ) -> Result<Option<OwnerId>, SourceError> {
         let scope = self.index.canonical.nodes[module.0].evidence;
-        let owner = OwnerId(self.index.facts.owners.len());
-        if scope.node().has_error() || !covers(&self.index, scope.node().byte_range(), budget)? {
+        if scope.node().has_error()
+            || !self
+                .index
+                .source
+                .covers_with_budget(scope.node().byte_range(), budget)?
+        {
             reading.pending.push(module);
-            // `moduledocs` is emptied here, so the caller never uses `owner`.
             reading.unowned.append(&mut reading.moduledocs);
-        } else {
-            self.add_owner(module, Owner::Node(scope));
+            return Ok(None);
         }
-        Ok(owner)
+        Ok(Some(self.add_owner(module, Owner::Node(scope))))
     }
 
-    fn elixir_groups<B: WorkBudget>(
+    fn elixir_groups<B: WorkBudget<Error = SourceError>>(
         &mut self,
         module: NodeId,
         groups: &[Group],
@@ -324,37 +327,37 @@ impl Builder<'_> {
         budget: &B,
     ) -> Result<(), SourceError> {
         for group in groups {
-            step(budget)?;
+            budget.step()?;
             self.elixir_group(module, group, doubt, budget)?;
         }
         Ok(())
     }
 
     // What the body pass found and no owner takes.
-    fn elixir_marks<B: WorkBudget>(
+    fn elixir_marks<B: WorkBudget<Error = SourceError>>(
         &mut self,
         module: NodeId,
         reading: &Reading,
         budget: &B,
     ) -> Result<(), SourceError> {
         for carrier in &reading.unowned {
-            step(budget)?;
+            budget.step()?;
             let evidence = self.index.canonical.nodes[carrier.node.0].evidence;
             self.pend(module, AssessmentAxis::Owner, UNOWNED, evidence);
         }
         for &carrier in &reading.recovered {
-            step(budget)?;
+            budget.step()?;
             let evidence = self.index.canonical.nodes[carrier.0].evidence;
             self.pend(module, AssessmentAxis::Occurrence, RECOVERED, evidence);
         }
         for &definition in &reading.pending {
-            step(budget)?;
+            budget.step()?;
             self.index.canonical.nodes[definition.0].projection = Projection::Pending;
         }
         Ok(())
     }
 
-    fn elixir_group<B: WorkBudget>(
+    fn elixir_group<B: WorkBudget<Error = SourceError>>(
         &mut self,
         module: NodeId,
         group: &Group,
@@ -365,7 +368,7 @@ impl Builder<'_> {
         let owner = OwnerId(self.index.facts.owners.len());
         let mut pieces = Vec::new();
         for &clause in &group.clauses {
-            step(budget)?;
+            budget.step()?;
             let evidence = self.index.canonical.nodes[clause.0].evidence;
             let source = self
                 .index
@@ -398,14 +401,14 @@ impl Builder<'_> {
         self.elixir_document(&group.carriers, owner, &attachment, budget)
     }
 
-    fn elixir_fragments<B: WorkBudget>(
+    fn elixir_fragments<B: WorkBudget<Error = SourceError>>(
         &mut self,
         carriers: &[Carrier],
         budget: &B,
     ) -> Result<Vec<FragmentId>, SourceError> {
         let mut fragments = Vec::new();
         for carrier in carriers {
-            step(budget)?;
+            budget.step()?;
             let evidence = self.index.canonical.nodes[carrier.node.0].evidence;
             let source = self
                 .index
@@ -417,7 +420,7 @@ impl Builder<'_> {
     }
 
     // One document for the attributes of one owner, with its association.
-    fn elixir_document<B: WorkBudget>(
+    fn elixir_document<B: WorkBudget<Error = SourceError>>(
         &mut self,
         carriers: &[Carrier],
         owner: OwnerId,

@@ -48,8 +48,8 @@
     {
       "name": "elixir-unreadable-first-word-is-read-as-code",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    if !covers(index, target.byte_range(), budget)? {\n        return Ok(Word::Quote);\n    }\n",
-      "new": "    if !covers(index, target.byte_range(), budget)? {\n        return Ok(Word::Other);\n    }\n",
+      "old": "    if !index\n        .source\n        .covers_with_budget(target.byte_range(), budget)?\n    {\n        return Ok(Word::Quote);\n    }\n",
+      "new": "    if !index\n        .source\n        .covers_with_budget(target.byte_range(), budget)?\n    {\n        return Ok(Word::Other);\n    }\n",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },
     {
@@ -69,15 +69,15 @@
     {
       "name": "elixir-module-with-an-error-is-an-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        if scope.node().has_error() || !covers(&self.index, scope.node().byte_range(), budget)? {\n",
-      "new": "        if !covers(&self.index, scope.node().byte_range(), budget)? {\n",
+      "old": "        if scope.node().has_error()\n            || !self\n                .index\n                .source\n                .covers_with_budget(scope.node().byte_range(), budget)?\n        {\n",
+      "new": "        if false\n            || !self\n                .index\n                .source\n                .covers_with_budget(scope.node().byte_range(), budget)?\n        {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_statement_with_a_syntax_error_is_not_read", "documentation::collector::elixir_tests::elixir_statement_needs_a_line_end_or_semicolon_before_it", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
     },
     {
       "name": "elixir-module-with-excluded-bytes-is-an-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        if scope.node().has_error() || !covers(&self.index, scope.node().byte_range(), budget)? {\n",
-      "new": "        if scope.node().has_error()\n            || (!covers(&self.index, scope.node().byte_range(), budget)? && false)\n        {\n",
+      "old": "        if scope.node().has_error()\n            || !self\n                .index\n                .source\n                .covers_with_budget(scope.node().byte_range(), budget)?\n        {\n",
+      "new": "        if scope.node().has_error()\n            || (!self\n                .index\n                .source\n                .covers_with_budget(scope.node().byte_range(), budget)?\n                && false)\n        {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },
     {
@@ -349,8 +349,8 @@
     {
       "name": "elixir-group-holds-only-its-first-clause",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for &clause in &group.clauses {\n            step(budget)?;\n",
-      "new": "        for &clause in &group.clauses[..1] {\n            step(budget)?;\n",
+      "old": "        for &clause in &group.clauses {\n            budget.step()?;\n",
+      "new": "        for &clause in &group.clauses[..1] {\n            budget.step()?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_clauses_join_one_group_by_kind_name_and_arity", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
     },
     {
@@ -377,8 +377,8 @@
     {
       "name": "elixir-undocumented-definition-has-no-group",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            step(budget)?;\n            self.elixir_group(module, group, doubt, budget)?;\n",
-      "new": "            step(budget)?;\n            if group.carriers.is_empty() {\n                continue;\n            }\n            self.elixir_group(module, group, doubt, budget)?;\n",
+      "old": "            budget.step()?;\n            self.elixir_group(module, group, doubt, budget)?;\n",
+      "new": "            budget.step()?;\n            if group.carriers.is_empty() {\n                continue;\n            }\n            self.elixir_group(module, group, doubt, budget)?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_moduledoc_documents_its_module", "documentation::collector::elixir_tests::elixir_clauses_join_one_group_by_kind_name_and_arity"]
     },
     {
@@ -419,7 +419,7 @@
     {
       "name": "elixir-rejected-characters-are-copied",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "    if syntax::rejected(&index.source.bytes()[text.clone()], budget).map_err(Into::into)? {\n        return Ok((Content::PendingAdapter, Some(VALUE)));\n    }\n",
+      "old": "    if syntax::rejected(&index.source.bytes()[text.clone()], budget)? {\n        return Ok((Content::PendingAdapter, Some(VALUE)));\n    }\n",
       "new": "",
       "expect": ["documentation::collector::elixir_tests::elixir_plain_string_is_the_only_value_with_text", "documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -510,8 +510,8 @@
     {
       "name": "elixir-document-holds-its-first-attribute-only",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for carrier in carriers {\n            step(budget)?;\n",
-      "new": "        for carrier in &carriers[..1] {\n            step(budget)?;\n",
+      "old": "        for carrier in carriers {\n            budget.step()?;\n",
+      "new": "        for carrier in &carriers[..1] {\n            budget.step()?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_several_attributes_for_one_owner_form_one_pending_document"]
     },
     {
@@ -629,22 +629,22 @@
     {
       "name": "elixir-excluded-gap-is-read",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    if !covers(index, leaf.start_byte()..start, budget)? {\n",
-      "new": "    if !covers(index, leaf.start_byte()..start, budget)? && start == 0 {\n",
+      "old": "        .covers_with_budget(leaf.start_byte()..start, budget)?\n    {\n",
+      "new": "        .covers_with_budget(leaf.start_byte()..start, budget)?\n        && start == 0\n    {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },
     {
       "name": "elixir-statement-with-excluded-bytes-is-read",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        let included = !recovered && covers(self.index, statement.byte_range(), self.budget)?;\n",
+      "old": "        let included = !recovered\n            && self\n                .index\n                .source\n                .covers_with_budget(statement.byte_range(), self.budget)?;\n",
       "new": "        let included = !recovered;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },
     {
       "name": "elixir-attribute-with-excluded-bytes-is-assessed",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        if covers(&self.index, range, budget)?\n            && matches!(\n",
-      "new": "        if (covers(&self.index, range, budget)? || true)\n            && matches!(\n",
+      "old": "        if self.index.source.covers_with_budget(range, budget)?\n            && matches!(\n",
+      "new": "        if (self.index.source.covers_with_budget(range, budget)? || true)\n            && matches!(\n",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },
     {
@@ -923,7 +923,7 @@
     {
       "name": "elixir-statement-is-searched-for-no-recovery",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        visit.doubt = visit.doubt\n            || visit.gap.is_some()\n                && syntax::broken(canonical, visit.id, budget).map_err(Into::into)?;\n",
+      "old": "        visit.doubt =\n            visit.doubt || visit.gap.is_some() && syntax::broken(canonical, visit.id, budget)?;\n",
       "new": "",
       "expect": ["documentation::collector::elixir_tests::elixir_error_node_above_a_module_leaves_its_associations_unresolved", "documentation::collector::elixir_tests::elixir_recovery_in_a_statement_leaves_what_it_holds_unresolved"]
     },
@@ -958,7 +958,7 @@
     {
       "name": "elixir-tear-is-not-searched",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        let tear = syntax::tear(&self.index.canonical, budget).map_err(Into::into)?;\n",
+      "old": "        let tear = syntax::tear(&self.index.canonical, budget)?;\n",
       "new": "        let tear = None;\n        let _ = budget;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_statement_behind_a_torn_literal_is_not_read"]
     },
@@ -993,8 +993,8 @@
     {
       "name": "elixir-character-token-does-not-take-its-line-feed",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    let apart = separated(gap, escaped, spelled != b\",\", budget).map_err(Into::into)?;\n",
-      "new": "    let _ = escaped;\n    let apart = separated(gap, false, spelled != b\",\", budget).map_err(Into::into)?;\n",
+      "old": "    let apart = separated(gap, escaped, spelled != b\",\", budget)?;\n",
+      "new": "    let _ = escaped;\n    let apart = separated(gap, false, spelled != b\",\", budget)?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_line_feed_in_a_character_or_after_a_comma_joins_the_next_statement", "documentation::collector::elixir_tests::elixir_known_differences_of_the_grammar_keep_their_outcomes"]
     },
     {
@@ -1028,15 +1028,15 @@
     {
       "name": "elixir-last-token-is-not-walked",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    while let Some(&last) = index.canonical.children_of(before).last() {\n        step(budget)?;\n        before = last;\n    }\n",
+      "old": "    while let Some(&last) = index.canonical.children_of(before).last() {\n        budget.step()?;\n        before = last;\n    }\n",
       "new": "    let _ = index.canonical.children_of(before);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_line_feed_in_a_character_or_after_a_comma_joins_the_next_statement"]
     },
     {
       "name": "elixir-line-feed-after-a-comma-separates",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    let apart = separated(gap, escaped, spelled != b\",\", budget).map_err(Into::into)?;\n",
-      "new": "    let apart = separated(gap, escaped, true, budget).map_err(Into::into)?;\n",
+      "old": "    let apart = separated(gap, escaped, spelled != b\",\", budget)?;\n",
+      "new": "    let apart = separated(gap, escaped, true, budget)?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_line_feed_in_a_character_or_after_a_comma_joins_the_next_statement"]
     },
     {
@@ -1056,7 +1056,7 @@
     {
       "name": "elixir-text-scan-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "    if syntax::rejected(&index.source.bytes()[text.clone()], budget).map_err(Into::into)? {\n",
+      "old": "    if syntax::rejected(&index.source.bytes()[text.clone()], budget)? {\n",
       "new": "    if crate::documentation::budget::infallible(syntax::rejected(\n        &index.source.bytes()[text.clone()],\n        &crate::documentation::budget::NoBudget,\n    )) {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1070,7 +1070,7 @@
     {
       "name": "elixir-tear-search-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        let tear = syntax::tear(&self.index.canonical, budget).map_err(Into::into)?;\n",
+      "old": "        let tear = syntax::tear(&self.index.canonical, budget)?;\n",
       "new": "        let tear = crate::documentation::budget::infallible(syntax::tear(&self.index.canonical, &crate::documentation::budget::NoBudget));\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1084,8 +1084,8 @@
     {
       "name": "elixir-node-visit-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "    ) -> Result<(), SourceError> {\n        step(budget)?;\n",
-      "new": "    ) -> Result<(), SourceError> {\n",
+      "old": "    ) -> Result<(), SourceError> {\n        budget.step()?;\n        let inner",
+      "new": "    ) -> Result<(), SourceError> {\n        let inner",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1105,14 +1105,14 @@
     {
       "name": "elixir-child-push-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for (at, &child) in children.iter().enumerate().rev() {\n            step(budget)?;\n",
+      "old": "        for (at, &child) in children.iter().enumerate().rev() {\n            budget.step()?;\n",
       "new": "        for (at, &child) in children.iter().enumerate().rev() {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-attribute-test-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        let attribute = at_operator(&self.index.canonical, id, budget).map_err(Into::into)?;\n",
+      "old": "        let attribute = at_operator(&self.index.canonical, id, budget)?;\n",
       "new": "        let attribute = crate::documentation::budget::infallible(at_operator(&self.index.canonical, id, &crate::documentation::budget::NoBudget));\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1133,8 +1133,8 @@
     {
       "name": "elixir-broken-statement-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "                && syntax::broken(canonical, visit.id, budget).map_err(Into::into)?;\n",
-      "new": "                && crate::documentation::budget::infallible(syntax::broken(canonical, visit.id, &crate::documentation::budget::NoBudget));\n",
+      "old": "            visit.doubt || visit.gap.is_some() && syntax::broken(canonical, visit.id, budget)?;\n",
+      "new": "            visit.doubt\n                || visit.gap.is_some()\n                    && crate::documentation::budget::infallible(syntax::broken(canonical, visit.id, &crate::documentation::budget::NoBudget));\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1161,21 +1161,21 @@
     {
       "name": "elixir-module-shape-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            let body = syntax::module_body(&self.index.canonical, id, budget);\n            // The body is read when the pass reaches it.\n            if let Some(body) = body.map_err(Into::into)? {\n",
+      "old": "            let body = syntax::module_body(&self.index.canonical, id, budget);\n            // The body is read when the pass reaches it.\n            if let Some(body) = body? {\n",
       "new": "            let body = crate::documentation::budget::infallible(syntax::module_body(&self.index.canonical, id, &crate::documentation::budget::NoBudget));\n            // The body is read when the pass reaches it.\n            if let Some(body) = body {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-stray-coverage-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        if covers(&self.index, range, budget)?\n",
-      "new": "        if covers(&self.index, range, &crate::documentation::budget::NoBudget)?\n",
+      "old": "        if self.index.source.covers_with_budget(range, budget)?\n",
+      "new": "        if self.index.source.covers_with_budget(range, &crate::documentation::budget::NoBudget).map_err(crate::documentation::SourceError::from)?\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-stray-name-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "                attribute(&self.index, id, budget).map_err(Into::into)?,\n",
+      "old": "                attribute(&self.index, id, budget)?,\n",
       "new": "                crate::documentation::budget::infallible(attribute(&self.index, id, &crate::documentation::budget::NoBudget)),\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1217,14 +1217,14 @@
     {
       "name": "elixir-module-coverage-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        if scope.node().has_error() || !covers(&self.index, scope.node().byte_range(), budget)? {\n",
-      "new": "        if scope.node().has_error()\n            || !covers(&self.index, scope.node().byte_range(), &crate::documentation::budget::NoBudget)?\n        {\n",
+      "old": "                .covers_with_budget(scope.node().byte_range(), budget)?\n",
+      "new": "                .covers_with_budget(scope.node().byte_range(), &crate::documentation::budget::NoBudget)\n                .map_err(crate::documentation::SourceError::from)?\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-group-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for group in groups {\n            step(budget)?;\n",
+      "old": "        for group in groups {\n            budget.step()?;\n",
       "new": "        for group in groups {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1238,28 +1238,28 @@
     {
       "name": "elixir-unowned-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for carrier in &reading.unowned {\n            step(budget)?;\n",
+      "old": "        for carrier in &reading.unowned {\n            budget.step()?;\n",
       "new": "        for carrier in &reading.unowned {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-recovered-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for &carrier in &reading.recovered {\n            step(budget)?;\n",
+      "old": "        for &carrier in &reading.recovered {\n            budget.step()?;\n",
       "new": "        for &carrier in &reading.recovered {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-pending-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for &definition in &reading.pending {\n            step(budget)?;\n",
+      "old": "        for &definition in &reading.pending {\n            budget.step()?;\n",
       "new": "        for &definition in &reading.pending {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-clause-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for &clause in &group.clauses {\n            step(budget)?;\n",
+      "old": "        for &clause in &group.clauses {\n            budget.step()?;\n",
       "new": "        for &clause in &group.clauses {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1280,7 +1280,7 @@
     {
       "name": "elixir-fragment-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        for carrier in carriers {\n            step(budget)?;\n",
+      "old": "        for carrier in carriers {\n            budget.step()?;\n",
       "new": "        for carrier in carriers {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1306,13 +1306,6 @@
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
-      "name": "elixir-step-helper-is-not-charged",
-      "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    budget.step().map_err(Into::into)\n",
-      "new": "    let _ = budget;\n    Ok(())\n",
-      "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
-    },
-    {
       "name": "elixir-child-view-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
       "old": "    for &child in canonical.children_of(id) {\n        budget.step()?;\n        if kind(canonical, child) != \"comment\" {\n",
@@ -1320,24 +1313,17 @@
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
-      "name": "elixir-coverage-helper-ignores-the-budget",
-      "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    index\n        .source\n        .covers_with_budget(range, budget)\n        .map_err(Into::into)\n",
-      "new": "    let _ = budget;\n    Ok(crate::documentation::budget::infallible(\n        index\n            .source\n            .covers_with_budget(range, &crate::documentation::budget::NoBudget),\n    ))\n",
-      "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
-    },
-    {
       "name": "elixir-word-children-ignore-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    let target = match parts(canonical, call, budget).map_err(Into::into)?.first() {\n",
+      "old": "    let target = match parts(canonical, call, budget)?.first() {\n",
       "new": "    let target = match crate::documentation::budget::infallible(parts(canonical, call, &crate::documentation::budget::NoBudget)).first() {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-first-word-coverage-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    if !covers(index, target.byte_range(), budget)? {\n",
-      "new": "    if !covers(index, target.byte_range(), &crate::documentation::budget::NoBudget)? {\n",
+      "old": "        .covers_with_budget(target.byte_range(), budget)?\n",
+      "new": "        .covers_with_budget(target.byte_range(), &crate::documentation::budget::NoBudget)\n        .map_err(crate::documentation::SourceError::from)?\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1413,21 +1399,21 @@
     {
       "name": "elixir-tail-token-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    while let Some(&last) = index.canonical.children_of(before).last() {\n        step(budget)?;\n",
+      "old": "    while let Some(&last) = index.canonical.children_of(before).last() {\n        budget.step()?;\n",
       "new": "    while let Some(&last) = index.canonical.children_of(before).last() {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-gap-coverage-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    if !covers(index, leaf.start_byte()..start, budget)? {\n",
-      "new": "    if !covers(index, leaf.start_byte()..start, &crate::documentation::budget::NoBudget)? {\n",
+      "old": "        .covers_with_budget(leaf.start_byte()..start, budget)?\n",
+      "new": "        .covers_with_budget(leaf.start_byte()..start, &crate::documentation::budget::NoBudget)\n        .map_err(crate::documentation::SourceError::from)?\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-gap-scan-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    let apart = separated(gap, escaped, spelled != b\",\", budget).map_err(Into::into)?;\n",
+      "old": "    let apart = separated(gap, escaped, spelled != b\",\", budget)?;\n",
       "new": "    let apart = crate::documentation::budget::infallible(separated(gap, escaped, spelled != b\",\", &crate::documentation::budget::NoBudget));\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget"]
     },
@@ -1469,7 +1455,7 @@
     {
       "name": "elixir-gap-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "    for &child in canonical.children_of(parent) {\n        step(budget)?;\n",
+      "old": "    for &child in canonical.children_of(parent) {\n        budget.step()?;\n",
       "new": "    for &child in canonical.children_of(parent) {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1490,7 +1476,7 @@
     {
       "name": "elixir-recovery-search-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        let recovers = recovery(canonical, child, budget).map_err(Into::into)?;\n",
+      "old": "        let recovers = recovery(canonical, child, budget)?;\n",
       "new": "        let recovers = crate::documentation::budget::infallible(recovery(canonical, child, &crate::documentation::budget::NoBudget));\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1581,28 +1567,28 @@
     {
       "name": "elixir-statement-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "    for (at, &child) in index.canonical.children_of(body).iter().enumerate() {\n        step(budget)?;\n",
+      "old": "    for (at, &child) in index.canonical.children_of(body).iter().enumerate() {\n        budget.step()?;\n",
       "new": "    for (at, &child) in index.canonical.children_of(body).iter().enumerate() {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-statement-coverage-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        let included = !recovered && covers(self.index, statement.byte_range(), self.budget)?;\n",
-      "new": "        let included = !recovered && covers(self.index, statement.byte_range(), &crate::documentation::budget::NoBudget)?;\n",
+      "old": "                .covers_with_budget(statement.byte_range(), self.budget)?;\n",
+      "new": "                .covers_with_budget(statement.byte_range(), &crate::documentation::budget::NoBudget)\n                .map_err(crate::documentation::SourceError::from)?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-statement-attribute-test-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        if at_operator(canonical, child, self.budget).map_err(Into::into)? {\n",
+      "old": "        if at_operator(canonical, child, self.budget)? {\n",
       "new": "        if crate::documentation::budget::infallible(at_operator(canonical, child, &crate::documentation::budget::NoBudget)) {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-statement-attribute-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "            let sets = attribute(self.index, child, self.budget).map_err(Into::into)?;\n",
+      "old": "            let sets = attribute(self.index, child, self.budget)?;\n",
       "new": "            let sets = crate::documentation::budget::infallible(attribute(self.index, child, &crate::documentation::budget::NoBudget));\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
@@ -1616,36 +1602,36 @@
     {
       "name": "elixir-statement-value-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        plain(&self.index.canonical, statement, self.budget).map_err(Into::into)\n",
+      "old": "        plain(&self.index.canonical, statement, self.budget)\n",
       "new": "        Ok(crate::documentation::budget::infallible(plain(&self.index.canonical, statement, &crate::documentation::budget::NoBudget)))\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-head-reading-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        let key = definition(self.index, child, self.budget).map_err(Into::into)?;\n",
+      "old": "        let key = definition(self.index, child, self.budget)?;\n",
       "new": "        let key = crate::documentation::budget::infallible(definition(self.index, child, &crate::documentation::budget::NoBudget));\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-name-hash-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "            self.budget.bytes(1).map_err(Into::into)?;\n            hash.write_u8(byte);\n",
+      "old": "            self.budget.bytes(1)?;\n            hash.write_u8(byte);\n",
       "new": "            hash.write_u8(byte);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-candidate-loop-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        for &group in bucket.iter() {\n            step(self.budget)?;\n",
-      "new": "        for &group in bucket.iter() {\n",
+      "old": "    for known in bucket.iter() {\n        budget.step()?;\n",
+      "new": "    for known in bucket.iter() {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-name-comparison-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "            if same(source, known, name.clone(), self.budget).map_err(Into::into)? {\n",
-      "new": "            if crate::documentation::budget::infallible(same(source, known, name.clone(), &crate::documentation::budget::NoBudget)) {\n",
+      "old": "            same(source, groups[group].name.clone(), name.clone(), budget)\n",
+      "new": "            Ok(crate::documentation::budget::infallible(same(source, groups[group].name.clone(), name.clone(), &crate::documentation::budget::NoBudget)))\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     }
   ]

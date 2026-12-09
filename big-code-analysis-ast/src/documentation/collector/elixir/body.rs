@@ -8,8 +8,8 @@ use std::ops::Range;
 
 use super::super::*;
 use super::syntax::{
-    Attribute, CallbackKey, Gap, Kind, Word, at_operator, attribute, callback, covers, definition,
-    kind, plain, same, step, word,
+    Attribute, CallbackKey, Gap, Kind, Word, at_operator, attribute, callback, definition, kind,
+    plain, same, word,
 };
 
 pub(super) struct Carrier {
@@ -66,7 +66,7 @@ struct Reader<'i, 's, B> {
 }
 
 // `gaps` says how each child of the body stands to the statement before it.
-pub(super) fn read<B: WorkBudget>(
+pub(super) fn read<B: WorkBudget<Error = SourceError>>(
     index: &DocumentationIndex<'_>,
     body: NodeId,
     gaps: &[Option<Gap>],
@@ -83,14 +83,14 @@ pub(super) fn read<B: WorkBudget>(
         found: Reading::default(),
     };
     for (at, &child) in index.canonical.children_of(body).iter().enumerate() {
-        step(budget)?;
+        budget.step()?;
         reader.child(child, gaps.get(at).copied().flatten())?;
     }
     reader.release();
     Ok(reader.found)
 }
 
-impl<B: WorkBudget> Reader<'_, '_, B> {
+impl<B: WorkBudget<Error = SourceError>> Reader<'_, '_, B> {
     fn child(&mut self, child: NodeId, gap: Option<Gap>) -> Result<(), SourceError> {
         let statement = self.index.canonical.node(child);
         let recovered = statement.is_error() || statement.is_missing();
@@ -100,7 +100,11 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
         }
         // Excluded bytes before the statement bar an attribute that waits.
         self.barrier |= gap == Some(Gap::Hidden) && !self.run.is_empty();
-        let included = !recovered && covers(self.index, statement.byte_range(), self.budget)?;
+        let included = !recovered
+            && self
+                .index
+                .source
+                .covers_with_budget(statement.byte_range(), self.budget)?;
         let reads = if included {
             self.reads(child)?
         } else {
@@ -115,8 +119,8 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
 
     fn reads(&self, child: NodeId) -> Result<Reads, SourceError> {
         let canonical = &self.index.canonical;
-        if at_operator(canonical, child, self.budget).map_err(Into::into)? {
-            let sets = attribute(self.index, child, self.budget).map_err(Into::into)?;
+        if at_operator(canonical, child, self.budget)? {
+            let sets = attribute(self.index, child, self.budget)?;
             return Ok(Reads::Sets(sets));
         }
         let word = if kind(canonical, child) == "call" {
@@ -167,7 +171,7 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
     }
 
     fn plain(&self, statement: NodeId) -> Result<Option<Range<usize>>, SourceError> {
-        plain(&self.index.canonical, statement, self.budget).map_err(Into::into)
+        plain(&self.index.canonical, statement, self.budget)
     }
 
     fn release(&mut self) {
@@ -176,7 +180,7 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
     }
 
     fn define(&mut self, child: NodeId, kind: Kind) -> Result<(), SourceError> {
-        let key = definition(self.index, child, self.budget).map_err(Into::into)?;
+        let key = definition(self.index, child, self.budget)?;
         let Some((name, arity)) = key else {
             self.found.pending.push(child);
             self.release();
@@ -199,7 +203,7 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
     // only once in case callback has multiple clauses", kernel/typespec.ex).
     // A clause whose key this unit cannot read takes it too.
     fn first_callback(&mut self, child: NodeId) -> Result<bool, SourceError> {
-        match callback(self.index, child, self.budget).map_err(Into::into)? {
+        match callback(self.index, child, self.budget)? {
             Some(key) => self.new_callback(key),
             None => Ok(true),
         }
@@ -208,20 +212,16 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
     // Whether no callback of the same kind, name and arity came before. A
     // new one is recorded.
     fn new_callback(&mut self, key: CallbackKey) -> Result<bool, SourceError> {
-        let source = self.index.source.bytes();
         let hash = self.hashed(key.name.clone())?;
         let bucket = self
             .callbacks
             .entry((key.macro_callback, key.arity, hash))
             .or_default();
-        for known in bucket.iter() {
-            step(self.budget)?;
-            if same(source, known.clone(), key.name.clone(), self.budget).map_err(Into::into)? {
-                return Ok(false);
-            }
-        }
-        bucket.push(key.name);
-        Ok(true)
+        let (source, budget, name) = (self.index.source.bytes(), self.budget, key.name);
+        let known = find_or_insert(bucket, name.clone(), budget, |known| {
+            same(source, known.clone(), name.clone(), budget)
+        })?;
+        Ok(known.is_none())
     }
 
     // The hash of a name's bytes, charged one byte each. It only finds the
@@ -229,7 +229,7 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
     fn hashed(&self, name: Range<usize>) -> Result<u64, SourceError> {
         let mut hash = self.hasher.build_hasher();
         for &byte in &self.index.source.bytes()[name] {
-            self.budget.bytes(1).map_err(Into::into)?;
+            self.budget.bytes(1)?;
             hash.write_u8(byte);
         }
         Ok(hash.finish())
@@ -242,17 +242,15 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
         name: Range<usize>,
         arity: usize,
     ) -> Result<usize, SourceError> {
-        let source = self.index.source.bytes();
         let hash = self.hashed(name.clone())?;
         let bucket = self.by_key.entry((kind, arity, hash)).or_default();
-        for &group in bucket.iter() {
-            step(self.budget)?;
-            let known = self.found.groups[group].name.clone();
-            if same(source, known, name.clone(), self.budget).map_err(Into::into)? {
-                return Ok(group);
-            }
+        let (source, budget, groups) = (self.index.source.bytes(), self.budget, &self.found.groups);
+        let known = find_or_insert(bucket, groups.len(), budget, |&group| {
+            same(source, groups[group].name.clone(), name.clone(), budget)
+        })?;
+        if let Some(group) = known {
+            return Ok(group);
         }
-        bucket.push(self.found.groups.len());
         self.found.groups.push(Group {
             kind,
             name,
@@ -263,4 +261,22 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
         });
         Ok(self.found.groups.len() - 1)
     }
+}
+
+// The entry of a hash bucket that `same` finds, one step per entry compared;
+// without one, `new` is pushed and `None` is the answer.
+fn find_or_insert<T: Clone, B: WorkBudget<Error = SourceError>>(
+    bucket: &mut Vec<T>,
+    new: T,
+    budget: &B,
+    same: impl Fn(&T) -> Result<bool, SourceError>,
+) -> Result<Option<T>, SourceError> {
+    for known in bucket.iter() {
+        budget.step()?;
+        if same(known)? {
+            return Ok(Some(known.clone()));
+        }
+    }
+    bucket.push(new);
+    Ok(None)
 }

@@ -79,10 +79,6 @@ pub(super) fn kind(canonical: &CanonicalNodes<'_>, id: NodeId) -> &'static str {
     canonical.node(id).kind()
 }
 
-pub(super) fn step<B: WorkBudget>(budget: &B) -> Result<(), SourceError> {
-    budget.step().map_err(Into::into)
-}
-
 // The children of a node that are no comment, in order. The compiler drops a
 // comment, so no count and no position of a child may depend on one. An
 // `ERROR` and a missing child stay.
@@ -101,17 +97,6 @@ pub(super) fn parts<B: WorkBudget>(
     Ok(parts)
 }
 
-pub(super) fn covers<B: WorkBudget>(
-    index: &DocumentationIndex<'_>,
-    range: Range<usize>,
-    budget: &B,
-) -> Result<bool, SourceError> {
-    index
-        .source
-        .covers_with_budget(range, budget)
-        .map_err(Into::into)
-}
-
 fn spelled(index: &DocumentationIndex<'_>, id: NodeId, word: &[u8]) -> bool {
     let name = index.canonical.node(id);
     name.kind() == "identifier" && &index.source.bytes()[name.byte_range()] == word
@@ -119,17 +104,20 @@ fn spelled(index: &DocumentationIndex<'_>, id: NodeId, word: &[u8]) -> bool {
 
 // The word a `call` starts with. A first word that is not fully included
 // cannot be told from `quote`, so it is read as one.
-pub(super) fn word<B: WorkBudget>(
+pub(super) fn word<B: WorkBudget<Error = SourceError>>(
     index: &DocumentationIndex<'_>,
     call: NodeId,
     budget: &B,
 ) -> Result<Word, SourceError> {
     let canonical = &index.canonical;
-    let target = match parts(canonical, call, budget).map_err(Into::into)?.first() {
+    let target = match parts(canonical, call, budget)?.first() {
         Some(&target) if kind(canonical, target) == "identifier" => canonical.node(target),
         _ => return Ok(Word::Other),
     };
-    if !covers(index, target.byte_range(), budget)? {
+    if !index
+        .source
+        .covers_with_budget(target.byte_range(), budget)?
+    {
         return Ok(Word::Quote);
     }
     Ok(match &index.source.bytes()[target.byte_range()] {
@@ -310,7 +298,7 @@ pub(in crate::documentation::collector) fn separated<B: WorkBudget>(
 
 // How the child at `start` stands to `before`, the statement or recovery
 // before it. The last leaf of `before` decides whether a line feed counts.
-fn gap<B: WorkBudget>(
+fn gap<B: WorkBudget<Error = SourceError>>(
     index: &DocumentationIndex<'_>,
     mut before: NodeId,
     start: usize,
@@ -318,18 +306,21 @@ fn gap<B: WorkBudget>(
 ) -> Result<Gap, SourceError> {
     let end = index.canonical.node(before).end_byte();
     while let Some(&last) = index.canonical.children_of(before).last() {
-        step(budget)?;
+        budget.step()?;
         before = last;
     }
     let leaf = index.canonical.node(before);
-    if !covers(index, leaf.start_byte()..start, budget)? {
+    if !index
+        .source
+        .covers_with_budget(leaf.start_byte()..start, budget)?
+    {
         return Ok(Gap::Hidden);
     }
     let bytes = index.source.bytes();
     let (spelled, gap) = (&bytes[leaf.start_byte()..end], &bytes[end..start]);
     let escaped =
         (leaf.kind() == "char" && spelled == b"?\\") || (leaf.is_error() && spelled == b"?");
-    let apart = separated(gap, escaped, spelled != b",", budget).map_err(Into::into)?;
+    let apart = separated(gap, escaped, spelled != b",", budget)?;
     Ok(if apart { Gap::Apart } else { Gap::Joined })
 }
 
@@ -412,7 +403,7 @@ impl Before {
     // joined: the compiler reads no statement there either. An `ERROR` and a
     // missing node are text that the grammar could not place, and are never
     // joined by the node before them.
-    fn gap<B: WorkBudget>(
+    fn gap<B: WorkBudget<Error = SourceError>>(
         &self,
         index: &DocumentationIndex<'_>,
         written: &tree_sitter::Node<'_>,
@@ -476,7 +467,7 @@ pub(super) fn tear<B: WorkBudget>(
 // with the statement before it. In every node the child after a recovery is
 // compared with it: the grammar may have made a part of this node of the
 // expression before a statement.
-pub(super) fn gaps<B: WorkBudget>(
+pub(super) fn gaps<B: WorkBudget<Error = SourceError>>(
     index: &DocumentationIndex<'_>,
     parent: NodeId,
     tear: Option<usize>,
@@ -494,7 +485,7 @@ pub(super) fn gaps<B: WorkBudget>(
         tear,
     };
     for &child in canonical.children_of(parent) {
-        step(budget)?;
+        budget.step()?;
         let written = canonical.node(child);
         // A comment is no part of the program: it is compared with nothing,
         // and nothing with it.
@@ -504,7 +495,7 @@ pub(super) fn gaps<B: WorkBudget>(
         }
         let states = states(&written, sequence);
         gaps.push(before.gap(index, &written, states, budget)?);
-        let recovers = recovery(canonical, child, budget).map_err(Into::into)?;
+        let recovers = recovery(canonical, child, budget)?;
         before.pass(child, states, recovers);
     }
     Ok(gaps)
