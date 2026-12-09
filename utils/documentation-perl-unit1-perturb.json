@@ -208,15 +208,15 @@
     {
       "name": "perl-document-scope-is-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                    self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),\n                    DocumentRole::FilePackage,",
+      "old": "                    self.index.canonical.parent_or_root(id),\n                    DocumentRole::FilePackage,",
       "new": "                    NodeId(0),\n                    DocumentRole::FilePackage,",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_in_a_body_is_scoped_to_the_body"]
     },
     {
       "name": "perl-document-is-bound-to-its-block",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                self.drafts.push(Draft::new(\n                    vec![fragment],\n                    Some(NodeId(0)),\n                    self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),\n                    DocumentRole::FilePackage,\n                ));",
-      "new": "                self.drafts.push(Draft {\n                    binding: Some(block),\n                    ..Draft::new(\n                        vec![fragment],\n                        Some(NodeId(0)),\n                        self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),\n                        DocumentRole::FilePackage,\n                    )\n                });",
+      "old": "                self.drafts.push(Draft::new(\n                    vec![fragment],\n                    Some(NodeId(0)),\n                    self.index.canonical.parent_or_root(id),\n                    DocumentRole::FilePackage,\n                ));",
+      "new": "                self.drafts.push(Draft {\n                    binding: Some(block),\n                    ..Draft::new(\n                        vec![fragment],\n                        Some(NodeId(0)),\n                        self.index.canonical.parent_or_root(id),\n                        DocumentRole::FilePackage,\n                    )\n                });",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file"]
     },
     {

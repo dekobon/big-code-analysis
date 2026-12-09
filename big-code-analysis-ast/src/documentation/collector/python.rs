@@ -94,9 +94,7 @@ impl<'s> Builder<'s> {
         } else {
             run.owner.start_byte()
         };
-        let scope = self.index.canonical.nodes[first.0]
-            .parent
-            .unwrap_or(NodeId(0));
+        let scope = self.index.canonical.parent_or_root(first);
         for (position, value) in members.iter().enumerate() {
             budget.step()?;
             let covered = self

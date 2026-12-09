@@ -264,8 +264,8 @@ impl Builder<'_> {
                 Attribute::Doc | Attribute::Moduledoc | Attribute::Typedoc
             )
         {
-            let carrier = &self.index.canonical.nodes[id.0];
-            let (scope, evidence) = (carrier.parent.unwrap_or(NodeId(0)), carrier.evidence);
+            let scope = self.index.canonical.parent_or_root(id);
+            let evidence = self.index.canonical.nodes[id.0].evidence;
             self.pend(scope, AssessmentAxis::Occurrence, reason, evidence);
         }
         Ok(())
@@ -472,9 +472,7 @@ impl Builder<'_> {
             .or(attachment
                 .doubt
                 .then_some(UnresolvedReason::GrammarBoundary));
-        let scope = self.index.canonical.nodes[first.0]
-            .parent
-            .unwrap_or(NodeId(0));
+        let scope = self.index.canonical.parent_or_root(first);
         self.index.facts.associations.push(Association {
             document,
             owners: vec![owner],

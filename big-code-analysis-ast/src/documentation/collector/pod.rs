@@ -238,7 +238,7 @@ impl<'s> Builder<'s> {
                 self.drafts.push(Draft::new(
                     vec![fragment],
                     Some(NodeId(0)),
-                    self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),
+                    self.index.canonical.parent_or_root(id),
                     DocumentRole::FilePackage,
                 ));
             }

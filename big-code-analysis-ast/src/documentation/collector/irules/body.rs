@@ -136,9 +136,7 @@ impl Builder<'_> {
             && (!first
                 || independent_row(
                     &self.index,
-                    self.index.canonical.nodes[comment.0]
-                        .parent
-                        .unwrap_or(NodeId(0)),
+                    self.index.canonical.parent_or_root(comment),
                     comment,
                     budget,
                 )?))

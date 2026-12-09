@@ -18,9 +18,7 @@ impl<'s> Builder<'s> {
                 && matches!(draft.unresolved, None | Some(UnresolvedReason::ExcludedGap))
             {
                 draft.role = self.rust_role(target);
-                draft.scope = self.index.canonical.nodes[target.0]
-                    .parent
-                    .unwrap_or(NodeId(0));
+                draft.scope = self.index.canonical.parent_or_root(target);
                 if let Some(&index) = groups.get(&target) {
                     let composed = &mut self.drafts[index];
                     for fragment in draft.fragments {
@@ -76,9 +74,7 @@ impl<'s> Builder<'s> {
                 draft.pending |= pending;
                 draft.binding = draft.binding.or(binding);
             } else {
-                let scope = self.index.canonical.nodes[target.unwrap_or(node).0]
-                    .parent
-                    .unwrap_or(NodeId(0));
+                let scope = self.index.canonical.parent_or_root(target.unwrap_or(node));
                 if let Some(target) = target {
                     by_target.insert(target, self.drafts.len());
                 }

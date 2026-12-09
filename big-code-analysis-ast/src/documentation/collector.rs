@@ -606,7 +606,7 @@ impl<'s> Builder<'s> {
             budget,
         )?;
         if let Some(first) = first {
-            let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
+            let parent = self.index.canonical.parent_or_root(id);
             let scope = self.index.canonical.nodes[parent.0].owner_context;
             self.pend(
                 scope,
@@ -649,7 +649,7 @@ impl<'s> Builder<'s> {
             budget,
         )?;
         if let Some((axis, reason)) = assessment.pending() {
-            let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
+            let parent = self.index.canonical.parent_or_root(id);
             let scope = self.index.canonical.nodes[parent.0].owner_context;
             let evidence = self.index.canonical.nodes[id.0].evidence;
             self.pend(scope, axis, reason, evidence);
@@ -960,7 +960,7 @@ impl<'s> Builder<'s> {
         }
         let record = &self.index.canonical.nodes[id.0];
         let target = if node.kind() != "attribute_item" {
-            let parent = record.parent.unwrap_or(NodeId(0));
+            let parent = self.index.canonical.parent_or_root(id);
             if parent.0 == 0 {
                 Some(parent)
             } else {

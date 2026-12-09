@@ -14,7 +14,7 @@ impl Builder<'_> {
         ) {
             return Ok(());
         }
-        let scope = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
+        let scope = self.index.canonical.parent_or_root(id);
         let after = self.index.canonical.nodes[id.0].ordinal + 1;
         let next = self.index.canonical.children_of(scope).get(after).copied();
         let certainty = self.irules_owner_reason(id, scope, next, budget)?;
