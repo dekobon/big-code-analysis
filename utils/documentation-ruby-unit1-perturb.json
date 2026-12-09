@@ -254,9 +254,9 @@
     },
     {
       "name": "ruby-double-hash-is-no-opener",
-      "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
-      "old": "    if s.starts_with(b\"##\") && s.get(2) != Some(&b'#') {\n        return true;\n    }",
-      "new": "    if s.starts_with(b\"##\") && s.get(2) != Some(&b'#') {\n        return false;\n    }",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "fn rdoc_opener(bytes: &[u8]) -> bool {\n    bytes.starts_with(b\"##\") && bytes.get(2) != Some(&b'#')\n}",
+      "new": "fn rdoc_opener(bytes: &[u8]) -> bool {\n    let _ = bytes;\n    false\n}",
       "expect": [
         "documentation::collector::ruby_tests::ruby_double_hash_rows_keep_their_outcome"
       ]
