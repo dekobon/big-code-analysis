@@ -65,14 +65,10 @@ impl<'i, 's> PreparedRender<'i, 's> {
             if fragment.form != FragmentForm::Comment || fragment.source.has_excluded_gap() {
                 return Err(RenderError::Unsupported);
             }
-            let pieces = fragment.source.pieces();
-            let first = pieces
-                .first()
+            let range = fragment
+                .source
+                .span()
                 .ok_or(RenderError::Source(SourceError::InvalidRange))?;
-            let last = pieces
-                .last()
-                .ok_or(RenderError::Source(SourceError::InvalidRange))?;
-            let range = first.range().start..last.range().end;
             if range.start < previous_end {
                 return Err(RenderError::Source(SourceError::InvalidRange));
             }

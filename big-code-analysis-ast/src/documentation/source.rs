@@ -81,6 +81,11 @@ impl<'s> SourcePieces<'s> {
         &self.pieces
     }
 
+    /// From the first piece's start to the last piece's end, or `None` without pieces.
+    pub(in crate::documentation) fn span(&self) -> Option<Range<usize>> {
+        Some(self.pieces.first()?.range.start..self.pieces.last()?.range.end)
+    }
+
     /// Whether any of the requested spelling was excluded from parsing.
     #[must_use]
     pub fn has_excluded_gap(&self) -> bool {

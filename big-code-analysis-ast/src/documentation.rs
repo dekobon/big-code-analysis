@@ -418,6 +418,18 @@ impl DocumentOrder {
     pub(crate) const fn creation(self) -> usize {
         self.creation
     }
+
+    /// The key of the document created `creation`-th, whose first fragment is
+    /// `fragment`, or `None` when that fragment has no source piece.
+    pub(crate) fn of(fragment: &Fragment<'_>, role: DocumentRole, creation: usize) -> Option<Self> {
+        let span = fragment.source.span()?;
+        Some(Self::new(
+            span.start,
+            span.end,
+            role.source_rank(),
+            creation,
+        ))
+    }
 }
 
 // Hand-written so the creation ordinal stays private, as `FactRef` promises.
@@ -620,27 +632,8 @@ impl<'s> Facts<'s> {
         document: FactRef<'_, Document<'s>>,
     ) -> Result<DocumentOrder, FactError> {
         let fragment = self.document_fragment(document, 0)?;
-        let first = fragment
-            .fact
-            .source
-            .pieces()
-            .first()
-            .ok_or(FactError::MissingRecord)?;
-        let range = first.range();
-        let end = fragment
-            .fact
-            .source
-            .pieces()
-            .last()
-            .ok_or(FactError::MissingRecord)?
-            .range()
-            .end;
-        Ok(DocumentOrder::new(
-            range.start,
-            end,
-            document.fact.role.source_rank(),
-            document.ordinal,
-        ))
+        DocumentOrder::of(fragment.fact, document.fact.role, document.ordinal)
+            .ok_or(FactError::MissingRecord)
     }
 
     fn check_scope<T>(&self, reference: FactRef<'_, T>) -> Result<(), FactError> {
