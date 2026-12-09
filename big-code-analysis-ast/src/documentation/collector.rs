@@ -1,12 +1,14 @@
 //! Coordinated source-order traversal and immutable-index construction.
 
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 use super::budget::{CollectionBudget, WorkBudget};
 use super::canonical::{CanonicalNodes, NodeId, Projection};
 use super::recognition::{NativeRules, SourceRules};
 use super::streaming::{markers, positional};
 use super::*;
+use crate::lang_helpers::tcl_scan::CommandScan;
 use crate::{Ancestors, Checker, FoldCache, Node, SiblingCache};
 
 mod assembly;
@@ -62,46 +64,31 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
     } else {
         None
     };
-    let mut builder = Builder {
-        index: DocumentationIndex {
-            source,
-            facts: Facts::empty(),
-            canonical,
-            context: DocumentationContext { logical_filename },
-            options: options.clone(),
-            profile,
-            capability: if profile == Profile::Helper {
-                Capability::NoDeclarationModel
-            } else {
-                Capability::Partial
-            },
-            assessments: Vec::new(),
-            evidence: Vec::new(),
-            associations_by_owner: Vec::new(),
-            assessments_by_owner: Vec::new(),
-            owner_nodes: Vec::new(),
-            documents_ordered: Vec::new(),
-            associations_ordered: Vec::new(),
-            source_cleaned: Vec::new(),
-            qualifications: Vec::new(),
-            qualifications_ordered: Vec::new(),
-            qualifications_by_document: Vec::new(),
-            qualifications_by_owner: Vec::new(),
+    let mut builder = Builder::new(DocumentationIndex {
+        source,
+        facts: Facts::empty(),
+        canonical,
+        context: DocumentationContext { logical_filename },
+        options: options.clone(),
+        profile,
+        capability: if profile == Profile::Helper {
+            Capability::NoDeclarationModel
+        } else {
+            Capability::Partial
         },
-        drafts: Vec::new(),
-        pending_attributes: Vec::new(),
-        rust_values: HashMap::new(),
-        names: super::names::Names::default(),
-        irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-        irules_selected: HashSet::new(),
-        irules_body_initial: HashSet::new(),
-        pod_doubt: pod_doubt::Doubt::default(),
-        pod_hidden: pod::Hidden::default(),
-        tcl_scan: tcl::CommandScan::default(),
-        ruff_open: Vec::new(),
-        tcl_hidden: tcl::Hidden::default(),
-        shdoc: crate::lang_helpers::shdoc::Reading::default(),
-    };
+        assessments: Vec::new(),
+        evidence: Vec::new(),
+        associations_by_owner: Vec::new(),
+        assessments_by_owner: Vec::new(),
+        owner_nodes: Vec::new(),
+        documents_ordered: Vec::new(),
+        associations_ordered: Vec::new(),
+        source_cleaned: Vec::new(),
+        qualifications: Vec::new(),
+        qualifications_ordered: Vec::new(),
+        qualifications_by_document: Vec::new(),
+        qualifications_by_owner: Vec::new(),
+    });
     let root_id = builder
         .index
         .canonical
@@ -139,21 +126,103 @@ struct Draft<'s> {
     gap: bool,
 }
 
+impl Draft<'_> {
+    fn new(
+        fragments: Vec<FragmentId>,
+        target: Option<NodeId>,
+        scope: NodeId,
+        role: DocumentRole,
+    ) -> Self {
+        Self {
+            fragments,
+            target,
+            scope,
+            binding: None,
+            role,
+            unresolved: None,
+            pending: false,
+            gap: false,
+        }
+    }
+}
+
 struct Builder<'s> {
     index: DocumentationIndex<'s>,
     drafts: Vec<Draft<'s>>,
     pending_attributes: Vec<(NodeId, FragmentId, Option<NodeId>)>,
     rust_values: HashMap<FragmentId, rust::Value>,
     names: super::names::Names,
-    irules_scan: crate::lang_helpers::tcl_scan::CommandScan,
+    /// The Tcl or iRules scan of the commands of the file's own level.
+    commands: CommandScan,
     irules_selected: HashSet<NodeId>,
     irules_body_initial: HashSet<NodeId>,
     pod_doubt: pod_doubt::Doubt,
-    pod_hidden: pod::Hidden,
-    tcl_scan: tcl::CommandScan,
+    /// The search for POD (Perl) or for declaring commands (Tcl, iRules)
+    /// that the grammar may hide.
+    hidden: UnreadSearch,
+    /// The Tcl or iRules declaration bodies the walk is inside.
+    open_bodies: usize,
     ruff_open: Vec<tcl::OpenProcedure<'s>>,
-    tcl_hidden: tcl::Hidden,
     shdoc: crate::lang_helpers::shdoc::Reading<'s>,
+}
+
+impl<'s> Builder<'s> {
+    fn new(index: DocumentationIndex<'s>) -> Self {
+        Self {
+            index,
+            drafts: Vec::new(),
+            pending_attributes: Vec::new(),
+            rust_values: HashMap::new(),
+            names: super::names::Names::default(),
+            commands: CommandScan::default(),
+            irules_selected: HashSet::new(),
+            irules_body_initial: HashSet::new(),
+            pod_doubt: pod_doubt::Doubt::default(),
+            hidden: UnreadSearch::default(),
+            open_bodies: 0,
+            ruff_open: Vec::new(),
+            shdoc: crate::lang_helpers::shdoc::Reading::default(),
+        }
+    }
+}
+
+/// A search of the bytes behind the first recovery node, or other node the
+/// grammar may misread, for what that node may hide from the walk. The bytes
+/// are read once, in order, between the nodes the walk reads. The first find
+/// gives the file one assessment on the node that started the search, and
+/// the search ends.
+#[derive(Debug, Default)]
+struct UnreadSearch {
+    node: Option<NodeId>,
+    reason: &'static str,
+    unread: Option<usize>,
+}
+
+impl UnreadSearch {
+    /// Starts the search at `at` for `node`, unless a search has started.
+    fn start(&mut self, node: NodeId, at: usize, reason: &'static str) {
+        if self.node.is_none() {
+            *self = Self {
+                node: Some(node),
+                reason,
+                unread: Some(at),
+            };
+        }
+    }
+
+    /// The bytes still to search before `span`, while the search runs; the
+    /// next call goes on behind `span`.
+    fn advance(&mut self, span: &Range<usize>) -> Option<Range<usize>> {
+        let from = self.unread?;
+        self.unread = Some(from.max(span.end));
+        Some(from..span.start)
+    }
+
+    /// Ends the search at a find: the node and the reason of the assessment.
+    fn found(&mut self) -> (Option<NodeId>, &'static str) {
+        self.unread = None;
+        (self.node, self.reason)
+    }
 }
 
 // `NativeRules::target` without the TS export/ambient exclusion: the owner
@@ -238,6 +307,31 @@ impl<'s> Builder<'s> {
             document: None,
         });
         self.index.canonical.nodes[scope.0].pending.push(assessment);
+    }
+
+    /// Records pending work that belongs to the file: owner 0.
+    fn file_pending(
+        &mut self,
+        node: Option<NodeEvidence<'s>>,
+        axis: AssessmentAxis,
+        reason: &'static str,
+        document: Option<DocumentId>,
+    ) {
+        let assessment = self.assess(Assessment {
+            axis,
+            reason,
+            node,
+            document,
+        });
+        self.index.assessments_by_owner[0].push(assessment);
+    }
+
+    /// Ends the search for what the grammar may hide at a find, with one
+    /// assessment for the file.
+    fn hidden_found(&mut self) {
+        let (node, reason) = self.hidden.found();
+        let node = node.map(|id| self.index.canonical.nodes[id.0].evidence);
+        self.file_pending(node, AssessmentAxis::Occurrence, reason, None);
     }
 
     #[allow(clippy::too_many_lines)] // Enter/exit visitor: one arm per profile hook.
@@ -522,6 +616,7 @@ impl<'s> Builder<'s> {
         };
         if qualifies || super::forms::slot_candidate(self.index.profile, node.kind()) {
             if is_wrapper(self.index.profile, node.kind())
+                || needs_slot(self.index.profile, node.kind())
                 || super::forms::owner_pending(self.index.profile, node, ancestors)
                 || (self.index.profile == Profile::Doxygen && node.kind() == "expression_statement")
                 || node.has_error()
@@ -628,14 +723,22 @@ impl<'s> Builder<'s> {
         if self.shdoc.withheld() {
             return self.shdoc_withhold::<T>(id, node, ancestors, budget);
         }
-        let assessment = super::forms::assess(
+        let pending = match super::forms::assess(
             self.index.profile,
             node,
             ancestors,
             &self.index.source,
             budget,
-        )?;
-        if let Some((axis, reason)) = assessment.pending() {
+        )? {
+            super::forms::CommentAssessment::Pending(reason) => {
+                Some((AssessmentAxis::Selection, reason))
+            }
+            super::forms::CommentAssessment::PendingOwner(reason) => {
+                Some((AssessmentAxis::Owner, reason))
+            }
+            _ => None,
+        };
+        if let Some((axis, reason)) = pending {
             let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
             let scope = self.index.canonical.nodes[parent.0].owner_context;
             let evidence = self.index.canonical.nodes[id.0].evidence;
@@ -712,15 +815,12 @@ impl<'s> Builder<'s> {
         let scope = self.evidence_id(run.containing)?.unwrap_or(NodeId(0));
         let code_before = self.evidence_id(run.code_before)?;
         let mut structural_drafts: HashMap<NodeId, usize> = HashMap::new();
+        let run_gap = run.prefix_gap || run.suffix_gap;
         let mut forward = Draft {
-            fragments: Vec::new(),
-            target,
-            scope,
             binding: run.target,
-            role: DocumentRole::Primary,
             unresolved: run.target_uncertainty,
-            pending: false,
-            gap: run.prefix_gap || run.suffix_gap,
+            gap: run_gap,
+            ..Draft::new(Vec::new(), target, scope, DocumentRole::Primary)
         };
         for member in run.members {
             budget.step()?;
@@ -759,18 +859,13 @@ impl<'s> Builder<'s> {
                     let draft = &mut self.drafts[index];
                     draft.fragments.push(id);
                     draft.unresolved = draft.unresolved.or(member.uncertainty);
-                    draft.gap |= run.prefix_gap || run.suffix_gap;
+                    draft.gap |= run_gap;
                     continue;
                 }
                 let mut draft = Draft {
-                    fragments: vec![id],
-                    target: None,
-                    scope,
-                    binding: None,
-                    role: DocumentRole::Primary,
                     unresolved: member.uncertainty,
-                    pending: false,
-                    gap: run.prefix_gap || run.suffix_gap,
+                    gap: run_gap,
+                    ..Draft::new(vec![id], None, scope, DocumentRole::Primary)
                 };
                 self.local_target(&mut draft, local_node, budget)?;
                 if self.index.profile == Profile::BcaPhpSource
@@ -838,14 +933,10 @@ impl<'s> Builder<'s> {
         let target = self.evidence_id(run.target)?;
         let scope = self.evidence_id(run.containing)?.unwrap_or(NodeId(0));
         let mut draft = Draft {
-            fragments: Vec::new(),
-            target,
-            scope,
             binding: run.target,
-            role: DocumentRole::Primary,
             unresolved: run.uncertainty,
-            pending: false,
             gap: run.prefix_gap || run.suffix_gap,
+            ..Draft::new(Vec::new(), target, scope, DocumentRole::Primary)
         };
         let mut structural_tag = false;
         for member in run.members {
@@ -894,10 +985,10 @@ impl<'s> Builder<'s> {
         }
         if self.index.profile == Profile::Doxygen {
             let raw = &self.index.source.bytes()[node.node().byte_range()];
-            if let Some(command) =
+            if let Some((command, _)) =
                 crate::lang_helpers::doxygen::structural_command_with_budget(raw, budget)?
             {
-                if command.word == b"file" {
+                if command == b"file" {
                     draft.target = Some(NodeId(0));
                     draft.role = DocumentRole::FilePackage;
                 } else {
@@ -1334,6 +1425,23 @@ pub(super) fn conditional_kind(kind: &str) -> bool {
         kind,
         "preproc_if" | "preproc_ifdef" | "preproc_else" | "preproc_elif" | "preproc_elifdef"
     )
+}
+
+fn needs_slot(profile: Profile, kind: &str) -> bool {
+    match profile {
+        Profile::Doxygen => matches!(kind, "declaration" | "field_declaration"),
+        Profile::GoDoc => matches!(kind, "field_declaration" | "method_elem" | "type_elem"),
+        Profile::Jsdoc | Profile::BcaTypescriptSource => matches!(
+            kind,
+            "lexical_declaration"
+                | "variable_declaration"
+                | "using_declaration"
+                | "expression_statement"
+                | "required_parameter"
+                | "optional_parameter"
+        ),
+        _ => false,
+    }
 }
 
 fn fields_needed(profile: Profile, kind: &str) -> bool {

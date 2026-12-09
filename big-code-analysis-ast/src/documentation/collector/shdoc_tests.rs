@@ -3039,22 +3039,7 @@ fn bash_functions_in_a_substitution_stay_pending() {
     for (in_substitution, pending) in [(false, false), (true, true)] {
         let [index, _] = indexes(&parser, &DocumentationOptions::default());
         let id = index.canonical.lookup(function).unwrap();
-        let mut builder = super::Builder {
-            index,
-            drafts: Vec::new(),
-            pending_attributes: Vec::new(),
-            rust_values: std::collections::HashMap::new(),
-            names: crate::documentation::names::Names::default(),
-            pod_doubt: super::pod_doubt::Doubt::default(),
-            pod_hidden: super::pod::Hidden::default(),
-            tcl_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-            ruff_open: Vec::new(),
-            tcl_hidden: crate::documentation::collector::tcl::Hidden::default(),
-            irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-            irules_selected: std::collections::HashSet::default(),
-            irules_body_initial: std::collections::HashSet::default(),
-            shdoc: crate::lang_helpers::shdoc::Reading::default(),
-        };
+        let mut builder = super::Builder::new(index);
         let node = crate::Node::from_tree_sitter(function);
         let budget = crate::documentation::budget::CollectionBudget::default();
         builder

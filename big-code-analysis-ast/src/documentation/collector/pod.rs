@@ -20,19 +20,6 @@ const DATA_SECTION: &str = "Perl data section is not read for POD blocks";
 const MIXED: &str = "POD block mixes documentation with comment regions";
 const HIDDEN: &str = "POD may stand after a syntax error where the grammar reads no POD block";
 
-/// POD that the grammar may hide: behind its first recovery node, or behind
-/// a here-document or a quote-like literal that perl ends elsewhere,
-/// whichever the walk meets first.
-/// The node that the file's assessment names and why, and where the bytes
-/// behind it that no block holds are still to be searched for a line that
-/// starts like a POD command.
-#[derive(Debug, Default)]
-pub(super) struct Hidden {
-    node: Option<NodeId>,
-    reason: &'static str,
-    unread: Option<usize>,
-}
-
 /// What one `pod_statement` node is to the source view.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum PodBlock {
@@ -178,20 +165,17 @@ impl<'s> Builder<'s> {
             "data_not_for_compiler" => {
                 self.pod_unread(raw.start_byte()..self.index.source.bytes().len(), budget)?;
                 let leaf = Some(self.index.canonical.nodes[id.0].evidence);
-                self.pod_pending(leaf, AssessmentAxis::Occurrence, DATA_SECTION, None);
+                self.file_pending(leaf, AssessmentAxis::Occurrence, DATA_SECTION, None);
                 Ok(())
             }
             _ => {
+                // POD that the grammar may hide: behind its first recovery
+                // node, or behind a here-document or a quote-like literal that
+                // perl ends elsewhere, whichever the walk meets first.
                 let recovery =
                     (raw.is_error() || raw.is_missing()).then_some((raw.start_byte(), HIDDEN));
-                if let Some((unread, reason)) = self.pod_doubt.hidden().or(recovery)
-                    && self.pod_hidden.node.is_none()
-                {
-                    self.pod_hidden = Hidden {
-                        node: Some(id),
-                        reason,
-                        unread: Some(unread),
-                    };
+                if let Some((unread, reason)) = self.pod_doubt.hidden().or(recovery) {
+                    self.hidden.start(id, unread, reason);
                 }
                 Ok(())
             }
@@ -200,30 +184,26 @@ impl<'s> Builder<'s> {
 
     /// The end of the walk: the rest of the input is searched.
     pub(super) fn pod_end(&mut self, budget: &CollectionBudget) -> Result<(), CollectionError> {
+        if self.index.profile != Profile::Pod {
+            return Ok(());
+        }
         let end = self.index.source.bytes().len();
         in_phase(budget, WorkPhase::Classification, || {
             self.pod_unread(end..end, budget)
         })
     }
 
-    /// Searches the bytes between where the search starts and `span` that
-    /// no block before held, and goes on behind `span` the next time. At the
-    /// first line that starts like a POD command the file gets one
-    /// assessment on the node that started the search, and the search ends.
+    /// Searches the bytes before `span` that no block before held for a line
+    /// that starts like a POD command (see [`UnreadSearch`]).
     fn pod_unread(
         &mut self,
         span: Range<usize>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let Some(from) = self.pod_hidden.unread else {
-            return Ok(());
-        };
-        self.pod_hidden.unread = Some(from.max(span.end));
-        if command_line(&self.index.source, from..span.start, budget)? {
-            let Hidden { node, reason, .. } = self.pod_hidden;
-            let node = node.map(|id| self.index.canonical.nodes[id.0].evidence);
-            self.pod_pending(node, AssessmentAxis::Occurrence, reason, None);
-            self.pod_hidden.unread = None;
+        if let Some(unread) = self.hidden.advance(&span)
+            && command_line(&self.index.source, unread, budget)?
+        {
+            self.hidden_found();
         }
         Ok(())
     }
@@ -243,7 +223,7 @@ impl<'s> Builder<'s> {
         };
         match read {
             PodBlock::Withheld(reason) => {
-                self.pod_pending(Some(block), AssessmentAxis::Selection, reason, None);
+                self.file_pending(Some(block), AssessmentAxis::Selection, reason, None);
             }
             PodBlock::CommentOnly(end) if self.index.options.retain_directives => {
                 let fragment = self.pod_fragment(block, end, budget)?;
@@ -255,16 +235,12 @@ impl<'s> Builder<'s> {
             PodBlock::CommentOnly(_) => {}
             PodBlock::Documents(end) => {
                 let fragment = self.pod_fragment(block, end, budget)?;
-                self.drafts.push(Draft {
-                    fragments: vec![fragment],
-                    target: Some(NodeId(0)),
-                    scope: self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),
-                    binding: None,
-                    role: DocumentRole::FilePackage,
-                    unresolved: None,
-                    pending: false,
-                    gap: false,
-                });
+                self.drafts.push(Draft::new(
+                    vec![fragment],
+                    Some(NodeId(0)),
+                    self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),
+                    DocumentRole::FilePackage,
+                ));
             }
         }
         Ok(())
@@ -281,24 +257,6 @@ impl<'s> Builder<'s> {
         Ok(self.fragment(source, block, FragmentForm::Pod))
     }
 
-    /// Pending POD work is filed with the file, which every POD document
-    /// belongs to: owner 0.
-    fn pod_pending(
-        &mut self,
-        node: Option<NodeEvidence<'s>>,
-        axis: AssessmentAxis,
-        reason: &'static str,
-        document: Option<DocumentId>,
-    ) {
-        let assessment = self.assess(Assessment {
-            axis,
-            reason,
-            node,
-            document,
-        });
-        self.index.assessments_by_owner[0].push(assessment);
-    }
-
     /// A block whose text waits for a join rule is pending work on its
     /// document, not a document without text.
     pub(super) fn pod_pending_text(&mut self, document: DocumentId) {
@@ -306,7 +264,7 @@ impl<'s> Builder<'s> {
         if self.index.profile == Profile::Pod && matches!(composed.content, Content::PendingAdapter)
         {
             let block = self.index.facts.fragments[composed.fragments[0].0].node;
-            self.pod_pending(block, AssessmentAxis::Composition, MIXED, Some(document));
+            self.file_pending(block, AssessmentAxis::Composition, MIXED, Some(document));
         }
     }
 }

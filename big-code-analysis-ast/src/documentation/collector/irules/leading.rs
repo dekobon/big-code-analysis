@@ -163,14 +163,9 @@ impl Builder<'_> {
             self.irules_selected.insert(member);
         }
         self.drafts.push(Draft {
-            fragments,
-            target: Some(target),
-            scope,
             binding: Some(self.index.canonical.nodes[target.0].evidence),
-            role: DocumentRole::LeadingComment,
             unresolved: uncertain,
-            pending: false,
-            gap: false,
+            ..Draft::new(fragments, Some(target), scope, DocumentRole::LeadingComment)
         });
         Ok(())
     }

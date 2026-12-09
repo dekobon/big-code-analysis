@@ -100,8 +100,8 @@
     {
       "name": "positional-run-has-no-target",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            target,\n            scope,\n            binding: run.target,\n            role: DocumentRole::Primary,\n            unresolved: run.uncertainty,",
-      "new": "            target: None,\n            scope,\n            binding: run.target,\n            role: DocumentRole::Primary,\n            unresolved: run.uncertainty,",
+      "old": "            unresolved: run.uncertainty,\n            gap: run.prefix_gap || run.suffix_gap,\n            ..Draft::new(Vec::new(), target, scope, DocumentRole::Primary)",
+      "new": "            unresolved: run.uncertainty,\n            gap: run.prefix_gap || run.suffix_gap,\n            ..Draft::new(Vec::new(), None, scope, DocumentRole::Primary)",
       "expect": [
         "documentation::collector::ruby_tests::ruby_hash_run_documents_the_declaration_below_it",
         "documentation::collector::ruby_tests::ruby_hash_rows_on_consecutive_rows_join_into_one_run",
@@ -120,8 +120,8 @@
     {
       "name": "positional-run-has-no-binding",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            target,\n            scope,\n            binding: run.target,\n            role: DocumentRole::Primary,\n            unresolved: run.uncertainty,",
-      "new": "            target,\n            scope,\n            binding: None,\n            role: DocumentRole::Primary,\n            unresolved: run.uncertainty,",
+      "old": "            binding: run.target,\n            unresolved: run.uncertainty,",
+      "new": "            binding: None,\n            unresolved: run.uncertainty,",
       "expect": [
         "documentation::collector::ruby_tests::ruby_hash_run_documents_the_declaration_below_it",
         "documentation::collector::ruby_tests::ruby_hash_rows_on_consecutive_rows_join_into_one_run",

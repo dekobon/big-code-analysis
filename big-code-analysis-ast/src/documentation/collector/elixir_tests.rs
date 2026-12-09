@@ -370,22 +370,7 @@ fn charged(source: &[u8]) -> [usize; 3] {
             &DocumentationOptions::default(),
         )
         .unwrap();
-    let mut builder = Builder {
-        index,
-        drafts: Vec::new(),
-        pending_attributes: Vec::new(),
-        rust_values: std::collections::HashMap::new(),
-        names: crate::documentation::names::Names::default(),
-        pod_doubt: super::pod_doubt::Doubt::default(),
-        pod_hidden: super::pod::Hidden::default(),
-        tcl_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-        ruff_open: Vec::new(),
-        tcl_hidden: crate::documentation::collector::tcl::Hidden::default(),
-        irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-        irules_selected: std::collections::HashSet::default(),
-        irules_body_initial: std::collections::HashSet::default(),
-        shdoc: crate::lang_helpers::shdoc::Reading::default(),
-    };
+    let mut builder = Builder::new(index);
     let budget = Counting::default();
     builder.elixir_attributes(&budget).unwrap();
     [

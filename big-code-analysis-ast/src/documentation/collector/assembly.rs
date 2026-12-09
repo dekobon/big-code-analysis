@@ -81,15 +81,11 @@ impl<'s> Builder<'s> {
                 if let Some(target) = target {
                     by_target.insert(target, self.drafts.len());
                 }
+                let role = target.map_or(DocumentRole::Primary, |id| self.rust_role(id));
                 self.drafts.push(Draft {
-                    fragments: vec![fragment],
-                    target,
-                    scope,
                     binding,
-                    role: target.map_or(DocumentRole::Primary, |id| self.rust_role(id)),
-                    unresolved: None,
                     pending: pending || target.is_none(),
-                    gap: false,
+                    ..Draft::new(vec![fragment], target, scope, role)
                 });
             }
         }

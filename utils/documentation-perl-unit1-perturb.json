@@ -34,15 +34,15 @@
     {
       "name": "perl-data-section-is-not-reported",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                let leaf = Some(self.index.canonical.nodes[id.0].evidence);\n                self.pod_pending(leaf, AssessmentAxis::Occurrence, DATA_SECTION, None);\n",
+      "old": "                let leaf = Some(self.index.canonical.nodes[id.0].evidence);\n                self.file_pending(leaf, AssessmentAxis::Occurrence, DATA_SECTION, None);\n",
       "new": "",
       "expect": ["documentation::collector::perl_tests::perl_data_section_is_reported_and_not_read", "documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text", "documentation::collector::perl_tests::perl_literal_text_the_grammar_reads_holds_no_pod_block", "documentation::collector::perl_tests::perl_end_marker_as_a_hash_key_is_pinned"]
     },
     {
       "name": "perl-data-section-is-a-selection-finding",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "self.pod_pending(leaf, AssessmentAxis::Occurrence, DATA_SECTION, None);",
-      "new": "self.pod_pending(leaf, AssessmentAxis::Selection, DATA_SECTION, None);",
+      "old": "self.file_pending(leaf, AssessmentAxis::Occurrence, DATA_SECTION, None);",
+      "new": "self.file_pending(leaf, AssessmentAxis::Selection, DATA_SECTION, None);",
       "expect": ["documentation::collector::perl_tests::perl_data_section_is_reported_and_not_read", "documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]
     },
     {
@@ -132,13 +132,13 @@
     {
       "name": "perl-withheld-block-is-not-reported",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            PodBlock::Withheld(reason) => {\n                self.pod_pending(Some(block), AssessmentAxis::Selection, reason, None);\n            }",
+      "old": "            PodBlock::Withheld(reason) => {\n                self.file_pending(Some(block), AssessmentAxis::Selection, reason, None);\n            }",
       "new": "            PodBlock::Withheld(_) => {}",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld", "documentation::collector::perl_tests::perl_pod_block_with_a_disputed_end_is_withheld", "documentation::collector::perl_tests::perl_pod_block_with_a_lone_carriage_return_is_withheld", "documentation::collector::perl_tests::perl_withheld_block_leaves_the_next_block_published", "documentation::collector::perl_tests::perl_pod_beside_excluded_bytes_is_withheld"]
     },
     {
       "name": "perl-pending-work-is-not-filed-with-the-file",
-      "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector.rs",
       "old": "        self.index.assessments_by_owner[0].push(assessment);\n",
       "new": "        let _ = assessment;\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld", "documentation::collector::perl_tests::perl_data_section_is_reported_and_not_read", "documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]
@@ -201,29 +201,29 @@
     {
       "name": "perl-document-role-is-primary",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                    role: DocumentRole::FilePackage,",
-      "new": "                    role: DocumentRole::Primary,",
+      "old": "                    DocumentRole::FilePackage,\n                ));",
+      "new": "                    DocumentRole::Primary,\n                ));",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::perl_pod_with_invalid_utf8_has_no_text", "documentation::collector::perl_tests::perl_source_filter_is_a_named_limitation", "documentation::collector::perl_tests::perl_literal_forms_that_perl_reads_as_text_are_known_differences"]
     },
     {
       "name": "perl-document-scope-is-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                    scope: self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),",
-      "new": "                    scope: NodeId(0),",
+      "old": "                    self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),\n                    DocumentRole::FilePackage,",
+      "new": "                    NodeId(0),\n                    DocumentRole::FilePackage,",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_in_a_body_is_scoped_to_the_body"]
     },
     {
       "name": "perl-document-is-bound-to-its-block",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                    binding: None,",
-      "new": "                    binding: Some(block),",
+      "old": "                self.drafts.push(Draft::new(\n                    vec![fragment],\n                    Some(NodeId(0)),\n                    self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),\n                    DocumentRole::FilePackage,\n                ));",
+      "new": "                self.drafts.push(Draft {\n                    binding: Some(block),\n                    ..Draft::new(\n                        vec![fragment],\n                        Some(NodeId(0)),\n                        self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0)),\n                        DocumentRole::FilePackage,\n                    )\n                });",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file"]
     },
     {
       "name": "perl-document-has-no-target",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                    target: Some(NodeId(0)),",
-      "new": "                    target: None,",
+      "old": "                    vec![fragment],\n                    Some(NodeId(0)),\n",
+      "new": "                    vec![fragment],\n                    None,\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::perl_pod_blocks_are_documents_in_source_order"]
     },
     {
@@ -299,15 +299,15 @@
     {
       "name": "perl-pending-text-is-not-reported",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            self.pod_pending(block, AssessmentAxis::Composition, MIXED, Some(document));\n",
+      "old": "            self.file_pending(block, AssessmentAxis::Composition, MIXED, Some(document));\n",
       "new": "            let _ = block;\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]
     },
     {
       "name": "perl-pending-text-names-the-first-document",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "self.pod_pending(block, AssessmentAxis::Composition, MIXED, Some(document));",
-      "new": "self.pod_pending(block, AssessmentAxis::Composition, MIXED, Some(DocumentId(0)));",
+      "old": "self.file_pending(block, AssessmentAxis::Composition, MIXED, Some(document));",
+      "new": "self.file_pending(block, AssessmentAxis::Composition, MIXED, Some(DocumentId(0)));",
       "expect": ["documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]
     },
     {
@@ -2017,36 +2017,36 @@
     {
       "name": "perl-hidden-pod-search-reads-a-stretch-twice",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        if command_line(&self.index.source, from..span.start, budget)? {",
-      "new": "        if command_line(&self.index.source, from..span.start, budget)?\n            | command_line(&self.index.source, from..span.start, budget)?\n        {",
+      "old": "            && command_line(&self.index.source, unread, budget)?\n",
+      "new": "            && (command_line(&self.index.source, unread.clone(), budget)?\n                | command_line(&self.index.source, unread, budget)?)\n",
       "expect": ["documentation::collector::perl_tests::perl_hidden_pod_search_costs_linear_work"]
     },
     {
       "name": "perl-hidden-pod-is-not-reported",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            self.pod_pending(node, AssessmentAxis::Occurrence, reason, None);",
-      "new": "            let _ = (node, reason);",
+      "old": "            self.hidden_found();",
+      "new": "            self.hidden.found();",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing", "documentation::collector::perl_tests::perl_pod_block_with_a_disputed_end_is_withheld", "documentation::collector::perl_tests::perl_literal_text_the_grammar_reads_holds_no_pod_block"]
     },
     {
       "name": "perl-hidden-pod-is-a-selection-finding",
-      "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            self.pod_pending(node, AssessmentAxis::Occurrence, reason, None);",
-      "new": "            self.pod_pending(node, AssessmentAxis::Selection, reason, None);",
+      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "old": "        self.file_pending(node, AssessmentAxis::Occurrence, reason, None);",
+      "new": "        self.file_pending(node, AssessmentAxis::Selection, reason, None);",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing"]
     },
     {
       "name": "perl-hidden-pod-is-reported-on-no-node",
-      "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            let node = node.map(|id| self.index.canonical.nodes[id.0].evidence);",
-      "new": "            let node = node.and_then(|_| None);",
+      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "old": "        let node = node.map(|id| self.index.canonical.nodes[id.0].evidence);",
+      "new": "        let node = node.and_then(|_| None);",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported"]
     },
     {
       "name": "perl-hidden-pod-is-reported-on-the-last-recovery-node",
-      "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "\n                    && self.pod_hidden.node.is_none()",
-      "new": "",
+      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "old": "        if self.node.is_none() {\n            *self = Self {",
+      "new": "        if true {\n            *self = Self {",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported"]
     },
     {
@@ -2065,9 +2065,9 @@
     },
     {
       "name": "perl-search-reads-the-blocks",
-      "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        self.pod_hidden.unread = Some(from.max(span.end));",
-      "new": "        self.pod_hidden.unread = Some(from);",
+      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "old": "        self.unread = Some(from.max(span.end));",
+      "new": "        self.unread = Some(from);",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_recovery_node_is_withheld", "documentation::collector::perl_tests::perl_hidden_pod_search_costs_linear_work"]
     },
     {
@@ -2143,8 +2143,8 @@
     {
       "name": "perl-hidden-pod-search-ignores-the-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        if command_line(&self.index.source, from..span.start, budget)? {",
-      "new": "        if crate::documentation::budget::infallible(command_line(&self.index.source, from..span.start, &crate::documentation::budget::NoBudget)) {",
+      "old": "            && command_line(&self.index.source, unread, budget)?\n",
+      "new": "            && crate::documentation::budget::infallible(command_line(\n                &self.index.source,\n                unread,\n                &crate::documentation::budget::NoBudget,\n            ))\n",
       "expect": ["documentation::collector::perl_tests::perl_doubt_scans_are_charged_to_the_collection"]
     },
     {

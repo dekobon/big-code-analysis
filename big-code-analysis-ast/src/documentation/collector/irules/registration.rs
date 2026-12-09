@@ -50,7 +50,7 @@ impl Builder<'_> {
             return Ok(Some(UnresolvedReason::Dynamic));
         }
         let listed = self
-            .irules_scan
+            .commands
             .command_at(&self.index.source, node.start_byte(), budget)?;
         let expected = self.irules_command(id, budget)?;
         let certainty = match (listed, expected) {

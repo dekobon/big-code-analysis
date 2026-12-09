@@ -3,9 +3,11 @@
 //! pins the tree shapes the source-view tests rely on. Node queries are not part of the view.
 
 #[cfg(feature = "ruby")]
-use super::projections::{ruby_attribute_name, ruby_call_comment_cost, ruby_slot_cost};
+use super::Builder;
 #[cfg(feature = "ruby")]
 use crate::documentation::budget::WorkBudget;
+#[cfg(feature = "ruby")]
+use crate::documentation::canonical::Projection;
 #[cfg(feature = "ruby")]
 use crate::documentation::*;
 #[cfg(feature = "ruby")]
@@ -1348,6 +1350,54 @@ impl WorkBudget for RubyWork {
             Ok(())
         }
     }
+}
+
+#[cfg(feature = "ruby")]
+fn ruby_attribute_name<B: WorkBudget<Error = SourceError>>(
+    name: tree_sitter::Node<'_>,
+    budget: &B,
+) -> Result<bool, CollectionError> {
+    Builder::ruby_plain_attribute_name(name, budget)
+}
+
+/// The number of owners the Ruby call projection gives `node`, run on its own.
+#[cfg(feature = "ruby")]
+fn ruby_slot_cost<B: WorkBudget<Error = SourceError>>(
+    index: DocumentationIndex<'_>,
+    node: tree_sitter::Node<'_>,
+    budget: &B,
+) -> Result<usize, CollectionError> {
+    let id = index.canonical.lookup(node)?;
+    let mut builder = Builder::new(index);
+    builder.index.canonical.nodes[id.0].projection = Projection::Pending;
+    builder.ruby_call_owners(id, budget)?;
+    match &builder.index.canonical.nodes[id.0].projection {
+        Projection::Ready(owners) => Ok(owners.len()),
+        _ => Ok(0),
+    }
+}
+
+/// [`ruby_slot_cost`] with `comment` inserted as the call's second child.
+#[cfg(feature = "ruby")]
+fn ruby_call_comment_cost<B: WorkBudget<Error = SourceError>>(
+    mut index: DocumentationIndex<'_>,
+    call: tree_sitter::Node<'_>,
+    comment: tree_sitter::Node<'_>,
+    budget: &B,
+) -> Result<usize, CollectionError> {
+    let call_id = index.canonical.lookup(call)?;
+    let comment_id = index.canonical.lookup(comment)?;
+    let old = index.canonical.nodes[call_id.0].children.clone();
+    let children = index.canonical.children[old].to_vec();
+    let start = index.canonical.children.len();
+    for (at, child) in children.into_iter().enumerate() {
+        if at == 1 {
+            index.canonical.children.push(comment_id);
+        }
+        index.canonical.children.push(child);
+    }
+    index.canonical.nodes[call_id.0].children = start..index.canonical.children.len();
+    ruby_slot_cost(index, call, budget)
 }
 
 #[cfg(feature = "ruby")]

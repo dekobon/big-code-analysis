@@ -108,19 +108,14 @@ impl<'s> Builder<'s> {
                 .source
                 .covers_with_budget(anchor..value.start_byte(), budget)?;
             let fragments = self.python_fragments(value, budget)?;
+            let role = if position == 0 {
+                DocumentRole::Primary
+            } else {
+                DocumentRole::Additional
+            };
             self.drafts.push(Draft {
-                fragments,
-                target: Some(owner),
-                scope,
-                binding: None,
-                role: if position == 0 {
-                    DocumentRole::Primary
-                } else {
-                    DocumentRole::Additional
-                },
                 unresolved: (!covered).then_some(UnresolvedReason::ExcludedGap),
-                pending: false,
-                gap: false,
+                ..Draft::new(fragments, Some(owner), scope, role)
             });
         }
         Ok(())

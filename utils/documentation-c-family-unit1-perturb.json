@@ -45,8 +45,8 @@
     {
       "name": "forward-block-has-no-target",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            target,\n            scope,\n            binding: run.target,\n            role: DocumentRole::Primary,\n            unresolved: run.target_uncertainty,",
-      "new": "            target: None,\n            scope,\n            binding: run.target,\n            role: DocumentRole::Primary,\n            unresolved: run.target_uncertainty,",
+      "old": "            unresolved: run.target_uncertainty,\n            gap: run_gap,\n            ..Draft::new(Vec::new(), target, scope, DocumentRole::Primary)",
+      "new": "            unresolved: run.target_uncertainty,\n            gap: run_gap,\n            ..Draft::new(Vec::new(), None, scope, DocumentRole::Primary)",
       "expect": [
         "documentation::collector::c_family_tests::c_leading_block_documents_the_declaration_after_it",
         "documentation::collector::c_family_tests::cpp_leading_block_documents_the_declaration_after_it",

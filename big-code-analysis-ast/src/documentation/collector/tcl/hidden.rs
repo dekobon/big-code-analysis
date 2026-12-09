@@ -13,16 +13,6 @@ use crate::documentation::SourcePiece;
 use crate::lang_helpers::tcl_family::tcl_blank;
 use std::ops::Range;
 
-/// The first recovery node met outside every declaration body, and where the
-/// bytes behind it that no declaration node holds are still to be searched.
-#[derive(Debug, Default)]
-pub(in crate::documentation::collector) struct Hidden {
-    recovery: Option<NodeId>,
-    unread: Option<usize>,
-    // The declaration bodies the walk is inside.
-    open: usize,
-}
-
 // What one dialect's search reads.
 struct Declarations {
     // Kinds whose body the unit reads with the recovery nodes in it: a
@@ -82,15 +72,11 @@ impl Builder<'_> {
         if declarations.read.contains(&node.kind_id()) {
             self.hidden_search(node.byte_range(), declarations, budget)?;
         }
-        let hidden = &mut self.tcl_hidden;
         if declarations.bodies.contains(&node.kind_id()) {
-            hidden.open += 1;
-        } else if hidden.open == 0
-            && hidden.recovery.is_none()
-            && (node.is_error() || node.is_missing())
-        {
-            hidden.recovery = Some(id);
-            hidden.unread = Some(node.start_byte());
+            self.open_bodies += 1;
+        } else if self.open_bodies == 0 && (node.is_error() || node.is_missing()) {
+            self.hidden
+                .start(id, node.start_byte(), declarations.reason);
         }
         Ok(())
     }
@@ -99,7 +85,7 @@ impl Builder<'_> {
     pub(in crate::documentation::collector) fn hidden_leave(&mut self, id: NodeId) {
         let kind = self.index.canonical.node(id).kind_id();
         if declarations(self.index.profile).is_some_and(|known| known.bodies.contains(&kind)) {
-            self.tcl_hidden.open = self.tcl_hidden.open.saturating_sub(1);
+            self.open_bodies = self.open_bodies.saturating_sub(1);
         }
     }
 
@@ -115,40 +101,19 @@ impl Builder<'_> {
         }
     }
 
-    // Searches the bytes between the place reached and `span`, and goes on
-    // behind `span` the next time. At the first row that starts a searched
-    // command the file gets one assessment on the recovery node, and the
-    // search ends.
+    // Searches the bytes before `span` for a row that starts a searched
+    // command (see `UnreadSearch`).
     fn hidden_search(
         &mut self,
         span: Range<usize>,
         declarations: &Declarations,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let Some(from) = self.tcl_hidden.unread else {
-            return Ok(());
-        };
-        self.tcl_hidden.unread = Some(from.max(span.end));
-        if !command_row(
-            &self.index.source,
-            from..span.start,
-            declarations.words,
-            budget,
-        )? {
-            return Ok(());
+        if let Some(unread) = self.hidden.advance(&span)
+            && command_row(&self.index.source, unread, declarations.words, budget)?
+        {
+            self.hidden_found();
         }
-        self.tcl_hidden.unread = None;
-        let node = self
-            .tcl_hidden
-            .recovery
-            .map(|id| self.index.canonical.nodes[id.0].evidence);
-        let assessment = self.assess(Assessment {
-            axis: AssessmentAxis::Occurrence,
-            reason: declarations.reason,
-            node,
-            document: None,
-        });
-        self.index.assessments_by_owner[0].push(assessment);
         Ok(())
     }
 }

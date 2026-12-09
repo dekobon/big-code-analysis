@@ -10,8 +10,6 @@ use crate::lang_helpers::tcl::{BODY_ROW_KINDS, opens_nested_row, ruff_row};
 use crate::lang_helpers::tcl_family::{BodyRow, BodyRows, RowMark, braced_word_end};
 use crate::lang_helpers::tcl_scan::{Command, Listed, PROC_WORDS};
 
-pub(super) use crate::lang_helpers::tcl_scan::CommandScan;
-pub(super) use hidden::Hidden;
 use preamble::{parted_preamble, set_preamble};
 
 mod hidden;
@@ -268,7 +266,7 @@ impl Builder<'_> {
         }
         // Pending until the procedure proves to be an owner.
         self.index.canonical.nodes[id.0].projection = Projection::Pending;
-        let Some((slots, standing)) = read_procedure(&self.index, id, &mut self.tcl_scan, budget)?
+        let Some((slots, standing)) = read_procedure(&self.index, id, &mut self.commands, budget)?
         else {
             return Ok(());
         };
@@ -308,14 +306,8 @@ impl Builder<'_> {
         let fragments = self.ruff_members(&rows.members, carrier, budget)?;
         if !fragments.is_empty() {
             self.drafts.push(Draft {
-                fragments,
-                target: Some(procedure),
-                scope: body,
-                binding: None,
-                role: DocumentRole::BodyComment,
                 unresolved,
-                pending: false,
-                gap: false,
+                ..Draft::new(fragments, Some(procedure), body, DocumentRole::BodyComment)
             });
         }
         Ok(())

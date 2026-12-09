@@ -354,8 +354,8 @@
     {
       "name": "forward-block-has-no-target",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            target,\n            scope,\n            binding: run.target,\n            role: DocumentRole::Primary,\n            unresolved: run.target_uncertainty,",
-      "new": "            target: None,\n            scope,\n            binding: run.target,\n            role: DocumentRole::Primary,\n            unresolved: run.target_uncertainty,",
+      "old": "            unresolved: run.target_uncertainty,\n            gap: run_gap,\n            ..Draft::new(Vec::new(), target, scope, DocumentRole::Primary)",
+      "new": "            unresolved: run.target_uncertainty,\n            gap: run_gap,\n            ..Draft::new(Vec::new(), None, scope, DocumentRole::Primary)",
       "expect": [
         "documentation::collector::js_tests::javascript_leading_block_documents_the_declaration_after_it",
         "documentation::collector::js_tests::mozjs_leading_block_documents_the_declaration_after_it",
@@ -378,8 +378,8 @@
     {
       "name": "forward-binding-dropped",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            binding: run.target,\n            role: DocumentRole::Primary,\n            unresolved: run.target_uncertainty,",
-      "new": "            binding: None,\n            role: DocumentRole::Primary,\n            unresolved: run.target_uncertainty,",
+      "old": "            binding: run.target,\n            unresolved: run.target_uncertainty,",
+      "new": "            binding: None,\n            unresolved: run.target_uncertainty,",
       "expect": [
         "documentation::collector::js_tests::javascript_leading_block_documents_the_declaration_after_it",
         "documentation::collector::js_tests::mozjs_leading_block_documents_the_declaration_after_it",

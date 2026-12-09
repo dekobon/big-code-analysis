@@ -390,8 +390,8 @@
     {
       "name": "tcl-document-role-is-primary",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "                role: DocumentRole::BodyComment,\n",
-      "new": "                role: DocumentRole::Primary,\n",
+      "old": "Some(procedure), body, DocumentRole::BodyComment)",
+      "new": "Some(procedure), body, DocumentRole::Primary)",
       "expect": [
         "documentation::collector::tcl_tests::tcl_primary_body_comment_belongs_to_its_procedure",
         "documentation::collector::tcl_tests::tcl_lead_block_runs_from_the_first_comment_row_to_a_blank_row_or_a_command",
@@ -425,8 +425,8 @@
     {
       "name": "tcl-document-scope-is-the-procedure",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "                scope: body,\n",
-      "new": "                scope: procedure,\n",
+      "old": "Some(procedure), body, DocumentRole::BodyComment)",
+      "new": "Some(procedure), procedure, DocumentRole::BodyComment)",
       "expect": [
         "documentation::collector::tcl_tests::tcl_primary_body_comment_belongs_to_its_procedure",
         "documentation::collector::tcl_tests::tcl_lead_block_runs_from_the_first_comment_row_to_a_blank_row_or_a_command",
@@ -460,8 +460,8 @@
     {
       "name": "tcl-document-is-bound-to-the-procedure",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "                binding: None,\n",
-      "new": "                binding: Some(self.index.canonical.nodes[procedure.0].evidence),\n",
+      "old": "                unresolved,\n                ..Draft::new(",
+      "new": "                binding: Some(self.index.canonical.nodes[procedure.0].evidence),\n                unresolved,\n                ..Draft::new(",
       "expect": [
         "documentation::collector::tcl_tests::tcl_primary_body_comment_belongs_to_its_procedure",
         "documentation::collector::tcl_tests::tcl_lead_block_runs_from_the_first_comment_row_to_a_blank_row_or_a_command",
@@ -495,8 +495,8 @@
     {
       "name": "tcl-document-has-no-target",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "                target: Some(procedure),\n",
-      "new": "                target: None,\n",
+      "old": "Draft::new(fragments, Some(procedure), body,",
+      "new": "Draft::new(fragments, None, body,",
       "expect": [
         "documentation::collector::tcl_tests::tcl_primary_body_comment_belongs_to_its_procedure",
         "documentation::collector::tcl_tests::tcl_lead_block_runs_from_the_first_comment_row_to_a_blank_row_or_a_command",
@@ -1426,7 +1426,7 @@
     {
       "name": "tcl-scan-starts-anew-for-each-procedure",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "read_procedure(&self.index, id, &mut self.tcl_scan, budget)?\n",
+      "old": "read_procedure(&self.index, id, &mut self.commands, budget)?\n",
       "new": "read_procedure(&self.index, id, &mut CommandScan::default(), budget)?\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_procedures_and_rows_cost_linear_work"
@@ -1577,8 +1577,8 @@
     {
       "name": "tcl-procedure-reader-ignores-the-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "read_procedure(&self.index, id, &mut self.tcl_scan, budget)?\n",
-      "new": "read_procedure(&self.index, id, &mut self.tcl_scan, &crate::documentation::budget::NoBudget)?\n",
+      "old": "read_procedure(&self.index, id, &mut self.commands, budget)?\n",
+      "new": "read_procedure(&self.index, id, &mut self.commands, &crate::documentation::budget::NoBudget)?\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_collection_observes_cancellation_in_its_loops"
       ]

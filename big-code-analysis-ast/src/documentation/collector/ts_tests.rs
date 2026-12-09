@@ -2249,22 +2249,7 @@ fn unit2_restricted_keyword_costs(language: LANG) {
             .unwrap();
         let id = index.canonical.lookup(ambient.as_tree_sitter()).unwrap();
         let budget = TsSteps::default();
-        let builder = super::Builder {
-            index,
-            drafts: Vec::new(),
-            pending_attributes: Vec::new(),
-            rust_values: std::collections::HashMap::new(),
-            names: super::super::names::Names::default(),
-            pod_doubt: super::pod_doubt::Doubt::default(),
-            pod_hidden: super::pod::Hidden::default(),
-            tcl_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-            ruff_open: Vec::new(),
-            tcl_hidden: crate::documentation::collector::tcl::Hidden::default(),
-            irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-            irules_selected: std::collections::HashSet::default(),
-            irules_body_initial: std::collections::HashSet::default(),
-            shdoc: crate::lang_helpers::shdoc::Reading::default(),
-        };
+        let builder = super::Builder::new(index);
         let result = builder.ts_ambient_continues(id, &budget).unwrap();
         assert_eq!(result, !source.windows(3).any(|w| w == b"/*\n"));
         // expected: `declare`, optional comment children, then the first declaration child.

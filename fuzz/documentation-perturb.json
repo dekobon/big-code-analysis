@@ -110,8 +110,8 @@
     {
       "name": "perl-file-document-is-a-primary-document",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "                    role: DocumentRole::FilePackage,",
-      "new": "                    role: DocumentRole::Primary,",
+      "old": "                    DocumentRole::FilePackage,\n                ));",
+      "new": "                    DocumentRole::Primary,\n                ));",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     },
     {

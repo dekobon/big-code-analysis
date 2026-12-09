@@ -339,7 +339,7 @@ impl Builder<'_> {
         Ok(())
     }
 
-    fn ruby_call_owners<B: WorkBudget<Error = SourceError>>(
+    pub(super) fn ruby_call_owners<B: WorkBudget<Error = SourceError>>(
         &mut self,
         id: NodeId,
         budget: &B,
@@ -461,7 +461,7 @@ impl Builder<'_> {
         Ok(())
     }
 
-    fn ruby_plain_attribute_name<B: WorkBudget<Error = SourceError>>(
+    pub(super) fn ruby_plain_attribute_name<B: WorkBudget<Error = SourceError>>(
         name: tree_sitter::Node<'_>,
         budget: &B,
     ) -> Result<bool, CollectionError> {
@@ -897,67 +897,6 @@ fn ruby_attribute_names(spelling: &[u8]) -> bool {
         spelling,
         b"attr" | b"attr_reader" | b"attr_writer" | b"attr_accessor"
     )
-}
-
-#[cfg(test)]
-pub(super) fn ruby_attribute_name<B: WorkBudget<Error = SourceError>>(
-    name: tree_sitter::Node<'_>,
-    budget: &B,
-) -> Result<bool, CollectionError> {
-    Builder::ruby_plain_attribute_name(name, budget)
-}
-
-#[cfg(test)]
-pub(super) fn ruby_slot_cost<B: WorkBudget<Error = SourceError>>(
-    index: DocumentationIndex<'_>,
-    node: tree_sitter::Node<'_>,
-    budget: &B,
-) -> Result<usize, CollectionError> {
-    let id = index.canonical.lookup(node)?;
-    let mut builder = Builder {
-        index,
-        drafts: Vec::new(),
-        pending_attributes: Vec::new(),
-        rust_values: std::collections::HashMap::new(),
-        names: super::super::names::Names::default(),
-        pod_doubt: crate::documentation::collector::pod_doubt::Doubt::default(),
-        pod_hidden: crate::documentation::collector::pod::Hidden::default(),
-        tcl_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-        ruff_open: Vec::new(),
-        tcl_hidden: crate::documentation::collector::tcl::Hidden::default(),
-        irules_scan: crate::lang_helpers::tcl_scan::CommandScan::default(),
-        irules_selected: std::collections::HashSet::default(),
-        irules_body_initial: std::collections::HashSet::default(),
-        shdoc: crate::lang_helpers::shdoc::Reading::default(),
-    };
-    builder.index.canonical.nodes[id.0].projection = Projection::Pending;
-    builder.ruby_call_owners(id, budget)?;
-    match &builder.index.canonical.nodes[id.0].projection {
-        Projection::Ready(owners) => Ok(owners.len()),
-        _ => Ok(0),
-    }
-}
-
-#[cfg(test)]
-pub(super) fn ruby_call_comment_cost<B: WorkBudget<Error = SourceError>>(
-    mut index: DocumentationIndex<'_>,
-    call: tree_sitter::Node<'_>,
-    comment: tree_sitter::Node<'_>,
-    budget: &B,
-) -> Result<usize, CollectionError> {
-    let call_id = index.canonical.lookup(call)?;
-    let comment_id = index.canonical.lookup(comment)?;
-    let old = index.canonical.nodes[call_id.0].children.clone();
-    let children = index.canonical.children[old].to_vec();
-    let start = index.canonical.children.len();
-    for (at, child) in children.into_iter().enumerate() {
-        if at == 1 {
-            index.canonical.children.push(comment_id);
-        }
-        index.canonical.children.push(child);
-    }
-    index.canonical.nodes[call_id.0].children = start..index.canonical.children.len();
-    ruby_slot_cost(index, call, budget)
 }
 
 pub(super) fn ts_binding_declarator<B: WorkBudget>(

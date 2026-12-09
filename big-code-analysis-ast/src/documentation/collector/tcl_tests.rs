@@ -7,7 +7,7 @@
 #![allow(clippy::single_range_in_vec_init)]
 
 #[cfg(feature = "tcl")]
-use super::tcl::{CommandScan, Standing, body_rows, read_procedure};
+use super::tcl::{Standing, body_rows, read_procedure};
 #[cfg(feature = "tcl")]
 use crate::documentation::budget::{WorkBudget, cancel_after};
 #[cfg(feature = "tcl")]
@@ -19,7 +19,7 @@ use crate::lang_helpers::tcl_family::{
     RowMark, braced_word_end, comment_spelling_end, line_continues, unescaped_line_ends,
 };
 #[cfg(feature = "tcl")]
-use crate::lang_helpers::tcl_scan::{Command, Listed};
+use crate::lang_helpers::tcl_scan::{Command, CommandScan, Listed};
 #[cfg(feature = "tcl")]
 use crate::{AnyParser, LANG};
 #[cfg(feature = "tcl")]
