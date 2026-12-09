@@ -22,6 +22,12 @@ pub(crate) fn doxygen_member_after(s: &[u8]) -> bool {
         .any(|marker| s.starts_with(marker))
 }
 
+/// [`doxygen_standalone_with_budget`] without a budget.
+#[must_use]
+pub(crate) fn doxygen_standalone(s: &[u8]) -> bool {
+    infallible(doxygen_standalone_with_budget(s, &NoBudget))
+}
+
 /// A Doxygen block that stands alone: one carrying a command that
 /// `commentscan.l` turns into an entry of its own
 /// (`makeStructuralIndicator`), so it documents that entry rather than the
@@ -40,12 +46,6 @@ pub(crate) fn doxygen_member_after(s: &[u8]) -> bool {
 /// rules for quoted text and `<![CDATA[`; the last two from the source,
 /// #1646). Commands match case sensitively, as Doxygen's command table
 /// does.
-#[must_use]
-pub(crate) fn doxygen_standalone(s: &[u8]) -> bool {
-    infallible(doxygen_standalone_with_budget(s, &NoBudget))
-}
-
-/// [`doxygen_standalone`] under a budget.
 pub(crate) fn doxygen_standalone_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -343,6 +343,14 @@ pub(crate) fn preproc_conditional<T: DoxygenRow>(node: &Node) -> bool {
 // quadratic one.
 crate::observation::counter!(conditionals_read);
 
+/// [`conditional_declares_with_budget`] without a budget.
+#[must_use]
+pub(crate) fn conditional_declares<T: DoxygenRow>(node: &Node, ancestors: Ancestors) -> bool {
+    infallible(conditional_declares_with_budget::<T, _>(
+        node, ancestors, &NoBudget,
+    ))
+}
+
 /// Whether a preprocessor conditional holds, in any branch and at any
 /// depth, an entry ([`doxygen_entry`]). Doxygen documents the first
 /// declaration of the branch its preprocessor takes; which branch that is
@@ -356,15 +364,7 @@ crate::observation::counter!(conditionals_read);
 /// `O(depth²)`. Under a walk that lent a [`FoldCache`](crate::FoldCache)
 /// every conditional's answer is stored, the nested ones' included, so
 /// each is read once per walk; any other caller reads the nest afresh.
-#[must_use]
-pub(crate) fn conditional_declares<T: DoxygenRow>(node: &Node, ancestors: Ancestors) -> bool {
-    infallible(conditional_declares_with_budget::<T, _>(
-        node, ancestors, &NoBudget,
-    ))
-}
-
-/// [`conditional_declares`] under a budget: one step for each step of the
-/// walk and each child read.
+/// One step is charged for each step of the walk and each child read.
 pub(crate) fn conditional_declares_with_budget<T: DoxygenRow, B: WorkBudget>(
     node: &Node,
     ancestors: Ancestors,
@@ -553,12 +553,7 @@ pub(crate) const DOXYGEN_SKIP_KINDS: &[&str] = &[
     ";",
 ];
 
-/// A sibling Doxygen reads past to the entry after it: `#include`,
-/// `#import`, `#pragma` and the other directives that declare nothing, an
-/// empty statement, a `static_assert`, a namespace alias, an access
-/// specifier, a preprocessor conditional that holds no entry, a parse
-/// error holding no entry ([`no_entry_inside_with_budget`]), and a
-/// statement the grammar had to end itself ([`unterminated_with_budget`]).
+/// [`doxygen_skips_with_budget`] without a budget.
 #[must_use]
 pub(crate) fn doxygen_skips<T: DoxygenRow>(node: &Node, ancestors: Ancestors) -> bool {
     infallible(doxygen_skips_with_budget::<T, _>(
@@ -566,7 +561,12 @@ pub(crate) fn doxygen_skips<T: DoxygenRow>(node: &Node, ancestors: Ancestors) ->
     ))
 }
 
-/// [`doxygen_skips`] under a budget.
+/// A sibling Doxygen reads past to the entry after it: `#include`,
+/// `#import`, `#pragma` and the other directives that declare nothing, an
+/// empty statement, a `static_assert`, a namespace alias, an access
+/// specifier, a preprocessor conditional that holds no entry, a parse
+/// error holding no entry ([`no_entry_inside_with_budget`]), and a
+/// statement the grammar had to end itself ([`unterminated_with_budget`]).
 pub(crate) fn doxygen_skips_with_budget<T: DoxygenRow, B: WorkBudget>(
     node: &Node,
     ancestors: Ancestors,
@@ -633,19 +633,19 @@ fn unterminated_with_budget<B: WorkBudget>(statement: &Node, budget: &B) -> Resu
     Ok(last.is_some_and(|child| child.is_missing()))
 }
 
+/// [`statement_is_macro_call_with_budget`] without a budget.
+#[must_use]
+pub(crate) fn statement_is_macro_call(statement: &Node) -> bool {
+    infallible(statement_is_macro_call_with_budget(statement, &NoBudget))
+}
+
 /// Whether an `expression_statement` outside a body is a macro call
 /// (`FOO(bar);`), which Doxygen documents as a function, or code the
 /// grammar misread — an Objective-C method in a `.h` read as C++ — that
 /// Doxygen's own scanner still reads as the entry it is: not the empty
 /// statement, and not one the grammar had to end itself. The gate the
 /// `DocTarget` rows read for the statement kinds, and the complement of
-/// what `doxygen_skips` reads past.
-#[must_use]
-pub(crate) fn statement_is_macro_call(statement: &Node) -> bool {
-    infallible(statement_is_macro_call_with_budget(statement, &NoBudget))
-}
-
-/// [`statement_is_macro_call`] under a budget: one step for each child.
+/// what `doxygen_skips` reads past. One step for each child.
 fn statement_is_macro_call_with_budget<B: WorkBudget>(
     statement: &Node,
     budget: &B,
@@ -653,13 +653,7 @@ fn statement_is_macro_call_with_budget<B: WorkBudget>(
     Ok(statement.child_count() > 1 && !unterminated_with_budget(statement, budget)?)
 }
 
-/// What Doxygen documents from a doc block before it: the dialect's
-/// `DocTarget` row (through [`DoxygenRow`], so this stays one fn for the
-/// four dialects' tables), plus the one clause no row can spell — a parse
-/// error holding an entry. The `ERROR` kind is the generated enum's
-/// sentinel, which no row may own (`utils/role_tables.py` strips it),
-/// so recovery is composed here, as the named context the Checker reads
-/// (#1699).
+/// [`doxygen_target_with_budget`] without a budget.
 #[must_use]
 pub(crate) fn doxygen_target<'a, T: DoxygenRow>(
     node: &Node<'a>,
@@ -671,7 +665,13 @@ pub(crate) fn doxygen_target<'a, T: DoxygenRow>(
     ))
 }
 
-/// [`doxygen_target`] under a budget.
+/// What Doxygen documents from a doc block before it: the dialect's
+/// `DocTarget` row (through [`DoxygenRow`], so this stays one fn for the
+/// four dialects' tables), plus the one clause no row can spell — a parse
+/// error holding an entry. The `ERROR` kind is the generated enum's
+/// sentinel, which no row may own (`utils/role_tables.py` strips it),
+/// so recovery is composed here, as the named context the Checker reads
+/// (#1699).
 pub(crate) fn doxygen_target_with_budget<'a, T: DoxygenRow, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
@@ -763,11 +763,7 @@ pub(crate) trait DoxygenRow {
     fn conditional_kind(kind: u16) -> bool;
 }
 
-/// Whether a C-family doc comment binds to what follows it: one among a
-/// container's entries outside every function body that neither documents
-/// the member before it (`/**<`) nor stands alone (`@file`, `@class X`).
-/// The others keep the reading of where they sit: in a body, Doxygen's
-/// in-body description (#1609); in a declaration, that declaration's.
+/// [`doxygen_binds_forward_with_budget`] without a budget.
 #[must_use]
 pub(crate) fn doxygen_binds_forward<'a, T: Checker + DoxygenRow>(
     comment: &Node<'a>,
@@ -779,7 +775,11 @@ pub(crate) fn doxygen_binds_forward<'a, T: Checker + DoxygenRow>(
     ))
 }
 
-/// [`doxygen_binds_forward`] under a budget.
+/// Whether a C-family doc comment binds to what follows it: one among a
+/// container's entries outside every function body that neither documents
+/// the member before it (`/**<`) nor stands alone (`@file`, `@class X`).
+/// The others keep the reading of where they sit: in a body, Doxygen's
+/// in-body description (#1609); in a declaration, that declaration's.
 pub(crate) fn doxygen_binds_forward_with_budget<'a, T: Checker + DoxygenRow, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
