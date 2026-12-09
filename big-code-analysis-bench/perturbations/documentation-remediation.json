@@ -26,7 +26,7 @@
       "name": "scan all name entries only after an indexed miss",
       "file": "big-code-analysis-ast/src/documentation/names.rs",
       "old": "        let reason = match owners.as_slice() {",
-      "new": "        if owners.is_empty() {\n            for bucket in index.values() {\n                for entry in bucket {\n                    budget.step().map_err(Into::into)?;\n                    std::hint::black_box(same_spelling(&entry.spelling, &key, budget)?);\n                }\n            }\n        }\n        let reason = match owners.as_slice() {",
+      "new": "        if owners.is_empty() {\n            for bucket in index.values() {\n                for entry in bucket {\n                    budget.step()?;\n                    std::hint::black_box(same_spelling(&entry.spelling, &spelling, budget)?);\n                }\n            }\n        }\n        let reason = match owners.as_slice() {",
       "expect": ["documentation::names::miss_tests::absent_bucket_miss_never_compares_unrelated_names", "documentation::names::miss_tests::collision_bucket_miss_compares_only_its_nonmatching_spellings"]
     },
     {
