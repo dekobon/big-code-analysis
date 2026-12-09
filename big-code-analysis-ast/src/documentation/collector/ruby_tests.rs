@@ -1325,6 +1325,7 @@ struct RubyWork {
 
 #[cfg(feature = "ruby")]
 impl WorkBudget for RubyWork {
+    #[cfg(feature = "ruby")]
     type Error = SourceError;
 
     #[cfg(feature = "ruby")]
