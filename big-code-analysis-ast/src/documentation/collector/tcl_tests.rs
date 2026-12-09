@@ -4341,7 +4341,7 @@ fn tcl_byte_scans_charge_every_byte_they_read() {
         (b"# a\rb\n", 5, 5),
     ];
     for (code, end, spelling) in ends {
-        assert_eq!(comment_spelling_end(code, 0, end), spelling);
+        assert_eq!(comment_spelling_end(code, 0..end), spelling);
     }
     // The same on a parse: the comment token of a CRLF row holds the CR, and the
     // spelling of the row ends before it.
@@ -4352,7 +4352,7 @@ fn tcl_byte_scans_charge_every_byte_they_read() {
         .children(&mut root.walk())
         .filter(|node| node.kind() == "comment")
         .map(|node| {
-            let end = comment_spelling_end(rows, node.start_byte(), node.end_byte());
+            let end = comment_spelling_end(rows, node.byte_range());
             (node.byte_range(), end)
         })
         .collect();

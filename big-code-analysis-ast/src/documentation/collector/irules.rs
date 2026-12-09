@@ -79,7 +79,7 @@ pub(super) fn spelling_end(
     let end = node.end_byte();
     let code = index.source.bytes();
     if end < code.len() && index.source.covers_with_budget(end..end + 1, budget)? {
-        Ok(comment_spelling_end(code, node.start_byte(), end))
+        Ok(comment_spelling_end(code, node.byte_range()))
     } else {
         Ok(end)
     }
@@ -101,9 +101,7 @@ pub(super) fn independent_row(
         let above = index.canonical.node(previous);
         // A backslash before CR LF is bytes of the gap, which reads the line
         // end it escapes, as the grammar's reading before LF alone does.
-        if newline(index, previous)
-            || backslash_before_crlf(code, above.start_byte(), above.end_byte())
-        {
+        if newline(index, previous) || backslash_before_crlf(code, above.byte_range()) {
             continue;
         }
         let end = spelling_end(index, above, budget)?;

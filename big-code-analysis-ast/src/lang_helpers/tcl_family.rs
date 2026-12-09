@@ -20,6 +20,7 @@ use crate::documentation::budget::WorkBudget;
 use crate::documentation::byte_scan;
 use crate::getter::{BracedWordKinds, node_text};
 use crate::node::{Ancestors, Cursor, MemoQuestion, Node};
+use std::ops::Range;
 
 /// Tcl's horizontal blank between words: space, tab, vertical tab and form
 /// feed. A line end is not one, because it ends a command.
@@ -617,7 +618,7 @@ impl<'a, B: WorkBudget> BodyRows<'a, B> {
         // A blank to Tcl: it belongs to the gap before the next child, which
         // counts the line end that the backslash escapes. The block goes on,
         // and the child above stays above.
-        if real && backslash_before_crlf(self.code, child.start_byte(), child.end_byte()) {
+        if real && backslash_before_crlf(self.code, child.byte_range()) {
             return Ok(BodyRow::Outside);
         }
         let here = self.line(child)?;
@@ -635,7 +636,7 @@ impl<'a, B: WorkBudget> BodyRows<'a, B> {
     // What the child after this one needs to know of it.
     fn line(&self, child: tree_sitter::Node<'_>) -> Result<Line, B::Error> {
         let start = child.start_byte();
-        let spelling_end = comment_spelling_end(self.code, start, child.end_byte());
+        let spelling_end = comment_spelling_end(self.code, child.byte_range());
         Ok(Line {
             start,
             spelling_end,
@@ -719,8 +720,10 @@ impl<'a, B: WorkBudget> BodyRows<'a, B> {
 /// does: the node's end, without a carriage return that a line feed follows.
 /// Both grammars put the CR of a CRLF into the comment token.
 ///
-/// The bytes `start..=end` must be included in the parse.
-pub(crate) fn comment_spelling_end(code: &[u8], start: usize, end: usize) -> usize {
+/// `span` is the node's byte range; its bytes and the byte after it must
+/// be included in the parse.
+pub(crate) fn comment_spelling_end(code: &[u8], span: Range<usize>) -> usize {
+    let Range { start, end } = span;
     if end > start && code.get(end) == Some(&b'\n') && code.get(end - 1) == Some(&b'\r') {
         end - 1
     } else {
@@ -728,16 +731,17 @@ pub(crate) fn comment_spelling_end(code: &[u8], start: usize, end: usize) -> usi
     }
 }
 
-/// Whether the node at `start..end` spells one backslash and the carriage
+/// Whether the node at `span` spells one backslash and the carriage
 /// return of a CR LF. Tcl reads the backslash and the line end after it as
 /// one blank, and so does the grammar before LF alone, where it gives no
 /// node; before CR LF it gives a command (#1802). A reader of the gaps
 /// between nodes reads this node as bytes of the gap.
 ///
-/// The bytes `start..=end` must be included in the parse.
-pub(crate) fn backslash_before_crlf(code: &[u8], start: usize, end: usize) -> bool {
-    let spelling_end = comment_spelling_end(code, start, end);
-    spelling_end < end && code[start..spelling_end] == *b"\\"
+/// `span` is the node's byte range; its bytes and the byte after it must
+/// be included in the parse.
+pub(crate) fn backslash_before_crlf(code: &[u8], span: Range<usize>) -> bool {
+    let spelling_end = comment_spelling_end(code, span.clone());
+    spelling_end < span.end && code[span.start..spelling_end] == *b"\\"
 }
 
 /// Whether a line with this spelling continues on the next row: it ends in
