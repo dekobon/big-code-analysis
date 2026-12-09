@@ -12,7 +12,7 @@
 //! byte like any other, so it is part of the first word.
 
 use crate::documentation::budget::WorkBudget;
-use crate::documentation::{SourceContext, SourceError, SourcePieces, byte_scan};
+use crate::documentation::{SourceContext, SourceError, byte_scan};
 use std::ops::Range;
 
 mod machine;
@@ -119,10 +119,8 @@ enum Fate {
 /// owner that Tcl never defines. This false-owner direction is a named limit
 /// of the Tcl unit, and iRules reads its owners through the same scan.
 #[derive(Debug, Default)]
-pub(crate) struct CommandScan<'s> {
-    // The included bytes, once the first question has been asked.
-    pieces: Option<SourcePieces<'s>>,
-    // The piece that holds the next byte, and that byte.
+pub(crate) struct CommandScan {
+    // The included range that holds the next byte, and that byte.
     piece: usize,
     at: usize,
     machine: Machine,
@@ -137,28 +135,24 @@ pub(crate) struct CommandScan<'s> {
     lost: Range<usize>,
 }
 
-impl<'s> CommandScan<'s> {
+impl CommandScan {
     /// What the scan lists at the byte `start`. It reads on to that byte,
     /// and to the end of the command that starts there. For a byte that it
     /// has passed it reads nothing: it still knows the command that started
     /// last, and answers [`Listed::Nothing`] for the start of an earlier one.
     pub(crate) fn command_at<B: WorkBudget>(
         &mut self,
-        source: &SourceContext<'s>,
+        source: &SourceContext<'_>,
         start: usize,
         budget: &B,
     ) -> Result<Listed, SourceError> {
-        let end = source.bytes().len();
-        if self.pieces.is_none() {
-            self.pieces = Some(source.pieces_with_budget(0..end, budget)?);
-        }
         // Every round reads a byte, leaves a piece or ends the scan, and a
         // scan that has ended answers.
         loop {
             if let Some(listed) = self.answer(start) {
                 return Ok(listed);
             }
-            self.advance(end, start, budget).map_err(Into::into)?;
+            self.advance(source, start, budget).map_err(Into::into)?;
         }
     }
 
@@ -198,23 +192,23 @@ impl<'s> CommandScan<'s> {
 }
 
 // Reading on.
-impl<'s> CommandScan<'s> {
-    // The piece that holds the next byte, if an included byte is left.
-    fn piece(&self) -> Option<(Range<usize>, &'s [u8])> {
-        let piece = self.pieces.as_ref()?.pieces().get(self.piece)?;
-        Some((piece.range(), piece.bytes()))
+impl CommandScan {
+    // The included range that holds the next byte, if an included byte is left.
+    fn piece<'s>(&self, source: &SourceContext<'s>) -> Option<(Range<usize>, &'s [u8])> {
+        let range = source.continuous().get(self.piece)?.clone();
+        Some((range.clone(), &source.bytes()[range]))
     }
 
     // Reads on: to the next byte that changes the list, to the byte asked
     // for, or, in the command that starts there, to the end of the piece.
     fn advance<B: WorkBudget>(
         &mut self,
-        end: usize,
+        source: &SourceContext<'_>,
         asked: usize,
         budget: &B,
     ) -> Result<(), B::Error> {
-        let Some((range, bytes)) = self.piece() else {
-            self.run_out(end);
+        let Some((range, bytes)) = self.piece(source) else {
+            self.run_out(source.bytes().len());
             return Ok(());
         };
         if self.at < range.start {

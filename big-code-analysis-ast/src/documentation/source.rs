@@ -110,6 +110,12 @@ impl<'s> SourceContext<'s> {
         self.bytes
     }
 
+    /// The included bytes, in order: clamped to the buffer, without empty
+    /// ranges, and with adjacent ranges merged.
+    pub(crate) fn continuous(&self) -> &[Range<usize>] {
+        &self.continuous
+    }
+
     /// Bind the actual parsed source to its tree. This does not reparse or
     /// infer completion; adopted/raw inputs retain the caller's precondition.
     #[must_use]

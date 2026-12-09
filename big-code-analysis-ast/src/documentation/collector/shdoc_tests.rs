@@ -6189,10 +6189,9 @@ fn bash_reading_charges_the_budget_it_is_given() {
     });
     // expected: every byte of the source once.
     assert_eq!(read, source.len());
-    // expected: to start the scan, the shared lookup of the included bytes takes one
-    // step to find the one range and one to visit it, and the unit one for the piece
-    // it gives; the scan takes one for the form `$(a)`.
-    assert_eq!(steps, 2 + 1 + 1);
+    // expected: to start the scan, the unit takes one step for each included range it
+    // copies, one here; the scan takes one for the form `$(a)`.
+    assert_eq!(steps, 1 + 1);
 
     // The confirmation of the run of two rows above `f`.
     let [_, last] = nodes_of(&parser, "comment")[..] else {

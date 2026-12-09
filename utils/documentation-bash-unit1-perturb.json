@@ -1163,8 +1163,8 @@
     {
       "name": "excluded-bytes-are-read",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "        Ok(Scan::new(code, ranges))",
-      "new": "        let _ = ranges;\n        Ok(Scan::new(code, vec![0..code.len()]))",
+      "old": "        Ok(Scan::new(source.bytes(), ranges))",
+      "new": "        let _ = ranges;\n        Ok(Scan::new(source.bytes(), vec![0..source.bytes().len()]))",
       "expect": [
         "documentation::collector::shdoc_tests::bash_excluded_ranges_are_barriers"
       ]
@@ -1242,19 +1242,10 @@
       ]
     },
     {
-      "name": "included-ranges-lookup-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "        match source.pieces_with_budget(0..code.len(), budget) {",
-      "new": "        match source.pieces_with_budget(0..code.len(), &crate::documentation::budget::NoBudget) {",
-      "expect": [
-        "documentation::collector::shdoc_tests::bash_reading_charges_the_budget_it_is_given"
-      ]
-    },
-    {
       "name": "piece-step-removed",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "                    budget.step().map_err(Into::into)?;\n",
-      "new": "",
+      "old": "            budget.step().map_err(Into::into)?;\n            ranges.push(range.clone());\n",
+      "new": "            ranges.push(range.clone());\n",
       "expect": [
         "documentation::collector::shdoc_tests::bash_reading_charges_the_budget_it_is_given"
       ]

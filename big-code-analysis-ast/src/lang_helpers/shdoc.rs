@@ -119,30 +119,18 @@ impl Default for Reading<'_> {
 }
 
 impl<'s> Reading<'s> {
-    /// The scan of `source`, at its first byte, over its included bytes.
+    /// The scan of `source`, at its first byte, over its included bytes:
+    /// one step for each included range it copies.
     fn open<B: WorkBudget>(
         source: &SourceContext<'s>,
         budget: &B,
     ) -> Result<Scan<'s>, SourceError> {
-        let code = source.bytes();
-        let mut ranges: Vec<std::ops::Range<usize>> = Vec::new();
-        match source.pieces_with_budget(0..code.len(), budget) {
-            Ok(included) => {
-                for piece in included.pieces() {
-                    budget.step().map_err(Into::into)?;
-                    match ranges.last_mut() {
-                        Some(last) if last.end == piece.range().start => {
-                            last.end = piece.range().end;
-                        }
-                        _ => ranges.push(piece.range()),
-                    }
-                }
-            }
-            Err(SourceError::Cancelled) => return Err(SourceError::Cancelled),
-            // An empty source, or one without an included byte.
-            Err(_) => {}
+        let mut ranges = Vec::with_capacity(source.continuous().len());
+        for range in source.continuous() {
+            budget.step().map_err(Into::into)?;
+            ranges.push(range.clone());
         }
-        Ok(Scan::new(code, ranges))
+        Ok(Scan::new(source.bytes(), ranges))
     }
 
     /// Takes the next node of the walk, in source order. The first call

@@ -4452,75 +4452,75 @@ fn tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads() {
     // of the comment and of the command, and the 7 bytes of the row for the marker test:
     // 9 bytes. `read_procedure`: the coverage of the procedure is 1 step with one
     // included range. Rule B25 takes 1 step for each of the two braced words and reads
-    // each from its first byte to its last, 2 and 18 bytes. The scan takes 2 steps for
-    // the included bytes, one for the search among one range and one for that range, and
-    // reads the source once, 28 bytes: 5 steps, 48 bytes.
+    // each from its first byte to its last, 2 and 18 bytes. The scan takes no step for
+    // the included bytes, which the source context holds, and reads the source once, 28
+    // bytes: 3 steps, 48 bytes.
     check(
         b"proc f {} {\n# audit\nreturn\n}",
         (4, 9),
         &[12..19],
-        (5, 48),
+        (3, 48),
     );
     // expected: 3 comments, `set x 1` and 4 line ends: 8 steps. Each comment and the
     // command reads its last byte: 4. The second and the third comment read the line
     // end before them: 2. The marker test reads the rows of 7, 5 and 7 bytes: 19.
     // 25 bytes. `read_procedure`: as above with a body of 33 bytes and a source of 43:
-    // 5 steps, 78 bytes.
+    // 3 steps, 78 bytes.
     check(
         b"proc f {} {\n# first\nset x 1\n#ruff\n# later\n}",
         (8, 25),
         &[12..19, 28..33, 34..41],
-        (5, 78),
+        (3, 78),
     );
     // expected: 2 comments and 2 line-end tokens, of which the first covers the blank
     // row: 4 steps. Last bytes: 2. Marker tests: 7 + 8. The gap `\n\n` before the second
     // comment, read to the line end that ends the blank row: 2. 19 bytes.
     // `read_procedure`: a body of 21 bytes, and the scan reads all 32 bytes, the last
-    // of which ends the command: 5 steps, 55 bytes.
+    // of which ends the command: 3 steps, 55 bytes.
     check(
         b"proc f {} {\n# first\n\n# second\n}\n",
         (4, 19),
         &[12..19],
-        (5, 55),
+        (3, 55),
     );
     // expected: 2 comments, 2 line ends: 4 steps. The first row ends in one backslash:
     // 2 bytes. The second: 1, and the line end before it: 1. The marker test reads the
     // first row only, 5 bytes, because the second row is the rest of the first: 9 bytes.
-    // `read_procedure`: a body of 13 bytes and a source of 24: 5 steps, 39 bytes.
+    // `read_procedure`: a body of 13 bytes and a source of 24: 3 steps, 39 bytes.
     check(
         b"proc f {} {\n# a \\\n# b\n}\n",
         (4, 9),
         &[12..17, 18..21],
-        (5, 39),
+        (3, 39),
     );
     // expected: the comment and one line end: 2 steps. The comment's last byte and the
     // 7 bytes of the row: 8 bytes. `read_procedure`: a body of 11 bytes; the scan reads
-    // the comment above the procedure as well, 26 bytes in all: 5 steps, 39 bytes.
+    // the comment above the procedure as well, 26 bytes in all: 3 steps, 39 bytes.
     check(
         b"# c\nproc g {} {\n# inner\n}\n",
         (2, 8),
         &[16..23],
-        (5, 39),
+        (3, 39),
     );
     // expected: the body as above with a row of 3 bytes: 2 steps, 4 bytes.
-    // `read_procedure`: a body of 7 bytes and a source of 20: 5 steps, 29 bytes.
-    check(b"\\\nproc f {} {\n# a\n}\n", (2, 4), &[14..17], (5, 29));
+    // `read_procedure`: a body of 7 bytes and a source of 20: 3 steps, 29 bytes.
+    check(b"\\\nproc f {} {\n# a\n}\n", (2, 4), &[14..17], (3, 29));
     // expected: the body with a row of 5 bytes: 2 steps, 6 bytes. `read_procedure`: a
-    // body of 9 bytes and a source of 30: 5 steps, 41 bytes.
+    // body of 9 bytes and a source of 30: 3 steps, 41 bytes.
     check(
         b"set x 1 ; proc g {} {\n# doc\n}\n",
         (2, 6),
         &[22..27],
-        (5, 41),
+        (3, 41),
     );
     // expected: the same body. `read_procedure`: the scan keeps one entry for the
     // bracket and one for the array index of the command above, a step each; a body of
-    // 9 bytes and a source of 39: 7 steps, 50 bytes.
+    // 9 bytes and a source of 39: 5 steps, 50 bytes.
     check(
         b"set s [list $a(1)]\nproc g {} {\n# doc\n}\n",
         (2, 6),
         &[31..36],
-        (7, 50),
+        (5, 50),
     );
 }
 
@@ -4586,12 +4586,12 @@ fn tcl_procedures_and_rows_cost_linear_work() {
         // expected: the reader asks the parser for no field name.
         assert_eq!(after.field_requests - before.field_requests, 0);
         assert_eq!(after.field_lookups - before.field_lookups, 0);
-        // expected: one row and so one source intersection for each document, and one
-        // for the included bytes that the scan reads, with one comparison each, because
-        // the parse has one included range.
+        // expected: one row and so one source intersection for each document, with one
+        // comparison each, because the parse has one included range. The scan reads the
+        // included ranges the source context holds and intersects nothing.
         assert_eq!(
             after.intersection_searches - before.intersection_searches,
-            count + 1
+            count
         );
         // expected: one text, one document and one resolved association for each
         // procedure, and no assessment.
@@ -4628,10 +4628,11 @@ fn tcl_procedures_and_rows_cost_linear_work() {
         assert_eq!(after.visits - before.visits, nodes);
         assert_eq!(after.owner_projections - before.owner_projections, 2);
         assert_eq!(after.field_requests - before.field_requests, 0);
-        // expected: one intersection for each of the two rows, and one for the scan.
+        // expected: one intersection for each of the two rows; the scan intersects
+        // nothing.
         assert_eq!(
             after.intersection_searches - before.intersection_searches,
-            3
+            2
         );
         // expected: one document, so one text.
         assert_eq!(after.renders - before.renders, 1);
@@ -4993,21 +4994,21 @@ fn tcl_scan_lists_the_commands_of_a_file_as_tcl_reads_them() {
     }
     // What the scan charges: steps and bytes.
     let costs: [(&[u8], (usize, usize)); 9] = [
-        // expected: the included bytes are found with one step for the search among one
-        // range and one step for that range. Every byte is read once.
-        (b"a b\nc", (2, 5)),
-        // expected: one more step for each bracket and each array index that opens.
-        (b"a [b c] d", (3, 9)),
-        (b"a [b {c ]} d] e", (3, 15)),
-        (b"a \"b [c \"d\"] e\" f", (3, 17)),
-        (b"a $a(c $a(d e) f) g", (4, 19)),
-        (b"a $a(c [d e] f) g", (4, 17)),
+        // expected: the included bytes are the ranges the source context holds, at no
+        // step. Every byte is read once.
+        (b"a b\nc", (0, 5)),
+        // expected: one step for each bracket and each array index that opens.
+        (b"a [b c] d", (1, 9)),
+        (b"a [b {c ]} d] e", (1, 15)),
+        (b"a \"b [c \"d\"] e\" f", (1, 17)),
+        (b"a $a(c $a(d e) f) g", (2, 19)),
+        (b"a $a(c [d e] f) g", (2, 17)),
         // expected: the scan stops at the byte that ends the file, and at the byte after
         // a close-brace that is a parse error. A word that never closes is read to the
         // end of the source.
-        (b"a\x1ab", (2, 2)),
-        (b"a {b}c\nd", (2, 6)),
-        (b"a {b\nc", (2, 6)),
+        (b"a\x1ab", (0, 2)),
+        (b"a {b}c\nd", (0, 6)),
+        (b"a {b\nc", (0, 6)),
     ];
     for (source, charged) in costs {
         let name = source.escape_ascii();
@@ -5167,19 +5168,19 @@ fn tcl_owner_test_reads_the_file_once_however_many_procedures_it_holds() {
         let (standings, charged) = pass(&source, true);
         assert!(all(&standings, count, &Standing::Owner));
         // expected: per procedure 1 step for its coverage and 1 for each of its two
-        // braced words, which are `{}` twice: 3 steps, 4 bytes. The scan: 2 steps for
+        // braced words, which are `{}` twice: 3 steps, 4 bytes. The scan: no step for
         // the included bytes, and every byte of the source once.
-        assert_eq!(charged, (3 * count + 2, 4 * count + source.len()));
+        assert_eq!(charged, (3 * count, 4 * count + source.len()));
         let ends: usize = source
             .iter()
             .enumerate()
             .filter(|(_, byte)| matches!(byte, b';' | b'\n'))
             .map(|(at, _)| at + 1)
             .sum();
-        // expected: a new scan for every procedure takes its 2 steps each time and reads
-        // the source from its start to the `;` or the line end after that procedure: a
-        // quadratic sum.
-        assert_eq!(pass(&source, false).1, (5 * count, 4 * count + ends));
+        // expected: a new scan for every procedure takes no step and reads the source
+        // from its start to the `;` or the line end after that procedure: a quadratic
+        // sum.
+        assert_eq!(pass(&source, false).1, (3 * count, 4 * count + ends));
         // Many procedures on many rows.
         let source = many(count);
         let outside: usize = (0..count).map(|at| format!("proc p{at} ").len() + 2).sum();
@@ -5188,15 +5189,15 @@ fn tcl_owner_test_reads_the_file_once_however_many_procedures_it_holds() {
         // expected: the same steps. Rule B25 reads all of the source but `outside`: per
         // procedure `proc pN `, the space between its two braced words and the line end
         // after it. The scan reads every byte once.
-        assert_eq!(charged, (3 * count + 2, 2 * source.len() - outside));
+        assert_eq!(charged, (3 * count, 2 * source.len() - outside));
         // One long body.
         let source = wide(count);
         let (standings, charged) = pass(&source, true);
         assert!(all(&standings, 1, &Standing::Owner));
-        // expected: the 3 steps of one procedure and the 2 of the scan, whatever the
-        // body holds. Rule B25 reads all of the source but `proc f `, the space between
-        // the two words and the last line end.
-        assert_eq!(charged, (5, 2 * source.len() - 9));
+        // expected: the 3 steps of one procedure, whatever the body holds. Rule B25
+        // reads all of the source but `proc f `, the space between the two words and the
+        // last line end.
+        assert_eq!(charged, (3, 2 * source.len() - 9));
         // Many bodies that Tcl ends elsewhere than their nodes end.
         let source = late(count);
         let (standings, charged) = pass(&source, true);
@@ -5212,7 +5213,7 @@ fn tcl_owner_test_reads_the_file_once_however_many_procedures_it_holds() {
         assert!(all(&standings, count, &boundary));
         // expected: the scan stops at the byte after the close-brace, the tenth byte of
         // the source, and reads nothing behind it. Rule B25 reads as for `many`.
-        assert_eq!(charged, (3 * count + 2, many(count).len() - outside + 10));
+        assert_eq!(charged, (3 * count, many(count).len() - outside + 10));
         // All of them in a braced word that the grammar does not see: for Tcl the
         // carriage return ends the comment.
         let mut source = b"# c\rset s {\n".to_vec();
@@ -5223,17 +5224,14 @@ fn tcl_owner_test_reads_the_file_once_however_many_procedures_it_holds() {
         let last = source.windows(4).rposition(|word| word == b"proc").unwrap();
         // expected: the scan reads up to the first byte of the last procedure and no
         // further: no command starts there. Rule B25 reads as for `many`.
-        assert_eq!(
-            charged,
-            (3 * count + 2, many(count).len() - outside + last + 1)
-        );
+        assert_eq!(charged, (3 * count, many(count).len() - outside + last + 1));
         // Brackets nested `count` deep in the command above one procedure.
         let source = deep(count);
         let (standings, charged) = pass(&source, true);
         assert!(all(&standings, 1, &Standing::Owner));
-        // expected: one step for each bracket that opens, beside the 5 of one
+        // expected: one step for each bracket that opens, beside the 3 of one
         // procedure. Rule B25 reads `{}` and the body of 9 bytes.
-        assert_eq!(charged, (count + 5, source.len() + 11));
+        assert_eq!(charged, (count + 3, source.len() + 11));
     }
 }
 
@@ -5288,14 +5286,14 @@ fn tcl_collection_observes_cancellation_in_its_loops() {
     let nodes = parser.root_node().preorder().count();
     // The walk leaves the procedure before it enters the line end after it, the last
     // node. Between the procedure's owner record and its first row fragment only the
-    // body pass runs. The one intersection before it is that of the scan.
+    // body pass runs. The scan intersects nothing, so no intersection comes before it.
     let pass = cancelled_where(
         &parser,
         &DocumentationOptions::default(),
         |before, after| {
             after.visits - before.visits == nodes - 1
                 && after.owner_projections - before.owner_projections == 2
-                && after.intersection_searches - before.intersection_searches == 1
+                && after.intersection_searches - before.intersection_searches == 0
         },
         |_, _| false,
     );
@@ -5342,11 +5340,11 @@ fn tcl_collection_observes_cancellation_in_its_loops() {
     // of its bytes. A scan that did not charge the entries would hold at most one.
     assert!((2..=3).contains(&stack), "{stack}");
     // A fragment is one source intersection, so the loop over the rows runs while some
-    // and not all of them are searched. The first intersection of a collection is that
-    // of the scan, before the rows. The text of the rows has checkpoints of its own,
-    // which come later and are not tried.
+    // and not all of them are searched. The scan intersects nothing, so every
+    // intersection of a collection is that of a row. The text of the rows has
+    // checkpoints of its own, which come later and are not tried.
     let searched = |before: &Observations, after: &Observations| {
-        (after.intersection_searches - before.intersection_searches).saturating_sub(1)
+        after.intersection_searches - before.intersection_searches
     };
     let rows =
         |before: &Observations, after: &Observations| (1..2048).contains(&searched(before, after));

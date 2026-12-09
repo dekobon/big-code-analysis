@@ -171,10 +171,10 @@ fn parted<B: WorkBudget>(
 // own level that starts where the node starts and has the node's four
 // children as its four words, none of them expanded. Excluded bytes that
 // hide the answer are a reason of their own.
-fn unlisted<'s, B: WorkBudget>(
-    index: &DocumentationIndex<'s>,
+fn unlisted<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
     slots: &Slots,
-    commands: &mut CommandScan<'s>,
+    commands: &mut CommandScan,
     budget: &B,
 ) -> Result<Option<UnresolvedReason>, SourceError> {
     let canonical = &index.canonical;
@@ -201,10 +201,10 @@ fn unlisted<'s, B: WorkBudget>(
 
 // Whether the procedure is an owner this unit can name. Scopes other than
 // the file are a later unit's.
-fn standing<'s, B: WorkBudget>(
-    index: &DocumentationIndex<'s>,
+fn standing<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
     slots: &Slots,
-    commands: &mut CommandScan<'s>,
+    commands: &mut CommandScan,
     budget: &B,
 ) -> Result<Standing, SourceError> {
     let canonical = &index.canonical;
@@ -229,10 +229,10 @@ fn standing<'s, B: WorkBudget>(
 
 // A procedure whose bytes are all included and whose words can be read:
 // its words, and whether it is an owner.
-pub(super) fn read_procedure<'s, B: WorkBudget>(
-    index: &DocumentationIndex<'s>,
+pub(super) fn read_procedure<B: WorkBudget>(
+    index: &DocumentationIndex<'_>,
     procedure: NodeId,
-    commands: &mut CommandScan<'s>,
+    commands: &mut CommandScan,
     budget: &B,
 ) -> Result<Option<(Slots, Standing)>, SourceError> {
     let span = index.canonical.node(procedure).byte_range();
