@@ -10,8 +10,7 @@ pub(super) fn tokens<'s, B: WorkBudget>(
     let mut result = Vec::new();
     let mut at = 0;
     while at < bytes.len() {
-        budget.bytes(1)?;
-        super::name_bytes::record();
+        charge(1, budget)?;
         if bytes[at].is_ascii_whitespace() {
             at += 1;
             continue;
@@ -20,8 +19,7 @@ pub(super) fn tokens<'s, B: WorkBudget>(
         if bytes[at].is_ascii_alphanumeric() || bytes[at] == b'_' {
             at += 1;
             while at < bytes.len() && (bytes[at].is_ascii_alphanumeric() || bytes[at] == b'_') {
-                budget.bytes(1)?;
-                super::name_bytes::record();
+                charge(1, budget)?;
                 at += 1;
             }
         } else if bytes[at..].starts_with(b"/*") {
