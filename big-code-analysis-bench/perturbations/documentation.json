@@ -86,7 +86,7 @@
       "name": "drop included scalar intersections",
       "file": "big-code-analysis-ast/src/documentation/render_probe.rs",
       "old": "if validated != fragment.source {",
-      "new": "if validated != fragment.source || pieces.len() > 1 {",
+      "new": "if validated != fragment.source || fragment.source.pieces().len() > 1 {",
       "expect": ["documentation::render_probe::tests::valid_preparation_borrows_adjacent_range_intersections"]
     },
     {
