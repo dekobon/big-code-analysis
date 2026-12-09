@@ -58,7 +58,7 @@ impl<'s> SourcePieces<'s> {
         &self,
         budget: &B,
     ) -> Result<Self, B::Error> {
-        let mut pieces = Vec::new();
+        let mut pieces = Vec::with_capacity(self.pieces.len());
         for piece in &self.pieces {
             budget.step()?;
             pieces.push(piece.clone());
