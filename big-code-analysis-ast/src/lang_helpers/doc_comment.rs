@@ -10,7 +10,7 @@ pub(crate) use super::doc_text::{
     tsdoc_block, tsdoc_module,
 };
 use crate::checker::Checker;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
+use crate::documentation::budget::{self as work, NoBudget, WorkBudget, infallible};
 use crate::documentation::recognition::{PublicRules, SourceRules, source_target};
 use crate::documentation::streaming::markers::CandidateView;
 use crate::node::{Ancestors, FoldLane, Node};
@@ -426,27 +426,12 @@ pub(crate) fn select_bound_with_budget<'a, T: Checker, B: WorkBudget>(
         next,
         target,
     } = boundaries;
-    let mut selection = BoundSelection {
-        nodes: Vec::new(),
-        eligible_end: stretch.len(),
-        after_code_row: None,
-        policy: kept,
-        next,
-    };
-    selection.nodes = match kept {
-        KeptDocs::All => {
-            let mut nodes = Vec::new();
-            for node in stretch {
-                budget.step()?;
-                if forward(node)? {
-                    nodes.push(*node);
-                }
-            }
-            nodes
-        }
+    let (mut eligible_end, mut after_code_row) = (stretch.len(), None);
+    let nodes = match kept {
+        KeptDocs::All => work::filter(stretch, &forward, budget)?,
         KeptDocs::Last { joins } => {
-            let (nodes, eligible_end) = bind_last::<T, B>(stretch, code, joins, forward, budget)?;
-            selection.eligible_end = eligible_end;
+            let nodes;
+            (nodes, eligible_end) = bind_last::<T, B>(stretch, code, joins, forward, budget)?;
             nodes
         }
         KeptDocs::Nearest { hidden } => {
@@ -462,18 +447,23 @@ pub(crate) fn select_bound_with_budget<'a, T: Checker, B: WorkBudget>(
             // A member on the row the code before the stretch ends on is
             // after that code, where a scan from the next line break does
             // not reach.
-            selection.after_code_row = code_before
+            after_code_row = code_before
                 .filter(|_| !after_code(&target))
                 .map(|before| before.end_row());
-            let attaches =
-                |n: &Node<'a>| Ok(forward(n)? && Some(n.start_row()) != selection.after_code_row);
-            let (nodes, eligible_end) =
+            let attaches = |n: &Node<'a>| Ok(forward(n)? && Some(n.start_row()) != after_code_row);
+            let nodes;
+            (nodes, eligible_end) =
                 bind_leading::<T, B>(stretch, code, hidden, joins, attaches, budget)?;
-            selection.eligible_end = eligible_end;
             nodes
         }
     };
-    Ok(selection)
+    Ok(BoundSelection {
+        nodes,
+        eligible_end,
+        after_code_row,
+        policy: kept,
+        next,
+    })
 }
 
 /// Where a stretch of comments ends, asked of its last comment.
@@ -722,7 +712,7 @@ pub(crate) fn collect_stretch_with_budget<'a, R: SourceRules, B: WorkBudget>(
         let start = source_scope_bounds(comment, code, ancestors).start;
         prefix_gap = !view.covers_with_budget(start..boundary, budget)?;
     }
-    crate::documentation::budget::reverse(&mut stretch, budget)?;
+    work::reverse(&mut stretch, budget)?;
     Ok(CollectedStretch {
         members: stretch,
         code_before: before,
@@ -873,15 +863,8 @@ pub(crate) fn bind_gathered_with_budget<'a, B: WorkBudget>(
         budget.step()?;
         last += 1;
     }
-    let mut kept = Vec::new();
-    for node in &stretch[..=last] {
-        budget.step()?;
-        if forward(node)? {
-            kept.push(*node);
-        }
-    }
     Ok(Gathered {
-        kept,
+        kept: work::filter(&stretch[..=last], &forward, budget)?,
         gatherer: Some(stretch[gatherer]),
     })
 }
@@ -896,33 +879,15 @@ fn bind_last<'a, T: Checker, B: WorkBudget>(
     forward: impl Fn(&Node<'a>) -> Result<bool, B::Error>,
     budget: &B,
 ) -> Result<(Vec<Node<'a>>, usize), B::Error> {
-    let mut split = stretch.len();
-    for (at, n) in stretch.iter().enumerate() {
-        budget.step()?;
-        if !T::is_comment(n) {
-            split = at;
-            break;
-        }
-    }
+    let split =
+        work::position(stretch, |n| Ok(!T::is_comment(n)), budget)?.unwrap_or(stretch.len());
     let (before, after) = stretch.split_at(split);
-    let mut last = None;
-    for (at, node) in before.iter().enumerate().rev() {
-        budget.step()?;
-        if forward(node)? {
-            last = Some(at);
-            break;
-        }
-    }
-    let Some(last) = last else {
-        let mut found = Vec::new();
-        for node in after {
-            budget.step()?;
-            if forward(node)? {
-                found.push(*node);
-                break;
-            }
-        }
-        return Ok((found, stretch.len()));
+    let Some(last) = work::rposition(before, &forward, budget)? else {
+        let found = work::position(after, &forward, budget)?;
+        return Ok((
+            found.map(|at| vec![after[at]]).unwrap_or_default(),
+            stretch.len(),
+        ));
     };
     Ok((
         joined_run(before, last, code, joins, forward, budget)?,
@@ -942,24 +907,14 @@ fn bind_leading<'a, T: Checker, B: WorkBudget>(
     forward: impl Fn(&Node<'a>) -> Result<bool, B::Error>,
     budget: &B,
 ) -> Result<(Vec<Node<'a>>, usize), B::Error> {
-    let mut first_token = stretch.len();
-    for (at, n) in stretch.iter().enumerate() {
-        budget.step()?;
-        if !T::is_comment(n) && !hidden(n, code) {
-            first_token = at;
-            break;
-        }
-    }
+    let first_token = work::position(
+        stretch,
+        |n| Ok(!T::is_comment(n) && !hidden(n, code)),
+        budget,
+    )?
+    .unwrap_or(stretch.len());
     let before = &stretch[..first_token];
-    let mut last = None;
-    for (at, n) in before.iter().enumerate().rev() {
-        budget.step()?;
-        if !hidden(n, code) {
-            last = Some(at);
-            break;
-        }
-    }
-    let Some(last) = last else {
+    let Some(last) = work::rposition(before, |n| Ok(!hidden(n, code)), budget)? else {
         return Ok((Vec::new(), first_token));
     };
     if !forward(&before[last])? {

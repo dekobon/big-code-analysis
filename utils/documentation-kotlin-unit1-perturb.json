@@ -261,8 +261,8 @@
     {
       "name": "first-block-before-the-declaration-wins",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
-      "old": "    for (at, node) in before.iter().enumerate().rev() {",
-      "new": "    for (at, node) in before.iter().enumerate() {",
+      "old": "    let Some(last) = work::rposition(before, &forward, budget)? else {",
+      "new": "    let Some(last) = work::position(before, &forward, budget)? else {",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_last_kdoc_before_a_declaration_wins_and_older_blocks_are_superseded"
       ]

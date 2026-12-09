@@ -281,8 +281,8 @@
     {
       "name": "nearest-block-is-the-first-block",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
-      "old": "    for (at, n) in before.iter().enumerate().rev() {\n        budget.step()?;\n        if !hidden(n, code) {",
-      "new": "    for (at, n) in before.iter().enumerate() {\n        budget.step()?;\n        if !hidden(n, code) {",
+      "old": "    let Some(last) = work::rposition(before, |n| Ok(!hidden(n, code)), budget)? else {",
+      "new": "    let Some(last) = work::position(before, |n| Ok(!hidden(n, code)), budget)? else {",
       "expect": [
         "documentation::collector::ts_tests::typescript_nearest_block_before_the_declaration_is_selected",
         "documentation::collector::ts_tests::tsx_nearest_block_before_the_declaration_is_selected",

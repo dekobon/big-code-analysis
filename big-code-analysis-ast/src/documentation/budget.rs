@@ -258,6 +258,52 @@ pub(crate) fn child<'s, B: WorkBudget>(
     Ok(None)
 }
 
+/// The first of `items` that `hit` accepts: one step before each test.
+pub(crate) fn position<T, B: WorkBudget>(
+    items: &[T],
+    mut hit: impl FnMut(&T) -> Result<bool, B::Error>,
+    budget: &B,
+) -> Result<Option<usize>, B::Error> {
+    for (at, item) in items.iter().enumerate() {
+        budget.step()?;
+        if hit(item)? {
+            return Ok(Some(at));
+        }
+    }
+    Ok(None)
+}
+
+/// The last of `items` that `hit` accepts: one step before each test.
+pub(crate) fn rposition<T, B: WorkBudget>(
+    items: &[T],
+    mut hit: impl FnMut(&T) -> Result<bool, B::Error>,
+    budget: &B,
+) -> Result<Option<usize>, B::Error> {
+    for (at, item) in items.iter().enumerate().rev() {
+        budget.step()?;
+        if hit(item)? {
+            return Ok(Some(at));
+        }
+    }
+    Ok(None)
+}
+
+/// The `items` that `keep` accepts, in order: one step before each test.
+pub(crate) fn filter<T: Copy, B: WorkBudget>(
+    items: &[T],
+    mut keep: impl FnMut(&T) -> Result<bool, B::Error>,
+    budget: &B,
+) -> Result<Vec<T>, B::Error> {
+    let mut kept = Vec::new();
+    for item in items {
+        budget.step()?;
+        if keep(item)? {
+            kept.push(*item);
+        }
+    }
+    Ok(kept)
+}
+
 impl From<Infallible> for SourceError {
     fn from(never: Infallible) -> Self {
         match never {}
