@@ -165,20 +165,15 @@ impl<'i, 's> NodeProjection<'i, 's> {
 
     /// Known semantic owners, in stored source/slot order.
     pub fn owners(&self) -> impl ExactSizeIterator<Item = FactRef<'i, Owner<'s>>> + '_ {
-        self.owners.iter().map(|id| FactRef {
-            scope: &self.index.facts.scope,
-            ordinal: id.0,
-            fact: &self.index.facts.owners[id.0],
-        })
+        let facts = &self.index.facts;
+        self.owners.iter().map(|id| facts.at(&facts.owners, id.0))
     }
 
     /// Scope assessments affecting the queried syntax, including pending owners.
     pub fn assessments(&self) -> impl Iterator<Item = FactRef<'i, Assessment<'s>>> + '_ {
-        scope_assessments(self.index, Some(self.id)).map(|AssessmentId(ordinal)| FactRef {
-            scope: &self.index.facts.scope,
-            ordinal,
-            fact: &self.index.assessments[ordinal],
-        })
+        let index = self.index;
+        scope_assessments(index, Some(self.id))
+            .map(|AssessmentId(ordinal)| index.facts.at(&index.assessments, ordinal))
     }
 }
 
@@ -223,27 +218,17 @@ impl<'i, 's> OwnerAssociations<'i, 's> {
     }
     /// Known association records, without scanning other owners.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> + '_ {
-        self.associations.iter().map(|&AssociationId(ordinal)| {
-            association_reads::record();
-            FactRef {
-                scope: &self.index.facts.scope,
-                ordinal,
-                fact: &self.index.facts.associations[ordinal],
-            }
-        })
+        self.index.association_refs(self.associations)
     }
 
     /// Pending assessments affecting this owner, visible under default options.
     pub fn assessments(&self) -> impl Iterator<Item = FactRef<'i, Assessment<'s>>> + '_ {
+        let index = self.index;
         self.assessments
             .iter()
             .copied()
-            .chain(scope_assessments(self.index, self.scope))
-            .map(|AssessmentId(ordinal)| FactRef {
-                scope: &self.index.facts.scope,
-                ordinal,
-                fact: &self.index.assessments[ordinal],
-            })
+            .chain(scope_assessments(index, self.scope))
+            .map(|AssessmentId(ordinal)| index.facts.at(&index.assessments, ordinal))
     }
 }
 
@@ -426,25 +411,22 @@ impl<'s> DocumentationIndex<'s> {
     pub fn documents(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Document<'s>>> {
         self.documents_ordered
             .iter()
-            .map(|&DocumentId(ordinal)| FactRef {
-                scope: &self.facts.scope,
-                ordinal,
-                fact: &self.facts.documents[ordinal],
-            })
+            .map(|&DocumentId(ordinal)| self.facts.at(&self.facts.documents, ordinal))
     }
 
     /// Associations in document order, then owner anchor and slot order.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Association<'s>>> {
-        self.associations_ordered
-            .iter()
-            .map(|&AssociationId(ordinal)| {
-                association_reads::record();
-                FactRef {
-                    scope: &self.facts.scope,
-                    ordinal,
-                    fact: &self.facts.associations[ordinal],
-                }
-            })
+        self.association_refs(&self.associations_ordered)
+    }
+
+    fn association_refs<'i>(
+        &'i self,
+        ids: &'i [AssociationId],
+    ) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> {
+        ids.iter().map(|&AssociationId(ordinal)| {
+            association_reads::record();
+            self.facts.at(&self.facts.associations, ordinal)
+        })
     }
 
     /// Constant-time access to validated complete text. Other content states
@@ -540,11 +522,9 @@ impl<'s> DocumentationIndex<'s> {
             Projection::Pending => return Err(OwnerError::PendingOwner),
             Projection::Unsupported => return Err(OwnerError::UnsupportedOwner),
         };
-        Ok(owners.iter().map(|id| FactRef {
-            scope: &self.facts.scope,
-            ordinal: id.0,
-            fact: &self.facts.owners[id.0],
-        }))
+        Ok(owners
+            .iter()
+            .map(|id| self.facts.at(&self.facts.owners, id.0)))
     }
 
     /// Inspect a canonical node's complete or pending owner projection.

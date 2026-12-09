@@ -496,6 +496,15 @@ impl<'s> Facts<'s> {
         })
     }
 
+    /// The record at an ordinal the index itself stored.
+    fn at<'i, T>(&'i self, records: &'i [T], ordinal: usize) -> FactRef<'i, T> {
+        FactRef {
+            scope: &self.scope,
+            ordinal,
+            fact: &records[ordinal],
+        }
+    }
+
     fn references<'i, T>(
         &'i self,
         records: &'i [T],
