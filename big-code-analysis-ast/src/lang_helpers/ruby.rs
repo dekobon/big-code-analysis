@@ -160,6 +160,18 @@ impl YardScope {
     }
 }
 
+/// Which reading asks where YARD reads a statement. The two differ in a
+/// call's block, and each memoises its scope fold on a lane of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RubyView {
+    /// The `DocTarget` and `DocRunOpener` rows the LOC metric reads, which
+    /// also read a statement in a call's block (`included do`, an RSpec
+    /// `describe` block).
+    Legacy,
+    /// The source documentation view, which follows YARD there too.
+    Source,
+}
+
 /// Whether YARD reads a documented statement where it sits, given what
 /// the statement `needs` of that scope. YARD's processor runs a handler
 /// only on a statement some handler claims, and descends only into the
@@ -169,34 +181,29 @@ impl YardScope {
 /// handler for `def` runs: YARD documents a method nested in another, and
 /// never a constant, alias, attribute, visibility call, singleton class or
 /// conditional there. No handler claims a `case`, a `begin` or a loop, so
-/// nothing in their bodies is documented. Unlike YARD, a statement in a
-/// call's block (`included do`, an RSpec `describe` block) is read.
-/// `scope` is the statement itself, or the `then` wrapper standing for
-/// it; `ancestors` is `scope`'s chain.
+/// nothing in their bodies is documented. Unlike YARD, the legacy view
+/// reads a statement in a call's block (`included do`, an RSpec
+/// `describe` block). `scope` is the statement itself, or the `then`
+/// wrapper standing for it; `ancestors` is `scope`'s chain.
 pub(crate) fn ruby_yard_reads<'a>(
     needs: YardScope,
     scope: &Node<'a>,
     ancestors: Ancestors<'a, '_>,
 ) -> bool {
-    yard_reads(needs, scope, ancestors, false)
-}
-
-fn yard_reads<'a>(
-    needs: YardScope,
-    scope: &Node<'a>,
-    ancestors: Ancestors<'a, '_>,
-    source: bool,
-) -> bool {
-    infallible(yard_reads_with_budget(
-        needs, scope, ancestors, source, &NoBudget,
+    infallible(ruby_yard_reads_with_budget(
+        needs,
+        scope,
+        ancestors,
+        RubyView::Legacy,
+        &NoBudget,
     ))
 }
 
-pub(crate) fn yard_reads_with_budget<'a, B: WorkBudget>(
+pub(crate) fn ruby_yard_reads_with_budget<'a, B: WorkBudget>(
     needs: YardScope,
     scope: &Node<'a>,
     ancestors: Ancestors<'a, '_>,
-    source: bool,
+    view: RubyView,
     budget: &B,
 ) -> Result<bool, B::Error> {
     // Read upward, the rule is: the nearest namespace admits the
@@ -209,6 +216,7 @@ pub(crate) fn yard_reads_with_budget<'a, B: WorkBudget>(
     const DEF_READS: u8 = 0b01;
     const NAMESPACED_READS: u8 = 0b10;
     const BOTH: u8 = DEF_READS | NAMESPACED_READS;
+    let source = view == RubyView::Source;
     let reads = ancestors.fold_down_with_budget(
         scope,
         0,

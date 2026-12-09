@@ -6,8 +6,8 @@
     {
       "name": "ruby-source-opener-leaks-call-block-scope",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
-      "old": "            ancestors,\n            true,\n            budget,\n        )?)",
-      "new": "            ancestors,\n            false,\n            budget,\n        )?)",
+      "old": "            ancestors,\n            RubyView::Source,\n            budget,\n        )?)",
+      "new": "            ancestors,\n            RubyView::Legacy,\n            budget,\n        )?)",
       "expect": ["documentation::streaming::positional::tests::ruby_yard_scope_uses_actual_wrapper_context"]
     },
     {

@@ -2,8 +2,19 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
-use crate::lang_helpers::ruby::YardScope;
+use crate::documentation::UnresolvedReason;
+use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
+use crate::documentation::byte_scan as scan;
+use crate::documentation::streaming::positional::{OpenerReason, RunContext};
+use crate::lang_helpers::doc_comment::node_bytes;
+use crate::lang_helpers::doc_text::{
+    ruby_directive_opener_with_budget, ruby_magic_comment_with_budget,
+};
+use crate::lang_helpers::ruby::{
+    RubyView, YardScope, ruby_documented_call_with_budget, ruby_yard_reads_with_budget,
+    source_yard_directive_with_budget,
+};
+use crate::node::MemoQuestion;
 
 /// The statement a comment run directly above `node` documents: `node`
 /// itself, or the statement a wrapper stands for. A statement modifier
@@ -40,9 +51,9 @@ fn ruby_documented_core<'a, 'c, B: WorkBudget>(
         let inner = match node.kind_id().into() {
             // role-bypass: allow(Branch) — the modifier's body is the
             // documented item; doc attachment, not membership
-            // The `?`s are defensive: the grammar requires a modifier's
-            // `body`, and an empty body is no node at all rather than an
-            // empty wrapper, so neither arm's `None` has a spelling.
+            // The `None` arms are defensive: the grammar requires a
+            // modifier's `body`, and an empty body is no node at all rather
+            // than an empty wrapper, so neither has a spelling.
             Ruby::IfModifier | Ruby::UnlessModifier => node.child_by_field_name("body"),
             Ruby::BodyStatement | Ruby::BodyStatement2 | Ruby::BlockBody => node.child(0),
             _ => return Ok(Some((node, chain))),
@@ -78,7 +89,7 @@ fn ruby_then_with_budget<'a, B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<Node<'a>>, B::Error> {
     if node.kind_id() == Ruby::Then {
-        crate::documentation::budget::child(node, Node::is_named, budget)
+        child(node, Node::is_named, budget)
     } else {
         Ok(None)
     }
@@ -88,45 +99,38 @@ fn ruby_doc_target<'a>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
-    source: bool,
+    view: RubyView,
 ) -> bool {
     infallible(ruby_doc_target_with_budget(
-        node, code, ancestors, source, &NoBudget,
+        node, code, ancestors, view, &NoBudget,
     ))
 }
 
-#[allow(clippy::similar_names)]
 pub(crate) fn ruby_doc_target_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
-    source: bool,
+    view: RubyView,
     budget: &B,
 ) -> Result<bool, B::Error> {
-    let (target, namespace) = ruby_core_answer(node, code, ancestors, source, budget)?;
-    Ok(target
-        && crate::lang_helpers::ruby::yard_reads_with_budget(
-            if namespace {
-                YardScope::Namespace
-            } else {
-                YardScope::DefBody
-            },
-            node,
-            ancestors,
-            source,
-            budget,
-        )?)
+    match ruby_core_answer(node, code, ancestors, view, budget)? {
+        Some(needs) => ruby_yard_reads_with_budget(needs, node, ancestors, view, budget),
+        None => Ok(false),
+    }
 }
 
+/// The scope the statement `node` stands for needs YARD to read it in, or
+/// `None` when that statement is no target. The source view memoises the
+/// answer for `node` and every wrapper it descended through.
 #[allow(clippy::similar_names)]
 fn ruby_core_answer<'a, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
-    source: bool,
+    view: RubyView,
     budget: &B,
-) -> Result<(bool, bool), B::Error> {
-    use crate::node::MemoQuestion;
+) -> Result<Option<YardScope>, B::Error> {
+    let source = view == RubyView::Source;
     let target_memo = source
         .then(|| ancestors.node_memo(MemoQuestion::DocCoreTarget))
         .flatten();
@@ -134,12 +138,13 @@ fn ruby_core_answer<'a, B: WorkBudget>(
         .then(|| ancestors.node_memo(MemoQuestion::DocCoreNamespace))
         .flatten();
     if let Some(target) = target_memo.and_then(|memo| memo.get(node)) {
-        return Ok((
-            target,
-            namespace_memo
-                .and_then(|memo| memo.get(node))
-                .unwrap_or(false),
-        ));
+        // Both memos are written together for the same nodes, below.
+        let namespace = namespace_memo.and_then(|memo| memo.get(node)) == Some(true);
+        return Ok(target.then_some(if namespace {
+            YardScope::Namespace
+        } else {
+            YardScope::DefBody
+        }));
     }
     let (statement, chain) = match ruby_then_with_budget(node, budget)? {
         Some(first) => (first, Some(ancestors.of_children(node))),
@@ -154,17 +159,18 @@ fn ruby_core_answer<'a, B: WorkBudget>(
             }
         })?
     else {
-        return Ok((false, false));
+        return Ok(None);
     };
     let core_chain = core_chain
         .as_ref()
         .map_or(statement_chain, ChildAncestors::get);
     let target = if crate::roles::ruby::call::lists_kind(core.kind_id()) {
-        crate::lang_helpers::ruby::ruby_documented_call_with_budget(&core, code, budget)?
+        ruby_documented_call_with_budget(&core, code, budget)?
     } else {
         crate::roles::ruby::doc_target::owns(&core, code, core_chain)
     };
-    let namespace = matches!(YardScope::of(&core), YardScope::Namespace);
+    let needs = YardScope::of(&core);
+    let namespace = needs == YardScope::Namespace;
     if let Some(memo) = target_memo {
         memo.set(node, target);
     }
@@ -180,49 +186,41 @@ fn ruby_core_answer<'a, B: WorkBudget>(
             memo.set(&wrapper, namespace);
         }
     }
-    Ok((target, namespace))
+    Ok(target.then_some(needs))
 }
 
+/// Whether the run opens a directive block YARD reads: its first member is
+/// RDoc's `##` or a YARD `@!` directive, or a later member is a directive,
+/// and the block sits where YARD reads one.
 pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
-    run: &crate::documentation::streaming::positional::RunContext<'_, 'a>,
+    run: &RunContext<'_, 'a>,
     ancestors: Ancestors<'a, '_>,
     budget: &B,
-) -> Result<Option<crate::documentation::streaming::positional::OpenerReason>, B::Error> {
+) -> Result<Option<OpenerReason>, B::Error> {
     let Some(first) = run.members.first() else {
         return Ok(None);
     };
-    let mut opens = crate::lang_helpers::doc_text::ruby_directive_opener_with_budget(
-        crate::lang_helpers::doc_comment::node_bytes(first, run.code()),
-        budget,
-    )? && crate::lang_helpers::ruby::yard_reads_with_budget(
-        YardScope::Namespace,
-        first,
-        ancestors,
-        false,
-        budget,
-    )?;
+    // The source scope implies the legacy one: the source fold differs only
+    // by reading a call's block as no scope, and every arm is monotone.
+    let mut opens = ruby_directive_opener_with_budget(node_bytes(first, run.code()), budget)?;
     if !opens {
         for member in run.members.iter().skip(1) {
             budget.step()?;
-            if crate::lang_helpers::ruby::source_yard_directive_with_budget(
-                member,
-                run.code(),
-                budget,
-            )? {
+            if source_yard_directive_with_budget(member, run.code(), budget)? {
                 opens = true;
                 break;
             }
         }
     }
     Ok((opens
-        && crate::lang_helpers::ruby::yard_reads_with_budget(
+        && ruby_yard_reads_with_budget(
             YardScope::Namespace,
             first,
             ancestors,
-            true,
+            RubyView::Source,
             budget,
         )?)
-    .then_some(crate::documentation::streaming::positional::OpenerReason::Explicit))
+    .then_some(OpenerReason::Explicit))
 }
 
 /// Whether YARD refuses the block that `last` ends: `add_comment` returns
@@ -233,8 +231,8 @@ pub(crate) fn source_detached_with_budget<B: WorkBudget>(
     code: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
-    let bytes = crate::lang_helpers::doc_comment::node_bytes(last, code);
-    Ok(crate::documentation::byte_scan::trim_end(bytes, budget)? == b"#-")
+    let bytes = node_bytes(last, code);
+    Ok(scan::trim_end(bytes, budget)? == b"#-")
 }
 
 /// The block YARD still finds for a statement on `row` past a row of code,
@@ -285,10 +283,9 @@ fn yard_empty_row<B: WorkBudget>(
     code: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
-    let bytes = crate::lang_helpers::doc_comment::node_bytes(comment, code);
+    let bytes = node_bytes(comment, code);
     let bytes = bytes.strip_suffix(b"\r").unwrap_or(bytes);
-    let hashes = crate::documentation::byte_scan::position(bytes, |byte| byte != b'#', budget)?
-        .unwrap_or(bytes.len());
+    let hashes = scan::position(bytes, |byte| byte != b'#', budget)?.unwrap_or(bytes.len());
     Ok(hashes > 0
         && matches!(
             &bytes[hashes..],
@@ -319,9 +316,8 @@ fn yard_lookup<'a, B: WorkBudget>(
         if !RubyCode::is_comment(&above) {
             return refused_past_code(before.next(), row, code, budget);
         }
-        let bytes = crate::lang_helpers::doc_comment::node_bytes(&above, code);
-        let unstored =
-            crate::lang_helpers::doc_text::ruby_magic_comment_with_budget(bytes, budget)?;
+        let bytes = node_bytes(&above, code);
+        let unstored = ruby_magic_comment_with_budget(bytes, budget)?;
         // A block of two rows is never empty: `on_comment` joins them with a
         // line end.
         let alone = before.peek().is_none_or(|prev| !yard_appends(prev, &above));
@@ -440,7 +436,7 @@ fn yard_block_above<'a, B: WorkBudget>(
     budget: &B,
 ) -> Result<bool, B::Error> {
     // bca: suppress(cognitive, halstead) -- one backward walk decides a whole trailing-comment chain and records it.
-    let memo = ancestors.node_memo(crate::node::MemoQuestion::YardLeading);
+    let memo = ancestors.node_memo(MemoQuestion::YardLeading);
     let mut passed = Vec::new();
     let mut statement = *statement;
     let mut ancestors = ancestors;
@@ -482,16 +478,13 @@ impl Checker for RubyCode {
         code: &[u8],
         ancestors: Ancestors<'a, '_>,
     ) -> bool {
-        ruby_doc_target(node, code, ancestors, true)
+        ruby_doc_target(node, code, ancestors, RubyView::Source)
     }
 
     fn source_doc_run_opener<'a>(
-        run: &crate::documentation::streaming::positional::RunContext<'_, 'a>,
+        run: &RunContext<'_, 'a>,
         ancestors: Ancestors<'a, '_>,
-    ) -> Result<
-        Option<crate::documentation::streaming::positional::OpenerReason>,
-        crate::documentation::UnresolvedReason,
-    > {
+    ) -> Result<Option<OpenerReason>, UnresolvedReason> {
         Ok(infallible(source_opener_with_budget(
             run, ancestors, &NoBudget,
         )))
@@ -511,7 +504,7 @@ impl Checker for RubyCode {
     // node's chain, where the comment sits. The candidate test goes
     // first, so the scope fold runs only for one.
     fn is_doc_target<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
-        ruby_doc_target(node, code, ancestors, false)
+        ruby_doc_target(node, code, ancestors, RubyView::Legacy)
     }
 
     fn doc_target_start_row(node: &Node) -> usize {

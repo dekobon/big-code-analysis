@@ -202,7 +202,11 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
                     crate::roles::go::doc_target_with_budget(node, ancestors, budget)
                 }
                 crate::LANG::Ruby => crate::checker::ruby::ruby_doc_target_with_budget(
-                    node, code, ancestors, true, budget,
+                    node,
+                    code,
+                    ancestors,
+                    crate::lang_helpers::ruby::RubyView::Source,
+                    budget,
                 ),
                 crate::LANG::Lua => crate::checker::lua::target_with_budget(node, budget),
                 crate::LANG::Bash => Ok(crate::lang_helpers::shdoc::target(node)),
