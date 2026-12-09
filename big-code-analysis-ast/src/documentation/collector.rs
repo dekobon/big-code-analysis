@@ -53,7 +53,8 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
     let root = tree.root_node();
     bounds(root, source.len())?;
     let source = SourceContext::with_budget(tree, source, &budget)?;
-    let canonical = CanonicalNodes::new(source.node(root)?);
+    let root_evidence = source.node(root)?;
+    let canonical = CanonicalNodes::new(root_evidence);
     // `bytes` polls at every `BYTE_INTERVAL` within one call, so one charge
     // for the whole name polls as often as one charge per character.
     let logical_filename = if let Some(filename) = &context.logical_filename {
@@ -87,12 +88,9 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         qualifications_by_document: Vec::new(),
         qualifications_by_owner: Vec::new(),
     });
-    let root_id = builder
-        .index
-        .canonical
-        .insert(builder.index.source.node(root)?, None, 0);
+    let root_id = builder.index.canonical.insert(root_evidence, None, 0);
     if profile != Profile::Helper {
-        builder.add_owner(root_id, Owner::File(builder.index.source.node(root)?));
+        builder.add_owner(root_id, Owner::File(root_evidence));
     }
     builder.walk::<T>(&budget)?;
     if profile == Profile::Elixir {
@@ -365,11 +363,7 @@ impl<'s> Builder<'s> {
                     self.record_children::<T>(id, &mut cursor, &mut children, &mut fields, budget)?;
                     siblings.record_with_budget(&node, depth, children.iter().copied(), budget)?;
                     stack.push(Visit::Exit(id, depth));
-                    for &child in self.index.canonical.children
-                        [self.index.canonical.nodes[id.0].children.clone()]
-                    .iter()
-                    .rev()
-                    {
+                    for &child in self.index.canonical.children_of(id).iter().rev() {
                         budget.step()?;
                         stack.push(Visit::Enter(child, depth + 1));
                     }
@@ -395,22 +389,19 @@ impl<'s> Builder<'s> {
         fields.clear();
         cursor.reset(node);
         let record_fields = fields_needed(self.index.profile, node.kind());
-        if cursor.goto_first_child() {
-            loop {
-                budget.step()?;
-                let child = cursor.node();
-                bounds(child, self.index.source.bytes().len())?;
-                children.push(Node::from_tree_sitter(child));
-                fields.push(if record_fields {
-                    field_requests::record();
-                    cursor.field_name()
-                } else {
-                    None
-                });
-                if !cursor.goto_next_sibling() {
-                    break;
-                }
-            }
+        let mut more = cursor.goto_first_child();
+        while more {
+            budget.step()?;
+            let child = cursor.node();
+            bounds(child, self.index.source.bytes().len())?;
+            children.push(Node::from_tree_sitter(child));
+            fields.push(if record_fields {
+                field_requests::record();
+                cursor.field_name()
+            } else {
+                None
+            });
+            more = cursor.goto_next_sibling();
         }
         child_batches::record();
         self.index
@@ -744,8 +735,8 @@ impl<'s> Builder<'s> {
         };
         for member in run.members {
             budget.step()?;
+            let fragment = self.fragment(member.source, member.node, FragmentForm::Comment);
             if member.selection != markers::MarkerSelection::Selected {
-                let fragment = self.fragment(member.source, member.node, FragmentForm::Comment);
                 self.index.evidence.push(CandidateEvidence {
                     fragment,
                     disposition: if member.selection == markers::MarkerSelection::Superseded {
@@ -756,9 +747,8 @@ impl<'s> Builder<'s> {
                 });
                 continue;
             }
-            let id = self.fragment(member.source, member.node, FragmentForm::Comment);
             if matches!(member.placement, markers::MarkerPlacement::Forward) {
-                forward.fragments.push(id);
+                forward.fragments.push(fragment);
                 forward.unresolved = forward.unresolved.or(member.uncertainty);
             } else {
                 let local_node =
@@ -777,20 +767,15 @@ impl<'s> Builder<'s> {
                 };
                 if let Some(&index) = gatherer.as_ref().and_then(|id| structural_drafts.get(id)) {
                     let draft = &mut self.drafts[index];
-                    draft.fragments.push(id);
+                    draft.fragments.push(fragment);
                     draft.unresolved = draft.unresolved.or(member.uncertainty);
                     draft.gap |= run_gap;
                     continue;
                 }
                 let mut draft = Draft {
-                    fragments: vec![id],
-                    target: None,
-                    scope,
-                    binding: None,
-                    role: DocumentRole::Primary,
                     unresolved: member.uncertainty,
-                    pending: false,
                     gap: run_gap,
+                    ..Draft::new(vec![fragment], None, scope, DocumentRole::Primary)
                 };
                 self.local_target(&mut draft, local_node, budget)?;
                 if self.index.profile == Profile::BcaPhpSource
@@ -805,38 +790,38 @@ impl<'s> Builder<'s> {
                         draft.pending = kind == "expression_statement";
                     }
                 }
-                if self.index.profile == Profile::Doxygen {
-                    let raw = &self.index.source.bytes()[member.node.node().byte_range()];
-                    if crate::lang_helpers::doxygen::doxygen_member_after(raw) {
-                        let mut trailing = code_before;
-                        if let Some(comma) = code_before
-                            && self.index.canonical.node(comma).kind() == ","
-                            && self.index.canonical.nodes[comma.0]
-                                .parent
-                                .is_some_and(|parent| {
-                                    self.index.canonical.node(parent).kind() == "enumerator_list"
-                                })
-                        {
-                            match enum_comma_predecessor(
-                                &self.index.canonical,
-                                &self.index.source,
-                                comma,
-                                budget,
-                            )? {
-                                CommaPredecessor::Gap => {
-                                    draft.gap = true;
-                                    draft.unresolved = Some(UnresolvedReason::ExcludedGap);
-                                    trailing = None;
-                                }
-                                CommaPredecessor::Enumerator(sibling) => trailing = Some(sibling),
-                                CommaPredecessor::Unreadable => {}
+                if self.index.profile == Profile::Doxygen
+                    && crate::lang_helpers::doxygen::doxygen_member_after(
+                        &self.index.source.bytes()[member.node.node().byte_range()],
+                    )
+                {
+                    let mut trailing = code_before;
+                    if let Some(comma) = code_before
+                        && self.index.canonical.node(comma).kind() == ","
+                        && self.index.canonical.nodes[comma.0]
+                            .parent
+                            .is_some_and(|parent| {
+                                self.index.canonical.node(parent).kind() == "enumerator_list"
+                            })
+                    {
+                        match enum_comma_predecessor(
+                            &self.index.canonical,
+                            &self.index.source,
+                            comma,
+                            budget,
+                        )? {
+                            CommaPredecessor::Gap => {
+                                draft.gap = true;
+                                draft.unresolved = Some(UnresolvedReason::ExcludedGap);
+                                trailing = None;
                             }
+                            CommaPredecessor::Enumerator(sibling) => trailing = Some(sibling),
+                            CommaPredecessor::Unreadable => {}
                         }
-                        draft.target = trailing;
-                        draft.binding =
-                            trailing.map(|id| self.index.canonical.nodes[id.0].evidence);
-                        draft.pending = trailing.is_none();
                     }
+                    draft.target = trailing;
+                    draft.binding = trailing.map(|id| self.index.canonical.nodes[id.0].evidence);
+                    draft.pending = trailing.is_none();
                 }
                 if let Some(gatherer) = gatherer {
                     structural_drafts.insert(gatherer, self.drafts.len());
@@ -908,35 +893,34 @@ impl<'s> Builder<'s> {
         if draft.unresolved == Some(UnresolvedReason::Expansion) {
             return Ok(());
         }
-        if self.index.profile == Profile::Doxygen {
-            let raw = &self.index.source.bytes()[node.node().byte_range()];
-            if let Some(command) =
+        let raw = &self.index.source.bytes()[node.node().byte_range()];
+        if self.index.profile == Profile::Doxygen
+            && let Some(command) =
                 crate::lang_helpers::doxygen::structural_command_with_budget(raw, budget)?
-            {
-                if command.word == b"file" {
-                    draft.target = Some(NodeId(0));
-                    draft.role = DocumentRole::FilePackage;
-                } else {
-                    draft.target = None;
-                    draft.pending = true;
-                }
-                return Ok(());
+        {
+            if command.word == b"file" {
+                draft.target = Some(NodeId(0));
+                draft.role = DocumentRole::FilePackage;
+            } else {
+                draft.target = None;
+                draft.pending = true;
             }
+            return Ok(());
         }
         match self.index.profile {
             Profile::Rust => {
                 if draft.scope.0 == 0 {
                     draft.target = Some(NodeId(0));
                     draft.role = DocumentRole::FilePackage;
-                } else if let Some(parent) = self.index.canonical.nodes[draft.scope.0].parent {
-                    let evidence = self.index.canonical.nodes[parent.0].evidence;
-                    if matches!(evidence.node().kind(), "mod_item" | "function_item") {
-                        draft.target = Some(parent);
-                        if evidence.node().kind() == "mod_item" {
-                            draft.role = DocumentRole::FilePackage;
-                        }
-                    } else {
-                        draft.pending = true;
+                } else if let Some(parent) = self.index.canonical.nodes[draft.scope.0].parent
+                    && matches!(
+                        self.index.canonical.node(parent).kind(),
+                        "mod_item" | "function_item"
+                    )
+                {
+                    draft.target = Some(parent);
+                    if self.index.canonical.node(parent).kind() == "mod_item" {
+                        draft.role = DocumentRole::FilePackage;
                     }
                 } else {
                     draft.pending = true;
@@ -947,7 +931,6 @@ impl<'s> Builder<'s> {
                 draft.role = DocumentRole::FilePackage;
             }
             Profile::Jsdoc | Profile::BcaTypescriptSource => {
-                let raw = &self.index.source.bytes()[node.node().byte_range()];
                 let file = if self.index.profile == Profile::BcaTypescriptSource {
                     crate::lang_helpers::doc_text::tsdoc_module_with_budget(raw, budget)?
                 } else {
@@ -975,10 +958,9 @@ impl<'s> Builder<'s> {
         if matches!(carrier, rust::Carrier::Other) {
             return Ok(());
         }
-        let mut target = if node.kind() == "attribute_item" {
-            self.index.canonical.nodes[id.0].following
-        } else {
-            let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
+        let record = &self.index.canonical.nodes[id.0];
+        let target = if node.kind() != "attribute_item" {
+            let parent = record.parent.unwrap_or(NodeId(0));
             if parent.0 == 0 {
                 Some(parent)
             } else {
@@ -991,24 +973,23 @@ impl<'s> Builder<'s> {
                         )
                     })
             }
+        } else if record.following_gap {
+            None
+        } else {
+            record.following
         };
-        if node.kind() == "attribute_item" && self.index.canonical.nodes[id.0].following_gap {
-            target = None;
-        }
-        let unassessed = matches!(
-            carrier,
-            rust::Carrier::Unknown | rust::Carrier::Doc(rust::Value::Pending)
-        );
-        let pending_scope = target
-            .or(self.index.canonical.nodes[id.0].parent)
-            .unwrap_or(NodeId(0));
-        let evidence = self.index.canonical.nodes[id.0].evidence;
-        if unassessed {
-            let reason = if matches!(carrier, rust::Carrier::Unknown) {
-                "Excluded or recovered Rust attribute path may carry documentation"
-            } else {
-                "Structured Rust doc/cfg_attr carrier awaits interpretation"
-            };
+        let unassessed = match carrier {
+            rust::Carrier::Unknown => {
+                Some("Excluded or recovered Rust attribute path may carry documentation")
+            }
+            rust::Carrier::Doc(rust::Value::Pending) => {
+                Some("Structured Rust doc/cfg_attr carrier awaits interpretation")
+            }
+            _ => None,
+        };
+        let pending_scope = target.or(record.parent).unwrap_or(NodeId(0));
+        let evidence = record.evidence;
+        if let Some(reason) = unassessed {
             self.pend(pending_scope, AssessmentAxis::Occurrence, reason, evidence);
         }
         self.pend(
@@ -1024,11 +1005,7 @@ impl<'s> Builder<'s> {
             .index
             .source
             .pieces_with_budget(node.start_byte()..node.end_byte(), budget)?;
-        let fragment = self.fragment(
-            source,
-            self.index.canonical.nodes[id.0].evidence,
-            FragmentForm::Attribute,
-        );
+        let fragment = self.fragment(source, evidence, FragmentForm::Attribute);
         self.pending_attributes.push((id, fragment, target));
         self.rust_values.insert(fragment, value);
         Ok(())
@@ -1082,10 +1059,8 @@ impl<'s> Builder<'s> {
         for document in self.index.facts.documents() {
             budget.step()?;
             // Every document holds a fragment of at least one piece.
-            let Ok(key) = self.index.facts.document_order(document) else {
-                return Err(SourceError::Excluded.into());
-            };
-            keys.push(key);
+            let key = self.index.facts.document_order(document);
+            keys.push(key.or(Err(SourceError::Excluded))?);
         }
         for key in super::ordering::ordered(keys, budget)? {
             budget.step()?;
@@ -1125,8 +1100,7 @@ impl<'s> Builder<'s> {
                 self.index.associations_by_owner[owner.0].push(id);
             }
         }
-        self.order_qualifications(&ranks, budget)?;
-        Ok(())
+        self.order_qualifications(&ranks, budget)
     }
 }
 

@@ -236,8 +236,8 @@
     {
       "name": "perl-file-is-no-owner",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "    if profile != Profile::Helper {\n        builder.add_owner(root_id, Owner::File(builder.index.source.node(root)?));",
-      "new": "    if profile != Profile::Helper && profile != Profile::Pod {\n        builder.add_owner(root_id, Owner::File(builder.index.source.node(root)?));",
+      "old": "    if profile != Profile::Helper {\n        builder.add_owner(root_id, Owner::File(root_evidence));",
+      "new": "    if profile != Profile::Helper && profile != Profile::Pod {\n        builder.add_owner(root_id, Owner::File(root_evidence));",
       "expect": ["documentation::collector::perl_tests::perl_empty_source_has_the_file_owner_and_nothing_else"]
     },
     {

@@ -167,8 +167,8 @@
     {
       "name": "trailing-block-takes-the-following-target",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                        draft.target = trailing;\n                        draft.binding =\n                            trailing.map(|id| self.index.canonical.nodes[id.0].evidence);",
-      "new": "                        draft.target = target;\n                        draft.binding = run.target;",
+      "old": "                    draft.target = trailing;\n                    draft.binding = trailing.map(|id| self.index.canonical.nodes[id.0].evidence);",
+      "new": "                    draft.target = target;\n                    draft.binding = run.target;",
       "expect": [
         "documentation::collector::c_family_tests::c_trailing_block_documents_the_member_before_it",
         "documentation::collector::c_family_tests::cpp_trailing_block_documents_the_member_before_it",
@@ -199,8 +199,8 @@
     {
       "name": "file-command-is-not-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                if command.word == b\"file\" {",
-      "new": "                if command.word == b\"mainpage\" {",
+      "old": "            if command.word == b\"file\" {",
+      "new": "            if command.word == b\"mainpage\" {",
       "expect": [
         "documentation::collector::c_family_tests::c_file_command_documents_the_file",
         "documentation::collector::c_family_tests::cpp_file_command_documents_the_file",

@@ -120,8 +120,8 @@
     {
       "name": "bang-trailing-marker-not-recognized",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "if crate::lang_helpers::doxygen::doxygen_member_after(raw) {",
-      "new": "if crate::lang_helpers::doxygen::doxygen_member_after(raw) && !raw.starts_with(b\"/*!<\") {",
+      "old": "                    && crate::lang_helpers::doxygen::doxygen_member_after(\n                        &self.index.source.bytes()[member.node.node().byte_range()],\n                    )\n",
+      "new": "                    && crate::lang_helpers::doxygen::doxygen_member_after(\n                        &self.index.source.bytes()[member.node.node().byte_range()],\n                    )\n                    && !self.index.source.bytes()[member.node.node().byte_range()].starts_with(b\"/*!<\")\n",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_comma",
         "documentation::collector::c_family_tests::cpp_unit2_comma",
