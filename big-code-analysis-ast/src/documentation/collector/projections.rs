@@ -613,6 +613,7 @@ impl Builder<'_> {
         signature: std::ops::Range<usize>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
+        // bca: suppress(nargs) -- the declaration, its owner and two byte ranges of one name entry.
         let complex = self.complex_header(id, budget)?;
         let record = &self.index.canonical.nodes[id.0];
         let bytes = self.index.source.bytes();

@@ -32,7 +32,7 @@ pub(super) fn spelling_end(
     let end = node.end_byte();
     let code = index.source.bytes();
     if end < code.len() && index.source.covers_with_budget(end..end + 1, budget)? {
-        Ok(comment_spelling_end(code, node.start_byte(), end))
+        Ok(comment_spelling_end(code, node.byte_range()))
     } else {
         Ok(end)
     }

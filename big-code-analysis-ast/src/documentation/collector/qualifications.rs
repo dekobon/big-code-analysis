@@ -37,6 +37,7 @@ impl<'s> Builder<'s> {
         owner: Option<OwnerId>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
+        // bca: suppress(nargs) -- the fields of one qualification record and the budget.
         let subject = if owner.is_some() {
             QualificationSubject::Candidate
         } else {

@@ -376,8 +376,8 @@
     {
       "name": "kernel-irules-1",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "        .covers_with_budget(from..node.end_byte(), budget)?;",
-      "new": "        .covers_with_budget(from..node.end_byte(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?;",
+      "old": "            .covers_with_budget(from..node.end_byte(), budget)?\n",
+      "new": "            .covers_with_budget(from..node.end_byte(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?\n",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -385,8 +385,8 @@
     {
       "name": "kernel-irules-2",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "            |byte| !tcl_blank(byte),\n            budget,\n        )?\n        .is_some()",
-      "new": "            |byte| !tcl_blank(byte),\n            &crate::documentation::budget::NoBudget,\n        ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?\n        .is_some()",
+      "old": "            |byte| !tcl_blank(byte),\n            budget,\n        )?\n        .is_none();",
+      "new": "            |byte| !tcl_blank(byte),\n            &crate::documentation::budget::NoBudget,\n        ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?\n        .is_none();",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]

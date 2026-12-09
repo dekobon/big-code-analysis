@@ -1,11 +1,11 @@
 //! iRules source-only leading rows. The legacy role table is unchanged.
 
+use super::tcl_rows::{row_beginning, spelling_end};
 use super::*;
 use crate::Irules;
 use crate::lang_helpers::irules::BODY_ROW_KINDS;
 use crate::lang_helpers::tcl_family::{
-    backslash_before_crlf, braced_word_end, comment_spelling_end, line_continues, tcl_blank,
-    unescaped_line_ends,
+    backslash_before_crlf, braced_word_end, line_continues, tcl_blank, unescaped_line_ends,
 };
 use crate::lang_helpers::tcl_scan::{Command, Listed};
 
@@ -48,50 +48,22 @@ pub(super) fn row_after(
     budget: &CollectionBudget,
 ) -> Result<Option<usize>, CollectionError> {
     let node = index.canonical.node(id);
-    if node.kind_id() != BODY_ROW_KINDS.comment || node.is_missing() {
-        return Ok(None);
-    }
-    let covered = index
-        .source
-        .covers_with_budget(from..node.end_byte(), budget)?;
-    if !covered
-        || crate::documentation::byte_scan::position(
+    let row = node.kind_id() == BODY_ROW_KINDS.comment
+        && !node.is_missing()
+        && index
+            .source
+            .covers_with_budget(from..node.end_byte(), budget)?
+        && crate::documentation::byte_scan::position(
             &index.source.bytes()[from..node.start_byte()],
             |byte| !tcl_blank(byte),
             budget,
         )?
-        .is_some()
-    {
-        return Ok(None);
-    }
-    Ok(Some(spelling_end(index, node, budget)?))
-}
-
-fn row_beginning(
-    code: &[u8],
-    start: usize,
-    budget: &CollectionBudget,
-) -> Result<usize, CollectionError> {
-    Ok(crate::documentation::byte_scan::rposition(
-        &code[..start],
-        |byte| byte == b'\n' || byte == b'\r',
-        budget,
-    )?
-    .map_or(0, |at| at + 1))
-}
-
-pub(super) fn spelling_end(
-    index: &DocumentationIndex<'_>,
-    node: tree_sitter::Node<'_>,
-    budget: &CollectionBudget,
-) -> Result<usize, CollectionError> {
-    let end = node.end_byte();
-    let code = index.source.bytes();
-    if end < code.len() && index.source.covers_with_budget(end..end + 1, budget)? {
-        Ok(comment_spelling_end(code, node.byte_range()))
+        .is_none();
+    Ok(if row {
+        Some(spelling_end(index, node, budget)?)
     } else {
-        Ok(end)
-    }
+        None
+    })
 }
 
 // An LF token can cover an arbitrarily large gap. Read its bytes instead of

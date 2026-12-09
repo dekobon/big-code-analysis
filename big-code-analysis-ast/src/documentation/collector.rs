@@ -541,7 +541,6 @@ impl<'s> Builder<'s> {
         };
         if qualifies || super::forms::slot_candidate(self.index.profile, node.kind()) {
             if is_wrapper(self.index.profile, node.kind())
-                || needs_slot(self.index.profile, node.kind())
                 || super::forms::owner_pending(self.index.profile, node, ancestors)
                 || (self.index.profile == Profile::Doxygen && node.kind() == "expression_statement")
                 || node.has_error()
@@ -651,22 +650,14 @@ impl<'s> Builder<'s> {
         if self.shdoc.withheld() {
             return self.shdoc_withhold::<T>(id, node, ancestors, budget);
         }
-        let pending = match super::forms::assess(
+        let assessment = super::forms::assess(
             self.index.profile,
             node,
             ancestors,
             &self.index.source,
             budget,
-        )? {
-            super::forms::CommentAssessment::Pending(reason) => {
-                Some((AssessmentAxis::Selection, reason))
-            }
-            super::forms::CommentAssessment::PendingOwner(reason) => {
-                Some((AssessmentAxis::Owner, reason))
-            }
-            _ => None,
-        };
-        if let Some((axis, reason)) = pending {
+        )?;
+        if let Some((axis, reason)) = assessment.pending() {
             let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
             let scope = self.index.canonical.nodes[parent.0].owner_context;
             let evidence = self.index.canonical.nodes[id.0].evidence;
@@ -919,10 +910,10 @@ impl<'s> Builder<'s> {
         }
         if self.index.profile == Profile::Doxygen {
             let raw = &self.index.source.bytes()[node.node().byte_range()];
-            if let Some((command, _)) =
+            if let Some(command) =
                 crate::lang_helpers::doxygen::structural_command_with_budget(raw, budget)?
             {
-                if command == b"file" {
+                if command.word == b"file" {
                     draft.target = Some(NodeId(0));
                     draft.role = DocumentRole::FilePackage;
                 } else {
@@ -1345,23 +1336,6 @@ pub(super) fn conditional_kind(kind: &str) -> bool {
         kind,
         "preproc_if" | "preproc_ifdef" | "preproc_else" | "preproc_elif" | "preproc_elifdef"
     )
-}
-
-fn needs_slot(profile: Profile, kind: &str) -> bool {
-    match profile {
-        Profile::Doxygen => matches!(kind, "declaration" | "field_declaration"),
-        Profile::GoDoc => matches!(kind, "field_declaration" | "method_elem" | "type_elem"),
-        Profile::Jsdoc | Profile::BcaTypescriptSource => matches!(
-            kind,
-            "lexical_declaration"
-                | "variable_declaration"
-                | "using_declaration"
-                | "expression_statement"
-                | "required_parameter"
-                | "optional_parameter"
-        ),
-        _ => false,
-    }
 }
 
 fn fields_needed(profile: Profile, kind: &str) -> bool {
