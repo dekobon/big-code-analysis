@@ -57,7 +57,7 @@ fn comment_text<'s>(
     let text = index
         .complete_text(doc)
         .map_err(failure)?
-        .ok_or_else(|| HarnessError("combined fixture complete text absent".into()))?;
+        .ok_or("combined fixture complete text absent")?;
     require(
         text.text() == "audit" && text.mappings().len() == 1,
         "combined fixture audit text/map count",
@@ -68,9 +68,7 @@ fn comment_text<'s>(
         "combined fixture map output",
     )?;
     let Origin::Copied(piece) = &mapping.origin else {
-        return Err(HarnessError(
-            "combined fixture origin must be copied".into(),
-        ));
+        return Err("combined fixture origin must be copied".into());
     };
     exact_source(piece, start + 3..start + 8, b"audit")
 }
@@ -156,7 +154,7 @@ pub(super) fn validate(
         let owner = index.associated_owner(association, 0).map_err(failure)?;
         if recovery {
             let Owner::Slot(slot) = owner.get() else {
-                return Err(HarnessError("recovery owner must be field slot".into()));
+                return Err("recovery owner must be field slot".into());
             };
             require(
                 slot.role == SlotRole::Field && slot.ordinal == 0,

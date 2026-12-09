@@ -532,9 +532,7 @@ fn reduce(
     for probe in probes {
         let mut cells = Vec::new();
         for size in probe.sizes {
-            let cell = raw
-                .next()
-                .ok_or_else(|| HarnessError("missing source cell".into()))?;
+            let cell = raw.next().ok_or("missing source cell")?;
             require(
                 cell.id == probe.id && cell.size == size,
                 format!(

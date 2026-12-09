@@ -95,8 +95,7 @@ impl Calibration {
                     mode == Mode::Smoke && iterations == 1,
                     "invalid smoke preparation",
                 )?;
-                let elapsed =
-                    elapsed.ok_or_else(|| HarnessError("missing smoke preparation".into()))?;
+                let elapsed = elapsed.ok_or("missing smoke preparation")?;
                 check_budget("smoke preparation", 0, elapsed, 1, budget)
             }
             Self::Batches { stages, outcome } => {

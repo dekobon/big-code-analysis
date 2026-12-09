@@ -54,7 +54,7 @@ pub(super) fn documents(
         let text = index
             .complete_text(document)
             .map_err(failure)?
-            .ok_or_else(|| HarnessError("complete text absent".into()))?;
+            .ok_or("complete text absent")?;
         require(text.text() == expected, "complete text mismatch")?;
         let mut end = 0;
         for portion in text.origins(0..expected.len()).map_err(failure)? {
@@ -128,14 +128,11 @@ fn additional_fixture(
         A::Ranges => documents(index, size, 1, 1, "audit")?,
         A::Prepared => {
             documents(index, 1, size, 1, &vec!["a"; size].join("\n"))?;
-            let doc = index
-                .documents()
-                .next()
-                .ok_or_else(|| HarnessError("document absent".into()))?;
+            let doc = index.documents().next().ok_or("document absent")?;
             let text = index
                 .complete_text(doc)
                 .map_err(failure)?
-                .ok_or_else(|| HarnessError("text absent".into()))?;
+                .ok_or("text absent")?;
             require(text.mappings().len() == size * 2 - 1, "prepared map count")?;
             let portions: Vec<_> = text
                 .origins(size * 2 - 2..size * 2 - 1)
@@ -143,7 +140,7 @@ fn additional_fixture(
                 .collect();
             require(portions.len() == 1, "late map K")?;
             let OriginView::Copied(piece) = &portions[0].origin else {
-                return Err(HarnessError("late map not copied".into()));
+                return Err("late map not copied".into());
             };
             require(
                 piece.range() == ((size - 1) * 5 + 3..(size - 1) * 5 + 4),
@@ -207,7 +204,7 @@ fn additional_fixture(
                 .iter()
                 .rev()
                 .find(|(node, _)| node.kind() == "function_item")
-                .ok_or_else(|| HarnessError("pending query leaf absent".into()))?
+                .ok_or("pending query leaf absent")?
                 .0;
             let query = index.node_associations(leaf).map_err(failure)?;
             require(
@@ -331,7 +328,7 @@ fn qualifications(
             .document_qualifications(doc)
             .map_err(failure)?
             .next()
-            .ok_or_else(|| HarnessError("document has no qualification".into()))?;
+            .ok_or("document has no qualification")?;
         require(
             index.qualified_document(ordinal).map_err(failure)? == doc,
             "qualification document identity",
@@ -455,7 +452,7 @@ fn shape(
             let error = nodes
                 .iter()
                 .find(|node| node.is_error())
-                .ok_or_else(|| HarnessError("wide ERROR absent".into()))?;
+                .ok_or("wide ERROR absent")?;
             require(
                 error.child_count() >= size && count("field_declaration") == size,
                 "wide recovery fields",
@@ -518,7 +515,7 @@ fn original_fixture(
             let association = index
                 .associations()
                 .next()
-                .ok_or_else(|| HarnessError("recovery association absent".into()))?;
+                .ok_or("recovery association absent")?;
             require(
                 association.get().resolution
                     == Resolution::Unresolved(UnresolvedReason::GrammarBoundary)
@@ -528,10 +525,7 @@ fn original_fixture(
         }
         O::PendingScope => {
             require(index.documents().len() == 1, "pending document count")?;
-            let document = index
-                .documents()
-                .next()
-                .ok_or_else(|| HarnessError("pending attribute absent".into()))?;
+            let document = index.documents().next().ok_or("pending attribute absent")?;
             require(
                 matches!(document.get().content(), Content::PendingAdapter)
                     && index.assessments().len() == 3,
@@ -541,7 +535,7 @@ fn original_fixture(
                 .iter()
                 .map(|&(node, _)| node)
                 .rfind(|node| node.kind() == "function_item")
-                .ok_or_else(|| HarnessError("last function absent".into()))?;
+                .ok_or("last function absent")?;
             let query = index.node_associations(last).map_err(failure)?;
             require(
                 query.associations().len() == 0,
@@ -569,7 +563,7 @@ fn original_fixture(
                 )?;
                 let owner = index.associated_owner(association, 0).map_err(failure)?;
                 let Owner::Node(node) = owner.get() else {
-                    return Err(HarnessError("named owner is not a node".into()));
+                    return Err("named owner is not a node".into());
                 };
                 require(
                     &parser.source()[node.node().byte_range()]
@@ -581,7 +575,7 @@ fn original_fixture(
                     index
                         .complete_text(document)
                         .map_err(failure)?
-                        .ok_or_else(|| HarnessError("named text absent".into()))?
+                        .ok_or("named text absent")?
                         .text()
                         == format!("@fn void f{ordinal}()"),
                     "named reference spelling",

@@ -29,6 +29,12 @@ impl std::fmt::Display for HarnessError {
 
 impl std::error::Error for HarnessError {}
 
+impl From<&str> for HarnessError {
+    fn from(message: &str) -> Self {
+        Self(message.to_owned())
+    }
+}
+
 impl HarnessError {
     /// Whether a cell exceeded its work budget, however much context was added.
     #[must_use]

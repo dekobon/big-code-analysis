@@ -207,7 +207,7 @@ pub(super) fn mappings(
                 pieces(actual, range.clone(), source, split)?;
             }
             (Origin::Synthetic, ExpectedOrigin::Synthetic) => {}
-            _ => return Err(HarnessError("Rust map transformation".into())),
+            _ => return Err("Rust map transformation".into()),
         }
     }
     Ok(())
@@ -219,15 +219,13 @@ pub(super) fn late_map(
     source: &[u8],
 ) -> Result<(), HarnessError> {
     let mut portions = text.origins(n - 1..n).map_err(failure)?;
-    let portion = portions
-        .next()
-        .ok_or_else(|| HarnessError("Rust late map absent".into()))?;
+    let portion = portions.next().ok_or("Rust late map absent")?;
     require(
         portion.output.range() == (n - 1..n) && portions.next().is_none(),
         "Rust late map K/output",
     )?;
     let OriginView::Decoded(actual) = portion.origin else {
-        return Err(HarnessError("Rust late map transformation".into()));
+        return Err("Rust late map transformation".into());
     };
     piece_slice(actual, 9 + 4 * (n - 1)..13 + 4 * (n - 1), source, true)
 }
@@ -354,10 +352,7 @@ fn graph<'s>(
         index.qualifications().len() == 0 && index.evidence().len() == 0,
         "Rust unexpected qualification or evidence",
     )?;
-    let doc = index
-        .documents()
-        .next()
-        .ok_or_else(|| HarnessError("Rust document absent".into()))?;
+    let doc = index.documents().next().ok_or("Rust document absent")?;
     require(
         doc.get().role() == DocumentRole::Primary
             && doc.get().composition() == Composition::AttributeSequence,
@@ -366,7 +361,7 @@ fn graph<'s>(
     let association = index
         .associations()
         .next()
-        .ok_or_else(|| HarnessError("Rust association absent".into()))?;
+        .ok_or("Rust association absent")?;
     require(
         index.associated_document(association).map_err(failure)? == doc,
         "Rust association document identity",
@@ -520,10 +515,7 @@ fn validate_with<'s>(
         parsed.tree().root_node(),
         evidence,
     )?;
-    let doc = index
-        .documents()
-        .next()
-        .ok_or_else(|| HarnessError("Rust document absent".into()))?;
+    let doc = index.documents().next().ok_or("Rust document absent")?;
     require(
         doc.get().fragment_count() == expected.fragments.len()
             && index.facts().fragments().len() == expected.fragments.len(),
@@ -559,9 +551,7 @@ fn validate_with<'s>(
         } else {
             "line_comment"
         };
-        let node = fragment
-            .node()
-            .ok_or_else(|| HarnessError("Rust fragment node absent".into()))?;
+        let node = fragment.node().ok_or("Rust fragment node absent")?;
         require(
             evidence.matches(
                 EvidenceRole::Fragment,
@@ -578,7 +568,7 @@ fn validate_with<'s>(
     let text = index
         .complete_text(doc)
         .map_err(failure)?
-        .ok_or_else(|| HarnessError("Rust complete text absent".into()))?;
+        .ok_or("Rust complete text absent")?;
     require(text.text() == expected.text, "Rust complete text bytes")?;
     mappings(
         text.mappings(),

@@ -55,7 +55,7 @@ impl Parsed {
         parser.set_included_ranges(&ranges).map_err(failure)?;
         let tree = parser
             .parse(&source, None)
-            .ok_or_else(|| HarnessError("incomplete restricted parse".into()))?;
+            .ok_or("incomplete restricted parse")?;
         require(
             tree.included_ranges() == ranges,
             "restricted range membership changed",
@@ -295,7 +295,7 @@ impl<'i, 's> Prepared<'i, 's> {
                 let association = index
                     .associations()
                     .last()
-                    .ok_or_else(|| HarnessError("qualification association absent".into()))?;
+                    .ok_or("qualification association absent")?;
                 Handle::OwnerQualifications(
                     index.associated_owner(association, 0).map_err(failure)?,
                 )
@@ -303,12 +303,8 @@ impl<'i, 's> Prepared<'i, 's> {
             Operation::DocumentQualifications => {
                 Handle::DocumentQualifications(document_for("qualification")?)
             }
-            Operation::Map => Handle::Map(
-                text.ok_or_else(|| HarnessError("complete prepared text absent".into()))?,
-            ),
-            Operation::MapPieces => Handle::MapPieces(
-                text.ok_or_else(|| HarnessError("map pieces text absent".into()))?,
-            ),
+            Operation::Map => Handle::Map(text.ok_or("complete prepared text absent")?),
+            Operation::MapPieces => Handle::MapPieces(text.ok_or("map pieces text absent")?),
             Operation::Retained => Handle::Retained(document_for("retained")?),
             Operation::Render => Handle::Render(
                 PreparedRender::new(index, document_for("render")?).map_err(failure)?,
@@ -373,11 +369,9 @@ impl<'i, 's> Prepared<'i, 's> {
             Handle::Render(render) => {
                 let rendered = render.render().map_err(failure)?;
                 let Content::Complete { text, mappings, .. } = rendered else {
-                    return Err(HarnessError("fresh render incomplete".into()));
+                    return Err("fresh render incomplete".into());
                 };
-                let retained = self
-                    .text
-                    .ok_or_else(|| HarnessError("retained render control missing".into()))?;
+                let retained = self.text.ok_or("retained render control missing")?;
                 require(
                     text == retained.text() && mappings == retained.mappings(),
                     "fresh render text/map mismatch",
@@ -514,10 +508,10 @@ pub(super) fn consume_map_pieces<'i, 's>(
     require(end > 0, "late map pieces query has no text")?;
     for portion in text.origins(black_box(end - 1..end)).map_err(failure)? {
         let OriginView::Decoded(pieces) = black_box(portion).origin else {
-            return Err(HarnessError("late map pieces origin not decoded".into()));
+            return Err("late map pieces origin not decoded".into());
         };
         let [a, b, c, d] = pieces else {
-            return Err(HarnessError("late map requires four pieces".into()));
+            return Err("late map requires four pieces".into());
         };
         for piece in [a, b, c, d] {
             consume(piece);
