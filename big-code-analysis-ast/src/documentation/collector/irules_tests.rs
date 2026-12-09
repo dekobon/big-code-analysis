@@ -295,14 +295,25 @@ fn view(source: &[u8], retain: bool) -> View {
     full_view(source, retain)
 }
 
+// test-lang-gates: hand-written(irules) — the expected views use this
+//     module's irules-gated `View` types through `use super::*`
+#[cfg(feature = "irules")]
 #[path = "irules_tests/body.rs"]
 mod body;
+// test-lang-gates: hand-written(irules) — as for `body`
+#[cfg(feature = "irules")]
 #[path = "irules_tests/command.rs"]
 mod command;
+// test-lang-gates: hand-written(irules) — as for `body`
+#[cfg(feature = "irules")]
 #[path = "irules_tests/comment.rs"]
 mod comment;
+// test-lang-gates: hand-written(irules) — as for `body`
+#[cfg(feature = "irules")]
 #[path = "irules_tests/nested.rs"]
 mod nested;
+// test-lang-gates: hand-written(irules) — as for `body`
+#[cfg(feature = "irules")]
 #[path = "irules_tests/procedure.rs"]
 mod procedure;
 
@@ -1049,8 +1060,8 @@ fn irules_collection_charges_steps_and_bytes_on_wide_inputs() {
             .unwrap();
         let after = charges();
         assert_eq!(index.documents().len(), 1);
-        let steps = after.0 - before.0;
-        let bytes = after.1 - before.1;
+        let steps = after.steps - before.steps;
+        let bytes = after.bytes - before.bytes;
         // expected: the fixed root/handler setup charges 167 steps and 48 bytes;
         // each repeated command adds 62 structural steps and 16 scanned bytes.
         assert_eq!(steps, 62 * count + 167);
@@ -1155,7 +1166,11 @@ fn irules_collection_charges_every_boundary_shape() {
         let after = charges();
         // expected: each input has a fixed parse tree and exact source spelling.
         // The pair is total charged structural steps and visited bytes for that shape.
-        assert_eq!((after.0 - before.0, after.1 - before.1), expected, "{name}");
+        assert_eq!(
+            (after.steps - before.steps, after.bytes - before.bytes),
+            expected,
+            "{name}"
+        );
     }
 }
 
@@ -1172,9 +1187,9 @@ fn irules_collection_cancels_at_every_checkpoint() {
     let before = charges();
     let start = observations().polls;
     assert!(parser.documentation(&context, &options).is_ok());
-    let (steps, bytes) = charges();
-    let steps = steps - before.0;
-    let bytes = bytes - before.1;
+    let after = charges();
+    let steps = after.steps - before.steps;
+    let bytes = after.bytes - before.bytes;
     assert!(
         steps >= STEP_INTERVAL,
         "step checkpoint not exercised: {steps}"

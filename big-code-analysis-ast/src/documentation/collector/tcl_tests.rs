@@ -4704,7 +4704,7 @@ fn tcl_words_nested_in_a_searched_word_are_not_searched_again() {
             )
             .unwrap();
         assert_eq!(index.assessments().len(), 0, "{depth}");
-        crate::documentation::budget::charges().1 - before.1
+        crate::documentation::budget::charges().bytes - before.bytes
     };
     // expected: each level adds three bytes, `{`, a line end and `}`, so the bytes read
     // grow by the same amount from each depth to its double as from its half to it,

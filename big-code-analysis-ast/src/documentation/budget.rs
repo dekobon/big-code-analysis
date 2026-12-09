@@ -104,13 +104,21 @@ pub(crate) struct CollectionBudget {
 crate::observation::counter!(polls, cfg(any(test, feature = "test-support")));
 crate::observation::counter!(byte_charges, cfg(any(test, feature = "test-support")));
 
-#[cfg(all(test, feature = "irules"))]
-thread_local! {
-    static CHARGES: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+/// Steps and bytes charged to every `CollectionBudget` on this thread.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Charges {
+    pub(super) steps: usize,
+    pub(super) bytes: usize,
 }
 
-#[cfg(all(test, feature = "irules"))]
-pub(super) fn charges() -> (usize, usize) {
+#[cfg(test)]
+thread_local! {
+    static CHARGES: Cell<Charges> = const { Cell::new(Charges { steps: 0, bytes: 0 }) };
+}
+
+#[cfg(test)]
+pub(super) fn charges() -> Charges {
     CHARGES.with(Cell::get)
 }
 
@@ -149,14 +157,24 @@ impl WorkBudget for CollectionBudget {
     }
 
     fn step(&self) -> Result<(), SourceError> {
-        #[cfg(all(test, feature = "irules"))]
-        CHARGES.with(|charges| charges.set((charges.get().0 + 1, charges.get().1)));
+        #[cfg(test)]
+        CHARGES.with(|charges| {
+            charges.update(|total| Charges {
+                steps: total.steps + 1,
+                ..total
+            });
+        });
         self.charge(&self.steps, 1, STEP_INTERVAL)
     }
 
     fn bytes(&self, count: usize) -> Result<(), SourceError> {
-        #[cfg(all(test, feature = "irules"))]
-        CHARGES.with(|charges| charges.set((charges.get().0, charges.get().1 + count)));
+        #[cfg(test)]
+        CHARGES.with(|charges| {
+            charges.update(|total| Charges {
+                bytes: total.bytes + count,
+                ..total
+            });
+        });
         byte_charges::record();
         self.charge(&self.bytes, count, BYTE_INTERVAL)
     }
