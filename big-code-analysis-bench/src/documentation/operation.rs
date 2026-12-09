@@ -10,7 +10,9 @@ use big_code_analysis_ast::documentation::{
 };
 use big_code_analysis_ast::{LANG, tree_sitter};
 
-use super::fixtures::{AdditionalFixture, Fixture, Operation, OriginalFixture, RustFixture};
+use super::fixtures::{
+    AdditionalFixture, Fixture, Operation, OriginalFixture, RustFixture, WIDTH_DOC, WIDTH_UNIT,
+};
 use super::{HarnessError, SourceProbe, failure, require};
 
 /// Owned parse storage. Restricted cells retain their exact tree and source.
@@ -44,10 +46,12 @@ impl Parsed {
         parser
             .set_language(&probe.language.tree_sitter_language().map_err(failure)?)
             .map_err(failure)?;
-        let ranges = included_ranges(
-            &source,
-            probe.fixture == Fixture::Additional(AdditionalFixture::Ranges),
-        );
+        let unit = if probe.fixture == Fixture::Additional(AdditionalFixture::Ranges) {
+            WIDTH_UNIT.len()
+        } else {
+            1
+        };
+        let ranges = included_ranges(&source, unit)?;
         parser.set_included_ranges(&ranges).map_err(failure)?;
         let tree = parser
             .parse(&source, None)
@@ -130,7 +134,12 @@ impl Parsed {
     }
 }
 
-fn included_ranges(source: &[u8], rows: bool) -> Vec<tree_sitter::Range> {
+/// One included range per `unit` bytes, which must divide the source.
+fn included_ranges(source: &[u8], unit: usize) -> Result<Vec<tree_sitter::Range>, HarnessError> {
+    require(
+        source.len().is_multiple_of(unit),
+        "source is not whole range units",
+    )?;
     let mut point = tree_sitter::Point::new(0, 0);
     let mut start_point = point;
     let mut start_byte = 0;
@@ -142,7 +151,7 @@ fn included_ranges(source: &[u8], rows: bool) -> Vec<tree_sitter::Range> {
         } else {
             point.column += 1;
         }
-        if !rows || (at + 1).is_multiple_of(19) {
+        if (at + 1).is_multiple_of(unit) {
             ranges.push(tree_sitter::Range {
                 start_byte,
                 end_byte: at + 1,
@@ -153,7 +162,7 @@ fn included_ranges(source: &[u8], rows: bool) -> Vec<tree_sitter::Range> {
             start_point = point;
         }
     }
-    ranges
+    Ok(ranges)
 }
 
 /// Borrowed state constructed only after the owned parses and indexes are stable.
@@ -316,7 +325,9 @@ impl<'i, 's> Prepared<'i, 's> {
                     .node
                     .ok_or_else(|| HarnessError("owner node absent".into()))?;
                 let expected = match self.probe.fixture {
-                    Fixture::Original(OriginalFixture::Width) => (size - 1) * 19 + 9,
+                    Fixture::Original(OriginalFixture::Width) => {
+                        (size - 1) * WIDTH_UNIT.len() + WIDTH_DOC.len()
+                    }
                     Fixture::Rust(RustFixture::Mixed) => 30 * size,
                     Fixture::Additional(AdditionalFixture::Prepared) => 5 * size,
                     fixture => {

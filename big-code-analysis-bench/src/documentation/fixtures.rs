@@ -249,6 +249,13 @@ const fn probe(
 /// slot fanout grows with the size.
 pub(super) const FANOUT_TEXT_WORDS: usize = 1_024;
 
+/// One documented function of the `width` and `ranges` fixtures; `ranges`
+/// gives each unit its own included range.
+pub(super) const WIDTH_UNIT: &str = "///audit\nfn f() {}\n";
+
+/// The doc comment that precedes each `width` unit's function.
+pub(super) const WIDTH_DOC: &str = "///audit\n";
+
 /// The original workloads followed by infrastructure and Rust literal ladders.
 pub const REGISTRY: &[SourceProbe] = &[
     probe(
@@ -755,9 +762,7 @@ impl SourceProbe {
                 "mod m {".repeat(size),
                 "}".repeat(size)
             ),
-            Fixture::Original(O::Width) | Fixture::Additional(A::Ranges) => {
-                "///audit\nfn f() {}\n".repeat(size)
-            }
+            Fixture::Original(O::Width) | Fixture::Additional(A::Ranges) => WIDTH_UNIT.repeat(size),
             Fixture::Original(O::Fragments) => {
                 format!("package p\n{}func F() {{}}", "// audit\n".repeat(size))
             }
