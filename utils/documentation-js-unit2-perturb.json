@@ -118,7 +118,7 @@
     },
     {
       "name": "no-slot-using",
-      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "file": "big-code-analysis-ast/src/documentation/forms.rs",
       "old": "                | \"using_declaration\"\n                | \"expression_statement\"",
       "new": "                | \"expression_statement\"",
       "expect": [

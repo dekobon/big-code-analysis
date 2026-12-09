@@ -138,6 +138,16 @@ pub(super) fn owner_pending(
             node.kind(),
             "field_declaration" | "method_elem" | "type_elem"
         ),
+        Profile::Doxygen => matches!(node.kind(), "declaration" | "field_declaration"),
+        Profile::Jsdoc | Profile::BcaTypescriptSource => matches!(
+            node.kind(),
+            "lexical_declaration"
+                | "variable_declaration"
+                | "using_declaration"
+                | "expression_statement"
+                | "required_parameter"
+                | "optional_parameter"
+        ),
         Profile::Yard => matches!(node.kind(), "call" | "assignment" | "alias"),
         Profile::Ldoc => matches!(
             node.kind(),

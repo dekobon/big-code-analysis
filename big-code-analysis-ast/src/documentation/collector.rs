@@ -530,7 +530,6 @@ impl<'s> Builder<'s> {
         };
         if qualifies || super::forms::slot_candidate(self.index.profile, node.kind()) {
             if is_wrapper(self.index.profile, node.kind())
-                || needs_slot(self.index.profile, node.kind())
                 || super::forms::owner_pending(self.index.profile, node, ancestors)
                 || (self.index.profile == Profile::Doxygen && node.kind() == "expression_statement")
                 || node.has_error()
@@ -1360,23 +1359,6 @@ pub(super) fn conditional_kind(kind: &str) -> bool {
         kind,
         "preproc_if" | "preproc_ifdef" | "preproc_else" | "preproc_elif" | "preproc_elifdef"
     )
-}
-
-fn needs_slot(profile: Profile, kind: &str) -> bool {
-    match profile {
-        Profile::Doxygen => matches!(kind, "declaration" | "field_declaration"),
-        Profile::GoDoc => matches!(kind, "field_declaration" | "method_elem" | "type_elem"),
-        Profile::Jsdoc | Profile::BcaTypescriptSource => matches!(
-            kind,
-            "lexical_declaration"
-                | "variable_declaration"
-                | "using_declaration"
-                | "expression_statement"
-                | "required_parameter"
-                | "optional_parameter"
-        ),
-        _ => false,
-    }
 }
 
 fn fields_needed(profile: Profile, kind: &str) -> bool {

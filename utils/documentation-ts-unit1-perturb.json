@@ -250,7 +250,7 @@
     },
     {
       "name": "const-declaration-needs-no-slot",
-      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "file": "big-code-analysis-ast/src/documentation/forms.rs",
       "old": "            \"lexical_declaration\"\n                | \"variable_declaration\"",
       "new": "            \"variable_declaration\"",
       "expect": [
