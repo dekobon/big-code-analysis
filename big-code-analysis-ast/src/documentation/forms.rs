@@ -1,6 +1,6 @@
 //! Explicit implementation assessment for native source forms.
 
-use super::{Profile, SourceContext};
+use super::{AssessmentAxis, Profile, SourceContext};
 use crate::{Ancestors, Node};
 
 #[derive(Clone, Copy)]
@@ -10,6 +10,18 @@ pub(super) enum CommentAssessment {
     Pending(&'static str),
     /// Documentation of a binding whose owner the adapter cannot project yet.
     PendingOwner(&'static str),
+}
+
+impl CommentAssessment {
+    /// The axis and reason of the assessment to record, or `None` when the
+    /// form is implemented.
+    pub(super) fn pending(self) -> Option<(AssessmentAxis, &'static str)> {
+        match self {
+            Self::Implemented => None,
+            Self::Pending(reason) => Some((AssessmentAxis::Selection, reason)),
+            Self::PendingOwner(reason) => Some((AssessmentAxis::Owner, reason)),
+        }
+    }
 }
 
 pub(super) fn assess<'s, B: super::budget::WorkBudget>(

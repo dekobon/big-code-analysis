@@ -636,22 +636,14 @@ impl<'s> Builder<'s> {
         if self.shdoc.withheld() {
             return self.shdoc_withhold::<T>(id, node, ancestors, budget);
         }
-        let pending = match super::forms::assess(
+        let assessment = super::forms::assess(
             self.index.profile,
             node,
             ancestors,
             &self.index.source,
             budget,
-        )? {
-            super::forms::CommentAssessment::Pending(reason) => {
-                Some((AssessmentAxis::Selection, reason))
-            }
-            super::forms::CommentAssessment::PendingOwner(reason) => {
-                Some((AssessmentAxis::Owner, reason))
-            }
-            super::forms::CommentAssessment::Implemented => None,
-        };
-        if let Some((axis, reason)) = pending {
+        )?;
+        if let Some((axis, reason)) = assessment.pending() {
             let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
             let scope = self.index.canonical.nodes[parent.0].owner_context;
             let evidence = self.index.canonical.nodes[id.0].evidence;
