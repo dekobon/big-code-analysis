@@ -23,6 +23,9 @@ impl Builder<'_> {
         Ok(())
     }
 
+    // The rows of Tcl's lead block, read as physical rows. See
+    // `lang_helpers::irules::BODY_ROW_KINDS` for where this differs from
+    // `tcl_family::BodyRows`.
     fn irules_initial_body_rows(
         &mut self,
         body: NodeId,

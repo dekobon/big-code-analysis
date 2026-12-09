@@ -34,7 +34,7 @@ impl<'s> Builder<'s> {
             budget.step()?;
             let id = NodeId(id);
             if self.irules_selected.contains(&id)
-                || self.index.canonical.node(id).kind_id() != COMMENT_KIND
+                || self.index.canonical.node(id).kind_id() != BODY_ROW_KINDS.comment
                 || self.irules_body_initial.contains(&id)
             {
                 continue;

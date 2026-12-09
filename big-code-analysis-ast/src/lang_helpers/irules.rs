@@ -2,6 +2,7 @@
 
 use crate::Irules;
 use crate::getter::BracedWordKinds;
+use crate::lang_helpers::tcl_family::BodyRowKinds;
 
 /// The twin of [`crate::lang_helpers::tcl::BRACED_WORD_KINDS`], at this
 /// grammar's own id block. Every field means what the Tcl table
@@ -19,6 +20,19 @@ pub(crate) const BRACED_WORD_KINDS: BracedWordKinds = BracedWordKinds {
     open_brace: Irules::LBRACE as u16,
 };
 
-/// iRules comment and terminator ids for the source-only row reader.
-pub(crate) const COMMENT_KIND: u16 = Irules::Comment as u16;
-pub(crate) const LINE_FEED_KIND: u16 = Irules::LF as u16;
+/// The twin of [`crate::lang_helpers::tcl::BODY_ROW_KINDS`]: the comment and
+/// line-feed ids the iRules collector's row readers use.
+///
+/// The iRules initial-body reader does not run `tcl_family::BodyRows` yet.
+/// On every iRules test the two find the same block, but they differ on
+/// three inputs that no test pins. Right after the opening brace, a lone CR
+/// or a backslash before CR LF leaves the iRules reader with no block, while
+/// `BodyRows` takes the next comment as the first row. And a continued
+/// comment row followed by a physically blank row ends the iRules block,
+/// while `BodyRows` counts the blank row as part of the continued row and
+/// reads on. `BodyRows` follows Tcl's line ends in all three, so switching
+/// is a behaviour change that needs regression tests of its own.
+pub(crate) const BODY_ROW_KINDS: BodyRowKinds = BodyRowKinds {
+    comment: Irules::Comment as u16,
+    line_feed: Irules::LF as u16,
+};

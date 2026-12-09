@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::Irules;
-use crate::lang_helpers::irules::{COMMENT_KIND, LINE_FEED_KIND};
+use crate::lang_helpers::irules::BODY_ROW_KINDS;
 use crate::lang_helpers::tcl_family::{
     backslash_before_crlf, braced_word_end, comment_spelling_end, line_continues, tcl_blank,
     unescaped_line_ends,
@@ -21,7 +21,7 @@ fn name_piece(node: tree_sitter::Node<'_>) -> bool {
 
 pub(super) fn newline(index: &DocumentationIndex<'_>, id: NodeId) -> bool {
     let node = index.canonical.node(id);
-    node.kind_id() == LINE_FEED_KIND && !node.is_missing()
+    node.kind_id() == BODY_ROW_KINDS.line_feed && !node.is_missing()
 }
 
 pub(super) fn row(
@@ -30,7 +30,7 @@ pub(super) fn row(
     budget: &CollectionBudget,
 ) -> Result<Option<usize>, CollectionError> {
     let node = index.canonical.node(id);
-    if node.kind_id() != COMMENT_KIND || node.is_missing() {
+    if node.kind_id() != BODY_ROW_KINDS.comment || node.is_missing() {
         return Ok(None);
     }
     let beginning = row_beginning(index.source.bytes(), node.start_byte(), budget)?;
@@ -48,7 +48,7 @@ pub(super) fn row_after(
     budget: &CollectionBudget,
 ) -> Result<Option<usize>, CollectionError> {
     let node = index.canonical.node(id);
-    if node.kind_id() != COMMENT_KIND || node.is_missing() {
+    if node.kind_id() != BODY_ROW_KINDS.comment || node.is_missing() {
         return Ok(None);
     }
     let covered = index
