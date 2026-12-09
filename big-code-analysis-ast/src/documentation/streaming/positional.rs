@@ -158,7 +158,7 @@ pub fn source_comment<'s, T: Checker>(
     source_comment_with_budget::<PublicRules<T>, _>(comment, ancestors, request, &NoBudget)
 }
 
-pub(in crate::documentation) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
+pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     comment: &Node<'s>,
     ancestors: Ancestors<'s, '_>,
     request: &mut SourceRequest<'_, 's>,
