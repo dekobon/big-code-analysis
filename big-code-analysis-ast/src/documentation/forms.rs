@@ -107,6 +107,7 @@ pub(super) fn owner_pending(
     node: &Node<'_>,
     ancestors: Ancestors<'_, '_>,
 ) -> bool {
+    // bca: suppress(cyclomatic) -- one table of every profile's pending-owner kinds.
     let parent = ancestors.parent(node).map(|node| node.kind());
     match profile {
         Profile::Rust => {

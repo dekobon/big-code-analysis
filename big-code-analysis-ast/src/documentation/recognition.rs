@@ -187,6 +187,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
     ) -> Result<bool, B::Error> {
         target_queries::record();
         ancestors.try_memoised(crate::node::MemoQuestion::SourceDocTarget, node, || {
+            // bca: suppress(cyclomatic) -- one dispatch over every language's native target rule.
             target_computations::record();
             if let Some(target) =
                 per_doxygen_row!(|Row| doxygen::doxygen_target_with_budget::<Row, _>(
