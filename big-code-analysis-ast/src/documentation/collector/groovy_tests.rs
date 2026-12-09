@@ -1173,7 +1173,7 @@ fn groovy_field_declarator_scan_charges_each_child_once() {
             .as_tree_sitter();
         let id = index[0].canonical.lookup(field_node).unwrap();
         let budget = Counting::default();
-        let found = super::projections::java_declarator_names(&index[0].canonical, id, &budget)
+        let found = super::projections::declarator_names(&index[0].canonical, id, &budget)
             .unwrap()
             .unwrap();
         assert_eq!(budget.steps.get(), steps);
@@ -1194,7 +1194,7 @@ fn groovy_field_declarator_scan_charges_each_child_once() {
                 ..Counting::default()
             };
             assert!(matches!(
-                super::projections::java_declarator_names(&index[0].canonical, id, &budget),
+                super::projections::declarator_names(&index[0].canonical, id, &budget),
                 Err(SourceError::Cancelled)
             ));
             assert_eq!(budget.steps.get(), checkpoint);

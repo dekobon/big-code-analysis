@@ -1415,23 +1415,36 @@ fn kotlin_property_collection_forwards_the_budget_through_name_and_source() {
     assert!(after.polls - before.polls >= 5);
     let mut scanning = 0;
     let mut intersecting = 0;
+    let full_visits = {
+        let visits = included_range_visits::observed();
+        collect(LANG::Kotlin, &tree, &source, &context, &options).unwrap();
+        included_range_visits::observed() - visits
+    };
     for checkpoint in 1..=after.polls - before.polls {
         let before = observations();
+        let visits = included_range_visits::observed();
         let result = cancel_after(checkpoint, || {
             collect(LANG::Kotlin, &tree, &source, &context, &options)
         });
         let after = observations();
+        let visits = included_range_visits::observed() - visits;
         assert!(
             matches!(result, Err(CollectionError::Cancelled)),
             "{checkpoint}"
         );
-        if after.visits - before.visits == tree.root_node().descendant_count()
-            && after.owner_projections - before.owner_projections == 1
-        {
-            if after.intersection_searches - before.intersection_searches == 11 {
-                scanning += 1;
-            } else if after.intersection_searches - before.intersection_searches == 22 {
-                intersecting += 1;
+        // expected: once the walk is done, the name scan runs after the fragment's
+        // 11 searches and before the property owns (1 projection). The property
+        // owns (2 projections) before its slot's name takes 11 more searches,
+        // and the slot intersection is under way until every included range of
+        // the collection has been visited.
+        if after.visits - before.visits == tree.root_node().descendant_count() {
+            match (
+                after.owner_projections - before.owner_projections,
+                after.intersection_searches - before.intersection_searches,
+            ) {
+                (1, 11) => scanning += 1,
+                (2, 22) if visits < full_visits => intersecting += 1,
+                _ => {}
             }
         }
     }

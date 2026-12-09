@@ -102,8 +102,8 @@
     {
       "name": "java-slot-role-is-binding",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "enclosing: declaration,\n                    role: SlotRole::Field",
-      "new": "enclosing: declaration,\n                    role: SlotRole::Binding",
+      "old": "        self.slots(id, SlotRole::Field, names, budget)\n    }\n\n    fn go_member_owners(",
+      "new": "        self.slots(id, SlotRole::Binding, names, budget)\n    }\n\n    fn go_member_owners(",
       "expect": [
         "documentation::collector::java_tests::java_field_declarators_each_own_a_field_slot"
       ]
@@ -215,8 +215,8 @@
     {
       "name": "java-declarator-scan-ignores-the-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        let Some(names) = java_declarator_names(&self.index.canonical, id, budget)? else {",
-      "new": "        let Some(names) = crate::documentation::budget::infallible(java_declarator_names(\n            &self.index.canonical,\n            id,\n            &crate::documentation::budget::NoBudget,\n        )) else {",
+      "old": "        let Some(names) = declarator_names(&self.index.canonical, id, budget)? else {",
+      "new": "        let Some(names) = crate::documentation::budget::infallible(declarator_names(\n            &self.index.canonical,\n            id,\n            &crate::documentation::budget::NoBudget,\n        )) else {",
       "expect": [
         "documentation::collector::java_tests::java_field_width_collection_observes_cancellation_in_the_slot_loop"
       ]

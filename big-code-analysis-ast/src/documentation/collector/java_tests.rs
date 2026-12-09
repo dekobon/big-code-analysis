@@ -2001,8 +2001,7 @@ fn java_declarator_scan_charges_one_step_per_child() {
             .lookup(declaration.as_tree_sitter())
             .unwrap();
         let budget = Counting::default();
-        let found =
-            super::projections::java_declarator_names(&index.canonical, id, &budget).unwrap();
+        let found = super::projections::declarator_names(&index.canonical, id, &budget).unwrap();
         assert_eq!(budget.steps.get(), steps, "{source}");
         assert_eq!(budget.bytes.get(), 0, "{source}");
         let found = found.map(|names| {
@@ -2026,7 +2025,7 @@ fn java_declarator_scan_charges_one_step_per_child() {
                     ..Counting::default()
                 };
                 assert!(matches!(
-                    super::projections::java_declarator_names(&index.canonical, id, &budget),
+                    super::projections::declarator_names(&index.canonical, id, &budget),
                     Err(SourceError::Cancelled)
                 ));
                 assert_eq!(budget.steps.get(), fail_at);
@@ -2036,7 +2035,7 @@ fn java_declarator_scan_charges_one_step_per_child() {
                 ..Counting::default()
             };
             assert!(
-                super::projections::java_declarator_names(&index.canonical, id, &budget)
+                super::projections::declarator_names(&index.canonical, id, &budget)
                     .unwrap()
                     .is_some()
             );

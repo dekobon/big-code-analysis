@@ -23,8 +23,8 @@
     {
       "name": "php-property-role-reversed",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                role: if property {\n                    SlotRole::Property\n                } else {\n                    SlotRole::Binding\n                },\n",
-      "new": "                role: if property {\n                    SlotRole::Binding\n                } else {\n                    SlotRole::Property\n                },\n",
+      "old": "    let role = if property {\n        SlotRole::Property\n    } else {\n        SlotRole::Binding\n    };",
+      "new": "    let role = if property {\n        SlotRole::Binding\n    } else {\n        SlotRole::Property\n    };",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -32,8 +32,8 @@
     {
       "name": "php-ordinal-one",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                role: if property {\n                    SlotRole::Property\n                } else {\n                    SlotRole::Binding\n                },\n                ordinal: 0,\n",
-      "new": "                role: if property {\n                    SlotRole::Property\n                } else {\n                    SlotRole::Binding\n                },\n                ordinal: 1,\n",
+      "old": "                    ordinal: fields.len(),\n",
+      "new": "                    ordinal: fields.len() + 1,\n",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -41,8 +41,8 @@
     {
       "name": "php-property-name-excludes-dollar",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": ".pieces_with_budget(self.index.canonical.node(name).byte_range(), budget)?;\n        let enclosing =",
-      "new": ".pieces_with_budget((self.index.canonical.node(name).start_byte() + 1)..self.index.canonical.node(name).end_byte(), budget)?;\n        let enclosing =",
+      "old": "            let spelling = self.index.canonical.node(name).byte_range();",
+      "new": "            let spelling = (self.index.canonical.node(name).start_byte() + 1)..self.index.canonical.node(name).end_byte();",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -50,8 +50,8 @@
     {
       "name": "php-const-uses-property-role",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                role: if property {\n                    SlotRole::Property\n                } else {\n                    SlotRole::Binding\n                },\n",
-      "new": "                role: SlotRole::Property,\n",
+      "old": "    let role = if property {\n        SlotRole::Property\n    } else {\n        SlotRole::Binding\n    };",
+      "new": "    let role = SlotRole::Property;",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -124,8 +124,8 @@
     {
       "name": "php-single-name-ignores-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        let Some(name) = php_single_name(&self.index.canonical, id, property, budget)? else {\n            return Ok(());\n        };",
-      "new": "        let Some(name) = crate::documentation::budget::infallible(php_single_name(\n            &self.index.canonical, id, property, &crate::documentation::budget::NoBudget,\n        )) else {\n            return Ok(());\n        };",
+      "old": "        let Some((name, role)) = php_single_name(&self.index.canonical, id, budget)? else {\n            return Ok(());\n        };",
+      "new": "        let Some((name, role)) = crate::documentation::budget::infallible(php_single_name(\n            &self.index.canonical, id, &crate::documentation::budget::NoBudget,\n        )) else {\n            return Ok(());\n        };",
       "expect": [
         "documentation::collector::php_tests::php_unit2_collection_charges_the_name_scan_and_source_pieces"
       ]
@@ -133,8 +133,8 @@
     {
       "name": "php-slot-pieces-ignore-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": ".pieces_with_budget(self.index.canonical.node(name).byte_range(), budget)?;\n        let enclosing =",
-      "new": ".pieces_with_budget(self.index.canonical.node(name).byte_range(), &crate::documentation::budget::NoBudget)?;\n        let enclosing =",
+      "old": "            let source = self.index.source.pieces_with_budget(spelling, budget)?;",
+      "new": "            let source = self.index.source.pieces_with_budget(spelling, &crate::documentation::budget::NoBudget)?;",
       "expect": [
         "documentation::collector::php_tests::php_unit2_split_name_ranges_charge_source_pieces"
       ]

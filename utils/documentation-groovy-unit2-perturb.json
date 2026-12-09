@@ -77,8 +77,8 @@
     {
       "name": "groovy-slot-role-changed",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "enclosing: declaration,\n                    role: SlotRole::Field",
-      "new": "enclosing: declaration,\n                    role: SlotRole::Binding",
+      "old": "        self.slots(id, SlotRole::Field, names, budget)\n    }\n\n    fn go_member_owners(",
+      "new": "        self.slots(id, SlotRole::Binding, names, budget)\n    }\n\n    fn go_member_owners(",
       "expect": [
         "documentation::collector::groovy_tests::groovy_field_document_owns_its_name_slot"
       ]
@@ -131,8 +131,8 @@
     {
       "name": "groovy-declarator-call-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        let Some(names) = java_declarator_names(&self.index.canonical, id, budget)? else {",
-      "new": "        let Some(names) = crate::documentation::budget::infallible(java_declarator_names(&self.index.canonical, id, &crate::documentation::budget::NoBudget)) else {",
+      "old": "        let Some(names) = declarator_names(&self.index.canonical, id, budget)? else {",
+      "new": "        let Some(names) = crate::documentation::budget::infallible(declarator_names(&self.index.canonical, id, &crate::documentation::budget::NoBudget)) else {",
       "expect": [
         "documentation::collector::groovy_tests::groovy_field_width_has_linear_collection_cost_and_cancellation"
       ]

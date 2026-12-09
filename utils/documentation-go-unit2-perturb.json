@@ -13,29 +13,29 @@
     {
       "name": "go-field-declaration-not-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                \"field_declaration\" | \"method_elem\" | \"type_elem\"",
-      "new": "                \"method_elem\" | \"type_elem\"",
+      "old": "            \"field_declaration\" | \"method_elem\" | \"type_elem\"",
+      "new": "            \"method_elem\" | \"type_elem\"",
       "expect": ["documentation::collector::go_tests::go_names_of_a_field_declaration_each_own_a_field_slot", "documentation::collector::go_tests::go_inventory_row_gives_one_document_to_both_names", "documentation::collector::go_tests::go_embedded_field_owns_as_its_declaration", "documentation::collector::go_tests::go_members_own_wherever_their_type_is_written"]
     },
     {
       "name": "go-method-element-not-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                \"field_declaration\" | \"method_elem\" | \"type_elem\"",
-      "new": "                \"field_declaration\" | \"type_elem\"",
+      "old": "            \"field_declaration\" | \"method_elem\" | \"type_elem\"",
+      "new": "            \"field_declaration\" | \"type_elem\"",
       "expect": ["documentation::collector::go_tests::go_interface_elements_own_as_their_nodes", "documentation::collector::go_tests::go_members_own_wherever_their_type_is_written", "documentation::collector::go_tests::go_member_count_costs_linear_work"]
     },
     {
       "name": "go-type-element-not-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                \"field_declaration\" | \"method_elem\" | \"type_elem\"",
-      "new": "                \"field_declaration\" | \"method_elem\"",
+      "old": "            \"field_declaration\" | \"method_elem\" | \"type_elem\"",
+      "new": "            \"field_declaration\" | \"method_elem\"",
       "expect": ["documentation::collector::go_tests::go_interface_elements_own_as_their_nodes", "documentation::collector::go_tests::go_members_own_wherever_their_type_is_written"]
     },
     {
       "name": "go-member-need-not-be-a-pending-target",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if !matches!(record.projection, Projection::Pending)\n            || !matches!(",
-      "new": "        if false\n            || !matches!(",
+      "old": "            Projection::Pending\n        ) {\n            return Ok(());\n        }\n        let node = self.index.canonical.node(id);\n        if self.index.profile == Profile::Doxygen",
+      "new": "            Projection::Pending\n        ) && self.index.profile != Profile::GoDoc {\n            return Ok(());\n        }\n        let node = self.index.canonical.node(id);\n        if self.index.profile == Profile::Doxygen",
       "expect": ["documentation::collector::go_tests::go_members_declared_in_a_function_body_own_nothing", "documentation::collector::go_tests::go_elements_without_a_leading_name_and_signature_parts_own_nothing"]
     },
     {
@@ -111,8 +111,8 @@
     {
       "name": "go-slot-role-is-binding",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "enclosing: declaration,\n                    role: SlotRole::Field",
-      "new": "enclosing: declaration,\n                    role: SlotRole::Binding",
+      "old": "            self.slots(id, SlotRole::Field, names, budget)\n        }\n    }",
+      "new": "            self.slots(id, SlotRole::Binding, names, budget)\n        }\n    }",
       "expect": ["documentation::collector::go_tests::go_names_of_a_field_declaration_each_own_a_field_slot"]
     },
     {
@@ -391,15 +391,15 @@
     {
       "name": "java-fields-are-read-for-go-line-ends",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        self.field_slots(id, names, budget)\n    }\n\n    fn go_member_owners(",
-      "new": "        go_ends_member_early(&self.index.canonical, id, budget)?;\n        self.field_slots(id, names, budget)\n    }\n\n    fn go_member_owners(",
+      "old": "        self.slots(id, SlotRole::Field, names, budget)\n    }\n\n    fn go_member_owners(",
+      "new": "        go_ends_member_early(&self.index.canonical, id, budget)?;\n        self.slots(id, SlotRole::Field, names, budget)\n    }\n\n    fn go_member_owners(",
       "expect": ["documentation::collector::go_tests::go_line_end_scan_reads_nothing_for_another_profile"]
     },
     {
       "name": "go-every-node-is-read-for-line-ends",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "    fn go_member_owners(\n        &mut self,\n        id: NodeId,\n        budget: &CollectionBudget,\n    ) -> Result<(), CollectionError> {\n        let record =",
-      "new": "    fn go_member_owners(\n        &mut self,\n        id: NodeId,\n        budget: &CollectionBudget,\n    ) -> Result<(), CollectionError> {\n        go_ends_member_early(&self.index.canonical, id, budget)?;\n        let record =",
+      "old": "    fn go_member_owners(\n        &mut self,\n        id: NodeId,\n        budget: &CollectionBudget,\n    ) -> Result<(), CollectionError> {\n        if !matches!(",
+      "new": "    fn go_member_owners(\n        &mut self,\n        id: NodeId,\n        budget: &CollectionBudget,\n    ) -> Result<(), CollectionError> {\n        go_ends_member_early(&self.index.canonical, id, budget)?;\n        if !matches!(",
       "expect": ["documentation::collector::go_tests::go_line_end_scan_costs_linear_work"]
     },
     {

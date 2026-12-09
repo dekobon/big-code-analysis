@@ -33,8 +33,8 @@
     {
       "name": "attribute-role-field",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "role: SlotRole::Property,\n                    ordinal: slots.len()",
-      "new": "role: SlotRole::Field,\n                    ordinal: slots.len()",
+      "old": "self.slots(id, SlotRole::Property, names, budget)",
+      "new": "self.slots(id, SlotRole::Field, names, budget)",
       "expect": [
         "documentation::collector::ruby_tests::ruby_attribute_names_have_ordered_property_slots"
       ]
@@ -42,8 +42,8 @@
     {
       "name": "attribute-ordinal-offset",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "role: SlotRole::Property,\n                    ordinal: slots.len(),\n",
-      "new": "role: SlotRole::Property,\n                    ordinal: slots.len() + 1,\n",
+      "old": "                    ordinal: fields.len(),\n",
+      "new": "                    ordinal: fields.len() + 1,\n",
       "expect": [
         "documentation::collector::ruby_tests::ruby_attribute_names_have_ordered_property_slots"
       ]
@@ -51,8 +51,8 @@
     {
       "name": "attribute-multi-first-only",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "names.push(argument.byte_range());",
-      "new": "if names.is_empty() { names.push(argument.byte_range()); }",
+      "old": "names.push(child);",
+      "new": "if names.is_empty() { names.push(child); }",
       "expect": [
         "documentation::collector::ruby_tests::ruby_attribute_names_have_ordered_property_slots"
       ]
@@ -123,8 +123,8 @@
     {
       "name": "call-comment-not-skipped",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "if candidate.kind() == \"comment\" {",
-      "new": "if candidate.kind() == \"comment\" {\n                return Ok(());",
+      "old": "            if self.index.canonical.node(child) == arguments {",
+      "new": "            if self.index.canonical.node(child).kind() == \"comment\" {\n                return Ok(());\n            }\n            if self.index.canonical.node(child) == arguments {",
       "expect": [
         "documentation::collector::ruby_tests::ruby_visibility_comment_is_not_a_method"
       ]
@@ -150,8 +150,8 @@
     {
       "name": "ruby-call-child-loop-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for &child in &self.index.canonical.children[record.children.clone()] {\n            budget.step()?;",
-      "new": "for &child in &self.index.canonical.children[record.children.clone()] {",
+      "old": "for &child in self.index.canonical.children_of(id) {\n            budget.step()?;\n            if self.index.canonical.node(child) == arguments {",
+      "new": "for &child in self.index.canonical.children_of(id) {\n            if self.index.canonical.node(child) == arguments {",
       "expect": [
         "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
       ]
@@ -159,8 +159,8 @@
     {
       "name": "ruby-argument-loop-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "[self.index.canonical.nodes[arguments_id.0].children.clone()]\n        {\n            budget.step()?;",
-      "new": "[self.index.canonical.nodes[arguments_id.0].children.clone()]\n        {",
+      "old": "for &child in self.index.canonical.children_of(arguments_id) {\n            budget.step()?;",
+      "new": "for &child in self.index.canonical.children_of(arguments_id) {",
       "expect": [
         "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes",
         "documentation::collector::ruby_tests::ruby_attribute_width_collection_observes_cancellation"
@@ -169,8 +169,8 @@
     {
       "name": "ruby-argument-loop-double-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "[self.index.canonical.nodes[arguments_id.0].children.clone()]\n        {\n            budget.step()?;",
-      "new": "[self.index.canonical.nodes[arguments_id.0].children.clone()]\n        {\n            budget.step()?;\n            budget.step()?;",
+      "old": "for &child in self.index.canonical.children_of(arguments_id) {\n            budget.step()?;",
+      "new": "for &child in self.index.canonical.children_of(arguments_id) {\n            budget.step()?;\n            budget.step()?;",
       "expect": [
         "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
       ]
@@ -196,8 +196,8 @@
     {
       "name": "ruby-slot-loop-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for name in names {\n            budget.step()?;\n            let source =",
-      "new": "for name in names {\n            let source =",
+      "old": "for name in names {\n            budget.step()?;\n            let spelling =",
+      "new": "for name in names {\n            let spelling =",
       "expect": [
         "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
       ]
@@ -205,8 +205,8 @@
     {
       "name": "ruby-slot-loop-double-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for name in names {\n            budget.step()?;\n            let source =",
-      "new": "for name in names {\n            budget.step()?;\n            budget.step()?;\n            let source =",
+      "old": "for name in names {\n            budget.step()?;\n            let spelling =",
+      "new": "for name in names {\n            budget.step()?;\n            budget.step()?;\n            let spelling =",
       "expect": [
         "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
       ]
@@ -214,8 +214,8 @@
     {
       "name": "ruby-slot-range-search-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "let source = self.index.source.pieces_with_budget(name, budget)?;",
-      "new": "let source = self.index.source.pieces(name)?;",
+      "old": "let source = self.index.source.pieces_with_budget(spelling, budget)?;",
+      "new": "let source = self.index.source.pieces(spelling)?;",
       "expect": [
         "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
       ]
@@ -233,8 +233,8 @@
     {
       "name": "ruby-two-symbol-attr-first-only",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "names.push(argument.byte_range());",
-      "new": "if names.is_empty() { names.push(argument.byte_range()); }",
+      "old": "names.push(child);",
+      "new": "if names.is_empty() { names.push(child); }",
       "expect": [
         "documentation::collector::ruby_tests::ruby_two_symbol_attr_keeps_both_slots_despite_yard_difference"
       ]

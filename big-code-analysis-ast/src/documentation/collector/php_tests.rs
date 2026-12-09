@@ -1490,7 +1490,7 @@ fn php_unit2_name_scan_charges_and_ignores_comments() {
     let declaration = node_at(&parser, "const_declaration", 25..62);
     let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let id = index.canonical.lookup(declaration).unwrap();
-    let name = php_single_name(&index.canonical, id, false, &NoBudget)
+    let (name, _) = php_single_name(&index.canonical, id, &NoBudget)
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -1585,7 +1585,7 @@ fn php_unit2_child_budget_has_both_bounds() {
                     .any(|child| index.canonical.nodes[child.0].evidence.node().kind() == "="),
             );
         let budget = PhpCounting::default();
-        let name = php_single_name(&index.canonical, id, property, &budget)
+        let (name, _) = php_single_name(&index.canonical, id, &budget)
             .unwrap()
             .unwrap();
         let measured = budget.0.get();
@@ -1597,7 +1597,7 @@ fn php_unit2_child_budget_has_both_bounds() {
         for at in 1..=measured {
             let stopped = PhpCounting(std::cell::Cell::new(0), Some(at));
             assert!(matches!(
-                php_single_name(&index.canonical, id, property, &stopped),
+                php_single_name(&index.canonical, id, &stopped),
                 Err(crate::documentation::SourceError::Cancelled)
             ));
         }

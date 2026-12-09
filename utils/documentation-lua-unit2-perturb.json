@@ -61,8 +61,8 @@
     {
       "name": "ldoc-field-slot-source-is-field",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "self.field_slots(id, vec![name], budget)?;",
-      "new": "self.field_slots(id, vec![id], budget)?;",
+      "old": "self.slots(id, SlotRole::Field, vec![name], budget)?;",
+      "new": "self.slots(id, SlotRole::Field, vec![id], budget)?;",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_field_has_one_named_slot_and_other_forms_remain_pending"
       ]
@@ -182,8 +182,8 @@
     {
       "name": "ldoc-field-slots-handoff-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "self.field_slots(id, vec![name], budget)?;",
-      "new": "self.field_slots(id, vec![name], &CollectionBudget::default())?;",
+      "old": "self.slots(id, SlotRole::Field, vec![name], budget)?;",
+      "new": "self.slots(id, SlotRole::Field, vec![name], &CollectionBudget::default())?;",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_field_slot_loop_observes_collection_budget_cancellation"
       ]

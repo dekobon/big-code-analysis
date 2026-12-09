@@ -143,8 +143,8 @@
     {
       "name": "slot-ordinal-shifted",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                    ordinal: slots.len(),\n                    source,",
-      "new": "                    ordinal: slots.len() + 1,\n                    source,",
+      "old": "                        ordinal: slots.len(),\n                        source,",
+      "new": "                        ordinal: slots.len() + 1,\n                        source,",
       "expect": [
         "documentation::collector::c_family_tests::c_each_variable_declarator_owns_one_slot",
         "documentation::collector::c_family_tests::cpp_each_variable_declarator_owns_one_slot",

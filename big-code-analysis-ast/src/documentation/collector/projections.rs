@@ -156,43 +156,38 @@ impl Builder<'_> {
     }
 
     // The owners of a node that is no wrapper: one arm per profile that gives a
-    // declaration owners of its own. A profile without such a rule changes nothing.
+    // declaration owners of its own. A profile without such a rule changes nothing,
+    // and so does a node whose projection is no longer pending.
     fn declaration_owners(
         &mut self,
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         // bca: suppress(halstead, nexits) -- per-profile declaration owner dispatch.
+        if !matches!(
+            self.index.canonical.nodes[id.0].projection,
+            Projection::Pending
+        ) {
+            return Ok(());
+        }
         let node = self.index.canonical.node(id);
         if self.index.profile == Profile::Doxygen
             && matches!(node.kind(), "declaration" | "field_declaration")
-            && matches!(
-                self.index.canonical.nodes[id.0].projection,
-                Projection::Pending
-            )
         {
             return self.c_slots(id, budget);
         }
         if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)
             && matches!(node.kind(), "field_declaration" | "constant_declaration")
-            && matches!(
-                self.index.canonical.nodes[id.0].projection,
-                Projection::Pending
-            )
         {
             return self.java_field_slots(id, budget);
         }
         if self.index.profile == Profile::CsharpXml
             && matches!(node.kind(), "field_declaration" | "event_field_declaration")
-            && matches!(
-                self.index.canonical.nodes[id.0].projection,
-                Projection::Pending
-            )
         {
             let Some(names) = csharp_declarator_names(&self.index.canonical, id, budget)? else {
                 return Ok(());
             };
-            return self.field_slots(id, names, budget);
+            return self.slots(id, SlotRole::Field, names, budget);
         }
         if self.index.profile == Profile::GoDoc {
             return self.go_member_owners(id, budget);
@@ -202,29 +197,15 @@ impl Builder<'_> {
                 node.kind(),
                 "lexical_declaration" | "variable_declaration" | "using_declaration"
             )
-            && matches!(
-                self.index.canonical.nodes[id.0].projection,
-                Projection::Pending
-            )
         {
             return self.js_first_declarator_owner(id, budget);
         }
         if self.index.profile == Profile::BcaTypescriptSource
             && matches!(node.kind(), "lexical_declaration" | "variable_declaration")
-            && matches!(
-                self.index.canonical.nodes[id.0].projection,
-                Projection::Pending
-            )
         {
             return self.ts_binding_owner(id, budget);
         }
-        if self.index.profile == Profile::Kdoc
-            && node.kind() == "property_declaration"
-            && matches!(
-                self.index.canonical.nodes[id.0].projection,
-                Projection::Pending
-            )
-        {
+        if self.index.profile == Profile::Kdoc && node.kind() == "property_declaration" {
             return self.kotlin_property_slot(id, budget);
         }
         if self.index.profile == Profile::Yard && node.kind() == "call" {
@@ -232,10 +213,6 @@ impl Builder<'_> {
         }
         if self.index.profile == Profile::BcaPhpSource
             && matches!(node.kind(), "property_declaration" | "const_declaration")
-            && matches!(
-                self.index.canonical.nodes[id.0].projection,
-                Projection::Pending
-            )
         {
             return self.php_declaration_slot(id, budget);
         }
@@ -243,10 +220,6 @@ impl Builder<'_> {
             && matches!(
                 node.kind(),
                 "field" | "assignment_statement" | "variable_declaration" | "return_statement"
-            )
-            && matches!(
-                self.index.canonical.nodes[id.0].projection,
-                Projection::Pending
             )
         {
             return self.lua_declaration_owners(id, budget);
@@ -259,30 +232,10 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let property = self.index.canonical.node(id).kind() == "property_declaration";
-        let Some(name) = php_single_name(&self.index.canonical, id, property, budget)? else {
+        let Some((name, role)) = php_single_name(&self.index.canonical, id, budget)? else {
             return Ok(());
         };
-        let source = self
-            .index
-            .source
-            .pieces_with_budget(self.index.canonical.node(name).byte_range(), budget)?;
-        let enclosing = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
-        let slot = self.push_owner(
-            id,
-            Owner::Slot(Slot {
-                enclosing,
-                role: if property {
-                    SlotRole::Property
-                } else {
-                    SlotRole::Binding
-                },
-                ordinal: 0,
-                source,
-            }),
-        );
-        self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![slot]);
-        Ok(())
+        self.slots(id, role, vec![name], budget)
     }
 
     fn ts_binding_owner(
@@ -310,20 +263,7 @@ impl Builder<'_> {
         let Some(name) = kotlin_property_name(&self.index.canonical, id, budget)? else {
             return Ok(());
         };
-        let range = self.index.canonical.node(name).byte_range();
-        let source = self.index.source.pieces_with_budget(range, budget)?;
-        let enclosing = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
-        let slot = self.push_owner(
-            id,
-            Owner::Slot(Slot {
-                enclosing,
-                role: SlotRole::Property,
-                ordinal: 0,
-                source,
-            }),
-        );
-        self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![slot]);
-        Ok(())
+        self.slots(id, SlotRole::Property, vec![name], budget)
     }
 
     fn js_first_declarator_owner(
@@ -345,9 +285,6 @@ impl Builder<'_> {
         budget: &B,
     ) -> Result<(), CollectionError> {
         let record = &self.index.canonical.nodes[id.0];
-        if !matches!(record.projection, Projection::Pending) {
-            return Ok(());
-        }
         let call = record.evidence.node();
         let Some(method) = call.child_by_field_name("method") else {
             return Ok(());
@@ -375,24 +312,18 @@ impl Builder<'_> {
         }
         let mut names = Vec::new();
         let mut boolean = false;
-        let mut first = None;
-        for &child in &self.index.canonical.children[record.children.clone()] {
+        let mut arguments_id = None;
+        for &child in self.index.canonical.children_of(id) {
             budget.step()?;
-            let candidate = self.index.canonical.node(child);
-            if candidate.kind() == "comment" {
-                continue;
-            }
-            if candidate == arguments {
-                first = Some(child);
+            if self.index.canonical.node(child) == arguments {
+                arguments_id = Some(child);
                 break;
             }
         }
-        let Some(arguments_id) = first else {
+        let Some(arguments_id) = arguments_id else {
             return Ok(());
         };
-        for &child in &self.index.canonical.children
-            [self.index.canonical.nodes[arguments_id.0].children.clone()]
-        {
+        for &child in self.index.canonical.children_of(arguments_id) {
             budget.step()?;
             let argument = self.index.canonical.node(child);
             if !argument.is_named() || argument.kind() == "comment" {
@@ -427,38 +358,12 @@ impl Builder<'_> {
             {
                 return Ok(());
             }
-            names.push(argument.byte_range());
+            names.push(child);
         }
         if names.is_empty() {
             return Ok(());
         }
-        self.ruby_property_slots(id, names, budget)
-    }
-
-    fn ruby_property_slots<B: WorkBudget<Error = SourceError>>(
-        &mut self,
-        id: NodeId,
-        names: Vec<std::ops::Range<usize>>,
-        budget: &B,
-    ) -> Result<(), CollectionError> {
-        let enclosing = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
-        let mut slots = Vec::new();
-        for name in names {
-            budget.step()?;
-            let source = self.index.source.pieces_with_budget(name, budget)?;
-            let slot = self.push_owner(
-                id,
-                Owner::Slot(Slot {
-                    enclosing,
-                    role: SlotRole::Property,
-                    ordinal: slots.len(),
-                    source,
-                }),
-            );
-            slots.push(slot);
-        }
-        self.index.canonical.nodes[id.0].projection = Projection::Ready(slots);
-        Ok(())
+        self.slots(id, SlotRole::Property, names, budget)
     }
 
     pub(super) fn ruby_plain_attribute_name<B: WorkBudget<Error = SourceError>>(
@@ -490,7 +395,7 @@ impl Builder<'_> {
         match self.index.canonical.node(id).kind() {
             "field" => {
                 if let Some(name) = lua_field_name(&self.index.canonical, id, budget)? {
-                    self.field_slots(id, vec![name], budget)?;
+                    self.slots(id, SlotRole::Field, vec![name], budget)?;
                 }
             }
             "assignment_statement" | "variable_declaration" => {
@@ -574,21 +479,13 @@ impl Builder<'_> {
                 if self.index.source.bytes().get(end.saturating_sub(1)) == Some(&b';') {
                     end -= 1;
                 }
-                let complex = self.complex_header(id, budget)?;
-                let record = &self.index.canonical.nodes[id.0];
-                self.names.insert_candidate(
-                    &self.index.source.bytes()[node.byte_range()],
-                    (!complex).then(|| &self.index.source.bytes()[declaration.start_byte()..end]),
-                    record.name_scope,
-                    super::super::names::NamedOwner {
-                        owner: enclosing,
-                        qualification: record.qualification,
-                    },
+                self.index_name(
+                    id,
+                    enclosing,
+                    node.byte_range(),
+                    declaration.start_byte()..end,
                     budget,
                 )?;
-                if complex {
-                    self.pending_name(id);
-                }
             } else {
                 let source = self
                     .index
@@ -615,10 +512,10 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let Some(names) = java_declarator_names(&self.index.canonical, id, budget)? else {
+        let Some(names) = declarator_names(&self.index.canonical, id, budget)? else {
             return Ok(());
         };
-        self.field_slots(id, names, budget)
+        self.slots(id, SlotRole::Field, names, budget)
     }
 
     fn go_member_owners(
@@ -626,13 +523,10 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let record = &self.index.canonical.nodes[id.0];
-        if !matches!(record.projection, Projection::Pending)
-            || !matches!(
-                record.evidence.node().kind(),
-                "field_declaration" | "method_elem" | "type_elem"
-            )
-        {
+        if !matches!(
+            self.index.canonical.node(id).kind(),
+            "field_declaration" | "method_elem" | "type_elem"
+        ) {
             return Ok(());
         }
         let Some(names) = go_member_names(&self.index.canonical, id, budget)? else {
@@ -646,16 +540,17 @@ impl Builder<'_> {
             self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
             Ok(())
         } else {
-            self.field_slots(id, names, budget)
+            self.slots(id, SlotRole::Field, names, budget)
         }
     }
 
-    // The declaration owns as a node, and each name owns as a field slot in it.
-    fn field_slots(
+    // The declaration owns as a node, and each name owns as a slot of `role` in it.
+    fn slots<B: WorkBudget<Error = SourceError>>(
         &mut self,
         id: NodeId,
+        role: SlotRole,
         names: Vec<NodeId>,
-        budget: &CollectionBudget,
+        budget: &B,
     ) -> Result<(), CollectionError> {
         let declaration =
             self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
@@ -668,7 +563,7 @@ impl Builder<'_> {
                 id,
                 Owner::Slot(Slot {
                     enclosing: declaration,
-                    role: SlotRole::Field,
+                    role,
                     ordinal: fields.len(),
                     source,
                 }),
@@ -703,21 +598,37 @@ impl Builder<'_> {
             .source
             .covers_with_budget(node.start_byte()..end, budget)?
         {
-            let complex = self.complex_header(id, budget)?;
-            let record = &self.index.canonical.nodes[id.0];
-            self.names.insert_candidate(
-                &self.index.source.bytes()[self.index.canonical.node(name).byte_range()],
-                (!complex).then(|| &self.index.source.bytes()[node.start_byte()..end]),
-                record.name_scope,
-                super::super::names::NamedOwner {
-                    owner,
-                    qualification: record.qualification,
-                },
-                budget,
-            )?;
-            if complex {
-                self.pending_name(id);
-            }
+            let name = self.index.canonical.node(name).byte_range();
+            self.index_name(id, owner, name, node.start_byte()..end, budget)?;
+        }
+        Ok(())
+    }
+
+    // Indexes the C function name of `id` for `owner`, with its signature
+    // unless the header is complex: then the name is pending as well.
+    fn index_name(
+        &mut self,
+        id: NodeId,
+        owner: OwnerId,
+        name: std::ops::Range<usize>,
+        signature: std::ops::Range<usize>,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let complex = self.complex_header(id, budget)?;
+        let record = &self.index.canonical.nodes[id.0];
+        let bytes = self.index.source.bytes();
+        self.names.insert_candidate(
+            &bytes[name],
+            (!complex).then(|| &bytes[signature]),
+            record.name_scope,
+            super::super::names::NamedOwner {
+                owner,
+                qualification: record.qualification,
+            },
+            budget,
+        )?;
+        if complex {
+            self.pending_name(id);
         }
         Ok(())
     }
@@ -794,7 +705,6 @@ pub(super) fn csharp_declarator_names<B: WorkBudget>(
     declaration: NodeId,
     budget: &B,
 ) -> Result<Option<Vec<NodeId>>, B::Error> {
-    let mut names = Vec::new();
     let mut variables = None;
     let outer = canonical.nodes[declaration.0].children.clone();
     for &child in &canonical.children[outer] {
@@ -807,30 +717,17 @@ pub(super) fn csharp_declarator_names<B: WorkBudget>(
     let Some(variables) = variables else {
         return Ok(None);
     };
-    for &child in canonical.children_of(variables) {
-        budget.step()?;
-        let declarator = &canonical.nodes[child.0];
-        if !matches!(declarator.evidence.node().kind(), "variable_declarator") {
-            continue;
-        }
-        let Some(&name) = canonical.children[declarator.children.clone()].first() else {
-            return Ok(None);
-        };
-        if canonical.node(name).kind() != "identifier" {
-            return Ok(None);
-        }
-        names.push(name);
-    }
-    Ok((!names.is_empty()).then_some(names))
+    declarator_names(canonical, variables, budget)
 }
 
-// Only one element is projected. Comments are not structural children.
+// Only one element is projected. Comments are not structural children. A
+// property names a property slot, a constant a binding slot.
 pub(super) fn php_single_name<B: WorkBudget>(
     canonical: &CanonicalNodes<'_>,
     declaration: NodeId,
-    property: bool,
     budget: &B,
-) -> Result<Option<NodeId>, B::Error> {
+) -> Result<Option<(NodeId, SlotRole)>, B::Error> {
+    let property = canonical.node(declaration).kind() == "property_declaration";
     let element_kind = if property {
         "property_element"
     } else {
@@ -865,7 +762,12 @@ pub(super) fn php_single_name<B: WorkBudget>(
             return Ok(None);
         }
     }
-    Ok(name)
+    let role = if property {
+        SlotRole::Property
+    } else {
+        SlotRole::Binding
+    };
+    Ok(name.map(|name| (name, role)))
 }
 
 pub(super) fn js_first_declarator_with_budget<'s, B: WorkBudget>(
@@ -952,9 +854,11 @@ pub(super) fn kotlin_property_name<B: WorkBudget>(
     Ok(None)
 }
 
-// Field names are not requested for this profile (`fields_needed`), so a
-// declarator is told by its kind and its name by position.
-pub(super) fn java_declarator_names<B: WorkBudget>(
+// The names of the `variable_declarator` children of a Java, Groovy or C#
+// declaration list. Field names are not requested for these profiles
+// (`fields_needed`), so a declarator is told by its kind and its name by
+// position.
+pub(super) fn declarator_names<B: WorkBudget>(
     canonical: &CanonicalNodes<'_>,
     declaration: NodeId,
     budget: &B,
