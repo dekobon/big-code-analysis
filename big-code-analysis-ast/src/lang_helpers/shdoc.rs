@@ -6,7 +6,7 @@
 
 pub(crate) mod scan;
 
-use crate::documentation::budget::WorkBudget;
+use crate::documentation::budget::{WorkBudget, binary_search_end};
 use crate::documentation::streaming::positional::{
     OpenerReason, RunContext, RunSelection, SourceRun,
 };
@@ -206,11 +206,7 @@ impl<'s> Reading<'s> {
 
     /// What the scan read at the comment node that starts at `start`.
     fn row<B: WorkBudget>(&self, start: usize, budget: &B) -> Result<Place, B::Error> {
-        let at = crate::documentation::budget::binary_search_end(
-            self.rows.len(),
-            |at| self.rows[at].0 < start,
-            budget,
-        )?;
+        let at = binary_search_end(self.rows.len(), |at| self.rows[at].0 < start, budget)?;
         Ok(match self.rows.get(at) {
             Some((found, place)) if *found == start => *place,
             _ => Place::Text,

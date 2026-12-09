@@ -1309,8 +1309,8 @@
     {
       "name": "row-search-steps-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "            |at| self.rows[at].0 < start,\n            budget,\n        )?;",
-      "new": "            |at| self.rows[at].0 < start,\n            &crate::documentation::budget::NoBudget,\n        )\n        .unwrap_or_else(|never| match never {});\n        let _ = budget;",
+      "old": "        let at = binary_search_end(self.rows.len(), |at| self.rows[at].0 < start, budget)?;",
+      "new": "        let at = binary_search_end(\n            self.rows.len(),\n            |at| self.rows[at].0 < start,\n            &crate::documentation::budget::NoBudget,\n        )\n        .unwrap_or_else(|never| match never {});\n        let _ = budget;",
       "expect": [
         "documentation::collector::shdoc_tests::bash_reading_charges_the_budget_it_is_given"
       ]
