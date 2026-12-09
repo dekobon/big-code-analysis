@@ -51,7 +51,7 @@ fn name(byte: u8, first: bool) -> bool {
 }
 
 /// What the scan reads at a byte.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Place {
     /// At command level. `word`: a word starts at the byte. `line`: only
     /// blanks stand before it on its line.
@@ -63,6 +63,7 @@ pub(crate) enum Place {
     /// Inside a form that the scan read on its row, or inside back quotes.
     Form,
     /// Behind an excluded byte, before the state is known again.
+    #[default]
     Unknown,
     /// At or behind the place where the scan stopped.
     Behind(UnresolvedReason),
@@ -268,7 +269,7 @@ impl<'s> Scan<'s> {
             range: 0,
             at: first.start,
             end: first.end,
-            unknown: (first.start > 0 || first.is_empty() && !code.is_empty()).then_some(Gap {
+            unknown: (first.start > 0 || (first.is_empty() && !code.is_empty())).then_some(Gap {
                 from: 0,
                 slashes: 0,
                 seen: false,

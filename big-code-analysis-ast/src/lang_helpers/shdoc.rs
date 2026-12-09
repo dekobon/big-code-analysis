@@ -21,7 +21,7 @@ use scan::{Place, Scan};
 
 /// A function definition, in either spelling.
 pub(crate) fn target(node: &Node<'_>) -> bool {
-    crate::roles::bash::func_opener::OWNERS.contains(&node.kind_id())
+    crate::roles::bash::func_opener::lists_kind(node.kind_id())
 }
 
 /// Whether the body of the function definition `node` opens with `{`.
@@ -36,12 +36,13 @@ fn braced(node: &Node<'_>) -> bool {
 }
 
 /// A row that is not prose: the `#!` row at the first byte of the source,
-/// or a ShellCheck directive. `comment` holds the bytes of `node`.
+/// or a ShellCheck directive.
 pub(crate) fn directive_with_budget<B: WorkBudget>(
     node: &Node<'_>,
-    comment: &[u8],
+    code: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
+    let comment = node_bytes(node, code);
     Ok((node.start_byte() == 0 && comment.starts_with(b"#!"))
         || shellcheck_directive_with_budget(comment, budget)?)
 }
@@ -60,9 +61,8 @@ fn run_rows<B: WorkBudget>(run: &RunContext<'_, '_>, budget: &B) -> Result<RunRo
     let mut rows = RunRows::default();
     for member in run.members {
         budget.step()?;
-        let comment = node_bytes(member, run.code);
-        if !directive_with_budget(member, comment, budget)? {
-            let row = shdoc_row_with_budget(comment, budget)?;
+        if !directive_with_budget(member, run.code, budget)? {
+            let row = shdoc_row_with_budget(node_bytes(member, run.code), budget)?;
             rows.opening.get_or_insert(row);
             rows.tagged |= row != ShdocRow::Text;
             rows.file |= row == ShdocRow::FileTag;
@@ -99,6 +99,7 @@ pub(crate) fn opener_with_budget<B: WorkBudget>(
 /// with the walk: before the walk reads a node, the scan has read every
 /// byte before it, and it says what Bash reads at the node's first byte.
 /// The walk visits nodes in source order, so the scan reads each byte once.
+#[derive(Default)]
 pub(crate) struct Reading<'s> {
     scan: Option<Scan<'s>>,
     /// What the scan reads at the first byte of the node the walk entered.
@@ -106,16 +107,6 @@ pub(crate) struct Reading<'s> {
     /// The comment nodes entered since the last node of another kind, by
     /// first byte: the members of the run that the last of them ends.
     rows: Vec<(usize, Place)>,
-}
-
-impl Default for Reading<'_> {
-    fn default() -> Self {
-        Self {
-            scan: None,
-            here: Place::Unknown,
-            rows: Vec::new(),
-        }
-    }
 }
 
 impl<'s> Reading<'s> {
@@ -260,9 +251,11 @@ impl<'s> Reading<'s> {
             return Ok(true);
         };
         scan.advance(start, budget)?;
-        let (word, line) = (true, true);
-        let place = scan.place(start);
-        Ok(matches!(place, Place::Behind(_)) || place == Place::Code { word, line })
+        Ok(match scan.place(start) {
+            Place::Behind(_) => true,
+            Place::Code { word, line } => word && line,
+            _ => false,
+        })
     }
 
     /// Confirms the run that the shared path decided at the comment node

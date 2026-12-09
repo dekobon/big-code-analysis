@@ -187,8 +187,8 @@
     {
       "name": "directive-row-counts-as-the-first-row",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "        if !directive_with_budget(member, comment, budget)? {",
-      "new": "        let _ = directive_with_budget(member, comment, budget)?;\n        {",
+      "old": "        if !directive_with_budget(member, run.code, budget)? {",
+      "new": "        let _ = directive_with_budget(member, run.code, budget)?;\n        {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_directive_rows_are_candidates_and_not_text"
       ]
@@ -377,8 +377,8 @@
     {
       "name": "directive-arm-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "                crate::lang_helpers::shdoc::directive_with_budget(node, bytes, budget)",
-      "new": "                Ok(crate::documentation::budget::infallible(\n                    crate::lang_helpers::shdoc::directive_with_budget(node, bytes, &crate::documentation::budget::NoBudget),\n                ))",
+      "old": "                crate::lang_helpers::shdoc::directive_with_budget(node, code, budget)",
+      "new": "                Ok(crate::documentation::budget::infallible(\n                    crate::lang_helpers::shdoc::directive_with_budget(node, code, &crate::documentation::budget::NoBudget),\n                ))",
       "expect": [
         "documentation::collector::shdoc_tests::shdoc_rules_charge_the_budget_they_are_given"
       ]
@@ -404,8 +404,8 @@
     {
       "name": "row-directive-test-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "        if !directive_with_budget(member, comment, budget)? {",
-      "new": "        if !crate::documentation::budget::infallible(directive_with_budget(member, comment, &crate::documentation::budget::NoBudget)) {",
+      "old": "        if !directive_with_budget(member, run.code, budget)? {",
+      "new": "        if !crate::documentation::budget::infallible(directive_with_budget(member, run.code, &crate::documentation::budget::NoBudget)) {",
       "expect": [
         "documentation::collector::shdoc_tests::shdoc_rules_charge_the_budget_they_are_given"
       ]
@@ -413,8 +413,8 @@
     {
       "name": "row-class-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "            let row = shdoc_row_with_budget(comment, budget)?;",
-      "new": "            let row = crate::documentation::budget::infallible(shdoc_row_with_budget(comment, &crate::documentation::budget::NoBudget));",
+      "old": "            let row = shdoc_row_with_budget(node_bytes(member, run.code), budget)?;",
+      "new": "            let row = crate::documentation::budget::infallible(shdoc_row_with_budget(node_bytes(member, run.code), &crate::documentation::budget::NoBudget));",
       "expect": [
         "documentation::collector::shdoc_tests::shdoc_rules_charge_the_budget_they_are_given"
       ]
@@ -1337,8 +1337,8 @@
     {
       "name": "advance-to-the-function-unbudgeted",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "        scan.advance(start, budget)?;\n        let (word, line) = (true, true);",
-      "new": "        crate::documentation::budget::infallible(scan.advance(start, &crate::documentation::budget::NoBudget));\n        let _ = budget;\n        let (word, line) = (true, true);",
+      "old": "        scan.advance(start, budget)?;\n        Ok(match scan.place(start) {",
+      "new": "        crate::documentation::budget::infallible(scan.advance(start, &crate::documentation::budget::NoBudget));\n        let _ = budget;\n        Ok(match scan.place(start) {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_reading_charges_the_budget_it_is_given",
         "documentation::collector::shdoc_tests::bash_collection_charges_the_scan_to_its_budget"

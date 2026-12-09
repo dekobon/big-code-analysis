@@ -310,7 +310,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
                 crate::lang_helpers::doc_text::ruby_magic_comment_with_budget(bytes, budget)
             }
             crate::LANG::Bash => {
-                crate::lang_helpers::shdoc::directive_with_budget(node, bytes, budget)
+                crate::lang_helpers::shdoc::directive_with_budget(node, code, budget)
             }
             _ => PublicRules::<T>::directive(node, code, budget),
         }
