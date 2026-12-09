@@ -321,8 +321,8 @@
     {
       "name": "module-tag-binds-forward",
       "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "            crate::LANG::Typescript | crate::LANG::Tsx => Ok(Some(\n                !crate::lang_helpers::doc_text::tsdoc_module_with_budget(bytes, budget)?,\n            )),",
-      "new": "            crate::LANG::Typescript | crate::LANG::Tsx => Ok(Some(true)),",
+      "old": "            LANG::Typescript | LANG::Tsx => {\n                Ok(Some(!doc_text::tsdoc_module_with_budget(bytes, budget)?))\n            }",
+      "new": "            LANG::Typescript | LANG::Tsx => Ok(Some(true)),",
       "expect": [
         "documentation::collector::ts_tests::typescript_module_tag_makes_the_block_a_file_document",
         "documentation::collector::ts_tests::tsx_module_tag_makes_the_block_a_file_document"

@@ -244,7 +244,7 @@
       "name": "perl-fragment-keeps-its-first-piece-only",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
       "old": "        let source = self.index.source.pieces_with_budget(spelling, budget)?;",
-      "new": "        let source = self.index.source.pieces_with_budget(spelling, budget)?;\n        let source = SourcePieces::single(source.pieces()[0].clone());",
+      "new": "        let source = self.index.source.pieces_with_budget(spelling, budget)?;\n        let source = SourcePieces::from_included_pieces(vec![source.pieces()[0].clone()]);",
       "expect": ["documentation::collector::perl_tests::perl_pod_across_adjacent_ranges_keeps_one_piece_per_range", "documentation::collector::perl_tests::perl_fragment_pieces_are_charged_to_the_collection"]
     },
     {

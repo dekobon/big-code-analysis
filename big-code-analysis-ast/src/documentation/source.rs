@@ -69,12 +69,6 @@ impl<'s> SourcePieces<'s> {
             has_excluded_gap: self.has_excluded_gap,
         })
     }
-    pub(super) fn single(piece: SourcePiece<'s>) -> Self {
-        Self {
-            pieces: vec![piece],
-            has_excluded_gap: false,
-        }
-    }
     /// The individual pieces; intervening excluded bytes are never returned.
     #[must_use]
     pub fn pieces(&self) -> &[SourcePiece<'s>] {

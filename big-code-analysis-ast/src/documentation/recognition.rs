@@ -8,8 +8,8 @@ use super::streaming::{
     positional::{OpenerReason, RunContext},
 };
 use super::{SourceContext, UnresolvedReason};
-use crate::lang_helpers::doxygen;
-use crate::{Ancestors, Checker, Node};
+use crate::lang_helpers::{doc_comment::node_bytes, doc_text, doxygen};
+use crate::{Ancestors, Checker, LANG, Node};
 
 crate::observation::counter!(target_queries, cfg(any(test, feature = "test-support")));
 crate::observation::counter!(
@@ -117,10 +117,10 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
     type Checker = T;
     fn separately_assessed_trivia(node: &Node<'_>) -> bool {
         // Attribute interiors have their own occurrence/content assessment; only intervening gaps break binding.
-        T::lang() == crate::LANG::Rust && node.kind() == "attribute_item"
+        T::lang() == LANG::Rust && node.kind() == "attribute_item"
     }
     fn start_row<B: WorkBudget>(node: &Node<'_>, budget: &B) -> Result<usize, B::Error> {
-        if T::lang() == crate::LANG::Ruby {
+        if T::lang() == LANG::Ruby {
             crate::checker::ruby::start_row_with_budget(node, budget)
         } else {
             Ok(T::doc_target_start_row(node))
@@ -130,10 +130,10 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         match T::lang() {
             // LDoc's `parse_file` skips the whole space token after a block,
             // blank rows included, before it asks `item_follows`.
-            crate::LANG::Lua => row > end_row,
+            LANG::Lua => row > end_row,
             // YARD's `insert_comments` asks a statement for a block that ends
             // on the row above it, then on the row above that.
-            crate::LANG::Ruby => crate::checker::ruby::yard_reaches(end_row, row),
+            LANG::Ruby => crate::checker::ruby::yard_reaches(end_row, row),
             _ => PublicRules::<T>::below(end_row, row),
         }
     }
@@ -143,7 +143,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         code: &[u8],
         budget: &B,
     ) -> Result<bool, B::Error> {
-        if T::lang() == crate::LANG::Ruby {
+        if T::lang() == LANG::Ruby {
             crate::checker::ruby::source_documents_nothing(first, last, code, budget)
         } else {
             PublicRules::<T>::detached(first, last, code, budget)
@@ -155,7 +155,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         code: &[u8],
         budget: &B,
     ) -> Result<Option<(Node<'s>, Ancestors<'s, 'c>)>, B::Error> {
-        if T::lang() == crate::LANG::Ruby {
+        if T::lang() == LANG::Ruby {
             crate::checker::ruby::source_trailing_with_budget(comment, ancestors, code, budget)
         } else {
             PublicRules::<T>::trailing(comment, ancestors, code, budget)
@@ -164,7 +164,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
     fn joins(prev: &Node<'_>, next: &Node<'_>) -> bool {
         // YARD's `on_comment` appends a row to the block above only at the
         // same column.
-        if T::lang() == crate::LANG::Ruby {
+        if T::lang() == LANG::Ruby {
             prev.as_tree_sitter().start_position().column
                 == next.as_tree_sitter().start_position().column
         } else {
@@ -172,7 +172,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         }
     }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
-        if T::lang() == crate::LANG::Rust && T::is_comment(node) {
+        if T::lang() == LANG::Rust && T::is_comment(node) {
             crate::roles::rust::doc_marker_with_budget(node, budget)
         } else {
             Ok(T::is_source_doc_comment(node, code))
@@ -197,40 +197,34 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
                 return target;
             }
             match T::lang() {
-                crate::LANG::Csharp if super::collector::conditional_kind(node.kind()) => Ok(true),
-                crate::LANG::Go => {
-                    crate::roles::go::doc_target_with_budget(node, ancestors, budget)
-                }
-                crate::LANG::Ruby => {
+                LANG::Csharp if super::collector::conditional_kind(node.kind()) => Ok(true),
+                LANG::Go => crate::roles::go::doc_target_with_budget(node, ancestors, budget),
+                LANG::Ruby => {
                     crate::checker::ruby::source_target_with_budget(node, code, ancestors, budget)
                 }
-                crate::LANG::Lua => crate::checker::lua::target_with_budget(node, budget),
-                crate::LANG::Bash => Ok(crate::lang_helpers::shdoc::target(node)),
-                crate::LANG::Php => {
-                    crate::roles::php::target_with_budget(node, code, ancestors, budget)
-                }
-                crate::LANG::Javascript => {
+                LANG::Lua => crate::checker::lua::target_with_budget(node, budget),
+                LANG::Bash => Ok(crate::lang_helpers::shdoc::target(node)),
+                LANG::Php => crate::roles::php::target_with_budget(node, code, ancestors, budget),
+                LANG::Javascript => {
                     crate::roles::javascript::doc_target_with_budget(node, code, ancestors, budget)
                 }
-                crate::LANG::Mozjs => {
+                LANG::Mozjs => {
                     crate::roles::mozjs::doc_target_with_budget(node, code, ancestors, budget)
                 }
-                crate::LANG::Typescript | crate::LANG::Tsx
+                LANG::Typescript | LANG::Tsx
                     if ancestors.parent(node).is_some_and(|parent| {
                         matches!(parent.kind(), "export_statement" | "ambient_declaration")
                     }) =>
                 {
                     Ok(false)
                 }
-                crate::LANG::Typescript => {
+                LANG::Typescript => {
                     crate::roles::typescript::doc_target_with_budget(node, code, ancestors, budget)
                 }
-                crate::LANG::Tsx => {
+                LANG::Tsx => {
                     crate::roles::tsx::doc_target_with_budget(node, code, ancestors, budget)
                 }
-                crate::LANG::Python => {
-                    Ok(crate::lang_helpers::python::python_is_docstring_owner(node))
-                }
+                LANG::Python => Ok(crate::lang_helpers::python::python_is_docstring_owner(node)),
                 _ => PublicRules::<T>::target(node, code, ancestors, budget),
             }
         })
@@ -247,17 +241,17 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         }) {
             return Ok(Some(forward?));
         }
-        let bytes = crate::lang_helpers::doc_comment::node_bytes(node, code);
+        let bytes = node_bytes(node, code);
         match T::lang() {
-            crate::LANG::Php => {
+            LANG::Php => {
                 crate::checker::php::source_forward_with_budget(node, context, ancestors, budget)
             }
-            crate::LANG::Javascript | crate::LANG::Mozjs => Ok(Some(
-                !crate::lang_helpers::doc_text::jsdoc_virtual_with_budget(bytes, budget)?,
-            )),
-            crate::LANG::Typescript | crate::LANG::Tsx => Ok(Some(
-                !crate::lang_helpers::doc_text::tsdoc_module_with_budget(bytes, budget)?,
-            )),
+            LANG::Javascript | LANG::Mozjs => {
+                Ok(Some(!doc_text::jsdoc_virtual_with_budget(bytes, budget)?))
+            }
+            LANG::Typescript | LANG::Tsx => {
+                Ok(Some(!doc_text::tsdoc_module_with_budget(bytes, budget)?))
+            }
             _ => PublicRules::<T>::forward(node, context, ancestors, budget),
         }
     }
@@ -273,7 +267,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
     }
     fn gathers<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
         per_doxygen_row!(|_Row| doxygen::doxygen_standalone_with_budget(
-            crate::lang_helpers::doc_comment::node_bytes(node, code),
+            node_bytes(node, code),
             budget,
         ))
         .unwrap_or_else(|| PublicRules::<T>::gathers(node, code, budget))
@@ -284,13 +278,11 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         budget: &B,
     ) -> Result<Result<Option<OpenerReason>, UnresolvedReason>, B::Error> {
         match T::lang() {
-            crate::LANG::Ruby => Ok(Ok(crate::checker::ruby::source_opener_with_budget(
+            LANG::Ruby => Ok(Ok(crate::checker::ruby::source_opener_with_budget(
                 run, ancestors, budget,
             )?)),
-            crate::LANG::Lua => {
-                crate::checker::lua::source_opener_with_budget(run, ancestors, budget)
-            }
-            crate::LANG::Bash => Ok(Ok(crate::lang_helpers::shdoc::opener_with_budget(
+            LANG::Lua => crate::checker::lua::source_opener_with_budget(run, ancestors, budget),
+            LANG::Bash => Ok(Ok(crate::lang_helpers::shdoc::opener_with_budget(
                 run, budget,
             )?)),
             _ => PublicRules::<T>::opener(run, ancestors, budget),
@@ -301,26 +293,17 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         code: &[u8],
         budget: &B,
     ) -> Result<bool, B::Error> {
-        let bytes = crate::lang_helpers::doc_comment::node_bytes(node, code);
+        let bytes = node_bytes(node, code);
         match T::lang() {
-            crate::LANG::Go => {
-                crate::lang_helpers::doc_text::go_directive_with_budget(bytes, budget)
-            }
-            crate::LANG::Ruby => {
-                crate::lang_helpers::doc_text::ruby_magic_comment_with_budget(bytes, budget)
-            }
-            crate::LANG::Bash => {
-                crate::lang_helpers::shdoc::directive_with_budget(node, code, budget)
-            }
+            LANG::Go => doc_text::go_directive_with_budget(bytes, budget),
+            LANG::Ruby => doc_text::ruby_magic_comment_with_budget(bytes, budget),
+            LANG::Bash => crate::lang_helpers::shdoc::directive_with_budget(node, code, budget),
             _ => PublicRules::<T>::directive(node, code, budget),
         }
     }
     fn ends<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
-        if T::lang() == crate::LANG::Lua && T::is_comment(node) {
-            crate::lang_helpers::doc_text::lua_long_comment_with_budget(
-                crate::lang_helpers::doc_comment::node_bytes(node, code),
-                budget,
-            )
+        if T::lang() == LANG::Lua && T::is_comment(node) {
+            doc_text::lua_long_comment_with_budget(node_bytes(node, code), budget)
         } else {
             PublicRules::<T>::ends(node, code, budget)
         }

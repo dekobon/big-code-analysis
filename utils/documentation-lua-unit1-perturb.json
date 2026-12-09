@@ -154,8 +154,8 @@
     {
       "name": "lua-long-comment-does-not-end-run",
       "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "                budget,\n            )\n        } else {\n            PublicRules::<T>::ends(node, code, budget)",
-      "new": "                budget,\n            )\n            .map(|_| false)\n        } else {\n            PublicRules::<T>::ends(node, code, budget)",
+      "old": "doc_text::lua_long_comment_with_budget(node_bytes(node, code), budget)",
+      "new": "doc_text::lua_long_comment_with_budget(node_bytes(node, code), budget).map(|_| false)",
       "expect": [
         "documentation::collector::lua_tests::lua_long_bracket_block_is_one_fragment_and_ends_its_run",
         "documentation::collector::lua_tests::lua_first_block_of_a_file_documents_the_file"

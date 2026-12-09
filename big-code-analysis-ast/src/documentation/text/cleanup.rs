@@ -79,7 +79,9 @@ impl<'i, 's> Projection<'i, 's> {
         let origin = match &mapping.origin {
             Origin::Copied(piece) => {
                 let start = piece.range().start + at - mapping.output.range().start;
-                Origin::Expanded(SourcePieces::single(piece.slice(start..start + 1)))
+                Origin::Expanded(SourcePieces::from_included_pieces(vec![
+                    piece.slice(start..start + 1),
+                ]))
             }
             Origin::Decoded(pieces) | Origin::Expanded(pieces) => {
                 Origin::Expanded(copy_pieces(pieces, budget)?)

@@ -59,8 +59,8 @@
     {
       "name": "ldoc-detaches-at-a-blank-row",
       "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "            crate::LANG::Lua => row > end_row,",
-      "new": "            crate::LANG::Lua => row == end_row.saturating_add(1),",
+      "old": "            LANG::Lua => row > end_row,",
+      "new": "            LANG::Lua => row == end_row.saturating_add(1),",
       "expect": [
         "documentation::collector::lua_tests::lua_blank_rows_before_an_item_do_not_detach_its_block",
         "documentation::streaming::positional::tests::lua_native_run_across_a_blank_row_still_ends_at_the_blank_row"
@@ -78,7 +78,7 @@
     {
       "name": "yard-ignores-columns",
       "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "        if T::lang() == crate::LANG::Ruby {\n            prev.as_tree_sitter()",
+      "old": "        if T::lang() == LANG::Ruby {\n            prev.as_tree_sitter()",
       "new": "        if false {\n            prev.as_tree_sitter()",
       "expect": [
         "documentation::collector::ruby_tests::ruby_column_change_splits_a_run"

@@ -226,8 +226,8 @@
     {
       "name": "file-tag-binds-forward",
       "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "                !crate::lang_helpers::doc_text::jsdoc_virtual_with_budget(bytes, budget)?,",
-      "new": "                !crate::lang_helpers::doc_text::jsdoc_virtual_with_budget(bytes, budget)? || true,",
+      "old": "Ok(Some(!doc_text::jsdoc_virtual_with_budget(bytes, budget)?))",
+      "new": "Ok(Some(!doc_text::jsdoc_virtual_with_budget(bytes, budget)? || true))",
       "expect": [
         "documentation::collector::js_tests::javascript_file_tag_documents_the_file",
         "documentation::collector::js_tests::mozjs_file_tag_documents_the_file"
@@ -276,8 +276,8 @@
     {
       "name": "block-in-a-body-does-not-bind-forward",
       "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "                !crate::lang_helpers::doc_text::jsdoc_virtual_with_budget(bytes, budget)?,",
-      "new": "                !crate::lang_helpers::doc_text::jsdoc_virtual_with_budget(bytes, budget)?\n                    && ancestors.parent(node).is_none_or(|parent| parent.kind() != \"statement_block\"),",
+      "old": "Ok(Some(!doc_text::jsdoc_virtual_with_budget(bytes, budget)?))",
+      "new": "Ok(Some(\n                    !doc_text::jsdoc_virtual_with_budget(bytes, budget)?\n                        && ancestors.parent(node).is_none_or(|parent| parent.kind() != \"statement_block\"),\n                ))",
       "expect": [
         "documentation::collector::js_tests::javascript_block_in_a_body_documents_a_nested_declaration_and_no_statement",
         "documentation::collector::js_tests::mozjs_block_in_a_body_documents_a_nested_declaration_and_no_statement"
