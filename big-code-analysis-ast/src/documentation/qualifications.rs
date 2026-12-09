@@ -9,32 +9,32 @@ crate::observation::counter!(
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct QualificationSet(u8);
 
-impl QualificationSet {
-    pub(super) fn insert(&mut self, reason: UnresolvedReason) {
-        self.0 |= match reason {
-            UnresolvedReason::Conditional => 1,
-            UnresolvedReason::GrammarBoundary => 2,
-            _ => 0,
-        };
-    }
+/// The reasons a set records, each with its rank: its bit, and its order
+/// among the qualifications of one candidate.
+const REASONS: [(u8, UnresolvedReason); 2] = [
+    (0, UnresolvedReason::Conditional),
+    (1, UnresolvedReason::GrammarBoundary),
+];
 
-    pub(super) fn headline(self) -> Option<UnresolvedReason> {
-        if self.0 & 2 != 0 {
-            Some(UnresolvedReason::GrammarBoundary)
-        } else if self.0 & 1 != 0 {
-            Some(UnresolvedReason::Conditional)
-        } else {
-            None
+impl QualificationSet {
+    /// Records `reason`; a reason outside [`REASONS`] is not a qualification.
+    pub(super) fn insert(&mut self, reason: UnresolvedReason) {
+        for (rank, known) in REASONS {
+            if known == reason {
+                self.0 |= 1 << rank;
+            }
         }
     }
 
+    /// The highest-ranked reason recorded.
+    pub(super) fn headline(self) -> Option<UnresolvedReason> {
+        self.reasons().last().map(|(_, reason)| reason)
+    }
+
     pub(super) fn reasons(self) -> impl Iterator<Item = (u8, UnresolvedReason)> {
-        [
-            (0, UnresolvedReason::Conditional),
-            (1, UnresolvedReason::GrammarBoundary),
-        ]
-        .into_iter()
-        .filter(move |(rank, _)| self.0 & (1 << rank) != 0)
+        REASONS
+            .into_iter()
+            .filter(move |(rank, _)| self.0 & (1 << rank) != 0)
     }
 }
 
