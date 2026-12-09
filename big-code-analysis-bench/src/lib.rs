@@ -22,8 +22,8 @@
 //!
 //! The targets are `benches/scaling.rs` (the combined class gate),
 //! `benches/metric_walk.rs` (Criterion over the corpus slice, per metric), and
-//! `benches/documentation.rs` (Criterion over the source registry). [`cli`] holds the
-//! former's argument handling, which lives here rather than in the
+//! `benches/documentation.rs` (Criterion over the source registry). [`cli`] holds
+//! `benches/scaling.rs`'s argument handling, which lives here rather than in the
 //! bench target so it is covered by tests that actually run.
 //!
 //! See `docs/development/benchmarking.md` for invocation and for the

@@ -1998,8 +1998,9 @@ fn exported_nodes(root: Option<&AstNode>) -> usize {
 /// A walk can be linear in one direction and quadratic in the other,
 /// so the axis is what says which claim a probe's exponent supports.
 /// It also selects the shape invariant the probe must satisfy:
-/// `shapes_nest_proportionally_to_depth` for one, and
-/// `shapes_widen_without_deepening` for the other.
+/// `shapes_nest_proportionally_to_depth` for [`Axis::Depth`],
+/// `shapes_widen_without_deepening` for [`Axis::Width`], and
+/// `shapes_lengthen_a_token_in_a_fixed_tree` for [`Axis::Length`].
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Axis {
     /// The size parameter is the shape's nesting depth.

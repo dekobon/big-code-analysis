@@ -39,9 +39,9 @@ usage: verbatim-oracle <language-slug> <file>...
 Metrics-only records carry the selected options and the full metric space tree.
 Options (each at most once; no configuration or environment overrides):
   --mi-charges-docs=false|true       default false
-  --exclude-tests                  default false
-  --cyclomatic-count-try=false|true default true
-  --metrics NAME                   one canonical metric; default all
+  --exclude-tests                    default false
+  --cyclomatic-count-try=false|true  default true
+  --metrics NAME                     one canonical metric; default all
 ";
 
 /// The node-kind filters each record carries `find` and `count` results
