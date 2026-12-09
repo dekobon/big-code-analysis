@@ -17,14 +17,14 @@ pub use calibration::{Calibration, CalibrationOutcome, CalibrationStage};
 use calibration::{calibrate, write_calibration};
 
 /// Exact-nanosecond report schema and premeasurement selection policy.
-pub const SOURCE_CALIBRATION_POLICY: &str = "source-batches-v2/powers-of-two-median-three";
+const SOURCE_CALIBRATION_POLICY: &str = "source-batches-v2/powers-of-two-median-three";
 
 /// Target elapsed duration for source-only calibration; legacy calibration is unchanged.
-pub const SOURCE_TARGET_SAMPLE: Duration = Duration::from_millis(2);
+const SOURCE_TARGET_SAMPLE: Duration = Duration::from_millis(2);
 /// Maximum source repetitions in one batch.
 pub const SOURCE_MAX_ITERATIONS: u32 = 1 << 20;
 /// A full-size cell with a shorter measured median is unresolved, never a pass.
-pub const MIN_SOURCE_SAMPLE: Duration = Duration::from_micros(200);
+const MIN_SOURCE_SAMPLE: Duration = Duration::from_micros(200);
 
 /// One actual scheduled batch, retained before any per-operation division.
 #[derive(Clone, Debug)]
@@ -281,7 +281,7 @@ pub fn run(
 /// As [`run`], including every abandoned cell, which this returns as an error in
 /// every mode; the scaling gate's [`super::combined::source_outcome`] then counts
 /// it as a performance failure in an optimized gate run.
-pub fn run_with_budget(
+fn run_with_budget(
     probes: &[SourceProbe],
     rounds: usize,
     mode: Mode,
@@ -447,7 +447,7 @@ fn context(id: &str, size: usize, error: HarnessError) -> HarnessError {
 /// Marks a cell whose work exceeded its budget: the regression the gate exists
 /// to catch, so [`HarnessError::is_abandoned_cell`] lets the gate count it as a
 /// performance failure rather than a broken harness.
-pub const ABANDONED_CELL: &str = "AbandonedCell: ";
+pub(super) const ABANDONED_CELL: &str = "AbandonedCell: ";
 
 pub(super) fn check_budget(
     id: &str,
