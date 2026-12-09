@@ -112,9 +112,7 @@ pub(crate) fn opens_pod_with_budget<B: WorkBudget>(
     let (command, after) = rest.split_at(word);
     Ok(command.first().is_some_and(u8::is_ascii_alphabetic)
         && command != b"cut"
-        && after
-            .first()
-            .is_none_or(|byte| byte.is_ascii_whitespace() || *byte == b'\x0b'))
+        && after.first().copied().is_none_or(scan::regex_space))
 }
 
 /// Whether `and`, a Perl `and` token whose parent is `parent`, is the

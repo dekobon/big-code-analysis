@@ -97,8 +97,8 @@
     {
       "name": "perl-vertical-tab-does-not-end-the-command",
       "file": "big-code-analysis-ast/src/lang_helpers/perl.rs",
-      "old": "            .is_none_or(|byte| byte.is_ascii_whitespace() || *byte == b'\\x0b'))",
-      "new": "            .is_none_or(u8::is_ascii_whitespace))",
+      "old": "        && after.first().copied().is_none_or(scan::regex_space))",
+      "new": "        && after.first().is_none_or(u8::is_ascii_whitespace))",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::pod_classifiers_charge_what_they_read_and_answer_as_before"]
     },
     {
@@ -586,7 +586,7 @@
     {
       "name": "perl-vertical-tab-is-no-white-space-in-an-opener",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_format.rs",
-      "old": "    let blank = |byte: u8| byte.is_ascii_whitespace() || byte == b'\\x0b';",
+      "old": "    let blank = scan::regex_space;",
       "new": "    let blank = |byte: u8| byte.is_ascii_whitespace();",
       "expect": ["documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
@@ -1174,14 +1174,14 @@
     {
       "name": "perl-white-space-before-a-delimiter-is-the-delimiter",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "                Some(white) if white.is_ascii_whitespace() || white == b'\\x0b' => {",
+      "old": "                Some(white) if scan::regex_space(white) => {",
       "new": "                Some(white) if false => {",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document", "documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
     {
       "name": "perl-vertical-tab-is-a-delimiter",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "                Some(white) if white.is_ascii_whitespace() || white == b'\\x0b' => {",
+      "old": "                Some(white) if scan::regex_space(white) => {",
       "new": "                Some(white) if white.is_ascii_whitespace() => {",
       "expect": ["documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },
@@ -1457,7 +1457,7 @@
     {
       "name": "perl-line-feed-before-a-slash-is-no-white-space",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs",
-      "old": "    let white = |byte: &u8| byte.is_ascii_whitespace() || *byte == b'\\x0b';",
+      "old": "    let white = |&byte: &u8| scan::regex_space(byte);",
       "new": "    let white = |byte: &u8| *byte == b' ';",
       "expect": ["documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read"]
     },

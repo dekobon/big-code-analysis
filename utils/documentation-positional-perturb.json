@@ -151,6 +151,20 @@
       "expect": ["documentation::streaming::positional::tests::remediation::yard_later_directive_cleanup_is_bounded"]
     },
     {
+      "name": "yard-cleanup-blank-takes-a-vertical-tab",
+      "file": "big-code-analysis-ast/src/lang_helpers/ruby.rs",
+      "old": "body.first().copied().is_some_and(scan::regex_space)",
+      "new": "body.first().is_some_and(u8::is_ascii_whitespace)",
+      "expect": ["documentation::streaming::positional::tests::remediation::yard_later_directive_cleanup_is_bounded"]
+    },
+    {
+      "name": "yard-directive-name-ends-at-a-vertical-tab",
+      "file": "big-code-analysis-ast/src/lang_helpers/ruby.rs",
+      "old": "identifier.first().copied().is_none_or(scan::regex_space)",
+      "new": "identifier.first().is_none_or(u8::is_ascii_whitespace)",
+      "expect": ["documentation::streaming::positional::tests::remediation::yard_later_directive_cleanup_is_bounded"]
+    },
+    {
       "name": "unknown-prefix-row-is-not-selected-prose",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "if prefix_placement_gap {",

@@ -48,7 +48,7 @@ fn rest_of_line<B: WorkBudget>(rest: &[u8], budget: &B) -> Result<Option<usize>,
 
 /// The length of the white space and `#` comments at the start of `text`.
 fn space<B: WorkBudget>(text: &[u8], budget: &B) -> Result<usize, B::Error> {
-    let blank = |byte: u8| byte.is_ascii_whitespace() || byte == b'\x0b';
+    let blank = scan::regex_space;
     let mut at = 0;
     loop {
         at += scan::position(&text[at..], |byte| !blank(byte), budget)?.unwrap_or(text.len() - at);

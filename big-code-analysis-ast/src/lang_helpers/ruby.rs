@@ -11,6 +11,7 @@
 
 use crate::Ruby;
 use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
+use crate::documentation::byte_scan as scan;
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::node::{Ancestors, FoldLane, Node};
 
@@ -23,13 +24,12 @@ pub(crate) fn source_yard_directive_with_budget<B: WorkBudget>(
     budget: &B,
 ) -> Result<bool, B::Error> {
     let bytes = node_bytes(node, code);
-    let hashes = crate::documentation::byte_scan::position(bytes, |byte| byte != b'#', budget)?
-        .unwrap_or(bytes.len());
+    let hashes = scan::position(bytes, |byte| byte != b'#', budget)?.unwrap_or(bytes.len());
     if hashes == 0 {
         return Ok(false);
     }
     let body = &bytes[hashes..];
-    let body = if body.first().is_some_and(u8::is_ascii_whitespace) {
+    let body = if body.first().copied().is_some_and(scan::regex_space) {
         &body[1..]
     } else {
         body
@@ -49,7 +49,7 @@ pub(crate) fn source_yard_directive_with_budget<B: WorkBudget>(
             identifier = &identifier[1..];
         }
     }
-    Ok(found && identifier.first().is_none_or(u8::is_ascii_whitespace))
+    Ok(found && identifier.first().copied().is_none_or(scan::regex_space))
 }
 
 /// Whether `node` — a `Block` / `DoBlock` — is the body of a stabby

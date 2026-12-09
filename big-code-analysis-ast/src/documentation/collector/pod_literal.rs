@@ -165,7 +165,7 @@ fn name(byte: u8) -> bool {
 /// that is not the name of a variable such as `$?`; and behind a keyword
 /// that takes a term. White space may stand between.
 pub(super) fn expects_term(before: &[u8], whole: bool) -> bool {
-    let white = |byte: &u8| byte.is_ascii_whitespace() || *byte == b'\x0b';
+    let white = |&byte: &u8| scan::regex_space(byte);
     let end = before.iter().rposition(|byte| !white(byte));
     let text = &before[..end.map_or(0, |at| at + 1)];
     let word = text.iter().rposition(|&byte| !name(byte));
@@ -372,7 +372,7 @@ impl<B: WorkBudget> Reader<'_, '_, B> {
                         byte = self.next()?;
                     }
                 }
-                Some(white) if white.is_ascii_whitespace() || white == b'\x0b' => {
+                Some(white) if scan::regex_space(white) => {
                     byte = self.next()?;
                 }
                 _ => return Ok(byte),

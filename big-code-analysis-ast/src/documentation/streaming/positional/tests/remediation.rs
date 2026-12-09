@@ -260,6 +260,9 @@ fn yard_later_directive_cleanup_is_bounded() {
     for (line, selected) in [
         ("# @!method ghost", true),
         ("##\t@!method ghost", true),
+        // Ruby's `\s` takes a vertical tab in both YARD patterns.
+        ("#\x0b@!method ghost", true),
+        ("# @!method\x0bghost", true),
         ("# @!a.b_2. ghost", true),
         ("# @!", false),
         ("# @!method-bad", false),

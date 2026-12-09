@@ -42,6 +42,12 @@ pub(crate) fn rposition<B: WorkBudget>(
     Ok(None)
 }
 
+/// The ASCII bytes Perl's and Ruby's regex `\s` match: those
+/// `is_ascii_whitespace` takes, plus the vertical tab it leaves out.
+pub(crate) fn regex_space(byte: u8) -> bool {
+    byte.is_ascii_whitespace() || byte == 0x0b
+}
+
 pub(crate) fn trim_start<'s, B: WorkBudget>(
     bytes: &'s [u8],
     budget: &B,
