@@ -103,12 +103,11 @@ impl<'s> Builder<'s> {
                 return Ok(Carrier::Other);
             }
             let name = &self.index.source.bytes()[path.byte_range()];
-            match name.strip_prefix(b"r#").unwrap_or(name) {
-                b"cfg_attr" => return Ok(Carrier::Doc(Value::Pending)),
-                b"doc" => {}
-                _ => return Ok(Carrier::Other),
-            }
-            return Ok(Carrier::Doc(fields.value(item.evidence.node().has_error())));
+            return Ok(match name.strip_prefix(b"r#").unwrap_or(name) {
+                b"cfg_attr" => Carrier::Doc(Value::Pending),
+                b"doc" => Carrier::Doc(fields.value(item.evidence.node().has_error())),
+                _ => Carrier::Other,
+            });
         }
         Ok(if item.evidence.node().has_error() {
             Carrier::Unknown

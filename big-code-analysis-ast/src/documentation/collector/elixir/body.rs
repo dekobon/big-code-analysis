@@ -2,8 +2,7 @@
 //! It reads the tree and the source and writes nothing to the index.
 
 use std::collections::HashMap;
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
+use std::hash::{BuildHasher, Hasher, RandomState};
 use std::ops::Range;
 
 use super::super::*;

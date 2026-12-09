@@ -1,8 +1,7 @@
 //! Bounded same-file exact structural names and signatures.
 
 use std::collections::HashMap;
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
+use std::hash::{BuildHasher, Hasher, RandomState};
 
 use super::budget::WorkBudget;
 use super::canonical::NodeId;

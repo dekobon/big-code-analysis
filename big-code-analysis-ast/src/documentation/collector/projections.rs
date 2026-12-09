@@ -1,6 +1,7 @@
 //! Semantic wrapper and declarator projections, finalized once on exit.
 
 use super::*;
+use crate::documentation::names::NamedOwner;
 
 impl Builder<'_> {
     #[allow(clippy::too_many_lines)]
@@ -621,7 +622,7 @@ impl Builder<'_> {
             &bytes[name],
             (!complex).then(|| &bytes[signature]),
             record.name_scope,
-            super::super::names::NamedOwner {
+            NamedOwner {
                 owner,
                 qualification: record.qualification,
             },
@@ -695,17 +696,16 @@ impl Builder<'_> {
         }
         let owner = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
         self.index.canonical.nodes[id.0].projection = Projection::Pending;
+        let record = &self.index.canonical.nodes[id.0];
+        let mut qualification = record.qualification;
+        qualification.insert(UnresolvedReason::GrammarBoundary);
         self.names.insert_candidate(
             &self.index.source.bytes()[name_node.byte_range()],
             None,
-            self.index.canonical.nodes[id.0].name_scope,
-            super::super::names::NamedOwner {
+            record.name_scope,
+            NamedOwner {
                 owner,
-                qualification: {
-                    let mut qualification = self.index.canonical.nodes[id.0].qualification;
-                    qualification.insert(UnresolvedReason::GrammarBoundary);
-                    qualification
-                },
+                qualification,
             },
             budget,
         )?;

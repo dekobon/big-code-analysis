@@ -9,6 +9,7 @@
 //! declarations.
 
 use super::*;
+use crate::Irules;
 use crate::documentation::SourcePiece;
 use crate::lang_helpers::tcl_family::tcl_blank;
 use std::ops::Range;
@@ -33,14 +34,8 @@ const TCL: Declarations = Declarations {
 };
 
 const IRULES: Declarations = Declarations {
-    bodies: &[
-        crate::Irules::Procedure as u16,
-        crate::Irules::WhenEvent as u16,
-    ],
-    read: &[
-        crate::Irules::Procedure as u16,
-        crate::Irules::WhenEvent as u16,
-    ],
+    bodies: &[Irules::Procedure as u16, Irules::WhenEvent as u16],
+    read: &[Irules::Procedure as u16, Irules::WhenEvent as u16],
     words: &[b"proc", b"when"],
     reason: "A proc or when command may stand after a syntax error that hides it from the grammar",
 };

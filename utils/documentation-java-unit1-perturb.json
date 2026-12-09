@@ -205,8 +205,8 @@
     {
       "name": "java-raw-unicode-escape-leaves-the-association-resolved",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "        if prelex {\n            draft.unresolved = Some(UnresolvedReason::GrammarBoundary);\n        }",
-      "new": "        if prelex {\n            draft.unresolved = None;\n        }",
+      "old": "        let spelling = if prelex {\n            draft.unresolved = Some(UnresolvedReason::GrammarBoundary);\n",
+      "new": "        let spelling = if prelex {\n            draft.unresolved = None;\n",
       "expect": [
         "documentation::collector::java_tests::java_field_comment_with_a_raw_unicode_escape_lists_its_slot_unresolved",
         "documentation::collector::java_tests::java_pending_field_comment_with_a_raw_unicode_escape_keeps_an_ownerless_association"

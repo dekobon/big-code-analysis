@@ -149,10 +149,7 @@ fn parted<B: WorkBudget>(
     let canonical = &index.canonical;
     for word in [slots.arguments, slots.body] {
         budget.step()?;
-        let (start, end) = (
-            canonical.node(word).start_byte(),
-            canonical.node(word).end_byte(),
-        );
+        let std::ops::Range { start, end } = canonical.node(word).byte_range();
         let braced = canonical
             .children_of(word)
             .first()
@@ -423,7 +420,7 @@ impl Builder<'_> {
     fn ruff_word(&mut self, id: NodeId, budget: &CollectionBudget) -> Result<(), CollectionError> {
         let canonical = &self.index.canonical;
         let node = canonical.node(id);
-        let Some(open) = self.ruff_open.last() else {
+        let Some(open) = self.ruff_open.last_mut() else {
             return Ok(());
         };
         let body = canonical.children_of(open.id).last();
@@ -437,9 +434,7 @@ impl Builder<'_> {
         if !unread {
             return Ok(());
         }
-        if let Some(open) = self.ruff_open.last_mut() {
-            open.searched = node.end_byte();
-        }
+        open.searched = node.end_byte();
         let source = &self.index.source;
         if source.covers_with_budget(node.byte_range(), budget)?
             && opens_nested_row(&source.bytes()[node.byte_range()], budget)?

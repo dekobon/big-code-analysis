@@ -11,7 +11,7 @@ impl<'s> Builder<'s> {
         if self.index.profile != Profile::Rust {
             return Ok(());
         }
-        let mut groups = std::collections::HashMap::<NodeId, usize>::new();
+        let mut groups = HashMap::<NodeId, usize>::new();
         for mut draft in std::mem::take(&mut self.drafts) {
             budget.step()?;
             if let Some(target) = draft.target
@@ -51,7 +51,7 @@ impl<'s> Builder<'s> {
         &mut self,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let mut by_target = std::collections::HashMap::new();
+        let mut by_target = HashMap::new();
         for (index, draft) in self.drafts.iter().enumerate() {
             budget.step()?;
             if let Some(target) = draft.target
@@ -82,15 +82,11 @@ impl<'s> Builder<'s> {
                 if let Some(target) = target {
                     by_target.insert(target, self.drafts.len());
                 }
+                let role = target.map_or(DocumentRole::Primary, |id| self.rust_role(id));
                 self.drafts.push(Draft {
-                    fragments: vec![fragment],
-                    target,
-                    scope,
                     binding,
-                    role: target.map_or(DocumentRole::Primary, |id| self.rust_role(id)),
-                    unresolved: None,
                     pending: pending || target.is_none(),
-                    gap: false,
+                    ..Draft::new(vec![fragment], target, scope, role)
                 });
             }
         }
@@ -115,13 +111,11 @@ impl<'s> Builder<'s> {
                 Content::Unavailable(UnavailableReason::UnsupportedDecoding)
             );
         let spelling = if prelex {
+            draft.unresolved = Some(UnresolvedReason::GrammarBoundary);
             self.render_spelling(&draft, budget)?
         } else {
             None
         };
-        if prelex {
-            draft.unresolved = Some(UnresolvedReason::GrammarBoundary);
-        }
         let composition = if attribute {
             Composition::AttributeSequence
         } else if draft.fragments.len() == 1 {
@@ -131,6 +125,7 @@ impl<'s> Builder<'s> {
         } else {
             Composition::CommentRun
         };
+        let unassessed_content = matches!(content, Content::PendingAdapter);
         let document = self.push_document(
             Document {
                 fragments: std::mem::take(&mut draft.fragments),
@@ -178,10 +173,6 @@ impl<'s> Builder<'s> {
             draft.unresolved = None;
         }
         if pending {
-            let unassessed_content = matches!(
-                self.index.facts.documents[document.0].content,
-                Content::PendingAdapter
-            );
             self.pending_document(
                 &draft,
                 document,
@@ -191,12 +182,7 @@ impl<'s> Builder<'s> {
             )?;
             self.pending_conditional_selection(draft.target, document);
         }
-        if literal
-            && matches!(
-                self.index.facts.documents[document.0].content,
-                Content::PendingAdapter
-            )
-        {
+        if literal && unassessed_content {
             self.python_pending_text(document, &owners, draft.target, budget)?;
         }
         if (!owners.is_empty() && (!pending || draft.target.is_some()))
