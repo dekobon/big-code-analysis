@@ -6,7 +6,7 @@ use crate::node::WordSlot;
 use crate::{Ancestors, Checker, Node};
 
 use super::super::{NodeEvidence, SourceContext, SourceError, SourcePieces};
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
+use crate::documentation::budget::{self as work, NoBudget, WorkBudget, infallible};
 use crate::documentation::recognition::{PublicRules, SourceRules};
 
 // Separate slots are necessary even on one visited node: Java's empty marker
@@ -184,22 +184,18 @@ impl<'t> RunSelection<'t> {
                 prefix_gap_row: None,
             });
         };
-        let mut bound_offset = 0;
-        if let Some(gatherer) = gathered.gatherer {
+        let bound_offset = if let Some(gatherer) = gathered.gatherer {
             let end_gathered = gathered
                 .kept
                 .last()
                 .copied()
                 .filter(|node| node.start_byte() > gatherer.start_byte())
                 .unwrap_or(gatherer);
-            for (at, node) in stretch.iter().enumerate() {
-                budget.step()?;
-                if node.id() == end_gathered.id() {
-                    bound_offset = at + 1;
-                    break;
-                }
-            }
-        }
+            work::position(stretch, |node| Ok(node.id() == end_gathered.id()), budget)?
+                .map_or(0, |at| at + 1)
+        } else {
+            0
+        };
         // Only a leading-trivia policy that rejects after-code comments
         // needs the missing prefix; later rows already have a line break.
         let prefix_gap_row = match binding.kept {

@@ -399,8 +399,7 @@ impl<'s> DocumentationIndex<'s> {
     ) -> Result<FactRef<'_, Fragment<'s>>, FactError> {
         self.facts.check_scope(evidence)?;
         self.facts
-            .reference(&self.facts.fragments, evidence.fact.fragment.0)
-            .ok_or(FactError::MissingRecord)
+            .required(&self.facts.fragments, evidence.fact.fragment.0)
     }
 
     /// The document affected by a retained assessment, if one has been composed.
@@ -440,10 +439,7 @@ impl<'s> DocumentationIndex<'s> {
         document: FactRef<'_, Document<'s>>,
     ) -> Result<Option<CompleteText<'_, 's>>, FactError> {
         self.facts.check_scope(document)?;
-        Ok(match &self.facts.documents[document.ordinal].content {
-            Content::Complete { text, mappings } => Some(CompleteText { text, mappings }),
-            _ => None,
-        })
+        Ok(self.facts.documents[document.ordinal].content.complete())
     }
 
     /// The comment-cleaned spelling of a document whose literal content the
@@ -457,10 +453,9 @@ impl<'s> DocumentationIndex<'s> {
         document: FactRef<'_, Document<'s>>,
     ) -> Result<Option<CompleteText<'_, 's>>, FactError> {
         self.facts.check_scope(document)?;
-        Ok(match &self.source_cleaned[document.ordinal] {
-            Some(Content::Complete { text, mappings }) => Some(CompleteText { text, mappings }),
-            _ => None,
-        })
+        Ok(self.source_cleaned[document.ordinal]
+            .as_ref()
+            .and_then(Content::complete))
     }
 
     /// Prepared query using an index-qualified semantic owner handle.

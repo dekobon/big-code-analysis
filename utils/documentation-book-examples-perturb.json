@@ -50,9 +50,9 @@
     },
     {
       "name": "empty-complete-is-not-missing",
-      "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "Content::Complete { text, mappings } => Some(CompleteText { text, mappings }),",
-      "new": "Content::Complete { text, mappings } if !text.is_empty() => Some(CompleteText { text, mappings }),",
+      "file": "big-code-analysis-ast/src/documentation/content.rs",
+      "old": "Self::Complete { text, mappings } => Some(CompleteText { text, mappings }),",
+      "new": "Self::Complete { text, mappings } if !text.is_empty() => Some(CompleteText { text, mappings }),",
       "expect": [
         "book_documentation_examples::present_empty_and_unavailable"
       ]

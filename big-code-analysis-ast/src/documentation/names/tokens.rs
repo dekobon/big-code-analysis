@@ -1,6 +1,7 @@
 //! Narrow lexical keys for exact static C-family signatures.
 //! Each consumed input byte is charged once in this scanner, including delimiters.
 
+use super::charge;
 use crate::documentation::budget::WorkBudget;
 
 pub(super) fn tokens<'s, B: WorkBudget>(
@@ -47,14 +48,6 @@ pub(super) fn tokens<'s, B: WorkBudget>(
         result.push(&bytes[start..at]);
     }
     Ok(Some(result))
-}
-
-fn charge<B: WorkBudget>(count: usize, budget: &B) -> Result<(), B::Error> {
-    budget.bytes(count)?;
-    for _ in 0..count {
-        super::name_bytes::record();
-    }
-    Ok(())
 }
 
 /// A name or a signature the narrow grammar reads.

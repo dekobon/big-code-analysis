@@ -97,8 +97,8 @@
     {
       "name": "foreign-document-handles-accepted",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "        self.facts.check_scope(document)?;\n        Ok(match &self.facts.documents[document.ordinal].content {",
-      "new": "        let _ = document;\n        Ok(match &self.facts.documents[document.ordinal].content {",
+      "old": "        self.facts.check_scope(document)?;\n        Ok(self.facts.documents[document.ordinal].content.complete())",
+      "new": "        let _ = document;\n        Ok(self.facts.documents[document.ordinal].content.complete())",
       "expect": ["documentation::collector::tests::document_handles_are_index_qualified_even_for_one_shared_parse"]
     },
     {

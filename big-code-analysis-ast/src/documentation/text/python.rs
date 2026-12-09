@@ -49,15 +49,15 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
     let (Some(first), Some(last)) = (
         fragments
             .first()
-            .and_then(|fragment| fragment.source().pieces().first()),
+            .and_then(|fragment| fragment.source().span()),
         fragments
             .last()
-            .and_then(|fragment| fragment.source().pieces().last()),
+            .and_then(|fragment| fragment.source().span()),
     ) else {
         return Err(TextError::Source(SourceError::Excluded));
     };
     if !context
-        .covers_with_budget(first.range().start..last.range().end, budget)
+        .covers_with_budget(first.start..last.end, budget)
         .map_err(Into::into)?
     {
         return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));

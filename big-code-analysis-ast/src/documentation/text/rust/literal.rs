@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::documentation::UnavailableReason;
-use crate::documentation::text::utf8_scalar;
+use crate::documentation::text::{invalid_encoding as invalid, utf8_scalar};
 
 /// The most `#` a raw string may carry on each side: rustc rejects a raw
 /// string delimited by more ("raw strings may be delimited by up to 255 `#`
@@ -12,10 +12,6 @@ const MAX_RAW_STRING_HASHES: usize = 255;
 /// The most hex digits a `\u{...}` escape may hold: rustc rejects a longer
 /// one as an overlong unicode escape.
 const MAX_UNICODE_ESCAPE_DIGITS: usize = 6;
-
-fn invalid() -> TextError {
-    TextError::Unavailable(UnavailableReason::InvalidEncoding)
-}
 
 pub(super) fn validate<B: WorkBudget>(bytes: &[u8], budget: &B) -> Result<(), TextError> {
     let mut at = 0;

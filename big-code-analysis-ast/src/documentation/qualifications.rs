@@ -92,8 +92,7 @@ impl<'s> DocumentationIndex<'s> {
     ) -> Result<FactRef<'_, Document<'s>>, FactError> {
         self.facts.check_scope(qualification)?;
         self.facts
-            .reference(&self.facts.documents, qualification.get().document.0)
-            .ok_or(FactError::MissingRecord)
+            .required(&self.facts.documents, qualification.get().document.0)
     }
 
     /// The candidate owner, or None for reference-context qualification.

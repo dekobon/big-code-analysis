@@ -320,7 +320,7 @@
     {
       "name": "perl-invalid-utf8-is-a-grammar-boundary",
       "file": "big-code-analysis-ast/src/documentation/text.rs",
-      "old": "                Err(_) => return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding)),",
+      "old": "                Err(_) => return Err(invalid_encoding()),",
       "new": "                Err(_) => return Err(TextError::Unavailable(UnavailableReason::GrammarBoundary)),",
       "expect": ["documentation::collector::perl_tests::perl_pod_with_invalid_utf8_has_no_text"]
     },

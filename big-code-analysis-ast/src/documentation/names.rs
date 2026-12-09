@@ -95,21 +95,25 @@ fn emit_key<B: WorkBudget>(
     for (position, token) in tokens.iter().enumerate() {
         budget.step()?;
         if position != 0 {
-            budget.bytes(2)?;
-            name_bytes::record();
-            name_bytes::record();
+            charge(2, budget)?;
             hash.write_u8(0);
             key.push(0);
         }
         for &byte in *token {
-            budget.bytes(2)?;
-            name_bytes::record();
-            name_bytes::record();
+            charge(2, budget)?;
             hash.write_u8(byte);
             key.push(byte);
         }
     }
     Ok((hash.finish(), key))
+}
+
+fn charge<B: WorkBudget>(count: usize, budget: &B) -> Result<(), B::Error> {
+    budget.bytes(count)?;
+    for _ in 0..count {
+        name_bytes::record();
+    }
+    Ok(())
 }
 
 fn same_spelling<B: WorkBudget>(left: &[u8], right: &[u8], budget: &B) -> Result<bool, B::Error> {
@@ -118,8 +122,7 @@ fn same_spelling<B: WorkBudget>(left: &[u8], right: &[u8], budget: &B) -> Result
         return Ok(false);
     }
     for (left, right) in left.iter().zip(right) {
-        budget.bytes(1)?;
-        name_bytes::record();
+        charge(1, budget)?;
         if left != right {
             return Ok(false);
         }

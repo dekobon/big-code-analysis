@@ -505,6 +505,16 @@ impl<'s> Facts<'s> {
         })
     }
 
+    /// The record at `ordinal`, or [`FactError::MissingRecord`] without one.
+    fn required<'i, T>(
+        &'i self,
+        records: &'i [T],
+        ordinal: usize,
+    ) -> Result<FactRef<'i, T>, FactError> {
+        self.reference(records, ordinal)
+            .ok_or(FactError::MissingRecord)
+    }
+
     /// The record at an ordinal the index itself stored.
     fn at<'i, T>(&'i self, records: &'i [T], ordinal: usize) -> FactRef<'i, T> {
         FactRef {
@@ -567,8 +577,7 @@ impl<'s> Facts<'s> {
             .fragments
             .get(position)
             .ok_or(FactError::MissingRecord)?;
-        self.reference(&self.fragments, id.0)
-            .ok_or(FactError::MissingRecord)
+        self.required(&self.fragments, id.0)
     }
 
     /// The shared document referred to by an association.
@@ -580,8 +589,7 @@ impl<'s> Facts<'s> {
         association: FactRef<'_, Association<'s>>,
     ) -> Result<FactRef<'_, Document<'s>>, FactError> {
         self.check_scope(association)?;
-        self.reference(&self.documents, association.fact.document.0)
-            .ok_or(FactError::MissingRecord)
+        self.required(&self.documents, association.fact.document.0)
     }
 
     /// One resolved owner or uncertain candidate, in the association's order.
@@ -600,8 +608,7 @@ impl<'s> Facts<'s> {
             .owners
             .get(position)
             .ok_or(FactError::MissingRecord)?;
-        self.reference(&self.owners, id.0)
-            .ok_or(FactError::MissingRecord)
+        self.required(&self.owners, id.0)
     }
 
     /// A slot's enclosing semantic owner, distinct from lexical scope.
@@ -616,8 +623,7 @@ impl<'s> Facts<'s> {
         let Owner::Slot(slot) = owner.fact else {
             return Err(FactError::MissingRecord);
         };
-        self.reference(&self.owners, slot.enclosing.0)
-            .ok_or(FactError::MissingRecord)
+        self.required(&self.owners, slot.enclosing.0)
     }
 
     /// Source ordering key, kept separate from occurrence equality.

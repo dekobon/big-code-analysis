@@ -109,6 +109,15 @@ pub enum Content<'s> {
     PendingAdapter,
 }
 
+impl<'s> Content<'s> {
+    pub(super) fn complete(&self) -> Option<CompleteText<'_, 's>> {
+        match self {
+            Self::Complete { text, mappings } => Some(CompleteText { text, mappings }),
+            _ => None,
+        }
+    }
+}
+
 /// Borrowed, builder-validated local text and forward mappings from one index.
 #[derive(Clone, Copy, Debug)]
 pub struct CompleteText<'i, 's> {

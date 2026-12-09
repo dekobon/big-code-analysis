@@ -40,13 +40,13 @@ pub(super) fn decode<'s, B: WorkBudget>(
     {
         return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
     }
-    let bytes = context.bytes();
+    let bytes = &context.bytes()[..interior.end];
     let mut at = interior.start;
     let mut copied = at;
     while at < interior.end {
         budget.bytes(1).map_err(Into::into)?;
         if matches!(policy, LiteralPolicy::TclQuoted)
-            && (bytes[at] == b'[' || tcl_variable(&bytes[at..interior.end]))
+            && (bytes[at] == b'[' || tcl_variable(&bytes[at..]))
         {
             return Err(TextError::Unavailable(UnavailableReason::Dynamic));
         }
@@ -57,15 +57,14 @@ pub(super) fn decode<'s, B: WorkBudget>(
         let next = bytes
             .get(at + 1)
             .copied()
-            .filter(|_| at + 1 < interior.end)
-            .ok_or(TextError::Unavailable(UnavailableReason::InvalidEncoding))?;
+            .ok_or_else(super::invalid_encoding)?;
         if matches!(policy, LiteralPolicy::TclBraced) && !matches!(next, b'\n' | b'\r') {
             at += 2;
             continue;
         }
         if matches!(policy, LiteralPolicy::TclBraced)
             && next == b'\r'
-            && bytes.get(at + 2).filter(|_| at + 2 < interior.end) != Some(&b'\n')
+            && bytes.get(at + 2) != Some(&b'\n')
         {
             at += 2;
             continue;
@@ -75,8 +74,7 @@ pub(super) fn decode<'s, B: WorkBudget>(
         at += 2;
         let scalar = match next {
             b'\n' | b'\r' => {
-                let (scalar, consumed) =
-                    continuation(&bytes[at..interior.end], next, policy, budget)?;
+                let (scalar, consumed) = continuation(&bytes[at..], next, policy, budget)?;
                 at += consumed;
                 scalar
             }
@@ -96,22 +94,22 @@ pub(super) fn decode<'s, B: WorkBudget>(
                 ));
             }
             b'x' | b'u' | b'U' => {
-                let (scalar, count) = hexadecimal(&bytes[at..interior.end], next, policy, budget)?;
+                let (scalar, count) = hexadecimal(&bytes[at..], next, policy, budget)?;
                 at += count;
                 Some(scalar)
             }
             b'0'..=b'7' => {
-                let (scalar, consumed) = octal(&bytes[at..interior.end], next, policy, budget)?;
+                let (scalar, consumed) = octal(&bytes[at..], next, policy, budget)?;
                 at += consumed;
                 Some(scalar)
             }
             _ if matches!(policy, LiteralPolicy::PythonCooked) => {
-                at = start + 1 + super::utf8_scalar(&bytes[start + 1..interior.end], budget)?.len();
+                at = start + 1 + super::utf8_scalar(&bytes[start + 1..], budget)?.len();
                 output.source(context, start..at, budget)?;
                 None
             }
             _ => {
-                let scalar = super::utf8_scalar(&bytes[start + 1..interior.end], budget)?;
+                let scalar = super::utf8_scalar(&bytes[start + 1..], budget)?;
                 at = start + 1 + scalar.len();
                 scalar.chars().next()
             }
@@ -214,7 +212,7 @@ fn hexadecimal<B: WorkBudget>(
         count += 1;
     }
     if python && count != width {
-        return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding));
+        return Err(super::invalid_encoding());
     }
     if count == 0 {
         return Ok((char::from(marker), 0));
@@ -234,10 +232,7 @@ mod tests {
 
     #[cfg(any(feature = "python", feature = "tcl"))]
     fn view<'i, 's>(content: &'i Content<'s>) -> CompleteText<'i, 's> {
-        let Content::Complete { text, mappings } = content else {
-            panic!("complete text")
-        };
-        CompleteText { text, mappings }
+        content.complete().expect("complete text")
     }
 
     #[cfg(feature = "python")]

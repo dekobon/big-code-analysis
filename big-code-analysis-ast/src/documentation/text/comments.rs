@@ -2,7 +2,7 @@
 
 use super::source_cursor::SourceCursor;
 use super::{TextBuilder, TextError, rust::Input};
-use crate::documentation::budget::WorkBudget;
+use crate::documentation::budget::{self as work, WorkBudget};
 use crate::documentation::{Content, Fragment, Origin, Profile, SourceContext, UnavailableReason};
 use crate::lang_helpers::doc_text::pod_comment_command;
 use crate::lang_helpers::tcl;
@@ -27,11 +27,8 @@ fn charge<B: WorkBudget>(budget: &B) -> Result<(), TextError> {
 
 // The byte range of a fragment that no excluded gap cuts.
 fn spelling(fragment: &Fragment<'_>) -> Result<Range<usize>, TextError> {
-    let pieces = fragment.source.pieces();
-    match (pieces.first(), pieces.last()) {
-        (Some(first), Some(last)) if !fragment.source.has_excluded_gap() => {
-            Ok(first.range().start..last.range().end)
-        }
+    match fragment.source.span() {
+        Some(span) if !fragment.source.has_excluded_gap() => Ok(span),
         _ => Err(TextError::Unavailable(UnavailableReason::ExcludedGap)),
     }
 }
@@ -548,13 +545,8 @@ fn emit_blocks<'s, B: WorkBudget>(
 }
 
 fn empty_block<B: WorkBudget>(block: &Block, budget: &B) -> Result<bool, TextError> {
-    for line in &block.lines {
-        budget.step().map_err(Into::into)?;
-        if !line.content.is_empty() {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+    let content = work::position(&block.lines, |line| Ok(!line.content.is_empty()), budget);
+    Ok(content.map_err(Into::into)?.is_none())
 }
 
 pub(super) fn blank<B: WorkBudget>(

@@ -27,16 +27,19 @@ impl From<SourceError> for TextError {
     }
 }
 
+pub(super) fn invalid_encoding() -> TextError {
+    TextError::Unavailable(UnavailableReason::InvalidEncoding)
+}
+
 /// The complete scalars at the start of a carry buffer; a scalar cut off by
 /// the buffer's end waits for the next piece, any other bad byte is final.
 fn complete_prefix(buffer: &[u8]) -> Result<&str, TextError> {
-    let invalid = || TextError::Unavailable(UnavailableReason::InvalidEncoding);
     match std::str::from_utf8(buffer) {
         Ok(text) => Ok(text),
         Err(error) if error.error_len().is_none() => {
-            std::str::from_utf8(&buffer[..error.valid_up_to()]).map_err(|_| invalid())
+            std::str::from_utf8(&buffer[..error.valid_up_to()]).map_err(|_| invalid_encoding())
         }
-        Err(_) => Err(invalid()),
+        Err(_) => Err(invalid_encoding()),
     }
 }
 
@@ -44,16 +47,16 @@ pub(super) fn utf8_scalar<'a, B: WorkBudget>(
     bytes: &'a [u8],
     budget: &B,
 ) -> Result<&'a str, TextError> {
-    let invalid = || TextError::Unavailable(UnavailableReason::InvalidEncoding);
     let width = match bytes.first() {
         Some(0..=0x7f) => 1,
         Some(0xc2..=0xdf) => 2,
         Some(0xe0..=0xef) => 3,
         Some(0xf0..=0xf4) => 4,
-        _ => return Err(invalid()),
+        _ => return Err(invalid_encoding()),
     };
     budget.bytes(width).map_err(Into::into)?;
-    std::str::from_utf8(bytes.get(..width).ok_or_else(invalid)?).map_err(|_| invalid())
+    std::str::from_utf8(bytes.get(..width).ok_or_else(invalid_encoding)?)
+        .map_err(|_| invalid_encoding())
 }
 
 /// A scalar whose bytes adjacent included pieces divide, not yet mapped: its
@@ -156,7 +159,7 @@ impl<'s> TextBuilder<'s> {
             output = end;
         }
         if !buffer.is_empty() {
-            return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding));
+            return Err(invalid_encoding());
         }
         Ok(())
     }
@@ -257,9 +260,9 @@ impl<'s> TextBuilder<'s> {
                     budget.checkpoint().map_err(Into::into)?;
                     budget.bytes(error.valid_up_to()).map_err(Into::into)?;
                     std::str::from_utf8(&bytes[at..at + error.valid_up_to()])
-                        .map_err(|_| TextError::Unavailable(UnavailableReason::InvalidEncoding))?
+                        .map_err(|_| invalid_encoding())?
                 }
-                Err(_) => return Err(TextError::Unavailable(UnavailableReason::InvalidEncoding)),
+                Err(_) => return Err(invalid_encoding()),
             };
             budget.checkpoint().map_err(Into::into)?;
             budget.bytes(valid.len()).map_err(Into::into)?;

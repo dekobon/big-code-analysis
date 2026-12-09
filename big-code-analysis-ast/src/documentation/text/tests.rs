@@ -6,10 +6,9 @@ use crate::documentation::{CompleteText, OriginView, TextRangeError};
 use crate::{AnyParser, LANG};
 
 fn complete<'i, 's>(content: &'i Content<'s>) -> CompleteText<'i, 's> {
-    match content {
-        Content::Complete { text, mappings } => CompleteText { text, mappings },
-        other => panic!("expected complete local text, got {other:?}"),
-    }
+    content
+        .complete()
+        .unwrap_or_else(|| panic!("expected complete local text, got {content:?}"))
 }
 
 #[cfg(feature = "rust")]
