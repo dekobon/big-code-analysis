@@ -170,15 +170,26 @@ pub struct Prepared<'i, 's> {
     probe: &'i SourceProbe,
     parsed: &'s Parsed,
     index: &'i DocumentationIndex<'s>,
-    document: Option<FactRef<'i, Document<'s>>>,
-    node: Option<tree_sitter::Node<'s>>,
-    owner: Option<FactRef<'i, Owner<'s>>>,
+    handle: Handle<'i, 's>,
     text: Option<CompleteText<'i, 's>>,
-    render: Option<PreparedRender<'i, 's>>,
     counts: SourceCounts,
     context: DocumentationContext,
     options: DocumentationOptions,
     off_options: DocumentationOptions,
+}
+
+/// What one operation queries, resolved once before timing.
+enum Handle<'i, 's> {
+    Collect,
+    EvidencePair,
+    Owner(tree_sitter::Node<'s>),
+    Pending(tree_sitter::Node<'s>),
+    OwnerQualifications(FactRef<'i, Owner<'s>>),
+    DocumentQualifications(FactRef<'i, Document<'s>>),
+    Map(CompleteText<'i, 's>),
+    MapPieces(CompleteText<'i, 's>),
+    Retained(FactRef<'i, Document<'s>>),
+    Render(PreparedRender<'i, 's>),
 }
 
 /// Untimed input/output dimensions reported independently from elapsed time.
@@ -260,45 +271,55 @@ impl<'i, 's> Prepared<'i, 's> {
         let nodes = parsed.nodes();
         super::validation::fixture(probe, size, parsed, &nodes, index)?;
         let document = index.documents().last();
-        let node = nodes
-            .iter()
-            .rev()
-            .map(|&(node, _)| node)
-            .find(|node| node.kind() == "function_item");
-        let owner = if probe.operation == Operation::OwnerQualifications {
-            let association = index
-                .associations()
-                .last()
-                .ok_or_else(|| HarnessError("qualification association absent".into()))?;
-            Some(index.associated_owner(association, 0).map_err(failure)?)
-        } else {
-            None
-        };
         let text = document
             .map(|doc| index.complete_text(doc))
             .transpose()
             .map_err(failure)?
             .flatten();
-        let render = if probe.operation == Operation::Render {
-            Some(
-                PreparedRender::new(
-                    index,
-                    document.ok_or_else(|| HarnessError("render document absent".into()))?,
+        let last_function = |what: &str| {
+            nodes
+                .iter()
+                .rev()
+                .map(|&(node, _)| node)
+                .find(|node| node.kind() == "function_item")
+                .ok_or_else(|| HarnessError(format!("{what} node absent")))
+        };
+        let document_for =
+            |what: &str| document.ok_or_else(|| HarnessError(format!("{what} document absent")));
+        let handle = match probe.operation {
+            Operation::Collect => Handle::Collect,
+            Operation::EvidencePair => Handle::EvidencePair,
+            Operation::Owner => Handle::Owner(last_function("owner")?),
+            Operation::Pending => Handle::Pending(last_function("pending")?),
+            Operation::OwnerQualifications => {
+                let association = index
+                    .associations()
+                    .last()
+                    .ok_or_else(|| HarnessError("qualification association absent".into()))?;
+                Handle::OwnerQualifications(
+                    index.associated_owner(association, 0).map_err(failure)?,
                 )
-                .map_err(failure)?,
-            )
-        } else {
-            None
+            }
+            Operation::DocumentQualifications => {
+                Handle::DocumentQualifications(document_for("qualification")?)
+            }
+            Operation::Map => Handle::Map(
+                text.ok_or_else(|| HarnessError("complete prepared text absent".into()))?,
+            ),
+            Operation::MapPieces => Handle::MapPieces(
+                text.ok_or_else(|| HarnessError("map pieces text absent".into()))?,
+            ),
+            Operation::Retained => Handle::Retained(document_for("retained")?),
+            Operation::Render => Handle::Render(
+                PreparedRender::new(index, document_for("render")?).map_err(failure)?,
+            ),
         };
         let mut prepared = Self {
             probe,
             parsed,
             index,
-            document,
-            node,
-            owner,
+            handle,
             text,
-            render,
             counts: SourceCounts::new(parsed, &nodes, index)?,
             context: DocumentationContext::default(),
             options: probe.options(),
@@ -318,15 +339,11 @@ impl<'i, 's> Prepared<'i, 's> {
         Ok(prepared)
     }
 
-    #[allow(clippy::too_many_lines)] // Each operation has an independent untimed output control.
     fn validate_operation(&self, size: usize) -> Result<(), HarnessError> {
-        match self.probe.operation {
+        match &self.handle {
             // Fixture validation has already checked the pending query's output.
-            Operation::Collect | Operation::EvidencePair | Operation::Pending => {}
-            Operation::Owner => {
-                let node = self
-                    .node
-                    .ok_or_else(|| HarnessError("owner node absent".into()))?;
+            Handle::Collect | Handle::EvidencePair | Handle::Pending(_) => {}
+            Handle::Owner(node) => {
                 let expected = match self.probe.fixture {
                     Fixture::Original(OriginalFixture::Width) => {
                         (size - 1) * WIDTH_UNIT.len() + WIDTH_DOC.len()
@@ -345,7 +362,7 @@ impl<'i, 's> Prepared<'i, 's> {
                 )?;
                 require(
                     self.index
-                        .node_associations(node)
+                        .node_associations(*node)
                         .map_err(failure)?
                         .associations()
                         .count()
@@ -353,13 +370,8 @@ impl<'i, 's> Prepared<'i, 's> {
                     "prepared owner K=1",
                 )?;
             }
-            Operation::Render => {
-                let rendered = self
-                    .render
-                    .as_ref()
-                    .ok_or_else(|| HarnessError("render not prepared".into()))?
-                    .render()
-                    .map_err(failure)?;
+            Handle::Render(render) => {
+                let rendered = render.render().map_err(failure)?;
                 let Content::Complete { text, mappings, .. } = rendered else {
                     return Err(HarnessError("fresh render incomplete".into()));
                 };
@@ -371,13 +383,10 @@ impl<'i, 's> Prepared<'i, 's> {
                     "fresh render text/map mismatch",
                 )?;
             }
-            Operation::OwnerQualifications => {
-                let owner = self
-                    .owner
-                    .ok_or_else(|| HarnessError("qualification owner absent".into()))?;
+            Handle::OwnerQualifications(owner) => {
                 require(
                     self.index
-                        .owner_associations(owner)
+                        .owner_associations(*owner)
                         .map_err(failure)?
                         .qualifications()
                         .count()
@@ -385,28 +394,22 @@ impl<'i, 's> Prepared<'i, 's> {
                     "owner qualification K=1",
                 )?;
             }
-            Operation::DocumentQualifications => {
-                let document = self
-                    .document
-                    .ok_or_else(|| HarnessError("qualification document absent".into()))?;
+            Handle::DocumentQualifications(document) => {
                 require(
                     self.index
-                        .document_qualifications(document)
+                        .document_qualifications(*document)
                         .map_err(failure)?
                         .count()
                         == 1,
                     "document qualification K=1",
                 )?;
             }
-            Operation::Map | Operation::Retained => {
+            Handle::Map(_) | Handle::Retained(_) => {
                 require(self.text.is_some(), "complete prepared text absent")?;
                 self.execute()?;
             }
-            Operation::MapPieces => {
-                let text = self
-                    .text
-                    .ok_or_else(|| HarnessError("map pieces text absent".into()))?;
-                super::rust_validation::late_map(text, size, self.parsed.source())?;
+            Handle::MapPieces(text) => {
+                super::rust_validation::late_map(*text, size, self.parsed.source())?;
             }
         }
         Ok(())
@@ -417,8 +420,8 @@ impl<'i, 's> Prepared<'i, 's> {
     /// # Errors
     /// Returns missing-state, collection, query and rendering failures.
     pub fn execute(&self) -> Result<(), HarnessError> {
-        match self.probe.operation {
-            Operation::EvidencePair => {
+        match &self.handle {
+            Handle::EvidencePair => {
                 drop(black_box(
                     self.parsed.collect_with(&self.context, &self.off_options)?,
                 ));
@@ -426,88 +429,63 @@ impl<'i, 's> Prepared<'i, 's> {
                     self.parsed.collect_with(&self.context, &self.options)?,
                 ));
             }
-            Operation::Collect => {
+            Handle::Collect => {
                 drop(black_box(
                     self.parsed.collect_with(&self.context, &self.options)?,
                 ));
             }
-            Operation::Render => {
-                drop(black_box(
-                    black_box(
-                        self.render
-                            .as_ref()
-                            .ok_or_else(|| HarnessError("render not prepared".into()))?,
-                    )
-                    .render()
-                    .map_err(failure)?,
-                ));
+            Handle::Render(render) => {
+                drop(black_box(black_box(render).render().map_err(failure)?));
             }
-            Operation::Owner | Operation::Pending => {
-                let node = self
-                    .node
-                    .ok_or_else(|| HarnessError("query node absent".into()))?;
+            Handle::Owner(node) => {
                 let query = black_box(self.index)
-                    .node_associations(black_box(node))
+                    .node_associations(black_box(*node))
                     .map_err(failure)?;
-                if self.probe.operation == Operation::Pending {
-                    for assessment in query.assessments() {
-                        black_box(assessment.get());
-                    }
-                } else {
-                    for association in query.associations() {
-                        black_box(association.get());
-                    }
+                for association in query.associations() {
+                    black_box(association.get());
                 }
             }
-            Operation::OwnerQualifications => {
-                let owner = self
-                    .owner
-                    .ok_or_else(|| HarnessError("qualification owner absent".into()))?;
+            Handle::Pending(node) => {
                 let query = black_box(self.index)
-                    .owner_associations(black_box(owner))
+                    .node_associations(black_box(*node))
+                    .map_err(failure)?;
+                for assessment in query.assessments() {
+                    black_box(assessment.get());
+                }
+            }
+            Handle::OwnerQualifications(owner) => {
+                let query = black_box(self.index)
+                    .owner_associations(black_box(*owner))
                     .map_err(failure)?;
                 for qualification in query.qualifications() {
                     black_box(qualification.get());
                 }
             }
-            Operation::DocumentQualifications => {
-                let doc = self
-                    .document
-                    .ok_or_else(|| HarnessError("qualification document absent".into()))?;
+            Handle::DocumentQualifications(doc) => {
                 for qualification in black_box(self.index)
-                    .document_qualifications(black_box(doc))
+                    .document_qualifications(black_box(*doc))
                     .map_err(failure)?
                 {
                     black_box(qualification.get());
                 }
             }
-            Operation::Map => {
-                let text = black_box(
-                    self.text
-                        .ok_or_else(|| HarnessError("map text absent".into()))?,
-                );
+            Handle::Map(text) => {
+                let text = black_box(*text);
                 let end = text.text().len();
                 require(end > 0, "late map query has no text")?;
                 for portion in text.origins(black_box(end - 1..end)).map_err(failure)? {
                     black_box(portion);
                 }
             }
-            Operation::Retained => {
-                let doc = self
-                    .document
-                    .ok_or_else(|| HarnessError("retained document absent".into()))?;
+            Handle::Retained(doc) => {
                 black_box(
                     black_box(self.index)
-                        .complete_text(black_box(doc))
+                        .complete_text(black_box(*doc))
                         .map_err(failure)?,
                 );
             }
-            Operation::MapPieces => {
-                let text = black_box(
-                    self.text
-                        .ok_or_else(|| HarnessError("map pieces text absent".into()))?,
-                );
-                consume_map_pieces(text, |piece| {
+            Handle::MapPieces(text) => {
+                consume_map_pieces(black_box(*text), |piece| {
                     black_box(piece);
                 })?;
             }
