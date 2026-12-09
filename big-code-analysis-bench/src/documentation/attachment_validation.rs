@@ -1,25 +1,12 @@
 //! Exact source-derived attachment oracles for combined structural ladders.
 
+use super::validation::{Nodes, node_at};
 use super::{HarnessError, Parsed, failure, require};
 use big_code_analysis_ast::documentation::{
     Document, DocumentationIndex, FactRef, FragmentForm, Origin, Owner, Resolution, SlotRole,
     SourcePiece, SourcePieces, UnresolvedReason,
 };
-use big_code_analysis_ast::tree_sitter::Node;
-use std::collections::HashMap;
 use std::ops::Range;
-
-fn node_at<'s>(
-    nodes: &HashMap<(usize, usize), Node<'s>>,
-    range: Range<usize>,
-    kind: &str,
-) -> Result<Node<'s>, HarnessError> {
-    nodes
-        .get(&(range.start, range.end))
-        .copied()
-        .filter(|n| n.kind() == kind)
-        .ok_or_else(|| HarnessError(format!("expected {kind} at {range:?}")))
-}
 
 fn exact_piece(
     pieces: &SourcePieces<'_>,
@@ -115,16 +102,10 @@ pub(super) fn validate(
         "combined fixture resolution/owner count",
     )?;
     // A single canonical traversal supplies identity without per-output parent walks.
-    let nodes: HashMap<_, _> = parsed
+    let nodes: Nodes = parsed
         .nodes()
         .into_iter()
-        .filter(|(n, _)| {
-            matches!(
-                n.kind(),
-                "field_declaration" | "field_declaration_list" | "preproc_if"
-            )
-        })
-        .map(|(n, _)| ((n.start_byte(), n.end_byte()), n))
+        .map(|(n, _)| ((n.kind(), n.start_byte(), n.end_byte()), n))
         .collect();
     let base = if recovery { 11 * size + 2 } else { 20 * size };
     let scope_range = if recovery {
@@ -137,19 +118,19 @@ pub(super) fn validate(
     };
     let scope = node_at(
         &nodes,
-        scope_range,
         if recovery {
             "field_declaration_list"
         } else {
             "preproc_if"
         },
+        scope_range,
     )?;
     for (ordinal, (doc, association)) in index.documents().zip(index.associations()).enumerate() {
         let start = base + ordinal * 18;
         let declaration = node_at(
             &nodes,
-            start + 11..start + if recovery { 17 } else { 20 },
             "field_declaration",
+            start + 11..start + if recovery { 17 } else { 20 },
         )?;
         require(
             &parsed.source()[declaration.byte_range()]

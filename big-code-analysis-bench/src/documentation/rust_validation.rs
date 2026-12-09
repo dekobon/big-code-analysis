@@ -10,6 +10,7 @@ use big_code_analysis_ast::documentation::{
 };
 use big_code_analysis_ast::tree_sitter::{Node, Point};
 
+use super::validation::{Nodes, node_at};
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 
 #[derive(Debug)]
@@ -239,8 +240,6 @@ pub(super) fn late_map(
     piece_slice(actual, 9 + 4 * (n - 1)..13 + 4 * (n - 1), source, true)
 }
 
-type Nodes<'s> = HashMap<(&'static str, usize, usize), Node<'s>>;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum EvidenceRole {
     Binding,
@@ -270,17 +269,6 @@ impl<F> EvidenceCheck<F> {
     {
         (self.0)(role, actual).validate(expected).is_ok()
     }
-}
-
-fn node_at<'s>(
-    nodes: &Nodes<'s>,
-    kind: &'static str,
-    range: Range<usize>,
-) -> Result<Node<'s>, HarnessError> {
-    nodes
-        .get(&(kind, range.start, range.end))
-        .copied()
-        .ok_or_else(|| HarnessError(format!("Rust canonical {kind} at {range:?} absent")))
 }
 
 fn shape<'s>(parsed: &'s Parsed, expected: &Expected) -> Result<Nodes<'s>, HarnessError> {

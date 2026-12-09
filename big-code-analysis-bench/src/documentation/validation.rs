@@ -1,10 +1,29 @@
 //! Untimed semantic and grammar-shape checks for the documentation workloads.
 
+use std::collections::HashMap;
+use std::ops::Range;
+
 use super::fixtures::FANOUT_TEXT_WORDS;
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 use big_code_analysis_ast::documentation::{
     AssessmentAxis, Content, DocumentationIndex, OriginView, Owner, Resolution, UnresolvedReason,
 };
+use big_code_analysis_ast::tree_sitter::Node;
+
+/// Canonical parse nodes by kind and byte range, so two kinds that share a
+/// range never overwrite each other.
+pub(super) type Nodes<'s> = HashMap<(&'static str, usize, usize), Node<'s>>;
+
+pub(super) fn node_at<'s>(
+    nodes: &Nodes<'s>,
+    kind: &'static str,
+    range: Range<usize>,
+) -> Result<Node<'s>, HarnessError> {
+    nodes
+        .get(&(kind, range.start, range.end))
+        .copied()
+        .ok_or_else(|| HarnessError(format!("canonical {kind} at {range:?} absent")))
+}
 
 pub(super) fn documents(
     index: &DocumentationIndex<'_>,
