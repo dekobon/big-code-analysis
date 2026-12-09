@@ -649,7 +649,7 @@ impl<'s> Builder<'s> {
             super::forms::CommentAssessment::PendingOwner(reason) => {
                 Some((AssessmentAxis::Owner, reason))
             }
-            _ => None,
+            super::forms::CommentAssessment::Implemented => None,
         };
         if let Some((axis, reason)) = pending {
             let parent = self.index.canonical.nodes[id.0].parent.unwrap_or(NodeId(0));
