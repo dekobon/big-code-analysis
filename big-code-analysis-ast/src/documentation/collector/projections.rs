@@ -162,7 +162,7 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        // bca: suppress(halstead, nexits) -- per-profile declaration owner dispatch.
+        // bca: suppress(cognitive, halstead, nexits) -- per-profile declaration owner dispatch.
         if !matches!(
             self.index.canonical.nodes[id.0].projection,
             Projection::Pending
@@ -656,6 +656,22 @@ impl Builder<'_> {
         Ok(false)
     }
 
+    // Only Doxygen's name index reads `signature_complex`.
+    pub(super) fn propagate_complex_signature(&mut self, id: NodeId) {
+        let record = &self.index.canonical.nodes[id.0];
+        let complex = record.signature_complex
+            || matches!(
+                record.evidence.node().kind(),
+                "lambda_expression"
+                    | "optional_parameter_declaration"
+                    | "function_definition"
+                    | "declaration"
+            );
+        if let Some(parent) = record.parent {
+            self.index.canonical.nodes[parent.0].signature_complex |= complex;
+        }
+    }
+
     fn index_recovered_name(
         &mut self,
         id: NodeId,
@@ -725,13 +741,12 @@ pub(super) fn php_single_name<B: WorkBudget>(
     declaration: NodeId,
     budget: &B,
 ) -> Result<Option<(NodeId, SlotRole)>, B::Error> {
-    let property = canonical.node(declaration).kind() == "property_declaration";
-    let element_kind = if property {
-        "property_element"
-    } else {
-        "const_element"
-    };
-    let name_kind = if property { "variable_name" } else { "name" };
+    let (element_kind, name_kind, role) =
+        if canonical.node(declaration).kind() == "property_declaration" {
+            ("property_element", "variable_name", SlotRole::Property)
+        } else {
+            ("const_element", "name", SlotRole::Binding)
+        };
     let mut element = None;
     for &child in canonical.children_of(declaration) {
         budget.step()?;
@@ -760,11 +775,6 @@ pub(super) fn php_single_name<B: WorkBudget>(
             return Ok(None);
         }
     }
-    let role = if property {
-        SlotRole::Property
-    } else {
-        SlotRole::Binding
-    };
     Ok(name.map(|name| (name, role)))
 }
 

@@ -1,5 +1,6 @@
 //! Python body docstrings: the runs of string statements, their fragments and text state.
 
+use super::assembly::text_content;
 use super::*;
 use crate::Python;
 use crate::documentation::text;
@@ -175,14 +176,18 @@ impl<'s> Builder<'s> {
     }
 
     /// Records that the text of `document` waits for line-ending normalization, on
-    /// each resolved owner or, without one, on the target node.
+    /// each resolved owner or, without one, on the target node. Every Python draft
+    /// names its owner node, so a draft without a target is none of this unit's.
     pub(super) fn python_pending_text(
         &mut self,
         document: DocumentId,
         owners: &[OwnerId],
-        target: NodeId,
+        target: Option<NodeId>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
+        let Some(target) = target else {
+            return Ok(());
+        };
         let node = self.index.facts.documents[document.0]
             .fragments
             .first()

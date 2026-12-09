@@ -5,6 +5,7 @@
 //! same module body belongs to. The value must be one plain string. Every
 //! other documentation attribute stays visible as a pending assessment.
 
+use super::assembly::text_content;
 use super::*;
 use crate::documentation::text::TextBuilder;
 

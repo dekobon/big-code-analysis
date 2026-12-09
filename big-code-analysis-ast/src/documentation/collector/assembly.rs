@@ -1,6 +1,7 @@
 //! Draft composition and once-per-document text materialization.
 
 use super::*;
+use crate::documentation::text::TextError;
 
 impl<'s> Builder<'s> {
     pub(super) fn coalesce_rust(
@@ -81,11 +82,15 @@ impl<'s> Builder<'s> {
                 if let Some(target) = target {
                     by_target.insert(target, self.drafts.len());
                 }
-                let role = target.map_or(DocumentRole::Primary, |id| self.rust_role(id));
                 self.drafts.push(Draft {
+                    fragments: vec![fragment],
+                    target,
+                    scope,
                     binding,
+                    role: target.map_or(DocumentRole::Primary, |id| self.rust_role(id)),
+                    unresolved: None,
                     pending: pending || target.is_none(),
-                    ..Draft::new(vec![fragment], target, scope, role)
+                    gap: false,
                 });
             }
         }
@@ -186,15 +191,13 @@ impl<'s> Builder<'s> {
             )?;
             self.pending_conditional_selection(draft.target, document);
         }
-        // Every Python draft names its owner node.
         if literal
             && matches!(
                 self.index.facts.documents[document.0].content,
                 Content::PendingAdapter
             )
-            && let Some(target) = draft.target
         {
-            self.python_pending_text(document, &owners, target, budget)?;
+            self.python_pending_text(document, &owners, draft.target, budget)?;
         }
         if (!owners.is_empty() && (!pending || draft.target.is_some()))
             || draft.unresolved.is_some()
@@ -261,6 +264,27 @@ impl<'s> Builder<'s> {
             .target
             .unwrap_or(self.index.canonical.nodes[draft.scope.0].owner_context);
         self.attach(assessment, owners, scope, budget)
+    }
+
+    /// Attaches an assessment to each owner, or to `fallback`'s pending work
+    /// when there is none.
+    pub(super) fn attach(
+        &mut self,
+        assessment: AssessmentId,
+        owners: &[OwnerId],
+        fallback: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        for owner in owners {
+            budget.step()?;
+            self.index.assessments_by_owner[owner.0].push(assessment);
+        }
+        if owners.is_empty() {
+            self.index.canonical.nodes[fallback.0]
+                .pending
+                .push(assessment);
+        }
+        Ok(())
     }
 
     fn pending_conditional_selection(&mut self, target: Option<NodeId>, document: DocumentId) {
@@ -408,6 +432,18 @@ impl<'s> Builder<'s> {
             fragments.push(&self.index.facts.fragments[id.0]);
         }
         Ok(fragments)
+    }
+}
+
+/// The content of a rendered text: the text, or the reason it has none. A
+/// source error, such as a cancellation, ends the collection.
+pub(super) fn text_content(
+    result: Result<Content<'_>, TextError>,
+) -> Result<Content<'_>, SourceError> {
+    match result {
+        Ok(content) => Ok(content),
+        Err(TextError::Source(error)) => Err(error),
+        Err(TextError::Unavailable(reason)) => Ok(Content::Unavailable(reason)),
     }
 }
 

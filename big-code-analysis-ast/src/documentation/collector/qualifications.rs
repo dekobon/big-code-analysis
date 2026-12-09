@@ -13,16 +13,8 @@ impl<'s> Builder<'s> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let node = self.index.canonical.nodes[self.index.owner_nodes[candidate.owner.0].0].evidence;
-        let subject = QualificationSubject::Candidate;
         let owner = Some(candidate.owner);
-        self.qualify(
-            document,
-            node,
-            candidate.qualification,
-            subject,
-            owner,
-            budget,
-        )
+        self.qualify(document, node, candidate.qualification, owner, budget)
     }
 
     pub(super) fn reference_qualifications(
@@ -32,20 +24,24 @@ impl<'s> Builder<'s> {
         qualification: QualificationSet,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let subject = QualificationSubject::Reference;
-        self.qualify(document, node, qualification, subject, None, budget)
+        self.qualify(document, node, qualification, None, budget)
     }
 
-    // One qualification record of `document` for each reason of the set.
+    // One qualification record of `document` for each reason of the set. A
+    // record of a candidate names its owner; one of the reference names none.
     fn qualify(
         &mut self,
         document: DocumentId,
         node: NodeEvidence<'s>,
         qualification: QualificationSet,
-        subject: QualificationSubject,
         owner: Option<OwnerId>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
+        let subject = if owner.is_some() {
+            QualificationSubject::Candidate
+        } else {
+            QualificationSubject::Reference
+        };
         for (rank, reason) in qualification.reasons() {
             budget.step()?;
             self.index.qualifications.push(Qualification {

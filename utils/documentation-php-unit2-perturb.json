@@ -23,8 +23,8 @@
     {
       "name": "php-property-role-reversed",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "    let role = if property {\n        SlotRole::Property\n    } else {\n        SlotRole::Binding\n    };",
-      "new": "    let role = if property {\n        SlotRole::Binding\n    } else {\n        SlotRole::Property\n    };",
+      "old": "            (\"property_element\", \"variable_name\", SlotRole::Property)\n        } else {\n            (\"const_element\", \"name\", SlotRole::Binding)",
+      "new": "            (\"property_element\", \"variable_name\", SlotRole::Binding)\n        } else {\n            (\"const_element\", \"name\", SlotRole::Property)",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -50,8 +50,8 @@
     {
       "name": "php-const-uses-property-role",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "    let role = if property {\n        SlotRole::Property\n    } else {\n        SlotRole::Binding\n    };",
-      "new": "    let role = SlotRole::Property;",
+      "old": "            (\"const_element\", \"name\", SlotRole::Binding)",
+      "new": "            (\"const_element\", \"name\", SlotRole::Property)",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]

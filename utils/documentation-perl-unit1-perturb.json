@@ -138,7 +138,7 @@
     },
     {
       "name": "perl-pending-work-is-not-filed-with-the-file",
-      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/unread.rs",
       "old": "        self.index.assessments_by_owner[0].push(assessment);\n",
       "new": "        let _ = assessment;\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld", "documentation::collector::perl_tests::perl_data_section_is_reported_and_not_read", "documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]
@@ -2024,27 +2024,27 @@
     {
       "name": "perl-hidden-pod-is-not-reported",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            self.hidden_found();",
-      "new": "            self.hidden.found();",
+      "old": "            && command_line(&self.index.source, unread, budget)?\n        {\n            self.hidden_found();",
+      "new": "            && command_line(&self.index.source, unread, budget)?\n        {\n            let _ = self.hidden.advance(&(0..0));",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing", "documentation::collector::perl_tests::perl_pod_block_with_a_disputed_end_is_withheld", "documentation::collector::perl_tests::perl_literal_text_the_grammar_reads_holds_no_pod_block"]
     },
     {
       "name": "perl-hidden-pod-is-a-selection-finding",
-      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/unread.rs",
       "old": "        self.file_pending(node, AssessmentAxis::Occurrence, reason, None);",
       "new": "        self.file_pending(node, AssessmentAxis::Selection, reason, None);",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing"]
     },
     {
       "name": "perl-hidden-pod-is-reported-on-no-node",
-      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/unread.rs",
       "old": "        let node = node.map(|id| self.index.canonical.nodes[id.0].evidence);",
       "new": "        let node = node.and_then(|_| None);",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported"]
     },
     {
       "name": "perl-hidden-pod-is-reported-on-the-last-recovery-node",
-      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/unread.rs",
       "old": "        if self.node.is_none() {\n            *self = Self {",
       "new": "        if true {\n            *self = Self {",
       "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported"]
@@ -2065,7 +2065,7 @@
     },
     {
       "name": "perl-search-reads-the-blocks",
-      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/unread.rs",
       "old": "        self.unread = Some(from.max(span.end));",
       "new": "        self.unread = Some(from);",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_recovery_node_is_withheld", "documentation::collector::perl_tests::perl_hidden_pod_search_costs_linear_work"]

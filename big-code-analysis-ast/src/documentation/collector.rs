@@ -1,13 +1,11 @@
 //! Coordinated source-order traversal and immutable-index construction.
 
 use std::collections::{HashMap, HashSet};
-use std::ops::Range;
 
 use super::budget::{CollectionBudget, WorkBudget};
 use super::canonical::{CanonicalNodes, NodeId, Projection};
 use super::recognition::{NativeRules, SourceRules};
 use super::streaming::{markers, positional};
-use super::text::TextError;
 use super::*;
 use crate::lang_helpers::tcl_scan::CommandScan;
 use crate::{Ancestors, Checker, FoldCache, Node, SiblingCache};
@@ -27,6 +25,7 @@ pub(super) mod qualifications;
 mod rust;
 mod tcl;
 mod tcl_rows;
+mod unread;
 #[cfg(any(test, feature = "test-support"))]
 pub(super) use rust::{attribute_children, carrier_children};
 
@@ -158,7 +157,7 @@ struct Builder<'s> {
     pod_doubt: pod_doubt::Doubt,
     /// The search for POD (Perl) or for declaring commands (Tcl, iRules)
     /// that the grammar may hide.
-    hidden: UnreadSearch,
+    hidden: unread::UnreadSearch,
     /// The Tcl or iRules declaration bodies the walk is inside.
     open_bodies: usize,
     ruff_open: Vec<tcl::OpenProcedure<'s>>,
@@ -177,50 +176,11 @@ impl<'s> Builder<'s> {
             irules_selected: HashSet::new(),
             irules_body_initial: HashSet::new(),
             pod_doubt: pod_doubt::Doubt::default(),
-            hidden: UnreadSearch::default(),
+            hidden: unread::UnreadSearch::default(),
             open_bodies: 0,
             ruff_open: Vec::new(),
             shdoc: crate::lang_helpers::shdoc::Reading::default(),
         }
-    }
-}
-
-/// A search of the bytes behind the first recovery node, or other node the
-/// grammar may misread, for what that node may hide from the walk. The bytes
-/// are read once, in order, between the nodes the walk reads. The first find
-/// gives the file one assessment on the node that started the search, and
-/// the search ends.
-#[derive(Debug, Default)]
-struct UnreadSearch {
-    node: Option<NodeId>,
-    reason: &'static str,
-    unread: Option<usize>,
-}
-
-impl UnreadSearch {
-    /// Starts the search at `at` for `node`, unless a search has started.
-    fn start(&mut self, node: NodeId, at: usize, reason: &'static str) {
-        if self.node.is_none() {
-            *self = Self {
-                node: Some(node),
-                reason,
-                unread: Some(at),
-            };
-        }
-    }
-
-    /// The bytes still to search before `span`, while the search runs; the
-    /// next call goes on behind `span`.
-    fn advance(&mut self, span: &Range<usize>) -> Option<Range<usize>> {
-        let from = self.unread?;
-        self.unread = Some(from.max(span.end));
-        Some(from..span.start)
-    }
-
-    /// Ends the search at a find: the node and the reason of the assessment.
-    fn found(&mut self) -> (Option<NodeId>, &'static str) {
-        self.unread = None;
-        (self.node, self.reason)
     }
 }
 
@@ -306,52 +266,6 @@ impl<'s> Builder<'s> {
             document: None,
         });
         self.index.canonical.nodes[scope.0].pending.push(assessment);
-    }
-
-    /// Attaches an assessment to each owner, or to `fallback`'s pending work
-    /// when there is none.
-    fn attach(
-        &mut self,
-        assessment: AssessmentId,
-        owners: &[OwnerId],
-        fallback: NodeId,
-        budget: &CollectionBudget,
-    ) -> Result<(), CollectionError> {
-        for owner in owners {
-            budget.step()?;
-            self.index.assessments_by_owner[owner.0].push(assessment);
-        }
-        if owners.is_empty() {
-            self.index.canonical.nodes[fallback.0]
-                .pending
-                .push(assessment);
-        }
-        Ok(())
-    }
-
-    /// Records pending work that belongs to the file: owner 0.
-    fn file_pending(
-        &mut self,
-        node: Option<NodeEvidence<'s>>,
-        axis: AssessmentAxis,
-        reason: &'static str,
-        document: Option<DocumentId>,
-    ) {
-        let assessment = self.assess(Assessment {
-            axis,
-            reason,
-            node,
-            document,
-        });
-        self.index.assessments_by_owner[0].push(assessment);
-    }
-
-    /// Ends the search for what the grammar may hide at a find, with one
-    /// assessment for the file.
-    fn hidden_found(&mut self) {
-        let (node, reason) = self.hidden.found();
-        let node = node.map(|id| self.index.canonical.nodes[id.0].evidence);
-        self.file_pending(node, AssessmentAxis::Occurrence, reason, None);
     }
 
     #[allow(clippy::too_many_lines)] // Enter/exit visitor: one arm per profile hook.
@@ -643,22 +557,6 @@ impl<'s> Builder<'s> {
         Ok(())
     }
 
-    // Only Doxygen's name index reads `signature_complex`.
-    fn propagate_complex_signature(&mut self, id: NodeId) {
-        let record = &self.index.canonical.nodes[id.0];
-        let complex = record.signature_complex
-            || matches!(
-                record.evidence.node().kind(),
-                "lambda_expression"
-                    | "optional_parameter_declaration"
-                    | "function_definition"
-                    | "declaration"
-            );
-        if let Some(parent) = record.parent {
-            self.index.canonical.nodes[parent.0].signature_complex |= complex;
-        }
-    }
-
     fn inherit_context(&mut self, id: NodeId, node: &Node<'s>) {
         if let Some(parent) = self.index.canonical.nodes[id.0].parent {
             let outer = &self.index.canonical.nodes[parent.0];
@@ -841,6 +739,7 @@ impl<'s> Builder<'s> {
         run: markers::MarkerRun<'s>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
+        // bca: suppress(abc) -- one pass over a run's members: forward, gathered and local drafts each take their own target and binding rule.
         let target = self.evidence_id(run.target)?;
         let scope = self.evidence_id(run.containing)?.unwrap_or(NodeId(0));
         let code_before = self.evidence_id(run.code_before)?;
@@ -893,9 +792,14 @@ impl<'s> Builder<'s> {
                     continue;
                 }
                 let mut draft = Draft {
+                    fragments: vec![id],
+                    target: None,
+                    scope,
+                    binding: None,
+                    role: DocumentRole::Primary,
                     unresolved: member.uncertainty,
+                    pending: false,
                     gap: run_gap,
-                    ..Draft::new(vec![id], None, scope, DocumentRole::Primary)
                 };
                 self.local_target(&mut draft, local_node, budget)?;
                 if self.index.profile == Profile::BcaPhpSource
@@ -1187,8 +1091,10 @@ impl<'s> Builder<'s> {
         for document in self.index.facts.documents() {
             budget.step()?;
             // Every document holds a fragment of at least one piece.
-            let key = self.index.facts.document_order(document);
-            keys.push(key.map_err(|_| SourceError::Excluded)?);
+            let Ok(key) = self.index.facts.document_order(document) else {
+                return Err(SourceError::Excluded.into());
+            };
+            keys.push(key);
         }
         for key in super::ordering::ordered(keys, budget)? {
             budget.step()?;
@@ -1230,16 +1136,6 @@ impl<'s> Builder<'s> {
         }
         self.order_qualifications(&ranks, budget)?;
         Ok(())
-    }
-}
-
-/// The content of a rendered text: the text, or the reason it has none. A
-/// source error, such as a cancellation, ends the collection.
-fn text_content(result: Result<Content<'_>, TextError>) -> Result<Content<'_>, SourceError> {
-    match result {
-        Ok(content) => Ok(content),
-        Err(TextError::Source(error)) => Err(error),
-        Err(TextError::Unavailable(reason)) => Ok(Content::Unavailable(reason)),
     }
 }
 
