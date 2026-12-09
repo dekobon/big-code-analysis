@@ -35,9 +35,7 @@ impl Loc for GoCode {
             G::RawStringLiteral => {
                 add_multiline_string_ploc(node, ancestors, stats, start);
             }
-            G::Comment => {
-                add_positional_comment::<Self>(node, code, ancestors, stats);
-            }
+            G::Comment => add_positional_comment::<Self>(node, code, ancestors, stats),
             G::FallthroughStatement
             | G::BreakStatement
             | G::ContinueStatement

@@ -45,9 +45,7 @@ impl Loc for LuaCode {
             Lua::LBRACKLBRACK | Lua::RBRACKRBRACK
                 if ancestors.parent_has_kind(node, Lua::Comment as u16) => {}
 
-            Lua::Comment => {
-                add_positional_comment::<Self>(node, code, ancestors, stats);
-            }
+            Lua::Comment => add_positional_comment::<Self>(node, code, ancestors, stats),
 
             // Standalone assignment (`x = 1`). Skip when nested inside a local variable
             // declaration (`local x = 1`) — the parent VariableDeclaration already counts.
