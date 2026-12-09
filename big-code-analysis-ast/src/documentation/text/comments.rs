@@ -1,7 +1,7 @@
 //! Comment-local cleanup over source coordinates, before any output copying.
 
 use super::source_cursor::SourceCursor;
-use super::{TextBuilder, TextError};
+use super::{TextBuilder, TextError, rust::Input};
 use crate::documentation::budget::WorkBudget;
 use crate::documentation::{Content, Fragment, Origin, Profile, SourceContext, UnavailableReason};
 use crate::lang_helpers::doc_text::pod_comment_command;
@@ -338,6 +338,10 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
     if profile == Profile::Ruff {
         return render_ruff(context, fragments, budget);
     }
+    if profile == Profile::Rust {
+        let inputs: Vec<_> = fragments.iter().copied().map(Input::Comment).collect();
+        return super::rust::render(context, &inputs, budget);
+    }
     render_local(profile, context, fragments, budget, false)
 }
 
@@ -471,20 +475,13 @@ fn render_local<'s, B: WorkBudget>(
         budget.step().map_err(Into::into)?;
         blocks.push(prepare(profile, context, fragment, budget, source_cleaned)?);
     }
-    if profile == Profile::Rust {
-        rust_fragments(&mut blocks, context.bytes(), budget)?;
-    }
-    if profile == Profile::Rust || blocks.first().is_some_and(|block| block.markdown) {
+    if blocks.first().is_some_and(|block| block.markdown) {
         let mut minimum = usize::MAX;
         for block in &blocks {
             for line in &block.lines {
                 budget.step().map_err(Into::into)?;
                 let indent = margin(&context.bytes()[line.content.clone()], budget)?;
-                if !blank(
-                    &context.bytes()[line.content.clone()],
-                    profile == Profile::Rust,
-                    budget,
-                )? {
+                if !blank(&context.bytes()[line.content.clone()], false, budget)? {
                     minimum = minimum.min(indent);
                 }
             }
@@ -493,11 +490,7 @@ fn render_local<'s, B: WorkBudget>(
             for block in &mut blocks {
                 for line in &mut block.lines {
                     budget.step().map_err(Into::into)?;
-                    if !blank(
-                        &context.bytes()[line.content.clone()],
-                        profile == Profile::Rust,
-                        budget,
-                    )? {
+                    if !blank(&context.bytes()[line.content.clone()], false, budget)? {
                         line.content.start += minimum;
                     }
                 }
@@ -517,13 +510,11 @@ fn emit_blocks<'s, B: WorkBudget>(
     let mut builder = TextBuilder::default();
     let mut first_block = 0;
     let mut last_block = blocks.len();
-    if profile != Profile::Rust {
-        while first_block < last_block && empty_block(&blocks[first_block], budget)? {
-            first_block += 1;
-        }
-        while last_block > first_block && empty_block(&blocks[last_block - 1], budget)? {
-            last_block -= 1;
-        }
+    while first_block < last_block && empty_block(&blocks[first_block], budget)? {
+        first_block += 1;
+    }
+    while last_block > first_block && empty_block(&blocks[last_block - 1], budget)? {
+        last_block -= 1;
     }
     for (position, block) in blocks.iter().enumerate().take(last_block).skip(first_block) {
         budget.step().map_err(Into::into)?;
@@ -533,13 +524,13 @@ fn emit_blocks<'s, B: WorkBudget>(
         let mut source = SourceCursor::new(&fragments[position].source);
         let mut first = 0;
         let mut end = block.lines.len();
-        if profile != Profile::Rust && position == first_block {
+        if position == first_block {
             while first < end && block.lines[first].content.is_empty() {
                 budget.step().map_err(Into::into)?;
                 first += 1;
             }
         }
-        if profile != Profile::Rust && position + 1 == last_block {
+        if position + 1 == last_block {
             while end > first && block.lines[end - 1].content.is_empty() {
                 budget.step().map_err(Into::into)?;
                 end -= 1;

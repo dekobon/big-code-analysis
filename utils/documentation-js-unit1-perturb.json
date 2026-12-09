@@ -524,8 +524,8 @@
     {
       "name": "leading-boundary-line-kept",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        if profile != Profile::Rust && position == first_block {",
-      "new": "        if profile == Profile::Rust && position == first_block {",
+      "old": "        if position == first_block {",
+      "new": "        if false && position == first_block {",
       "expect": [
         "documentation::collector::js_tests::javascript_block_text_loses_its_delimiters_and_one_star_per_line",
         "documentation::collector::js_tests::mozjs_block_text_loses_its_delimiters_and_one_star_per_line",
@@ -536,8 +536,8 @@
     {
       "name": "trailing-boundary-line-kept",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        if profile != Profile::Rust && position + 1 == last_block {",
-      "new": "        if profile == Profile::Rust && position + 1 == last_block {",
+      "old": "        if position + 1 == last_block {",
+      "new": "        if false && position + 1 == last_block {",
       "expect": [
         "documentation::collector::js_tests::javascript_block_text_loses_its_delimiters_and_one_star_per_line",
         "documentation::collector::js_tests::mozjs_block_text_loses_its_delimiters_and_one_star_per_line",

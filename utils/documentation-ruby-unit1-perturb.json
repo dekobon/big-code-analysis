@@ -330,8 +330,8 @@
     {
       "name": "leading-empty-member-kept",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        while first_block < last_block && empty_block(&blocks[first_block], budget)? {",
-      "new": "        while first_block > last_block && empty_block(&blocks[first_block], budget)? {",
+      "old": "    while first_block < last_block && empty_block(&blocks[first_block], budget)? {",
+      "new": "    while first_block > last_block && empty_block(&blocks[first_block], budget)? {",
       "expect": [
         "documentation::collector::ruby_tests::ruby_hash_rows_on_consecutive_rows_join_into_one_run",
         "documentation::collector::ruby_tests::ruby_double_hash_rows_keep_their_outcome"
