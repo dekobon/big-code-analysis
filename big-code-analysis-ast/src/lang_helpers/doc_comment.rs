@@ -12,7 +12,7 @@ pub(crate) use super::doc_text::{
 use crate::checker::Checker;
 use crate::documentation::budget::{self as work, NoBudget, WorkBudget, infallible};
 use crate::documentation::recognition::{PublicRules, SourceRules, source_target};
-use crate::documentation::streaming::markers::CandidateView;
+use crate::documentation::streaming::markers::{CandidateView, legacy_marker};
 use crate::node::{Ancestors, FoldLane, Node};
 
 /// How a language's tool attaches a doc comment to the declaration after
@@ -171,9 +171,7 @@ pub(crate) fn token_spelling<C: Checker>(node: &Node, code: &[u8]) -> Vec<u8> {
     spelling
 }
 
-/// Whether `comment` lies outside every function and closure body, by the
-/// same fold [`documents_where_it_sits`] runs, for a language whose
-/// in-body doc comments document wherever they sit and so must not bind.
+/// [`outside_function_bodies_with_budget`] without a budget.
 #[must_use]
 pub(crate) fn outside_function_bodies<'a, T: Checker>(
     comment: &Node<'a>,
@@ -185,6 +183,9 @@ pub(crate) fn outside_function_bodies<'a, T: Checker>(
     ))
 }
 
+/// Whether `comment` lies outside every function and closure body, by the
+/// same fold [`documents_where_it_sits`] runs, for a language whose
+/// in-body doc comments document wherever they sit and so must not bind.
 pub(crate) fn outside_function_bodies_with_budget<'a, T: Checker, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
@@ -196,11 +197,7 @@ pub(crate) fn outside_function_bodies_with_budget<'a, T: Checker, B: WorkBudget>
     )?)
 }
 
-/// Whether an ancestor of `node`, past the `skip` nearest ones, holds it
-/// in a function body. One step closure for the shared
-/// [`FoldLane::DocInBody`] memo: `fold_down` serves a cached answer to
-/// every caller on the lane, so the question must be asked the same way
-/// everywhere.
+/// [`held_in_body_with_budget`] without a budget.
 fn held_in_body<'a, T: Checker>(
     node: &Node<'a>,
     code: &[u8],
@@ -212,6 +209,11 @@ fn held_in_body<'a, T: Checker>(
     ))
 }
 
+/// Whether an ancestor of `node`, past the `skip` nearest ones, holds it
+/// in a function body. One step closure for the shared
+/// [`FoldLane::DocInBody`] memo: `fold_down` serves a cached answer to
+/// every caller on the lane, so the question must be asked the same way
+/// everywhere.
 fn held_in_body_with_budget<'a, T: Checker, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
@@ -255,7 +257,7 @@ fn held_in_body_with_budget<'a, T: Checker, B: WorkBudget>(
 /// ([`Checker::DOC_COMMENTS_IN_FUNCTION_BODIES`]). Read by the marker
 /// languages' comment arms (#1597).
 #[must_use]
-pub fn documents_where_it_sits<'a, T: Checker>(
+pub(crate) fn documents_where_it_sits<'a, T: Checker>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -285,7 +287,7 @@ pub fn documents_where_it_sits<'a, T: Checker>(
 /// does not attach forward ([`DocBinding::forward`]). A forward one
 /// documents only through [`bound_doc_run`] (#1613).
 #[must_use]
-pub fn documents_unbound<'a, T: Checker>(
+pub(crate) fn documents_unbound<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -294,10 +296,11 @@ pub fn documents_unbound<'a, T: Checker>(
 }
 
 /// Credits the doc comments a bound language's tool attaches to the
-/// declaration after them (#1613). Called from the LOC comment arm for
-/// every comment; `credit` receives each attached doc comment, whose own
-/// arm has already billed its rows as `cloc`. A language with no
-/// [`Checker::DOC_BINDING`] credits nothing here.
+/// declaration after them (#1613). Called through
+/// `documentation::streaming::marker_comment` for every comment; `credit`
+/// receives each attached doc comment, whose own arm has already billed
+/// its rows as `cloc`. A language with no [`Checker::DOC_BINDING`] credits
+/// nothing here.
 ///
 /// The comments compared are one *stretch*: the comment siblings between
 /// two other siblings, read past those [`DocBinding::skips`] names and any
@@ -309,7 +312,7 @@ pub fn documents_unbound<'a, T: Checker>(
 /// anywhere else — a statement, a macro call, a closing brace, the end of
 /// the file — documents nothing. Members are siblings, so one in-body test
 /// ([`documents_where_it_sits`]) answers for them all.
-pub fn bound_doc_run<'a, T: Checker>(
+pub(crate) fn bound_doc_run<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -318,8 +321,7 @@ pub fn bound_doc_run<'a, T: Checker>(
     let Some(binding) = T::DOC_BINDING else {
         return;
     };
-    let view = CandidateView::Legacy;
-    let end = match stretch_end::<T>(comment, code, ancestors, binding.skips, view) {
+    let end = match stretch_end::<T>(comment, code, ancestors, binding.skips) {
         // A later member decides.
         StretchEnd::Undecided => return,
         // Nothing documents, and no block gathers the stretch either.
@@ -333,22 +335,15 @@ pub fn bound_doc_run<'a, T: Checker>(
         members: stretch,
         code_before,
         ..
-    } = collect_stretch::<T>(comment, code, ancestors, binding.skips, view);
-    let forward = |n: &Node<'a>| {
-        view.marker::<T>(n, code, ancestors) && (binding.forward)(n, code, ancestors)
-    };
+    } = collect_stretch::<T>(comment, code, ancestors, binding.skips);
+    let marker = |n: &Node<'a>| legacy_marker::<T>(n, code, ancestors);
+    let forward = |n: &Node<'a>| marker(n) && (binding.forward)(n, code, ancestors);
     let StretchEnd::AtTarget { next, target } = end else {
         if let Some(gathers) = binding.gathers {
-            bind_gathered(
-                &stretch,
-                code,
-                gathers,
-                |n| view.marker::<T>(n, code, ancestors),
-                forward,
-            )
-            .kept
-            .iter()
-            .for_each(&mut credit);
+            bind_gathered(&stretch, code, gathers, marker, forward)
+                .kept
+                .iter()
+                .for_each(&mut credit);
         }
         return;
     };
@@ -396,7 +391,8 @@ impl BoundSelection<'_> {
     }
 }
 
-pub(crate) fn select_bound<'a, T: Checker>(
+/// [`select_bound_with_budget`] without a budget.
+fn select_bound<'a, T: Checker>(
     stretch: &[Node<'a>],
     code: &[u8],
     kept: KeptDocs,
@@ -484,29 +480,29 @@ pub(crate) enum StretchEnd<'a> {
     SuffixGap,
 }
 
-/// Where the stretch `comment` belongs to ends. The scan stops at the
-/// first sibling that is neither skipped nor a parse error read past, so
-/// it never passes a later comment of the stretch. Only an error is asked
-/// whether it is read past, and only once the binding's own `skips` and
-/// [`Checker::is_doc_target`] have passed on it, so a binding that decides
-/// errors itself (Doxygen's) keeps its reading.
-pub(crate) fn stretch_end<'a, T: Checker>(
+/// [`stretch_end_with_budget`] without a budget, in the legacy view.
+fn stretch_end<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
     skips: for<'b> fn(&Node<'a>, Ancestors<'a, 'b>) -> bool,
-    view: CandidateView,
 ) -> StretchEnd<'a> {
     infallible(stretch_end_with_budget::<PublicRules<T>, _>(
         comment,
         code,
         ancestors,
         |node, ancestors| Ok(skips(node, ancestors)),
-        view,
+        CandidateView::Legacy,
         &NoBudget,
     ))
 }
 
+/// Where the stretch `comment` belongs to ends. The scan stops at the
+/// first sibling that is neither skipped nor a parse error read past, so
+/// it never passes a later comment of the stretch. Only an error is asked
+/// whether it is read past, and only once the binding's own `skips` and
+/// [`Checker::is_doc_target`] have passed on it, so a binding that decides
+/// errors itself (Doxygen's) keeps its reading.
 pub(crate) fn stretch_end_with_budget<'a, R: SourceRules, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
@@ -583,24 +579,6 @@ fn exhausted_stretch<'a, B: WorkBudget>(
     )
 }
 
-#[cfg(all(test, feature = "rust"))]
-fn suffix_gap<'a>(
-    comment: &Node<'a>,
-    last_examined_end: usize,
-    code: &[u8],
-    ancestors: Ancestors<'a, '_>,
-    view: CandidateView<'_>,
-) -> bool {
-    infallible(suffix_gap_with_budget(
-        comment,
-        last_examined_end,
-        code,
-        ancestors,
-        view,
-        &NoBudget,
-    ))
-}
-
 fn suffix_gap_with_budget<'a, B: WorkBudget>(
     comment: &Node<'a>,
     last_examined_end: usize,
@@ -649,19 +627,19 @@ pub(crate) struct CollectedStretch<'a> {
     pub(crate) prefix_gap: bool,
 }
 
-pub(crate) fn collect_stretch<'a, T: Checker>(
+/// [`collect_stretch_with_budget`] without a budget, in the legacy view.
+fn collect_stretch<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
     skips: for<'b> fn(&Node<'a>, Ancestors<'a, 'b>) -> bool,
-    view: CandidateView,
 ) -> CollectedStretch<'a> {
     infallible(collect_stretch_with_budget::<PublicRules<T>, _>(
         comment,
         code,
         ancestors,
         |node, ancestors| Ok(skips(node, ancestors)),
-        view,
+        CandidateView::Legacy,
         &NoBudget,
     ))
 }
@@ -726,18 +704,6 @@ pub(crate) fn collect_stretch_with_budget<'a, R: SourceRules, B: WorkBudget>(
 /// error between the item's doc comment and the rest of it. Given the
 /// benefit of the doubt, as Doxygen's binding gives one (`doxygen_skips`),
 /// rather than dropping the doc comment on a parse failure.
-#[cfg(all(test, feature = "c"))]
-fn read_past_error_in<'a, T: Checker>(
-    node: &Node<'a>,
-    code: &[u8],
-    ancestors: Ancestors<'a, '_>,
-    view: CandidateView,
-) -> bool {
-    infallible(read_past_error_with_budget::<PublicRules<T>, _>(
-        node, code, ancestors, view, &NoBudget,
-    ))
-}
-
 fn read_past_error_with_budget<'a, R: SourceRules, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
@@ -760,18 +726,6 @@ fn read_past_error_with_budget<'a, R: SourceRules, B: WorkBudget>(
 /// chain the children are judged with none, which a target test that
 /// climbs pays for at `O(depth)`; every production walk lends one, so
 /// only a test reaches that fallback.
-#[cfg(all(test, feature = "java"))]
-fn error_holds_target_in<'a, T: Checker>(
-    error: &Node<'a>,
-    code: &[u8],
-    ancestors: Ancestors<'a, '_>,
-    view: CandidateView,
-) -> bool {
-    infallible(error_holds_target_with_budget::<PublicRules<T>, _>(
-        error, code, ancestors, view, &NoBudget,
-    ))
-}
-
 fn error_holds_target_with_budget<'a, R: SourceRules, B: WorkBudget>(
     error: &Node<'a>,
     code: &[u8],
@@ -809,7 +763,8 @@ pub(crate) struct Gathered<'a> {
 
 crate::observation::counter!(gatherer_probes);
 
-pub(crate) fn bind_gathered<'a>(
+/// [`bind_gathered_with_budget`] without a budget.
+fn bind_gathered<'a>(
     stretch: &[Node<'a>],
     code: &[u8],
     gathers: fn(&Node, &[u8]) -> bool,
@@ -978,10 +933,10 @@ fn bind_nearest<'a, T: Checker, B: WorkBudget>(
 /// Credits the rows of the comment run that `comment` ends, when the
 /// run is documentation: it sits directly above a node the language's
 /// [`Checker::is_doc_target`] accepts, or its first member opens a
-/// block per [`Checker::is_doc_run_opener`]. Called from a language's
-/// LOC comment arm for every comment; only the run's last member does
-/// any work beyond one sibling step, so a run of `k` rows costs `O(k)`
-/// sibling steps in total (#1597).
+/// block per [`Checker::is_doc_run_opener`]. Called through
+/// `documentation::streaming::positional_comment` for every comment; only
+/// the run's last member does any work beyond one sibling step, so a run
+/// of `k` rows costs `O(k)` sibling steps in total (#1597).
 ///
 /// A run is the maximal chain of comment siblings on consecutive rows
 /// that hold nothing but comments; a trailing comment (`x := 1 // t`)
@@ -995,13 +950,13 @@ fn bind_nearest<'a, T: Checker, B: WorkBudget>(
 /// `credit(first_row, last_row)` per member, skipping the members
 /// [`Checker::is_doc_run_directive`] names (`//go:generate`, a Ruby
 /// shebang) — part of the group, not of the documentation.
-pub fn leading_doc_run<'a, T: Checker>(
+pub(crate) fn leading_doc_run<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
     mut credit: impl FnMut(usize, usize),
 ) {
-    let Some(run) = positional_run::<T>(comment, code, ancestors, CandidateView::Legacy) else {
+    let Some(run) = positional_run::<T>(comment, code, ancestors) else {
         return;
     };
     let Some(first) = run.first_eligible else {
@@ -1097,14 +1052,18 @@ crate::observation::counter!(
     cfg(any(test, feature = "test-support"))
 );
 
-pub(crate) fn positional_run<'a, T: Checker>(
+/// [`positional_run_with_budget`] without a budget, in the legacy view.
+fn positional_run<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
-    view: CandidateView<'_>,
 ) -> Option<PositionalRun<'a>> {
     infallible(positional_run_with_budget::<PublicRules<T>, _>(
-        comment, code, ancestors, view, &NoBudget,
+        comment,
+        code,
+        ancestors,
+        CandidateView::Legacy,
+        &NoBudget,
     ))
 }
 
@@ -1144,13 +1103,30 @@ pub(crate) fn positional_run_with_budget<'a, R: SourceRules, B: WorkBudget>(
     } else {
         RunEnd::Token
     };
-    let mut run = collect_positional_prefix::<R, B>(comment, code, ancestors, view, budget)?;
-    run.next = next;
-    run.below = below.filter(|_| continuous);
-    run.suffix_gap = next.is_none()
+    let start = collect_positional_prefix::<R, B>(comment, code, ancestors, view, budget)?;
+    let suffix_gap = next.is_none()
         && suffix_gap_with_budget(comment, comment.end_byte(), code, ancestors, view, budget)?;
-    run.end = end;
-    Ok(Some(run))
+    Ok(Some(PositionalRun {
+        first: start.first,
+        last: *comment,
+        first_eligible: start.first_eligible,
+        next,
+        below: below.filter(|_| continuous),
+        code_before: start.code_before,
+        prefix_gap: start.prefix_gap,
+        suffix_gap,
+        end,
+    }))
+}
+
+/// What the backward scan from a run's last member finds: the run's first
+/// member, the first that may document, the code before the run, and
+/// whether excluded bytes interrupt the run's start.
+struct RunStart<'a> {
+    first: Node<'a>,
+    first_eligible: Option<Node<'a>>,
+    code_before: Option<Node<'a>>,
+    prefix_gap: bool,
 }
 
 fn collect_positional_prefix<'a, R: SourceRules, B: WorkBudget>(
@@ -1159,19 +1135,14 @@ fn collect_positional_prefix<'a, R: SourceRules, B: WorkBudget>(
     ancestors: Ancestors<'a, '_>,
     view: CandidateView<'_>,
     budget: &B,
-) -> Result<PositionalRun<'a>, B::Error> {
+) -> Result<RunStart<'a>, B::Error> {
     // bca: suppress(cognitive, halstead) -- one reverse state machine preserves clean rows, same-row comments, trailing rows and excluded boundaries.
     positional_runs_collected::record();
-    let mut run = PositionalRun {
+    let mut run = RunStart {
         first: *comment,
-        last: *comment,
         first_eligible: Some(*comment),
-        next: None,
-        below: None,
         code_before: None,
         prefix_gap: false,
-        suffix_gap: false,
-        end: crate::documentation::streaming::positional::RunEnd::EndOfScope,
     };
     let mut clean_first = None;
     let mut row_first = *comment;
@@ -1281,20 +1252,22 @@ mod tests {
                 assert_eq!(ancestors.parent(node).unwrap().end_byte(), 19);
                 // Exercise the exhaustion helper directly: the parsed closing
                 // brace normally stops marker scanning before this tail check.
-                assert!(!suffix_gap(
+                assert!(!infallible(suffix_gap_with_budget(
                     node,
                     node.end_byte(),
                     source,
                     ancestors,
-                    CandidateView::Source(&context)
-                ));
-                assert!(suffix_gap(
+                    CandidateView::Source(&context),
+                    &NoBudget,
+                )));
+                assert!(infallible(suffix_gap_with_budget(
                     &parser.root_node(),
                     20,
                     source,
                     Ancestors::known(&[]),
-                    CandidateView::Source(&context)
-                ));
+                    CandidateView::Source(&context),
+                    &NoBudget,
+                )));
                 checked += 1;
             }
         });
@@ -1307,7 +1280,13 @@ mod tests {
         code: &[u8],
         ancestors: Ancestors<'a, '_>,
     ) -> bool {
-        read_past_error_in::<T>(node, code, ancestors, CandidateView::Legacy)
+        infallible(read_past_error_with_budget::<PublicRules<T>, _>(
+            node,
+            code,
+            ancestors,
+            CandidateView::Legacy,
+            &NoBudget,
+        ))
     }
 
     #[cfg(feature = "java")]
@@ -1316,7 +1295,13 @@ mod tests {
         code: &[u8],
         ancestors: Ancestors<'a, '_>,
     ) -> bool {
-        error_holds_target_in::<T>(node, code, ancestors, CandidateView::Legacy)
+        infallible(error_holds_target_with_budget::<PublicRules<T>, _>(
+            node,
+            code,
+            ancestors,
+            CandidateView::Legacy,
+            &NoBudget,
+        ))
     }
 
     /// Every language's `DOC_BINDING` spreads `..DocBinding::new(kept)`

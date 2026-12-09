@@ -19,8 +19,9 @@ pub mod bash;
 // re-exported below rather than by widening the module (#1695).
 pub(crate) mod case_arms;
 // Crate-private: the doc-comment predicates are read by this crate's
-// `Checker` impls; only the run walk the LOC metric drives is
-// re-exported below.
+// `Checker` impls and documentation stream; only `DocBinding` and
+// `KeptDocs` are re-exported below, because `Checker::DOC_BINDING` names
+// them.
 pub(crate) mod doc_comment;
 // Crate-private: the per-tool doc-marker tests over a comment's bytes,
 // split from the binding walk in `doc_comment` (#1649), which re-exports
