@@ -165,9 +165,7 @@ impl Builder<'_> {
             if node.kind_id() == Irules::Arguments as u16 {
                 break;
             }
-            if node.has_error()
-                || !matches!(node.kind_id(), kind if kind == Irules::SimpleWord as u16 || kind == Irules::EscapedCharacter as u16)
-            {
+            if node.has_error() || !name_piece(node) {
                 return Ok(false);
             }
             if let Some(end) = name

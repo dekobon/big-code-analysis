@@ -626,7 +626,7 @@ impl<'s> Builder<'s> {
                 }
                 _ => false,
             };
-        if self.index.profile == Profile::Irules && T::lang() == crate::LANG::Irules {
+        if self.index.profile == Profile::Irules {
             return Ok(());
         }
         let qualifies = if typescript_child {
@@ -644,8 +644,7 @@ impl<'s> Builder<'s> {
                 || node.has_error()
                 || conditional_kind(node.kind())
                 || node.is_missing()
-                || (self.index.profile == Profile::Shdoc && self.shdoc.waits())
-                || (self.index.profile == Profile::Shdoc && in_substitution)
+                || (self.index.profile == Profile::Shdoc && (self.shdoc.waits() || in_substitution))
             {
                 self.index.canonical.nodes[id.0].projection = Projection::Pending;
             } else {
@@ -795,8 +794,8 @@ impl<'s> Builder<'s> {
             },
             budget,
         )?;
+        let retain = self.index.options.retain_unbound;
         for run in positional_runs {
-            let retain = self.index.options.retain_unbound;
             if let Some(run) = self.shdoc.confirm(run, retain, budget)? {
                 self.positional_run(run, budget)?;
             }

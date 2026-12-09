@@ -35,10 +35,8 @@ impl<'s> Builder<'s> {
             let id = NodeId(id);
             if self.irules_selected.contains(&id)
                 || self.index.canonical.node(id).kind_id() != COMMENT_KIND
+                || self.irules_body_initial.contains(&id)
             {
-                continue;
-            }
-            if self.irules_body_initial.contains(&id) {
                 continue;
             }
             let node = self.index.canonical.node(id);

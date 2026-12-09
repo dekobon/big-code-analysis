@@ -95,8 +95,8 @@
     {
       "name": "body-emits-unattached-evidence",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
-      "old": "if self.irules_body_initial.contains(&id) {",
-      "new": "if false {",
+      "old": "                || self.irules_body_initial.contains(&id)\n",
+      "new": "                || false\n",
       "expect": [
         "documentation::collector::irules_tests::irules_body_only_comment_and_leading_plus_body_are_distinct"
       ]
@@ -114,8 +114,8 @@
     {
       "name": "suppress-all-nested-evidence",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
-      "old": "if self.irules_body_initial.contains(&id) {",
-      "new": "if self.irules_body_initial.contains(&id) || self.index.canonical.nodes[id.0].parent != Some(NodeId(0)) {",
+      "old": "                || self.irules_body_initial.contains(&id)\n",
+      "new": "                || self.irules_body_initial.contains(&id)\n                || self.index.canonical.nodes[id.0].parent != Some(NodeId(0))\n",
       "expect": [
         "documentation::collector::irules_tests::irules_body_comment_in_a_nested_braced_command_remains_evidence"
       ]
@@ -212,9 +212,9 @@
     },
     {
       "name": "reject-escaped-name",
-      "file": "big-code-analysis-ast/src/documentation/collector/irules/registration.rs",
-      "old": "kind == Irules::SimpleWord as u16 || kind == Irules::EscapedCharacter as u16",
-      "new": "kind == Irules::SimpleWord as u16",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
+      "old": "        Irules::SimpleWord | Irules::EscapedCharacter\n",
+      "new": "        Irules::SimpleWord\n",
       "expect": [
         "documentation::collector::irules_tests::irules_static_escaped_names_and_bare_arguments_resolve"
       ]
@@ -385,8 +385,8 @@
     {
       "name": "kernel-irules-2",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "        |byte| !tcl_blank(byte),\n        budget,\n    )?\n    .is_none();",
-      "new": "        |byte| !tcl_blank(byte),\n        &crate::documentation::budget::NoBudget,\n    ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?\n    .is_none();",
+      "old": "            |byte| !tcl_blank(byte),\n            budget,\n        )?\n        .is_some()",
+      "new": "            |byte| !tcl_blank(byte),\n            &crate::documentation::budget::NoBudget,\n        ).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?\n        .is_some()",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
       ]
@@ -592,8 +592,8 @@
     {
       "name": "accept-adjacent-unseparated-body",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/command.rs",
-      "old": "    if code[gap.clone()].is_empty() {\n        return Ok(false);\n    }",
-      "new": "    if code[gap.clone()].is_empty() {\n        return Ok(true);\n    }",
+      "old": "    if gap.is_empty() {\n        return Ok(false);\n    }",
+      "new": "    if gap.is_empty() {\n        return Ok(true);\n    }",
       "expect": [
         "documentation::collector::irules_tests::irules_late_body_after_modifiers_is_not_one_command"
       ]
@@ -610,8 +610,8 @@
     {
       "name": "reject-tcl-horizontal-blanks-in-row-prefix",
       "file": "big-code-analysis-ast/src/documentation/collector/irules.rs",
-      "old": "        |byte| !tcl_blank(byte),\n        budget,",
-      "new": "        |byte| !matches!(byte, b' ' | b'\\t'),\n        budget,",
+      "old": "            |byte| !tcl_blank(byte),\n            budget,",
+      "new": "            |byte| !matches!(byte, b' ' | b'\\t'),\n            budget,",
       "expect": [
         "documentation::collector::irules_tests::irules_tcl_horizontal_blank_bytes_keep_leading_rows_and_command_gaps"
       ]
@@ -637,8 +637,8 @@
     {
       "name": "directives-do-not-suppress-irules-prose",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/leading.rs",
-      "old": "        let members = self.irules_leading_members(target, scope, budget)?;",
-      "new": "        if self.index.options.retain_directives { return Ok(()); }\n        let members = self.irules_leading_members(target, scope, budget)?;",
+      "old": "        let Some(members) = self.irules_leading_members(target, scope, budget)? else {",
+      "new": "        if self.index.options.retain_directives { return Ok(()); }\n        let Some(members) = self.irules_leading_members(target, scope, budget)? else {",
       "expect": [
         "documentation::collector::irules_tests::irules_directive_retention_does_not_change_prose_or_evidence"
       ]

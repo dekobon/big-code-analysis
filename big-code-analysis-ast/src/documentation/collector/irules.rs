@@ -11,6 +11,14 @@ use crate::lang_helpers::tcl_scan::{Command, Listed};
 
 const BODY_PENDING: &str = "Initial iRules body block awaits source documentation support";
 
+// A piece of a static name: a plain word or an escaped character.
+fn name_piece(node: tree_sitter::Node<'_>) -> bool {
+    matches!(
+        Irules::from(node.kind_id()),
+        Irules::SimpleWord | Irules::EscapedCharacter
+    )
+}
+
 pub(super) fn newline(index: &DocumentationIndex<'_>, id: NodeId) -> bool {
     let node = index.canonical.node(id);
     node.kind_id() == LINE_FEED_KIND && !node.is_missing()
@@ -30,8 +38,9 @@ pub(super) fn row(
 }
 
 /// The spelling end of comment `id` when the source includes `from` through
-/// the comment and only blanks stand between them: [`row`]'s test, for a row
-/// whose text starts at `from`.
+/// the comment and only Tcl blanks stand between them: [`row`]'s test, for a
+/// row whose text starts at `from`. The blanks are read only when the source
+/// includes all of those bytes.
 pub(super) fn row_after(
     index: &DocumentationIndex<'_>,
     id: NodeId,
@@ -45,17 +54,17 @@ pub(super) fn row_after(
     let covered = index
         .source
         .covers_with_budget(from..node.end_byte(), budget)?;
-    let horizontal = crate::documentation::byte_scan::position(
-        &index.source.bytes()[from..node.start_byte()],
-        |byte| !tcl_blank(byte),
-        budget,
-    )?
-    .is_none();
-    Ok(if covered && horizontal {
-        Some(spelling_end(index, node, budget)?)
-    } else {
-        None
-    })
+    if !covered
+        || crate::documentation::byte_scan::position(
+            &index.source.bytes()[from..node.start_byte()],
+            |byte| !tcl_blank(byte),
+            budget,
+        )?
+        .is_some()
+    {
+        return Ok(None);
+    }
+    Ok(Some(spelling_end(index, node, budget)?))
 }
 
 fn row_beginning(

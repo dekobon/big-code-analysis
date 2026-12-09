@@ -1,7 +1,6 @@
 use super::*;
 
 impl Builder<'_> {
-    #[allow(clippy::too_many_lines)] // Reads and stores one adjacent source run.
     pub(super) fn irules_leading(
         &mut self,
         target: NodeId,
@@ -9,8 +8,7 @@ impl Builder<'_> {
         certainty: Option<UnresolvedReason>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let members = self.irules_leading_members(target, scope, budget)?;
-        let Some(members) = members else {
+        let Some(members) = self.irules_leading_members(target, scope, budget)? else {
             return Ok(());
         };
         self.irules_publish_leading(target, scope, certainty, members, budget)

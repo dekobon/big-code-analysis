@@ -13,7 +13,7 @@ fn word_gap(
     gap: std::ops::Range<usize>,
     budget: &CollectionBudget,
 ) -> Result<bool, CollectionError> {
-    if code[gap.clone()].is_empty() {
+    if gap.is_empty() {
         return Ok(false);
     }
     let mut slash = false;
@@ -84,7 +84,10 @@ impl Builder<'_> {
                     return Ok(false);
                 }
             } else if position < 2
-                || matches!(node.kind_id(), kind if kind == Irules::Arguments as u16 || kind == Irules::BracedWord as u16)
+                || matches!(
+                    Irules::from(node.kind_id()),
+                    Irules::Arguments | Irules::BracedWord
+                )
             {
                 listed.push_word(node.start_byte(), node.end_byte());
             }
@@ -104,8 +107,7 @@ impl Builder<'_> {
         }
         let previous = self.index.canonical.node(children[position - 1]);
         let current = self.index.canonical.node(children[position]);
-        let joined_name = name_end == Some(previous.end_byte())
-            && matches!(current.kind_id(), kind if kind == Irules::SimpleWord as u16 || kind == Irules::EscapedCharacter as u16);
+        let joined_name = name_end == Some(previous.end_byte()) && name_piece(current);
         Ok(joined_name || self.irules_gap(previous.end_byte()..current.start_byte(), budget)?)
     }
 
@@ -115,9 +117,7 @@ impl Builder<'_> {
         name_end: &mut Option<usize>,
         listed: &mut Command,
     ) -> bool {
-        if position == 0
-            || !matches!(node.kind_id(), kind if kind == Irules::SimpleWord as u16 || kind == Irules::EscapedCharacter as u16)
-        {
+        if position == 0 || !name_piece(node) {
             return false;
         }
         if name_end.is_none() {

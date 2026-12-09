@@ -7,8 +7,10 @@ impl Builder<'_> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let node = self.index.canonical.node(id);
-        if !matches!(node.kind_id(), kind if kind == Irules::WhenEvent as u16 || kind == Irules::Procedure as u16)
-        {
+        if !matches!(
+            Irules::from(node.kind_id()),
+            Irules::WhenEvent | Irules::Procedure
+        ) {
             return Ok(());
         }
         let Some(body) = self.irules_body(id, budget)? else {

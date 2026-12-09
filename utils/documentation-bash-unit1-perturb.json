@@ -618,8 +618,8 @@
     {
       "name": "function-that-waits-is-an-owner",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                || node.is_missing()\n                || (self.index.profile == Profile::Shdoc && self.shdoc.waits())\n                || (self.index.profile == Profile::Shdoc && in_substitution)\n            {",
-      "new": "                || node.is_missing()\n                || (self.index.profile == Profile::Shdoc && in_substitution)\n            {",
+      "old": "                || (self.index.profile == Profile::Shdoc && (self.shdoc.waits() || in_substitution))",
+      "new": "                || (self.index.profile == Profile::Shdoc && in_substitution)",
       "expect": [
         "documentation::collector::shdoc_tests::bash_run_behind_the_place_where_the_scan_stops_is_withheld",
         "documentation::collector::shdoc_tests::bash_rows_that_bash_joins_to_code_open_no_run"
@@ -1901,8 +1901,8 @@
     {
       "name": "b27-c-substitution-ancestor-is-not-pending",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                || (self.index.profile == Profile::Shdoc && in_substitution)",
-      "new": "                || (self.index.profile == Profile::Shdoc && false && in_substitution)",
+      "old": "                || (self.index.profile == Profile::Shdoc && (self.shdoc.waits() || in_substitution))",
+      "new": "                || (self.index.profile == Profile::Shdoc && (self.shdoc.waits() || false && in_substitution))",
       "expect": [
         "documentation::collector::shdoc_tests::bash_functions_in_a_substitution_stay_pending"
       ]
