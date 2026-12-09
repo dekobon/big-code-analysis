@@ -72,16 +72,11 @@ impl<'s> CanonicalNodes<'s> {
         ordinal: usize,
     ) -> NodeId {
         let id = NodeId(self.nodes.len());
-        match self.by_id.entry(evidence.node().id()) {
-            Entry::Vacant(slot) => {
-                slot.insert(id);
-            }
-            Entry::Occupied(_) => {
-                self.shared_ids
-                    .entry(evidence.node().id())
-                    .or_default()
-                    .push(id);
-            }
+        let key = evidence.node().id();
+        if let Entry::Vacant(slot) = self.by_id.entry(key) {
+            slot.insert(id);
+        } else {
+            self.shared_ids.entry(key).or_default().push(id);
         }
         self.nodes.push(CanonicalNode {
             evidence,

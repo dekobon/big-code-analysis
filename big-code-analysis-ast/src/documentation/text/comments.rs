@@ -332,17 +332,15 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
     fragments: &[&Fragment<'s>],
     budget: &B,
 ) -> Result<Content<'s>, TextError> {
-    if profile == Profile::Pod {
-        return render_pod(context, fragments, budget);
+    match profile {
+        Profile::Pod => render_pod(context, fragments, budget),
+        Profile::Ruff => render_ruff(context, fragments, budget),
+        Profile::Rust => {
+            let inputs: Vec<_> = fragments.iter().copied().map(Input::Comment).collect();
+            super::rust::render(context, &inputs, budget)
+        }
+        _ => render_local(profile, context, fragments, budget, false),
     }
-    if profile == Profile::Ruff {
-        return render_ruff(context, fragments, budget);
-    }
-    if profile == Profile::Rust {
-        let inputs: Vec<_> = fragments.iter().copied().map(Input::Comment).collect();
-        return super::rust::render(context, &inputs, budget);
-    }
-    render_local(profile, context, fragments, budget, false)
 }
 
 // The rows of a Ruff document, joined as the other line comments are.
@@ -436,12 +434,8 @@ fn pod_lines<B: WorkBudget>(
 ) -> Result<Vec<Line>, TextError> {
     budget.step().map_err(Into::into)?;
     let mut lines = lines(bytes, spelling(fragment)?, false, budget)?;
-    if lines.len() > 1
-        && lines
-            .last()
-            .is_some_and(|line| bytes[line.content.clone()].starts_with(b"=cut"))
-    {
-        lines.pop();
+    if lines.len() > 1 {
+        lines.pop_if(|line| bytes[line.content.clone()].starts_with(b"=cut"));
     }
     Ok(lines)
 }
@@ -606,13 +600,8 @@ pub(super) fn rust_fragments<B: WorkBudget>(
         budget.step().map_err(Into::into)?;
         // str::lines omits a terminal empty line both before beautification
         // and when rustdoc reads the changed, joined fragment.
-        if block.lines.len() > 1
-            && block
-                .lines
-                .last()
-                .is_some_and(|line| line.content.is_empty())
-        {
-            block.lines.pop();
+        if block.lines.len() > 1 {
+            block.lines.pop_if(|line| line.content.is_empty());
         }
         let changed = beautify(block, bytes, budget)?;
         if changed {
@@ -626,14 +615,8 @@ pub(super) fn rust_fragments<B: WorkBudget>(
                 }
             }
         }
-        if changed
-            && block.lines.len() > 1
-            && block
-                .lines
-                .last()
-                .is_some_and(|line| line.content.is_empty())
-        {
-            block.lines.pop();
+        if changed && block.lines.len() > 1 {
+            block.lines.pop_if(|line| line.content.is_empty());
         }
     }
     Ok(())

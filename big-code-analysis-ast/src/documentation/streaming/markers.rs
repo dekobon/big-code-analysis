@@ -170,10 +170,7 @@ impl<'t> RunSelection<'t> {
                 budget,
             )?
         } else {
-            doc_comment::Gathered {
-                kept: Vec::new(),
-                gatherer: None,
-            }
+            doc_comment::Gathered::default()
         };
         let StretchEnd::AtTarget { next, target } = end else {
             return Ok(Self {
@@ -269,10 +266,7 @@ impl<'t> RunSelection<'t> {
             {
                 continue;
             }
-            let kept = selected.peek().is_some_and(|n| n.id() == node.id());
-            if kept {
-                selected.next();
-            }
+            let kept = selected.next_if(|n| n.id() == node.id()).is_some();
             let Some(forward) =
                 R::forward(node, request.context, ancestors, budget).map_err(Into::into)?
             else {

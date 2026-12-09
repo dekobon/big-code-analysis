@@ -173,8 +173,7 @@ impl<'s> TextBuilder<'s> {
     ) {
         let source = |at: usize| piece.range().start + at - output.start;
         let complete = self.text.len();
-        let mut copied = output.start;
-        if let Some(mut scalar) = divided.take() {
+        let copied = if let Some(mut scalar) = divided.take() {
             if complete == scalar.start {
                 scalar.pieces.push(piece.clone());
                 *divided = Some(scalar);
@@ -182,8 +181,10 @@ impl<'s> TextBuilder<'s> {
             }
             let (end, mapping) = scalar.close(&self.text, piece, output.start);
             self.mappings.push(mapping);
-            copied = end;
-        }
+            end
+        } else {
+            output.start
+        };
         if copied < complete {
             self.mappings.push(Mapping {
                 output: TextRange::validated(copied..complete),

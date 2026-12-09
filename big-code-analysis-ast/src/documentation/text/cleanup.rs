@@ -11,9 +11,9 @@ pub(super) struct Projection<'i, 's> {
     at: usize,
 }
 
-impl<'s> Projection<'_, 's> {
-    pub(super) fn new<'i>(value: &'i TextBuilder<'s>) -> Projection<'i, 's> {
-        Projection {
+impl<'i, 's> Projection<'i, 's> {
+    pub(super) fn new(value: &'i TextBuilder<'s>) -> Self {
+        Self {
             text: &value.text,
             mappings: &value.mappings,
             at: 0,

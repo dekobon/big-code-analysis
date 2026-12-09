@@ -161,12 +161,10 @@ fn lookup<'a, B: WorkBudget>(
     key: &[u8],
     budget: &B,
 ) -> Result<Option<&'a NameEntry>, B::Error> {
-    if let Some(bucket) = bucket {
-        for entry in bucket {
-            budget.step()?;
-            if same_spelling(&entry.spelling, key, budget)? {
-                return Ok(Some(entry));
-            }
+    for entry in bucket.into_iter().flatten() {
+        budget.step()?;
+        if same_spelling(&entry.spelling, key, budget)? {
+            return Ok(Some(entry));
         }
     }
     Ok(None)
@@ -287,9 +285,9 @@ impl Names {
                 }
             }
         }
-        let reason = match owners.len() {
-            0 => Some(UnresolvedReason::MissingName),
-            1 => owners[0].qualification.headline(),
+        let reason = match owners.as_slice() {
+            [] => Some(UnresolvedReason::MissingName),
+            [owner] => owner.qualification.headline(),
             _ => Some(UnresolvedReason::Ambiguous),
         };
         Ok(NameResolution {

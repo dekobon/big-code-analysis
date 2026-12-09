@@ -250,14 +250,14 @@
     {
       "name": "perl-text-keeps-the-cut-line",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "    if lines.len() > 1\n        && lines\n            .last()\n            .is_some_and(|line| bytes[line.content.clone()].starts_with(b\"=cut\"))\n    {\n        lines.pop();\n    }\n",
+      "old": "    if lines.len() > 1 {\n        lines.pop_if(|line| bytes[line.content.clone()].starts_with(b\"=cut\"));\n    }\n",
       "new": "",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::perl_pod_text_keeps_its_lines_and_drops_the_cut_line", "documentation::collector::perl_tests::pod_text_charges_its_lines_and_copies"]
     },
     {
       "name": "perl-text-uses-the-generic-renderer",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "    if profile == Profile::Pod {\n        return render_pod(context, fragments, budget);\n    }\n",
+      "old": "        Profile::Pod => render_pod(context, fragments, budget),\n",
       "new": "",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::perl_pod_text_keeps_its_lines_and_drops_the_cut_line"]
     },
@@ -369,8 +369,8 @@
     {
       "name": "perl-text-ignores-the-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
-      "old": "        return render_pod(context, fragments, budget);",
-      "new": "        return render_pod(context, fragments, &crate::documentation::budget::NoBudget);",
+      "old": "        Profile::Pod => render_pod(context, fragments, budget),",
+      "new": "        Profile::Pod => render_pod(context, fragments, &crate::documentation::budget::NoBudget),",
       "expect": ["documentation::collector::perl_tests::perl_block_text_is_charged_to_the_collection", "documentation::collector::perl_tests::pod_text_charges_its_lines_and_copies"]
     },
     {

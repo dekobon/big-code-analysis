@@ -20,10 +20,7 @@ impl<B: WorkBudget> Comparisons<'_, B> {
     }
 
     fn check(&self) -> Result<(), B::Error> {
-        match self.error.take() {
-            Some(error) => Err(error),
-            None => Ok(()),
-        }
+        self.error.take().map_or(Ok(()), Err)
     }
 }
 
