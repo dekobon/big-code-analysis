@@ -209,7 +209,7 @@
     {
       "name": "ldoc-long-tag-opener-not-stripped",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
-      "old": "    let body = crate::lang_helpers::doc_text::lua_long_comment_body(raw, budget)?.unwrap_or(raw);",
+      "old": "    let body = doc_text::lua_long_comment_body(raw, budget)?.unwrap_or(raw);",
       "new": "    let body = raw;",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_tagged_run_keeps_following_item"

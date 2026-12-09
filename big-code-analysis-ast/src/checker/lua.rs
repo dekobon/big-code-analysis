@@ -2,9 +2,14 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
+use crate::documentation::UnresolvedReason;
+use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::documentation::byte_scan as scan;
-use crate::lang_helpers::doc_comment::{lua_long_comment, node_bytes};
+use crate::documentation::recognition::NativeRules;
+use crate::documentation::streaming::markers::CandidateView;
+use crate::documentation::streaming::positional::{OpenerReason, RunContext};
+use crate::lang_helpers::doc_comment::{lua_long_comment, node_bytes, run_continues_with_budget};
+use crate::lang_helpers::doc_text;
 
 /// What the text of the block `first` opens holds, read over the run
 /// `first` starts, as `leading_doc_run` delimits it.
@@ -34,7 +39,8 @@ impl LdocText {
                 budget,
             )?
             .is_some();
-            self.tag |= matches!(scan::trim_start(body, budget)?, [b'@', tag, ..] if tag.is_ascii_alphanumeric());
+            let trimmed = scan::trim_start(body, budget)?;
+            self.tag |= matches!(trimmed, [b'@', tag, ..] if tag.is_ascii_alphanumeric());
         }
         Ok(())
     }
@@ -42,7 +48,11 @@ impl LdocText {
 
 fn lua_block_text<'a>(first: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> LdocText {
     infallible(lua_block_text_with_budget(
-        first, code, ancestors, false, &NoBudget,
+        first,
+        code,
+        ancestors,
+        CandidateView::Legacy,
+        &NoBudget,
     ))
 }
 
@@ -53,7 +63,7 @@ fn lua_block_text_with_budget<'a, B: WorkBudget>(
     first: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
-    source: bool,
+    view: CandidateView<'_>,
     budget: &B,
 ) -> Result<LdocText, B::Error> {
     let mut found = LdocText::default();
@@ -62,17 +72,14 @@ fn lua_block_text_with_budget<'a, B: WorkBudget>(
     loop {
         budget.step()?;
         let spelling = node_bytes(&member, code);
-        let spelling = if source {
-            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?
+        let spelling = if matches!(view, CandidateView::Source(_)) {
+            doc_text::ldoc_read_spelling(spelling, budget)?
         } else {
             spelling
         };
         found.read_with_budget(spelling, budget)?;
         if let Some(next) = after.next()
-            && crate::lang_helpers::doc_comment::run_continues_with_budget::<
-                crate::documentation::recognition::NativeRules<LuaCode>,
-                _,
-            >(&member, &next, code, budget)?
+            && run_continues_with_budget::<NativeRules<LuaCode>, _>(&member, &next, code, budget)?
         {
             member = next;
         } else {
@@ -94,7 +101,7 @@ pub(crate) fn standalone_tag_with_budget<B: WorkBudget>(
     budget: &B,
 ) -> Result<bool, B::Error> {
     let mut found = false;
-    let body = crate::lang_helpers::doc_text::lua_long_comment_body(raw, budget)?.unwrap_or(raw);
+    let body = doc_text::lua_long_comment_body(raw, budget)?.unwrap_or(raw);
     for line in scan::lines(body, budget) {
         budget.step()?;
         found |= standalone_line_tag(line?, budget)?;
@@ -150,7 +157,11 @@ fn standalone_tag_name<B: WorkBudget>(name: &[u8], budget: &B) -> Result<bool, B
 /// disjoint stretches and cost `O(siblings)` in all.
 fn lua_first_ldoc_block<'a>(first: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
     infallible(lua_first_block_with_budget(
-        first, code, ancestors, None, &NoBudget,
+        first,
+        code,
+        ancestors,
+        CandidateView::Legacy,
+        &NoBudget,
     ))
     .expect("invariant: only a source context reports an excluded gap")
 }
@@ -159,9 +170,9 @@ fn lua_first_block_with_budget<'a, B: WorkBudget>(
     first: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
-    source: Option<&crate::documentation::SourceContext<'a>>,
+    view: CandidateView<'_>,
     budget: &B,
-) -> Result<Result<bool, crate::documentation::UnresolvedReason>, B::Error> {
+) -> Result<Result<bool, UnresolvedReason>, B::Error> {
     // bca: suppress(halstead) -- the same reverse first-block decision serves legacy and source, with source-only gap barriers.
     // A fast path, not a separate rule: every other container opens with a
     // token (`if`, `do`, `{`), and the grammar parks a comment above a
@@ -179,28 +190,27 @@ fn lua_first_block_with_budget<'a, B: WorkBudget>(
     let mut before = ancestors
         .siblings_before_with_budget(first, budget)?
         .peekable();
+    // Each gap is checked once, before the scan reads the sibling above it.
+    if let Some(above) = before.peek()
+        && !view.covers_with_budget(above.start_byte()..first.end_byte(), budget)?
+    {
+        return Ok(Err(UnresolvedReason::ExcludedGap));
+    }
     while let Some(sibling) = before.next() {
         budget.step()?;
-        if let Some(source) = source
-            && !source.covers_with_budget(sibling.start_byte()..earliest.end_byte(), budget)?
+        if let Some(above) = before.peek()
+            && !view.covers_with_budget(above.start_byte()..sibling.end_byte(), budget)?
         {
-            return Ok(Err(crate::documentation::UnresolvedReason::ExcludedGap));
-        }
-        if let Some(source) = source
-            && let Some(above) = before.peek()
-            && !source.covers_with_budget(above.start_byte()..sibling.end_byte(), budget)?
-        {
-            return Ok(Err(crate::documentation::UnresolvedReason::ExcludedGap));
+            return Ok(Err(UnresolvedReason::ExcludedGap));
         }
         // `run_continues_with_budget` asks only whether `sibling` continues
         // a run from `above`, so a comment directly under code needs the
         // comment test too: it opens its run.
         let opens_run = if let Some(above) = before.peek() {
             !(LuaCode::is_comment(above)
-                && crate::lang_helpers::doc_comment::run_continues_with_budget::<
-                    crate::documentation::recognition::NativeRules<LuaCode>,
-                    _,
-                >(above, &sibling, code, budget)?)
+                && run_continues_with_budget::<NativeRules<LuaCode>, _>(
+                    above, &sibling, code, budget,
+                )?)
         } else {
             true
         };
@@ -208,20 +218,15 @@ fn lua_first_block_with_budget<'a, B: WorkBudget>(
         // earlier block: run traversal over the rows, not membership
         if opens_run
             && sibling.kind_id() == Lua::Comment
-            && crate::lang_helpers::doc_text::ldoc_opener_with_budget(
-                node_bytes(&sibling, code),
-                budget,
-            )?
-            && lua_block_text_with_budget(&sibling, code, ancestors, source.is_some(), budget)?.text
+            && doc_text::ldoc_opener_with_budget(node_bytes(&sibling, code), budget)?
+            && lua_block_text_with_budget(&sibling, code, ancestors, view, budget)?.text
         {
             return Ok(Ok(false));
         }
         earliest = sibling;
     }
-    if let Some(source) = source
-        && !source.covers_with_budget(0..earliest.start_byte(), budget)?
-    {
-        return Ok(Err(crate::documentation::UnresolvedReason::ExcludedGap));
+    if !view.covers_with_budget(0..earliest.start_byte(), budget)? {
+        return Ok(Err(UnresolvedReason::ExcludedGap));
     }
     // role-bypass: allow(Comment) — whether the file opens with a comment or
     // a shebang, LDoc's first-token rule; traversal, not membership
@@ -243,7 +248,7 @@ fn lua_block_first_with_budget<'a, B: WorkBudget>(
     budget: &B,
 ) -> Result<Option<Node<'a>>, B::Error> {
     if node.kind_id() == Lua::Block {
-        return crate::documentation::budget::child(node, Node::is_named, budget);
+        return child(node, Node::is_named, budget);
     }
     Ok(None)
 }
@@ -260,17 +265,10 @@ pub(crate) fn target_with_budget<B: WorkBudget>(
 }
 
 pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
-    run: &crate::documentation::streaming::positional::RunContext<'_, 'a>,
+    run: &RunContext<'_, 'a>,
     ancestors: Ancestors<'a, '_>,
     budget: &B,
-) -> Result<
-    Result<
-        Option<crate::documentation::streaming::positional::OpenerReason>,
-        crate::documentation::UnresolvedReason,
-    >,
-    B::Error,
-> {
-    use crate::documentation::streaming::positional::OpenerReason;
+) -> Result<Result<Option<OpenerReason>, UnresolvedReason>, B::Error> {
     let Some(first) = run.members.first() else {
         return Ok(Ok(None));
     };
@@ -280,7 +278,7 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
             .source
             .covers_with_budget(above.start_byte()..first.end_byte(), budget)?
     {
-        return Ok(Err(crate::documentation::UnresolvedReason::ExcludedGap));
+        return Ok(Err(UnresolvedReason::ExcludedGap));
     }
     if !crate::roles::lua::opens_with_budget(first, run.code(), ancestors, budget)? {
         return Ok(Ok(None));
@@ -289,15 +287,13 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     for member in run.members {
         budget.step()?;
         let spelling = node_bytes(member, run.code());
-        text.read_with_budget(
-            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?,
-            budget,
-        )?;
+        text.read_with_budget(doc_text::ldoc_read_spelling(spelling, budget)?, budget)?;
     }
     if !text.text {
         return Ok(Ok(None));
     }
-    match lua_first_block_with_budget(first, run.code(), ancestors, Some(run.source), budget)? {
+    let view = CandidateView::Source(run.source);
+    match lua_first_block_with_budget(first, run.code(), ancestors, view, budget)? {
         Ok(true) => return Ok(Ok(Some(OpenerReason::FirstFile))),
         Err(reason) => return Ok(Err(reason)),
         Ok(false) => {}
@@ -326,12 +322,9 @@ impl Checker for LuaCode {
     }
 
     fn source_doc_run_opener<'a>(
-        run: &crate::documentation::streaming::positional::RunContext<'_, 'a>,
+        run: &RunContext<'_, 'a>,
         ancestors: Ancestors<'a, '_>,
-    ) -> Result<
-        Option<crate::documentation::streaming::positional::OpenerReason>,
-        crate::documentation::UnresolvedReason,
-    > {
+    ) -> Result<Option<OpenerReason>, UnresolvedReason> {
         infallible(source_opener_with_budget(run, ancestors, &NoBudget))
     }
     // The `Comment` row of `roles/lua.rs` (#1699); no `DocComment`.

@@ -13,8 +13,8 @@
     {
       "name": "lua-first-file-scan-crosses-excluded-siblings",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
-      "old": "        if let Some(source) = source\n            && !source.covers_with_budget(sibling.start_byte()..earliest.end_byte(), budget)?\n        {\n            return Ok(Err(crate::documentation::UnresolvedReason::ExcludedGap));\n        }\n        if let Some(source) = source\n            && let Some(above) = before.peek()\n            && !source.covers_with_budget(above.start_byte()..sibling.end_byte(), budget)?\n        {\n            return Ok(Err(crate::documentation::UnresolvedReason::ExcludedGap));\n        }\n",
-      "new": "",
+      "old": "    if let Some(above) = before.peek()\n        && !view.covers_with_budget(above.start_byte()..first.end_byte(), budget)?\n    {\n        return Ok(Err(UnresolvedReason::ExcludedGap));\n    }\n    while let Some(sibling) = before.next() {\n        budget.step()?;\n        if let Some(above) = before.peek()\n            && !view.covers_with_budget(above.start_byte()..sibling.end_byte(), budget)?\n        {\n            return Ok(Err(UnresolvedReason::ExcludedGap));\n        }\n",
+      "new": "    while let Some(sibling) = before.next() {\n        budget.step()?;\n",
       "expect": ["documentation::streaming::positional::tests::lua_gap_never_fabricates_first_file_context"]
     },
     {

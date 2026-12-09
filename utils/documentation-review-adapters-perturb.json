@@ -50,8 +50,8 @@
     {
       "name": "ldoc-opener-reads-the-closing-row",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
-      "old": "            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?,",
-      "new": "            spelling,",
+      "old": "text.read_with_budget(doc_text::ldoc_read_spelling(spelling, budget)?, budget)?;",
+      "new": "text.read_with_budget(spelling, budget)?;",
       "expect": [
         "documentation::collector::lua_tests::lua_long_comment_closing_row_is_no_text"
       ]
@@ -300,7 +300,7 @@
     {
       "name": "ldoc-earlier-block-read-raw",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
-      "old": "            crate::lang_helpers::doc_text::ldoc_read_spelling(spelling, budget)?\n        } else {",
+      "old": "            doc_text::ldoc_read_spelling(spelling, budget)?\n        } else {",
       "new": "            spelling\n        } else {",
       "expect": ["documentation::collector::lua_tests::lua_first_block_of_a_file_documents_the_file"]
     },
