@@ -36,10 +36,7 @@ fn assigns_one_name_with_budget<B: WorkBudget>(
         if !child.is_named() {
             continue;
         }
-        if named {
-            return Ok(false);
-        }
-        if !is_dotted_name(&child, budget)? {
+        if named || !is_dotted_name(&child, budget)? {
             return Ok(false);
         }
         named = true;

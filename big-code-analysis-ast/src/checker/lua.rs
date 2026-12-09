@@ -256,11 +256,8 @@ pub(crate) fn target_with_budget<B: WorkBudget>(
     node: &Node<'_>,
     budget: &B,
 ) -> Result<bool, B::Error> {
-    if let Some(item) = lua_block_first_with_budget(node, budget)? {
-        crate::roles::lua::target_with_budget(&item, budget)
-    } else {
-        crate::roles::lua::target_with_budget(node, budget)
-    }
+    let item = lua_block_first_with_budget(node, budget)?.unwrap_or(*node);
+    crate::roles::lua::target_with_budget(&item, budget)
 }
 
 pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
@@ -318,12 +315,7 @@ pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
 impl Checker for LuaCode {
     const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::OpenerOnly;
 
-    fn is_source_doc_target<'a>(
-        node: &Node<'a>,
-        code: &[u8],
-        ancestors: Ancestors<'a, '_>,
-    ) -> bool {
-        let _ = (code, ancestors);
+    fn is_source_doc_target<'a>(node: &Node<'a>, _: &[u8], _: Ancestors<'a, '_>) -> bool {
         infallible(target_with_budget(node, &NoBudget))
     }
 

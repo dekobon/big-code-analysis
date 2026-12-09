@@ -149,12 +149,7 @@ impl<T: 'static + LanguageInfo + Alterator + Checker + Getter> ParserTrait for P
     type Getter = T;
 
     fn new(code: Vec<u8>, path: &Path, pr: Option<Arc<PreprocResults>>) -> Self {
-        let fake_code = get_fake_code::<T>(&code, path, pr);
-        let mut code = if let Some(fake) = fake_code {
-            fake
-        } else {
-            code
-        };
+        let mut code = get_fake_code::<T>(&code, path, pr).unwrap_or(code);
         end_kotlin_annotation_line::<T>(&mut code);
 
         let tree = Tree::new::<T>(&code);

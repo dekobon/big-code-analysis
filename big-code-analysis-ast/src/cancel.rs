@@ -90,13 +90,7 @@ pub(crate) fn requested() -> bool {
 
 #[cfg(test)]
 pub(crate) fn cancel_installed_for_test() {
-    INSTALLED.with(|slot| {
-        let flag = slot.take();
-        if let Some(flag) = &flag {
-            flag.cancel();
-        }
-        slot.set(flag);
-    });
+    INSTALLED.with(|slot| slot.set(slot.take().inspect(ParseCancel::cancel)));
 }
 
 #[cfg(test)]

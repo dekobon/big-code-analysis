@@ -41,27 +41,20 @@ fn define_with_budget<B: WorkBudget>(
     code: &[u8],
     budget: &B,
 ) -> Result<bool, B::Error> {
-    let mut current = *node;
-    let expression = loop {
-        budget.step()?;
-        let expression = child(
-            &current,
-            |child| {
-                matches!(
-                    child.kind_id().into(),
-                    Php::FunctionCallExpression | Php::ParenthesizedExpression
-                )
-            },
-            budget,
-        )?;
-        if let Some(parenthesized) =
-            expression.filter(|e| e.kind_id() == Php::ParenthesizedExpression as u16)
-        {
-            current = parenthesized;
-        } else {
-            break expression;
-        }
+    let call_or_parens = |n: &Node<'_>| {
+        matches!(
+            n.kind_id().into(),
+            Php::FunctionCallExpression | Php::ParenthesizedExpression
+        )
     };
+    budget.step()?;
+    let mut expression = child(node, call_or_parens, budget)?;
+    while let Some(parenthesized) =
+        expression.filter(|e| e.kind_id() == Php::ParenthesizedExpression as u16)
+    {
+        budget.step()?;
+        expression = child(&parenthesized, call_or_parens, budget)?;
+    }
     Ok(expression
         .and_then(|call| call.child_by_field_name("function"))
         .is_some_and(|callee| match callee.kind_id().into() {
