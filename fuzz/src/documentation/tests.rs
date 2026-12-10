@@ -755,7 +755,20 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
         "pending-name" => {
             assert_eq!(index.associations().len(), 0);
             assert_eq!(index.documents().len(), 1);
-            assert!(index.assessments().next().is_some());
+            // expected: one owner assessment, linked to the document whose `@fn`
+            // signature the narrow signature grammar cannot read.
+            let [assessment] = index.assessments().collect::<Vec<_>>()[..] else {
+                panic!("one pending-name assessment")
+            };
+            assert_eq!(assessment.get().axis, AssessmentAxis::Owner);
+            assert_eq!(
+                assessment.get().reason(),
+                "Exact named matching awaits supported signature grammar"
+            );
+            assert_eq!(
+                index.assessed_document(assessment).unwrap(),
+                index.documents().next()
+            );
         }
         "pending-owner" => {
             let node = properties::preorder(tree)
@@ -789,8 +802,10 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             Content::Unavailable(UnavailableReason::InvalidEncoding)
         )),
         "partial" => {
-            // expected: an unterminated `/**` documents nothing, so no
-            // document or association may carry its bytes as text.
+            // The parser closes the unterminated `/**` with a missing `*/`. An outer
+            // comment with nothing below it documents nothing whether or not it ends,
+            // so this seed cannot show that the missing `*/` withholds the text;
+            // `unterminated_block_comment_keeps_its_document_and_no_text` does.
             assert!(tree.root_node().has_error());
             assert_eq!(index.documents().len(), 0);
             assert_eq!(index.associations().len(), 0);
@@ -1186,6 +1201,36 @@ fn qualification_oracle_rejects_same_reasons_on_the_wrong_candidate() {
         Ok(())
     });
     assert_eq!(result, Ok(Outcome::Checked));
+}
+
+/// expected: an inner `/*!` documents the file whether or not it ends, so the
+/// document exists in both sources. Without its `*/` the parser invents one and
+/// the document has no text; the terminated twin, with the same empty content,
+/// has the empty text.
+#[test]
+fn unterminated_block_comment_keeps_its_document_and_no_text() {
+    for (bytes, ends) in [(&b"\0\x01\0/*!"[..], false), (b"\0\x01\0/*!*/", true)] {
+        let result = exercise_with(bytes, |index, tree| {
+            let index = index.unwrap();
+            assert_eq!(tree.root_node().has_error(), !ends, "{bytes:?}");
+            let [document] = index.documents().collect::<Vec<_>>()[..] else {
+                panic!("{bytes:?}: one document")
+            };
+            assert_eq!(index.associations().len(), 1, "{bytes:?}");
+            let complete = index.complete_text(document).unwrap();
+            if ends {
+                assert_eq!(complete.map(CompleteText::text), Some(""));
+            } else {
+                assert!(complete.is_none(), "{bytes:?}");
+                assert!(matches!(
+                    document.get().content(),
+                    Content::Unavailable(UnavailableReason::GrammarBoundary)
+                ));
+            }
+            Ok(())
+        });
+        assert_eq!(result, Ok(Outcome::Checked), "{bytes:?}");
+    }
 }
 
 mod remediation;

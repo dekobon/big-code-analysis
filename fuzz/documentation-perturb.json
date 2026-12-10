@@ -144,6 +144,27 @@
       "old": "                pieces.pieces().iter().try_for_each(inside)?;",
       "new": "",
       "expect": ["documentation::tests::map_origins_must_lie_in_their_own_document"]
+    },
+    {
+      "name": "unlink-pending-name-assessment-from-its-document",
+      "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
+      "old": "            node: draft.binding,\n            document: Some(document),",
+      "new": "            node: draft.binding,\n            document: (self.index.profile != Profile::Doxygen).then_some(document),",
+      "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
+    },
+    {
+      "name": "generic-reason-for-pending-name",
+      "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
+      "old": "} else if self.index.profile == Profile::Doxygen && draft.target.is_none() {",
+      "new": "} else if self.index.profile == Profile::Doxygen && draft.target.is_none() && false {",
+      "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
+    },
+    {
+      "name": "text-for-unterminated-block-comment",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "if !raw.ends_with(b\"*/\") {",
+      "new": "if false && !raw.ends_with(b\"*/\") {",
+      "expect": ["documentation::tests::unterminated_block_comment_keeps_its_document_and_no_text"]
     }
   ]
 }
