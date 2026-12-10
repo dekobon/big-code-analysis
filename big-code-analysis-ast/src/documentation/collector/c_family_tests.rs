@@ -1313,10 +1313,6 @@ fn unit2_quoted_fixture(language: LANG) {
         ..View::default()
     };
     assert_eq!(view(language, source), expected);
-    // The sibling grammar must preserve the complete public view on the shared fixture.
-    if language == LANG::Mozcpp {
-        assert_eq!(view(LANG::Mozcpp, source), view(LANG::Cpp, source));
-    }
     assert_eq!(
         view(
             language,
@@ -1506,12 +1502,6 @@ fn unit2_comma(language: LANG) {
     assert!(associations[0].get().binding.is_none());
     assert_eq!(index.assessments().len(), 3);
     assert_eq!(index.evidence().len(), 0);
-    if language == LANG::Mozcpp {
-        assert_eq!(
-            view(LANG::Mozcpp, b"enum E { A, /**< ta */ B };\n"),
-            view(LANG::Cpp, b"enum E { A, /**< ta */ B };\n")
-        );
-    }
     // expected: this comma belongs to the call's argument_list, not the
     // enumerator_list. All initializer commas keep a pending document, not A.
     for (source, comma_at, comment_at, text_at, text) in [
@@ -2155,6 +2145,23 @@ fn mozcpp_unit2_gather_tail() {
 #[test]
 fn mozcpp_unit2_comma() {
     unit2_comma(LANG::Mozcpp);
+}
+// Compares the sibling grammars, so it needs both; inside the `mozcpp`-only tests above
+// it failed with `LanguageDisabled(Cpp)` on a `--features mozcpp` build.
+#[cfg(all(feature = "cpp", feature = "mozcpp"))]
+#[test]
+fn mozcpp_unit2_view_matches_cpp_on_the_shared_fixtures() {
+    for source in [
+        crate::test_support::documentation::source("doxygen-quoted.h"),
+        b"enum E { A, /**< ta */ B };\n".to_vec(),
+    ] {
+        assert_eq!(
+            view(LANG::Mozcpp, &source),
+            view(LANG::Cpp, &source),
+            "{}",
+            source.escape_ascii()
+        );
+    }
 }
 #[cfg(feature = "mozcpp")]
 #[test]
