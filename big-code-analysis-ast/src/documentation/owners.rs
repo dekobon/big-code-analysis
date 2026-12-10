@@ -89,25 +89,7 @@ pub enum Resolution {
     Unattached,
 }
 
-/// Why an association is not a concrete owner claim.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum UnresolvedReason {
-    /// Mutually conditional source alternatives.
-    Conditional,
-    /// Several same-file matches with insufficient disambiguation.
-    Ambiguous,
-    /// No matching source target.
-    MissingName,
-    /// Name or target requires execution.
-    Dynamic,
-    /// Macro expansion or quoted code does not establish a concrete owner.
-    Expansion,
-    /// Recovery or known grammar boundaries are insufficient.
-    GrammarBoundary,
-    /// Excluded source bytes prevent recognizing a continuous spelling or attachment.
-    ExcludedGap,
-}
+pub use crate::recognition::UnresolvedReason;
 
 /// Known publication eligibility under a convention, separate from attachment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -2,11 +2,11 @@
 
 use std::marker::PhantomData;
 
-use crate::documentation::UnresolvedReason;
-use crate::documentation::streaming::{
-    markers::CandidateView,
-    positional::{OpenerReason, RunContext},
-};
+mod vocabulary;
+
+pub use vocabulary::{OpenerReason, PositionalDocs, RunContext, RunEnd, UnresolvedReason};
+
+use crate::documentation::streaming::markers::CandidateView;
 use crate::lang_helpers::{doc_comment::node_bytes, doc_text, doxygen};
 use crate::source::SourceContext;
 use crate::work::budget::WorkBudget;
