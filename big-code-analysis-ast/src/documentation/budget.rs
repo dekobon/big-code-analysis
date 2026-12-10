@@ -1,5 +1,6 @@
 //! The collection budget and its test hooks, over the kernel re-exported from `crate::work`.
 
+pub(crate) use crate::node::child;
 pub(crate) use crate::work::budget::*;
 
 use std::cell::Cell;
@@ -148,20 +149,6 @@ pub(super) fn cancel_after<T>(checkpoints: usize, action: impl FnOnce() -> T) ->
     let previous = CANCEL_AT.with(|at| at.replace(Some(polls::observed() + checkpoints)));
     let _restore = Restore(previous);
     crate::cancel::ParseCancel::new().run(action)
-}
-
-pub(crate) fn child<'s, B: WorkBudget>(
-    node: &crate::Node<'s>,
-    predicate: impl Fn(&crate::Node<'s>) -> bool,
-    budget: &B,
-) -> Result<Option<crate::Node<'s>>, B::Error> {
-    for child in node.children() {
-        budget.step()?;
-        if predicate(&child) {
-            return Ok(Some(child));
-        }
-    }
-    Ok(None)
 }
 
 #[cfg(test)]

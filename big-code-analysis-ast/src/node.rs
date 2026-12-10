@@ -15,6 +15,8 @@
 mod ancestors;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use ancestors::{memo_probes, sibling_slot_probes};
+mod budgeted;
+pub(crate) use budgeted::child;
 mod parser_cache;
 
 pub use ancestors::{AncestorIter, Ancestors, ChildAncestors, FoldCache, SiblingCache};
