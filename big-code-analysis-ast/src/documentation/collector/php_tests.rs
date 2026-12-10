@@ -1484,19 +1484,22 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
 #[test]
 fn php_unit2_name_scan_charges_and_ignores_comments() {
     use super::projections::php_single_name;
-    use crate::documentation::budget::NoBudget;
     let source = b"<?php\nclass C {\n/** d */\nconst /* middle */ K /* right */ = 1;\n}\n";
     let parser = clean(source);
     let declaration = node_at(&parser, "const_declaration", 25..62);
     let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let id = index.canonical.lookup(declaration).unwrap();
-    let (name, _) = php_single_name(&index.canonical, id, &NoBudget)
+    let budget = PhpCounting::default();
+    let (name, _) = php_single_name(&index.canonical, id, &budget)
         .unwrap()
         .unwrap();
     assert_eq!(
         site(index.canonical.nodes[name.0].evidence.node()),
         ("name", 44..45)
     );
+    // expected: the four declaration children (`const`, `/* middle */`, the element,
+    // `;`), then the element's children up to `=` (`K`, `/* right */`, `=`).
+    assert_eq!(budget.0.get(), 4 + 3);
 }
 
 #[cfg(feature = "php")]
@@ -1606,7 +1609,7 @@ fn php_unit2_child_budget_has_both_bounds() {
 
 #[cfg(feature = "php")]
 #[test]
-fn php_unit2_collection_charges_the_name_scan_and_source_pieces() {
+fn php_unit2_collection_charges_the_name_scan() {
     let width = 4100;
     let source = format!(
         "<?php\nclass C {{\n/** d */\npublic {}$x;\n}}\n",
@@ -1646,7 +1649,7 @@ fn php_unit2_collection_charges_the_name_scan_and_source_pieces() {
     assert!((3..=6).contains(&scan), "{scan} polls in scan");
     // The target's source span is looked up twice: fragment and slot.
     assert_eq!(expected_searches, 2);
-    // With a cancelled flag, the last poll in collection must still reject the index.
+    // A cancellation requested before collection rejects it at the first poll.
     let cancelled = crate::cancel::ParseCancel::new();
     cancelled.cancel();
     assert!(matches!(

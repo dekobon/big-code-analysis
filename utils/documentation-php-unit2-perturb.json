@@ -127,7 +127,7 @@
       "old": "        let Some((name, role)) = php_single_name(&self.index.canonical, id, budget)? else {\n            return Ok(());\n        };",
       "new": "        let Some((name, role)) = crate::documentation::budget::infallible(php_single_name(\n            &self.index.canonical, id, &crate::documentation::budget::NoBudget,\n        )) else {\n            return Ok(());\n        };",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_collection_charges_the_name_scan_and_source_pieces"
+        "documentation::collector::php_tests::php_unit2_collection_charges_the_name_scan"
       ]
     },
     {
