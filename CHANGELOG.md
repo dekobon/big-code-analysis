@@ -88,6 +88,12 @@ for historical reference.
   dict-side copy of that predicate in the Python bindings
   (`big-code-analysis-py/src/sarif.rs`, `mi_is_empty`), which exists
   only because the wire cannot yet say "empty". (#1621)
+- `big-code-analysis-ast`: `lang_helpers::{bound_doc_run,
+  documents_unbound, documents_where_it_sits, leading_doc_run}` are no
+  longer public. The LOC metric reads
+  `documentation::streaming::{marker_comment, positional_comment}`
+  (doc-hidden, not shape-stable) instead. AST-crate items are outside
+  the `2.x` contract (`STABILITY.md`).
 
 ### Security
 
