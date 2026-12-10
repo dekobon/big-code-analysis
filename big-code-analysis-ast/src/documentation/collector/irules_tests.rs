@@ -824,14 +824,23 @@ fn irules_handler_behind_a_recovery_node_is_pending_evidence() {
     let read = view(plain, false);
     assert_eq!(read.documents.len(), 2);
     assert_eq!(read.assessments, []);
-    // A recovery node in a handler body is the body's: no search starts there.
-    let inner = b"when HTTP_REQUEST {\nset x ]\n}\n# doc\nwhen HTTP_RESPONSE {}\n";
-    assert!(
-        view(inner, false)
-            .assessments
-            .iter()
-            .all(|assessment| assessment.reason != HIDDEN)
-    );
+    // A recovery node in a handler body is the body's: no search starts there. The
+    // second source puts a `when` row in a braced literal behind that node, which a
+    // search started there would find.
+    for inner in [
+        b"when HTTP_REQUEST {\nset x ]\n}\n# doc\nwhen HTTP_RESPONSE {}\n".as_slice(),
+        b"when HTTP_REQUEST {\nset x ]\nset s {\nwhen x\n}\n}\n# doc\nwhen HTTP_RESPONSE {}\n",
+    ] {
+        let read = view(inner, false);
+        assert_eq!(read.documents.len(), 1, "{}", inner.escape_ascii());
+        assert!(
+            read.assessments
+                .iter()
+                .all(|assessment| assessment.reason != HIDDEN),
+            "{}",
+            inner.escape_ascii()
+        );
+    }
 }
 
 #[cfg(feature = "irules")]
