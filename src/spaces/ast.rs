@@ -68,10 +68,11 @@ impl Ast {
     /// out of bounds and panics. Mismatches that stay in bounds yield
     /// nonsensical metric values instead.
     ///
-    /// The pinned Kotlin grammar never finishes parsing source with no
-    /// `\n` after its last `@`, and nothing can cancel it. [`Ast::parse`]
-    /// appends that `\n`; a caller building its own Kotlin tree must do
-    /// the same before parsing.
+    /// The pinned Kotlin grammar never finishes parsing source whose last
+    /// line begins, after optional whitespace, with an annotation it cannot
+    /// finish reading at the end of input, and nothing can cancel it.
+    /// [`Ast::parse`] appends a `\n` to such source; a caller building its
+    /// own Kotlin tree must do the same before parsing.
     ///
     /// # Errors
     ///
@@ -271,9 +272,10 @@ impl Ast {
     /// Source bytes the held tree was parsed from. For [`LANG::Cpp`] with
     /// preprocessor inputs supplied to [`Ast::parse`], these are the
     /// *expanded* bytes (see the type-level "C++ preprocessor" note). For
-    /// [`LANG::Kotlin`] source with no `\n` after its last `@`, they end with
-    /// a `\n` the parser appended, because the pinned grammar never finishes
-    /// such input without one.
+    /// [`LANG::Kotlin`] source whose last line begins, after optional
+    /// whitespace, with an annotation that the pinned grammar cannot finish
+    /// reading at the end of input, they end with a `\n` the parser appended,
+    /// because the grammar never finishes such input without one.
     #[must_use]
     #[inline]
     pub fn source(&self) -> &[u8] {

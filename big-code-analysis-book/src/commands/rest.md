@@ -443,11 +443,13 @@ is not EOL-normalised, so spans line up with the client's own copy
 (issue #640).
 
 One exception applies to `/v1/ast` and `/v1/comment` alike. Kotlin
-source with no newline after its last `@` is parsed with one `\n`
-appended, because the pinned grammar never finishes such input without
-it. The root node, and any node that ends at the end of the input (an
-`ERROR` node, say), can then end one byte and one line past the
-submitted text, and comment removal returns that byte too.
+source whose last line begins, after optional whitespace, with an
+annotation that the pinned grammar cannot finish reading at the end of
+input is parsed with one `\n` appended, because the grammar never
+finishes such input without it. The root node, and any node that ends
+at the end of the input (an `ERROR` node, say), can then end one byte
+and one line past the submitted text, and comment removal returns that
+byte too.
 
 ### 5. Compute metrics
 

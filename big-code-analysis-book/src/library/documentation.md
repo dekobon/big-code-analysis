@@ -151,8 +151,9 @@ assert!(fragment.get().source().pieces()[0].bytes().starts_with(b"#[doc ="));
 ## Choose source coordinates and a profile {#source-and-profiles}
 
 `Ast::parse` uses the supplied bytes (or, with explicit C-family preprocessor inputs, the
-expanded bytes), with one exception: Kotlin source with no `\n` after its last `@` gains one,
-because the pinned grammar never finishes such input without it. See
+expanded bytes), with one exception: Kotlin source whose last line begins, after optional
+whitespace, with an annotation that the pinned grammar cannot finish reading at the end of input
+gains a final `\n`, because the grammar never finishes such input without it. See
 [`Ast::source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct.Ast.html#method.source). `Ast::from_path` reads a file and normalizes its end-of-line characters and
 UTF-8 BOM before parsing. Every fragment and origin range indexes `index.source()`, which is
 the same buffer as `ast.source()`, **not** necessarily the file's original bytes. A path-backed

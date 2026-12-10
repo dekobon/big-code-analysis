@@ -256,9 +256,11 @@ Three design points are load-bearing.
 **The bytes reach the parser unmodified.** Full-walk targets call
 `Source::from_bytes`, which applies no normalisation. The tagged documentation
 target passes its unchanged payload to `AnyParser` or a raw included-range parser,
-with one exception the parser itself makes: Kotlin with no `\n` after its last
-`@`, which the pinned grammar never finishes, gains one `\n` from `AnyParser`, and
-the included-range mode, which has nowhere to put it, skips that input.
+with one exception the parser itself makes. Kotlin whose last line begins, after
+optional whitespace, with an annotation that the pinned grammar cannot finish
+reading at the end of input never finishes parsing. `AnyParser` appends one `\n`
+to it. The included-range mode has nowhere to put that `\n`, so it skips such
+input, deciding on the included bytes the parser reads.
 The file-reading
 path (`read_file`, `read_file_with_eol`, `normalize_eol`) runs
 `normalize_line_endings`, which guarantees a trailing newline. Tests
@@ -299,8 +301,9 @@ a map run describes one contiguous output range.
 
 The documentation target has a handwritten version-one three-byte header.
 The payload after byte 2 reaches the parser unchanged, including invalid
-encoding, NUL bytes, CRLF, and a missing final newline (apart from the Kotlin
-final `\n` above). Unknown tags,
+encoding, NUL bytes, CRLF, and a missing final newline (apart from the final
+`\n` the parser appends to Kotlin it cannot otherwise finish, described above).
+Unknown tags,
 reserved bits, and unknown profile selectors produce distinct skips before
 parsing. They never alias a supported language through a modulus.
 

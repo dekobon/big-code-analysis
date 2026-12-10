@@ -356,6 +356,11 @@ struct State<'a> {
 /// // snippet above counts as one source line either way (#1067).
 /// assert_eq!(space.metrics.loc.sloc(), 1);
 /// ```
+///
+/// The one exception is Kotlin: when the last line begins, after
+/// optional whitespace, with an annotation that the pinned grammar
+/// cannot finish reading at the end of input, the parser appends a
+/// `\n` (see [`Ast::source`](crate::Ast::source)).
 #[non_exhaustive]
 #[derive(Debug, Clone)]
 pub struct Source<'a> {
