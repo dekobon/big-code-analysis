@@ -3,6 +3,11 @@
 
 Run from the repository root with --out pointing to an owned evidence directory.
 The AST substitutions are temporary verification inputs, never shipped changes.
+
+With --check-anchors it builds, mutates and records nothing: it checks that every
+case's file is tracked, that `old != new`, and that `old` occurs exactly once, and
+exits non-zero naming each case that fails. --out is not needed and a dirty tree is
+allowed.
 """
 
 import argparse
@@ -30,8 +35,8 @@ def cases():
     yield (
         "reference-root",
         qualification,
-        "                subject: QualificationSubject::Reference,\n                reason,\n                node,",
-        f"                subject: QualificationSubject::Reference,\n                reason,\n                node: {root},",
+        "        self.qualify(document, node, qualification, None, budget)",
+        f"        self.qualify(document, {root}, qualification, None, budget)",
         "qualification reference evidence is not a document fragment",
     )
     for name, reason in [
@@ -116,10 +121,46 @@ def require(condition, *context):
         raise SystemExit(f"producer check failed: {context!r}")
 
 
+def anchor_failures(root):
+    """One line per case whose file is untracked or whose anchor would not
+    perturb exactly one site."""
+    failures = []
+    for name, filename, old, new, _message in cases():
+        tracked = subprocess.run(
+            ["git", "ls-files", "--error-unmatch", "--", filename],
+            cwd=root,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if tracked.returncode != 0:
+            failures.append(f"{name}: {filename} is not tracked by git")
+            continue
+        if old == new:
+            failures.append(f"{name}: `old` equals `new`")
+            continue
+        found = (root / filename).read_bytes().count(old.encode())
+        if found != 1:
+            failures.append(f"{name}: `old` occurs {found} times in {filename}, need exactly 1")
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--check-anchors", action="store_true")
     args = parser.parse_args()
+    if args.check_anchors:
+        # The case paths are repository-relative; `make` may run this from
+        # another directory.
+        failures = anchor_failures(Path(__file__).resolve().parent.parent)
+        for line in failures:
+            print(line)
+        if failures:
+            raise SystemExit(f"producer anchors: {len(failures)} case(s) failed")
+        print(f"producer anchors: all {sum(1 for _ in cases())} cases match exactly once")
+        return
+    if args.out is None:
+        parser.error("--out is required unless --check-anchors is given")
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     if subprocess.check_output(["git", "status", "--porcelain"]):
