@@ -7,13 +7,13 @@
 
 pub(crate) mod scan;
 
-use crate::documentation::streaming::positional::{OpenerReason, RunContext};
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::lang_helpers::doc_text::{
     ShdocRow, shdoc_row_with_budget, shellcheck_directive_with_budget,
 };
 use crate::languages::Bash;
 use crate::node::Node;
+use crate::recognition::{OpenerReason, RunContext};
 use crate::work::budget::WorkBudget;
 
 /// A function definition, in either spelling.

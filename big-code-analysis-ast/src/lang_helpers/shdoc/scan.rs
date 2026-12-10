@@ -23,7 +23,7 @@ mod forms;
 use std::collections::VecDeque;
 use std::ops::Range;
 
-use crate::documentation::UnresolvedReason;
+use crate::recognition::UnresolvedReason;
 use crate::work::budget::WorkBudget;
 
 // The work of the scan: the bytes it read, and the entries it pushed on

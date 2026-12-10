@@ -14,9 +14,9 @@ use aho_corasick::AhoCorasick;
 use regex::bytes::Regex;
 
 use crate::cfg_predicate::attribute_marks_test as rust_attribute_marks_test;
-use crate::documentation::UnresolvedReason;
-use crate::documentation::streaming::positional::{OpenerReason, PositionalDocs, RunContext};
 use crate::lang_helpers::{DocBinding, KeptDocs};
+use crate::recognition::UnresolvedReason;
+use crate::recognition::{OpenerReason, PositionalDocs, RunContext};
 use crate::source::SourceContext;
 use crate::*;
 

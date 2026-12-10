@@ -38,8 +38,8 @@ macro_rules! impl_doxygen_doc_binding {
             node: &Node<'a>,
             _: &[u8],
             _: Ancestors<'a, '_>,
-        ) -> Option<$crate::documentation::UnresolvedReason> {
-            use $crate::documentation::UnresolvedReason;
+        ) -> Option<$crate::recognition::UnresolvedReason> {
+            use $crate::recognition::UnresolvedReason;
             if $crate::lang_helpers::doxygen::preproc_conditional::<Self>(node) {
                 Some(UnresolvedReason::Conditional)
             } else {

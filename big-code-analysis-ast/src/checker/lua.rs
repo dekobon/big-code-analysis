@@ -2,11 +2,11 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::recognition::NativeRules;
-use crate::documentation::streaming::markers::CandidateView;
 use crate::lang_helpers::doc_comment::{lua_long_comment, node_bytes, run_continues_with_budget};
 use crate::lang_helpers::doc_text;
 use crate::node::child;
+use crate::recognition::CandidateView;
+use crate::recognition::NativeRules;
 use crate::work::budget::{NoBudget, WorkBudget, infallible};
 use crate::work::bytes as scan;
 

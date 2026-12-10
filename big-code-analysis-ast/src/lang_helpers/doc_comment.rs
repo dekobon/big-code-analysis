@@ -10,10 +10,10 @@ pub(crate) use super::doc_text::{
     tsdoc_block, tsdoc_module,
 };
 use crate::checker::Checker;
-use crate::documentation::recognition::{PublicRules, SourceRules, source_target};
-use crate::documentation::streaming::markers::{CandidateView, legacy_marker};
-use crate::documentation::streaming::positional::RunEnd;
 use crate::node::{Ancestors, FoldLane, Node};
+use crate::recognition::RunEnd;
+use crate::recognition::{CandidateView, legacy_marker};
+use crate::recognition::{PublicRules, SourceRules, source_target};
 use crate::work::budget::{self as work, NoBudget, WorkBudget, infallible};
 
 /// How a language's tool attaches a doc comment to the declaration after
