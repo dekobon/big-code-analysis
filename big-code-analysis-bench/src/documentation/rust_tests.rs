@@ -18,6 +18,18 @@ fn rust_unit1_full_rungs_validate_source_text_maps_and_identity() {
             assert_eq!(counts.documents, 1);
             assert_eq!(counts.edges, 1);
             assert_eq!(counts.qualifications, 0);
+            // The oracle `Prepared::new` dispatches to must hold, and must reject the
+            // same rung under another size: counts alone pass without it.
+            rust_validation::validate(probe, n, &parsed, &parsed.nodes(), &index)
+                .unwrap_or_else(|error| panic!("{}/{n}: {error}", probe.id));
+            assert_eq!(
+                Prepared::new(probe, n + 1, &parsed, &index)
+                    .err()
+                    .map(|error| error.0),
+                Some("Rust exact supplied source".to_owned()),
+                "{}/{n}",
+                probe.id
+            );
         }
     }
 }
