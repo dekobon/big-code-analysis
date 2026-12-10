@@ -376,9 +376,9 @@
     },
     {
       "name": "directive-arm-unbudgeted",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "LANG::Bash => crate::lang_helpers::shdoc::directive_with_budget(node, code, budget),",
-      "new": "LANG::Bash => Ok(crate::documentation::budget::infallible(\n                crate::lang_helpers::shdoc::directive_with_budget(node, code, &crate::documentation::budget::NoBudget),\n            )),",
+      "new": "LANG::Bash => Ok(crate::work::budget::infallible(\n                crate::lang_helpers::shdoc::directive_with_budget(node, code, &crate::work::budget::NoBudget),\n            )),",
       "expect": [
         "documentation::collector::shdoc_tests::shdoc_rules_charge_the_budget_they_are_given"
       ]
@@ -430,9 +430,9 @@
     },
     {
       "name": "opener-arm-unbudgeted",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "            LANG::Bash => Ok(Ok(crate::lang_helpers::shdoc::opener_with_budget(\n                run, budget,\n            )?)),",
-      "new": "            LANG::Bash => Ok(Ok(crate::documentation::budget::infallible(\n                crate::lang_helpers::shdoc::opener_with_budget(run, &crate::documentation::budget::NoBudget),\n            ))),",
+      "new": "            LANG::Bash => Ok(Ok(crate::work::budget::infallible(\n                crate::lang_helpers::shdoc::opener_with_budget(run, &crate::work::budget::NoBudget),\n            ))),",
       "expect": [
         "documentation::collector::shdoc_tests::shdoc_rules_charge_the_budget_they_are_given"
       ]

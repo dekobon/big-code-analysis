@@ -31,9 +31,9 @@
     },
     {
       "name": "csharp-conditional-selection-disappears",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
-      "old": "LANG::Csharp if super::collector::conditional_kind(node.kind()) => Ok(true),",
-      "new": "LANG::Csharp if super::collector::conditional_kind(node.kind()) => Ok(false),",
+      "file": "big-code-analysis-ast/src/recognition.rs",
+      "old": "LANG::Csharp if conditional_kind(node.kind()) => Ok(true),",
+      "new": "LANG::Csharp if conditional_kind(node.kind()) => Ok(false),",
       "expect": [
         "documentation::collector::remediation_tests::csharp_conditional_docs_remain_pending_only_in_affected_scope"
       ]

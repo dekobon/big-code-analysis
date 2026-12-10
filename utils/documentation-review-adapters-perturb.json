@@ -58,7 +58,7 @@
     },
     {
       "name": "ldoc-detaches-at-a-blank-row",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "            LANG::Lua => row > end_row,",
       "new": "            LANG::Lua => row == end_row.saturating_add(1),",
       "expect": [
@@ -77,7 +77,7 @@
     },
     {
       "name": "yard-ignores-columns",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "        if T::lang() == LANG::Ruby {\n            prev.as_tree_sitter()",
       "new": "        if false {\n            prev.as_tree_sitter()",
       "expect": [

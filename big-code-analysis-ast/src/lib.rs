@@ -109,6 +109,7 @@ pub mod node;
 pub mod observation;
 pub mod parser;
 pub mod preproc;
+pub(crate) mod recognition;
 pub mod recursion;
 pub mod roles;
 pub(crate) mod source;

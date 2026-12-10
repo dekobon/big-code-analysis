@@ -1305,12 +1305,7 @@ fn is_wrapper(profile: Profile, kind: &str) -> bool {
     }
 }
 
-pub(super) fn conditional_kind(kind: &str) -> bool {
-    matches!(
-        kind,
-        "preproc_if" | "preproc_ifdef" | "preproc_else" | "preproc_elif" | "preproc_elifdef"
-    )
-}
+pub(super) use crate::recognition::conditional_kind;
 
 fn fields_needed(profile: Profile, kind: &str) -> bool {
     (profile == Profile::Rust && kind == "attribute")

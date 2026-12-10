@@ -153,7 +153,7 @@
     },
     {
       "name": "lua-long-comment-does-not-end-run",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "doc_text::lua_long_comment_with_budget(node_bytes(node, code), budget)",
       "new": "doc_text::lua_long_comment_with_budget(node_bytes(node, code), budget).map(|_| false)",
       "expect": [

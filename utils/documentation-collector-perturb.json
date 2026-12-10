@@ -54,7 +54,7 @@
     },
     {
       "name": "source-target-cache-disabled",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "ancestors.try_memoised(crate::node::MemoQuestion::SourceDocTarget, node, || {",
       "new": "Ancestors::known(&[]).try_memoised(crate::node::MemoQuestion::SourceDocTarget, node, || {",
       "expect": ["documentation::collector::cost_tests::deep_and_wide_source_walks_visit_every_node_once"]

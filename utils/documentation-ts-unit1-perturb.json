@@ -219,7 +219,7 @@
     },
     {
       "name": "declaration-under-export-is-a-target",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "matches!(parent.kind(), \"export_statement\" | \"ambient_declaration\")",
       "new": "matches!(parent.kind(), \"ambient_declaration\")",
       "expect": [
@@ -320,7 +320,7 @@
     },
     {
       "name": "module-tag-binds-forward",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "            LANG::Typescript | LANG::Tsx => {\n                Ok(Some(!doc_text::tsdoc_module_with_budget(bytes, budget)?))\n            }",
       "new": "            LANG::Typescript | LANG::Tsx => Ok(Some(true)),",
       "expect": [

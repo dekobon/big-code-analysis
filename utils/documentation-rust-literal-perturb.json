@@ -68,7 +68,7 @@
     },
     {
       "name": "attribute-internal-gap-blocks-known-comment",
-      "file": "big-code-analysis-ast/src/documentation/recognition.rs",
+      "file": "big-code-analysis-ast/src/recognition.rs",
       "old": "T::lang() == LANG::Rust && node.kind() == \"attribute_item\"",
       "new": "false && T::lang() == LANG::Rust && node.kind() == \"attribute_item\"",
       "expect": ["documentation::collector::rust_tests::rust_literal_excluded_path_stays_scope_only_and_value_gap_contributes"]
