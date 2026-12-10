@@ -713,11 +713,27 @@ mod tests {
     #[test]
     fn malformed_membership_and_samples_fail_in_every_mode() {
         let probe = REGISTRY[18];
+        let id = probe.id;
+        // Each rejection is named by its message: a mutated ladder also fails the
+        // statistic's own ladder check, which would mask a dropped membership guard.
+        let membership =
+            format!("wrong source cell membership: expected {id} size 256, got {id} size 512");
+        let work = format!("{id}: invalid cell work/count");
+        let round = format!("{id} size 256: invalid batch round 1");
         for mode in [Mode::Gate, Mode::ReportOnly, Mode::Smoke] {
-            assert!(reduce(&[], 3, mode, vec![]).is_err());
-            assert!(reduce(&[probe, probe], 3, mode, vec![]).is_err());
-            assert!(reduce(&[probe], 3, mode, vec![]).is_err());
-            for mutation in 0..9 {
+            assert_eq!(
+                reduce(&[], 3, mode, vec![]).unwrap_err().0,
+                "empty source registry"
+            );
+            assert_eq!(
+                reduce(&[probe, probe], 3, mode, vec![]).unwrap_err().0,
+                format!("duplicate source ID {id}")
+            );
+            assert_eq!(
+                reduce(&[probe], 3, mode, vec![]).unwrap_err().0,
+                "missing/extra source cells"
+            );
+            for mutation in 0..10 {
                 let mut cells = raw(&probe, [200_000; 3]);
                 if mode == Mode::Smoke {
                     for cell in &mut cells {
@@ -726,23 +742,53 @@ mod tests {
                         };
                     }
                 }
-                match mutation {
-                    0 => cells[0].id = "unknown",
-                    1 => cells[0].size *= 2,
+                let expected = match mutation {
+                    0 => {
+                        cells[0].id = "unknown";
+                        format!(
+                            "wrong source cell membership: expected {id} size 256, got unknown size 256"
+                        )
+                    }
+                    1 => {
+                        cells[0].size *= 2;
+                        membership.clone()
+                    }
                     2 => {
                         cells[0].batches.pop();
+                        format!("{id} size 256: missing samples")
                     }
-                    3 => cells[0].batches[1].round = 0,
-                    4 => cells[0].batches[1].elapsed = Duration::ZERO,
-                    5 => cells[0].iterations = 0,
-                    6 => cells[0].iterations = SOURCE_MAX_ITERATIONS + 1,
+                    3 => {
+                        cells[0].batches[1].round = 0;
+                        round.clone()
+                    }
+                    4 => {
+                        cells[0].batches[1].elapsed = Duration::ZERO;
+                        round.clone()
+                    }
+                    5 => {
+                        cells[0].iterations = 0;
+                        work.clone()
+                    }
+                    6 => {
+                        cells[0].iterations = SOURCE_MAX_ITERATIONS + 1;
+                        work.clone()
+                    }
                     7 => {
                         cells.push(cells[0].clone());
+                        "missing/extra source cells".to_owned()
                     }
-                    _ => cells.swap(0, 1),
-                }
-                assert!(
-                    reduce(&[probe], 3, mode, cells).is_err(),
+                    8 => {
+                        cells[0].bytes = 0;
+                        work.clone()
+                    }
+                    _ => {
+                        cells.swap(0, 1);
+                        membership.clone()
+                    }
+                };
+                assert_eq!(
+                    reduce(&[probe], 3, mode, cells).unwrap_err().0,
+                    expected,
                     "mutation {mutation}, {mode:?}"
                 );
             }
@@ -851,7 +897,25 @@ mod tests {
         let probe = REGISTRY[18];
         let report = reduce(&[probe], 3, Mode::Gate, raw(&probe, [200_000; 3])).unwrap();
         assert!(report.validate_data().is_ok());
-        for mutation in 0..8 {
+        let cell = format!("{} size 256", probe.id);
+        // Each rejection is named by its message, so a dropped guard cannot hide
+        // behind a later one that the same mutation also trips.
+        let expected = [
+            "source cell summary differs from raw batches".to_owned(),
+            "source statistic differs from validated cells".to_owned(),
+            "invalid source result".to_owned(),
+            format!("{cell}: missing samples"),
+            format!("{}: invalid cell work/count", probe.id),
+            format!("{cell}: invalid calibration stage count"),
+            format!("{cell}: calibration and scheduled counts differ"),
+            format!(
+                "{cell}: AbandonedCell: calibration size 0, 1 iterations, batch 2ms, per-operation budget 1.999999ms"
+            ),
+            "source cell summary differs from raw batches".to_owned(),
+            "duplicate source result".to_owned(),
+            "invalid source result ladder".to_owned(),
+        ];
+        for (mutation, expected) in expected.iter().enumerate() {
             let mut invalid = report.clone();
             match mutation {
                 0 => invalid.results[0].cells[0].ns_per_operation = f64::NAN,
@@ -861,9 +925,16 @@ mod tests {
                 4 => invalid.results[0].cells[0].iterations = SOURCE_MAX_ITERATIONS + 1,
                 5 => invalid.results[0].cells[0].calibration = Calibration::new(Mode::Gate),
                 6 => invalid.results[0].cells[0].calibration = target_trace(2),
-                _ => invalid.results[0].cells[0].budget = Duration::from_nanos(1_999_999),
+                7 => invalid.results[0].cells[0].budget = Duration::from_nanos(1_999_999),
+                8 => invalid.results[0].cells[0].batch_min = Duration::from_nanos(1),
+                9 => invalid.results.push(invalid.results[0].clone()),
+                _ => invalid.results[0].cells[1].size = 600,
             }
-            assert!(invalid.validate_data().is_err(), "mutation {mutation}");
+            assert_eq!(
+                invalid.validate_data().unwrap_err().0,
+                *expected,
+                "mutation {mutation}"
+            );
         }
     }
 
