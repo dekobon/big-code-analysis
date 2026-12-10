@@ -55,9 +55,22 @@ fn irules_grammar_included_ranges_preserve_the_parse_boundary() {
     parser.set_included_ranges(&ranges).unwrap();
     let tree = parser.parse(source, None).unwrap();
     assert_eq!(tree.included_ranges(), ranges);
-    assert!(
-        tree.root_node()
-            .children(&mut tree.walk())
-            .any(|node| node.kind() == "comment")
+    // expected: `set x 1;` (6..14) is excluded, so the grammar reads no `set` command and
+    // no recovery node, and the comment at 0..5 is followed directly by the handler at
+    // 14..34. Parsed whole, the same source has a `set` at 6..11 and an `ERROR` at 12..13.
+    let root = tree.root_node();
+    assert!(!root.has_error());
+    let children: Vec<_> = root
+        .named_children(&mut root.walk())
+        .map(|node| (node.kind(), node.byte_range()))
+        .collect();
+    assert_eq!(
+        children,
+        [
+            ("comment", 0..5),
+            ("when_event", 14..34),
+            ("comment", 35..41),
+            ("when_event", 42..63),
+        ]
     );
 }
