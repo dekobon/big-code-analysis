@@ -115,6 +115,7 @@ pub mod space_kind;
 pub mod token_role;
 pub mod tools;
 pub mod traits;
+pub(crate) mod work;
 
 #[cfg(test)]
 mod language_enum_roundtrip;

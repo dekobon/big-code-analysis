@@ -1988,14 +1988,14 @@
     },
     {
       "name": "perl-stateful-scan-charges-nothing",
-      "file": "big-code-analysis-ast/src/documentation/byte_scan.rs",
+      "file": "big-code-analysis-ast/src/work/bytes.rs",
       "old": "    budget.bytes(1)?;\n    bytes_read::record();\n    Ok(())\n}\n\npub(crate) fn position",
       "new": "    let _ = budget;\n    bytes_read::record();\n    Ok(())\n}\n\npub(crate) fn position",
       "expect": ["documentation::collector::perl_tests::pod_doubt_scans_charge_what_they_read", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans", "documentation::collector::perl_tests::perl_doubt_scans_are_charged_to_the_collection", "documentation::collector::perl_tests::perl_hidden_pod_search_charges_what_it_reads"]
     },
     {
       "name": "perl-stateful-scan-is-not-observed",
-      "file": "big-code-analysis-ast/src/documentation/byte_scan.rs",
+      "file": "big-code-analysis-ast/src/work/bytes.rs",
       "old": "    budget.bytes(1)?;\n    bytes_read::record();\n    Ok(())\n}\n\npub(crate) fn position",
       "new": "    budget.bytes(1)?;\n    Ok(())\n}\n\npub(crate) fn position",
       "expect": ["documentation::collector::perl_tests::perl_many_formats_cost_linear_work", "documentation::collector::perl_tests::perl_many_literals_cost_linear_work", "documentation::collector::perl_tests::perl_hidden_pod_search_costs_linear_work"]

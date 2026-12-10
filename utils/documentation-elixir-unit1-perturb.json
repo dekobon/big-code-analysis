@@ -278,7 +278,7 @@
     },
     {
       "name": "elixir-names-are-compared-by-length",
-      "file": "big-code-analysis-ast/src/documentation/budget.rs",
+      "file": "big-code-analysis-ast/src/work/budget.rs",
       "old": "        if l != r {\n            return Ok(false);\n        }\n",
       "new": "",
       "expect": ["documentation::collector::elixir_tests::elixir_gap_string_and_name_scans_read_each_byte_once"]
