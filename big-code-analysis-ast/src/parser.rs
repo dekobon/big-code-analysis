@@ -120,20 +120,108 @@ fn get_fake_code<T: LanguageInfo>(
 /// Whether the pinned Kotlin grammar needs a final `\n` to finish parsing `code`.
 ///
 /// tree-sitter-kotlin-ng 1.1.0's external scanner has two loops in its `@`
-/// arm (`src/scanner.c:317` and `:334`) that never stop at the end of input:
-/// the first stops at whitespace, the second too, except that inside an
-/// annotation's parentheses it stops only at `\n`. So source with no `\n`
-/// after its last `@` never finishes, and `ParseCancel` cannot interrupt a
-/// scanner. A `\n` stops both loops; trailing whitespace would not
-/// (`@A(x y `). [`Parser::new`] appends one; a caller that hands Kotlin bytes to the
-/// grammar itself must do the same or skip the input. Remove this once the pin
-/// moves to a release whose scanner stops at the end of input there.
+/// arm (`src/scanner.c:317` and `:334-342`) that never check for the end of
+/// input. The first stops at whitespace. The second stops at whitespace
+/// outside parentheses and only at `\n` inside them. The scanner reaches the
+/// arm only for an `@` that is the first character after whitespace holding a
+/// `\n` or `\r` (`:110-176`). After the second loop it skips whitespace and,
+/// unless a `/` follows, enters the arm again for a further `@` (`:343-349`).
+/// A parse that runs either loop to the end of input never returns, and
+/// `ParseCancel` cannot interrupt a scanner.
+///
+/// The rule works on the tail: the bytes after the last `\n` of `code`, or all
+/// of `code` when it holds none. "Whitespace" is the six ASCII bytes C's
+/// `iswspace` accepts: space and `\t` to `\r`.
+///
+/// 1. A tail with no `@` needs nothing.
+/// 2. A tail with an `@` and any byte above ASCII needs a `\n`, because C
+///    libraries differ on which non-ASCII characters `iswspace` accepts.
+/// 3. Otherwise, every `@` that is the first byte other than whitespace at the
+///    start of the tail, or after a `\r` in it, starts a run.
+/// 4. A run simulates the second loop on bytes. It skips the `@`, sets
+///    `saw_paren` at each `(` and clears it at each `)` it moves onto, and
+///    exits at whitespace while `saw_paren` is clear. On exit it skips
+///    whitespace, and if an `@` follows, runs the loop again from there.
+/// 5. `code` needs a `\n` if and only if a run reaches the end of the tail.
+///
+/// The second loop runs to the end of input whenever the first does, so this
+/// covers both. Strings and comments are not lexed, so an `@` inside one that
+/// opens its line counts as well. A `\n` stops both loops; trailing whitespace
+/// would not (`@A(x y `). [`Parser::new`] appends one; a caller that hands
+/// Kotlin bytes to the grammar itself must do the same or skip the input.
+/// Remove this once the pin moves to a release whose scanner stops at the end
+/// of input there.
 #[must_use]
 pub fn kotlin_needs_final_newline(code: &[u8]) -> bool {
-    code.iter()
-        .rev()
-        .find(|&&byte| byte == b'\n' || byte == b'@')
-        == Some(&b'@')
+    let tail = code
+        .iter()
+        .rposition(|&byte| byte == b'\n')
+        .map_or(code, |at| &code[at + 1..]);
+    if !tail.contains(&b'@') {
+        return false;
+    }
+    if !tail.is_ascii() {
+        return true;
+    }
+    // A run that stopped has passed each line-leading `@` before its end either
+    // in the state a run from there starts in, or inside parentheses. A run from
+    // such an `@` then stops on its own or meets the passing run at the next `(`
+    // or `)`, so it stops too. Skipping those keeps the check linear in the tail.
+    let mut finished_at = 0;
+    for at in line_leading_annotations(tail) {
+        if at < finished_at {
+            continue;
+        }
+        let Some(end) = annotation_run_end(tail, at) else {
+            return true;
+        };
+        finished_at = end;
+    }
+    false
+}
+
+/// `iswspace` on an ASCII byte: space and `\t` to `\r`. Unlike
+/// [`u8::is_ascii_whitespace`], this includes the vertical tab.
+fn is_scanner_space(byte: u8) -> bool {
+    matches!(byte, b'\t'..=b'\r' | b' ')
+}
+
+/// Offsets of each `@` in `tail` that is the first byte other than
+/// whitespace at its start or after a `\r`.
+fn line_leading_annotations(tail: &[u8]) -> impl Iterator<Item = usize> + '_ {
+    let mut seeking = true;
+    tail.iter().enumerate().filter_map(move |(at, &byte)| {
+        let leading = seeking && byte == b'@';
+        seeking = byte == b'\r' || (seeking && is_scanner_space(byte));
+        leading.then_some(at)
+    })
+}
+
+/// Simulate `scanner.c:334-349` from the `@` at `at`: where the run stops, or
+/// `None` when a loop reaches the end of `tail` and the scanner never returns.
+fn annotation_run_end(tail: &[u8], mut at: usize) -> Option<usize> {
+    loop {
+        let mut saw_paren = false;
+        loop {
+            let byte = *tail.get(at)?;
+            if !saw_paren && is_scanner_space(byte) {
+                break;
+            }
+            at += 1;
+            match tail.get(at) {
+                Some(b'(') => saw_paren = true,
+                Some(b')') => saw_paren = false,
+                _ => {}
+            }
+        }
+        at += tail[at..]
+            .iter()
+            .take_while(|&&byte| is_scanner_space(byte))
+            .count();
+        if tail.get(at) != Some(&b'@') {
+            return Some(at);
+        }
+    }
 }
 
 /// Append the `\n` [`kotlin_needs_final_newline`] asks for: the final newline
@@ -336,8 +424,276 @@ mod tests {
         count(&parse_python(source), &[filter.to_string()]).0
     }
 
-    /// Kotlin with no `\n` after its last `@` gains one, so both scanner
-    /// loops see it and stop; other input is parsed as given. Each parse
+    /// Each source and whether `kotlin_needs_final_newline` pads it, worked
+    /// by hand from `scanner.c:110-176` and `:315-351`: `true` where the
+    /// `@` loop, run from an `@` that opens a line, reaches the end of input.
+    const KOTLIN_FINAL_NEWLINE_ROWS: [(&str, bool); 27] = [
+        ("class C", false),
+        ("class C\n@Ann\n", false),
+        ("@file:JvmName(\"A\")\nclass C", false),
+        // The annotation-name loop, which stops only at whitespace.
+        ("class C\n@Ann", true),
+        ("class C\n  @Ann", true),
+        ("class C\r@Ann", true),
+        ("class C\n\x0b@Ann", true),
+        ("class C\n\x0c@Ann", true),
+        ("class C\r\n@Ann", true),
+        // The getter/setter loop, which after `(` stops only at `\n`.
+        ("class C\n@A(x y", true),
+        ("class C\n@A(x)", true),
+        ("class C\n@A(x\r", true),
+        // After whitespace, a further `@` enters the loop again.
+        ("class C\n@A @B", true),
+        ("class C\n@A\t@B", true),
+        ("val p = 1\n@A(x y", true),
+        ("@Ann", true),
+        ("class C\n@Ann ", false),
+        ("class C\n@Ann\t", false),
+        ("class C\n@Ann\r", false),
+        ("class C\n@A(x) ", false),
+        ("class C\n@A @B ", false),
+        ("class C\n@A x@B", false),
+        // An `@` that does not open its line never reaches the loop.
+        ("fun f() = 1 // @see g", false),
+        ("val e = \"a@b\"", false),
+        ("class C\n/*x*/@Ann", false),
+        // Non-ASCII beside an `@` pads: `iswspace` differs between C libraries.
+        ("class C\n@Ann\u{a0}", true),
+        ("class C\n\"é\" @Ann ", true),
+    ];
+
+    #[test]
+    fn kotlin_final_newline_rule_decides_each_table_row() {
+        for (source, padded) in KOTLIN_FINAL_NEWLINE_ROWS {
+            assert_eq!(
+                super::kotlin_needs_final_newline(source.as_bytes()),
+                padded,
+                "{source:?}"
+            );
+        }
+    }
+
+    /// `kotlin_needs_final_newline` skips the line-leading `@`s a stopped run
+    /// has passed. expected: the same answer as a run from every one of them,
+    /// on every tail of up to eight bytes over the bytes the loop treats
+    /// differently.
+    #[test]
+    fn kotlin_final_newline_rule_runs_from_every_line_leading_annotation() {
+        const ALPHABET: [u8; 6] = *b"@A() \r";
+        let by_definition = |tail: &[u8]| {
+            tail.iter().enumerate().any(|(at, &byte)| {
+                // The bytes between the last `\r` before `at` and `at`.
+                let line = tail[..at].rsplit(|&b| b == b'\r').next();
+                byte == b'@'
+                    && line.is_some_and(|line| line.iter().all(|&b| super::is_scanner_space(b)))
+                    && super::annotation_run_end(tail, at).is_none()
+            })
+        };
+        let mut tails = 0;
+        for len in 0..=8 {
+            for index in 0..ALPHABET.len().pow(len) {
+                let mut rest = index;
+                let tail: Vec<u8> = (0..len)
+                    .map(|_| {
+                        let byte = ALPHABET[rest % ALPHABET.len()];
+                        rest /= ALPHABET.len();
+                        byte
+                    })
+                    .collect();
+                assert_eq!(
+                    super::kotlin_needs_final_newline(&tail),
+                    by_definition(&tail),
+                    "{:?}",
+                    tail.escape_ascii().to_string()
+                );
+                tails += 1;
+            }
+        }
+        // expected: 6^0 + 6^1 + ... + 6^8 = (6^9 - 1) / 5 tails.
+        assert_eq!(tails, 2_015_539);
+    }
+
+    /// Set by the parent half of the Kotlin scanner sweep for its child.
+    #[cfg(all(feature = "c", feature = "cpp", feature = "kotlin", feature = "mozcpp"))]
+    const KOTLIN_SWEEP_CHILD: &str = "BCA_KOTLIN_SCANNER_SWEEP_CHILD";
+    /// What the child prints once every input has been parsed.
+    // test-lang-gates: hand-written(kotlin) — the parent starts the Kotlin
+    //     child by name
+    #[cfg(all(feature = "c", feature = "cpp", feature = "kotlin", feature = "mozcpp"))]
+    const KOTLIN_SWEEP_SENTINEL: &str = "kotlin-scanner-sweep: every input finished parsing";
+
+    /// No input `kotlin_needs_final_newline` leaves unpadded spins the pinned
+    /// scanner forever. A hung parse cannot be stopped inside the process, so
+    /// the parse runs in a child process: this test binary again, filtered to
+    /// the `#[ignore]`d child below. The child names each input on its own
+    /// line before parsing it; the parent kills it and fails, naming the last
+    /// line, when no line arrives within `NEXT_LINE` or the sweep overruns
+    /// `WHOLE_SWEEP`. The parent asserts the exit status, the sentinel and
+    /// libtest's own `1 passed`, so a misspelled child name cannot pass.
+    // test-lang-gates: hand-written(kotlin) — the parent starts the Kotlin
+    //     child by name
+    #[cfg(all(feature = "c", feature = "cpp", feature = "kotlin", feature = "mozcpp"))]
+    #[test]
+    fn kotlin_source_ending_in_an_annotation_line_left_unpadded_finishes_parsing() {
+        use std::io::{BufRead, Read};
+        use std::process::{Command, Stdio};
+        use std::sync::mpsc::RecvTimeoutError;
+        use std::time::{Duration, Instant};
+        // How long the child may take over one parse of a few bytes.
+        const NEXT_LINE: Duration = Duration::from_secs(10);
+        // How long the child may take over the whole sweep.
+        const WHOLE_SWEEP: Duration = Duration::from_secs(300);
+        // `module_path!()` carries the crate name; libtest's names do not.
+        let child_name = format!(
+            "{}::kotlin_source_ending_in_an_annotation_line_sweep_child",
+            module_path!()
+                .strip_prefix(concat!(env!("CARGO_CRATE_NAME"), "::"))
+                .expect("the test module is nested under the crate root")
+        );
+        let mut child = Command::new(std::env::current_exe().expect("test binary"))
+            .args([
+                "--exact",
+                &child_name,
+                "--include-ignored",
+                "--nocapture",
+                "--format",
+                "pretty",
+            ])
+            .env(KOTLIN_SWEEP_CHILD, "1")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn the child half");
+        let stdout = child.stdout.take().expect("piped stdout");
+        let mut stderr = child.stderr.take().expect("piped stderr");
+        let (sender, lines) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut reader = std::io::BufReader::new(stdout);
+            let mut line = Vec::new();
+            while reader
+                .read_until(b'\n', &mut line)
+                .is_ok_and(|read| read > 0)
+            {
+                let text = String::from_utf8_lossy(&line).trim_end().to_owned();
+                if sender.send(text).is_err() {
+                    return;
+                }
+                line.clear();
+            }
+        });
+        let errors = std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = stderr.read_to_string(&mut text);
+            text
+        });
+        let deadline = Instant::now() + WHOLE_SWEEP;
+        let (mut last, mut sentinel, mut one_passed) = (String::new(), false, false);
+        loop {
+            let wait = NEXT_LINE.min(deadline.saturating_duration_since(Instant::now()));
+            match lines.recv_timeout(wait) {
+                Ok(line) => {
+                    sentinel |= line.contains(KOTLIN_SWEEP_SENTINEL);
+                    one_passed |= line.contains("test result: ok. 1 passed");
+                    last = line;
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+                Err(RecvTimeoutError::Timeout) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let limit = if Instant::now() >= deadline {
+                        format!("did not finish within {WHOLE_SWEEP:?}")
+                    } else {
+                        format!("printed nothing for {NEXT_LINE:?}")
+                    };
+                    panic!("the child {limit} and was killed; last line: {last:?}");
+                }
+            }
+        }
+        let status = child.wait().expect("wait for the child");
+        let errors = errors.join().expect("the stderr reader returns");
+        assert!(
+            status.success(),
+            "the child half must pass; last line: {last:?}; stderr:\n{errors}"
+        );
+        assert!(
+            sentinel,
+            "the child must reach its sentinel; last line: {last:?}"
+        );
+        assert!(
+            one_passed,
+            "exactly one test must run in the child, or the filter missed it; last line: {last:?}"
+        );
+    }
+
+    /// The child half of
+    /// `kotlin_source_ending_in_an_annotation_line_left_unpadded_finishes_parsing`;
+    /// see there. Parses with a raw `tree_sitter::Parser`, because
+    /// `KotlinParser::new` would pad the input itself.
+    #[cfg(all(feature = "c", feature = "cpp", feature = "kotlin", feature = "mozcpp"))]
+    #[test]
+    #[ignore = "child half of \
+                kotlin_source_ending_in_an_annotation_line_left_unpadded_finishes_parsing; \
+                run by its parent"]
+    fn kotlin_source_ending_in_an_annotation_line_sweep_child() {
+        use std::io::Write;
+        const ALPHABET: [u8; 8] = *b"@A() \r\t/";
+        const PREFIXES: [&[u8]; 3] = [b"class C\n", b"val p = 1\n", b"class C {\n  val p = 1\n"];
+        assert!(
+            std::env::var_os(KOTLIN_SWEEP_CHILD).is_some(),
+            "this is the child half of \
+             `kotlin_source_ending_in_an_annotation_line_left_unpadded_finishes_parsing`; \
+             run that test instead of including ignored tests here"
+        );
+        let mut parser = tree_sitter::Parser::new();
+        parser
+            .set_language(
+                &crate::LANG::Kotlin
+                    .tree_sitter_language()
+                    .expect("kotlin feature enabled"),
+            )
+            .expect("the Kotlin grammar loads");
+        let mut out = std::io::stdout().lock();
+        let (mut unpadded, mut padded) = (0, 0);
+        for prefix in PREFIXES {
+            for len in 0..=5 {
+                for index in 0..ALPHABET.len().pow(len) {
+                    let mut input = prefix.to_vec();
+                    let mut rest = index;
+                    for _ in 0..len {
+                        input.push(ALPHABET[rest % ALPHABET.len()]);
+                        rest /= ALPHABET.len();
+                    }
+                    let pad = super::kotlin_needs_final_newline(&input);
+                    let label = if pad { "padded" } else { "unpadded" };
+                    writeln!(out, "{label}: {}", input.escape_ascii()).expect("write stdout");
+                    out.flush().expect("flush stdout");
+                    if pad {
+                        input.push(b'\n');
+                        padded += 1;
+                    } else {
+                        unpadded += 1;
+                    }
+                    assert!(
+                        parser.parse(&input, None).is_some(),
+                        "{label}: {}",
+                        input.escape_ascii()
+                    );
+                }
+            }
+        }
+        // expected: 3 prefixes, each with 8^0 + 8^1 + ... + 8^5 = 37_449 tails.
+        assert_eq!(unpadded + padded, 3 * 37_449);
+        assert!(
+            unpadded > 0 && padded > 0,
+            "{unpadded} unpadded, {padded} padded"
+        );
+        writeln!(out, "{KOTLIN_SWEEP_SENTINEL}").expect("write stdout");
+        out.flush().expect("flush stdout");
+    }
+
+    /// Every table row is padded exactly when the rule says, so both scanner
+    /// loops see a `\n` and stop; other input is parsed as given. Each parse
     /// runs on its own thread, so a regression fails here instead of
     /// hanging the suite.
     #[cfg(all(feature = "c", feature = "cpp", feature = "kotlin", feature = "mozcpp"))]
@@ -346,17 +702,7 @@ mod tests {
         use crate::langs::KotlinParser;
         // How long a parse of a few bytes may take before it counts as hung.
         const HUNG_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
-        for (source, padded) in [
-            // The annotation-name loop, which stops only at whitespace.
-            ("class C\n@Ann", true),
-            // The getter/setter loop, which after `(` stops only at `\n`.
-            ("val p = 1\n@A(x y", true),
-            // The guard does not lex, so a comment's `@` is padded too.
-            ("fun f() = 1 // @see g", true),
-            ("class C\n@Ann\n", false),
-            ("@file:JvmName(\"A\")\nclass C", false),
-            ("class C", false),
-        ] {
+        for (source, padded) in KOTLIN_FINAL_NEWLINE_ROWS {
             let (sender, receiver) = std::sync::mpsc::channel();
             let input = source.as_bytes().to_vec();
             std::thread::spawn(move || {

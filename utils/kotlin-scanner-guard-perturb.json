@@ -16,18 +16,19 @@
     {
       "name": "kotlin-guard-stops-at-any-whitespace",
       "file": "big-code-analysis-ast/src/parser.rs",
-      "old": ".find(|&&byte| byte == b'\\n' || byte == b'@')",
-      "new": ".find(|&&byte| byte.is_ascii_whitespace() || byte == b'@')",
+      "old": "            if !saw_paren && is_scanner_space(byte) {",
+      "new": "            if is_scanner_space(byte) {",
       "expect": [
         "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
+        "parser::tests::kotlin_source_ending_in_an_annotation_line_left_unpadded_finishes_parsing",
         "web::server::tests::test_web_ast_kotlin_ending_in_an_annotation_line_answers"
       ]
     },
     {
       "name": "kotlin-guard-pads-input-that-ends-its-annotation-line",
       "file": "big-code-analysis-ast/src/parser.rs",
-      "old": "        == Some(&b'@')",
-      "new": "        != None",
+      "old": "    if !tail.is_ascii() {",
+      "new": "    if !tail.is_empty() {",
       "expect": [
         "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline"
       ]
