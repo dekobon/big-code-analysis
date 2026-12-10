@@ -179,9 +179,14 @@ visits alone does not imply zero lookup, copy or instrumentation cost.
 
 The benchmark library enables `test-support` on its ordinary AST dependency.
 [Cargo feature unification](https://doc.rust-lang.org/cargo/reference/features.html#feature-unification)
-therefore also enables it for other workspace consumers in the same build. Production
-counter recording remains unconditional; only readers and the prepared seam are feature-gated.
-Match and record the actual feature sets for base/candidate legacy comparisons.
+merges the features of every package in one build, so a `--workspace` build also enables it
+for `bca` and `bca-web`. A build that selects packages
+(`-p big-code-analysis-cli -p big-code-analysis-web`) does not enable it. Release artefacts
+are therefore built per package: `make build-release` and the release workflow select the two
+binary packages, and `make check-release-features` fails if that selection ever enables
+`test-support`. Production counter recording remains unconditional; only readers and the
+prepared seam are feature-gated. Match and record the actual feature sets for base/candidate
+legacy comparisons.
 
 To add a source workload, register it in
 `big-code-analysis-bench/src/documentation/fixtures.rs`. Declare the operation, size ladder,

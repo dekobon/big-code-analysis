@@ -359,8 +359,15 @@ workspace = true
 
 [dev-dependencies]
 # The parse-and-inspect helpers the metric tests share with the parse
-# layer's own tests. Feature unification keeps `test-support` out of the
-# non-test build.
+# layer's own tests. A dev-dependency's features are not enabled for this
+# package's library, so a build that selects packages
+# (`-p big-code-analysis-cli -p big-code-analysis-web`) leaves
+# `test-support` off. A `--workspace` build enables it all the same:
+# `big-code-analysis-bench` depends on the parse layer with `test-support`
+# as a normal dependency, and cargo unifies features across every package
+# in one build. Release artefacts are therefore built per package
+# (`make build-release`, `release.yml`); `make check-release-features`
+# checks that selection.
 #
 # `default-features = false` is load-bearing, not tidiness: cargo unions
 # the feature sets of a package's normal and dev dependencies whenever a

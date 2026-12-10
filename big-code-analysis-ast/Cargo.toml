@@ -81,7 +81,12 @@ tree-sitter-tcl = { workspace = true, optional = true }
 default = ["all-languages"]
 # Exposes the parse-and-inspect test helpers in `test_support` to a
 # dependent crate's test target (the root crate's metric tests use them).
-# Never enable it in a shipping build.
+# Never enable it in a shipping build. `big-code-analysis-bench` enables it
+# as a normal dependency, and cargo unifies features across every package
+# in one build, so a `--workspace` build turns it on for `bca` and
+# `bca-web` too. A build that selects packages
+# (`-p big-code-analysis-cli -p big-code-analysis-web`) does not, which is
+# why release artefacts are built per package.
 test-support = ["dep:serde_json"]
 all-languages = [
   "bash",
