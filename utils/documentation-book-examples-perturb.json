@@ -13,7 +13,7 @@
   "cases": [
     {
       "name": "raw-fragment-byte-spelling",
-      "file": "big-code-analysis-ast/src/documentation/source.rs",
+      "file": "big-code-analysis-ast/src/source.rs",
       "old": "/// Raw bytes, without UTF-8 conversion or replacement characters.\n    #[must_use]\n    pub fn bytes(&self) -> &'s [u8] {\n        self.bytes\n    }",
       "new": "/// Raw bytes, without UTF-8 conversion or replacement characters.\n    #[must_use]\n    pub fn bytes(&self) -> &'s [u8] {\n        &self.bytes[..0]\n    }",
       "expect": [
@@ -22,7 +22,7 @@
     },
     {
       "name": "mapped-source-range",
-      "file": "big-code-analysis-ast/src/documentation/source.rs",
+      "file": "big-code-analysis-ast/src/source.rs",
       "old": "pub fn range(&self) -> Range<usize> {\n        self.range.clone()\n    }",
       "new": "pub fn range(&self) -> Range<usize> {\n        self.range.start..self.range.start\n    }",
       "expect": [

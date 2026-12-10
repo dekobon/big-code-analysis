@@ -19,28 +19,28 @@
     },
     {
       "name": "included-piece-start-is-exact",
-      "file": "big-code-analysis-ast/src/documentation/source.rs",
+      "file": "big-code-analysis-ast/src/source.rs",
       "old": "let start = spelling.start.max(range.start_byte);",
       "new": "let start = spelling.start.max(range.start_byte) + 1;",
       "expect": ["documentation::tests::included_pieces_keep_raw_invalid_bytes_and_never_return_the_gap"]
     },
     {
       "name": "empty-ranges-are-filtered-once",
-      "file": "big-code-analysis-ast/src/documentation/source.rs",
+      "file": "big-code-analysis-ast/src/source.rs",
       "old": "if start == end {\n                continue;",
       "new": "if false && start == end {\n                continue;",
       "expect": ["documentation::tests::ranges::empty_included_ranges_do_not_add_per_query_scan_work"]
     },
     {
       "name": "late-intersection-uses-indexed-start",
-      "file": "big-code-analysis-ast/src/documentation/source.rs",
+      "file": "big-code-analysis-ast/src/source.rs",
       "old": "for range in &self.included[first..] {",
       "new": "for range in &self.included[0..] {",
       "expect": ["documentation::tests::ranges::late_intersection_seeks_past_earlier_nonempty_ranges"]
     },
     {
       "name": "canonical-node-identity-is-not-just-position",
-      "file": "big-code-analysis-ast/src/documentation/source.rs",
+      "file": "big-code-analysis-ast/src/source.rs",
       "old": "if actual.id != expected.id\n            || actual.context != expected.context\n            || node.kind_id() != self.canonical.kind_id()\n            || node.range() != self.canonical.range()",
       "new": "if actual.context != expected.context\n            || node.range() != self.canonical.range()",
       "expect": ["documentation::tests::provenance::canonical_evidence_rejects_clones_shifted_roots_and_edited_values"]

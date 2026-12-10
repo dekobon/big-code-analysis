@@ -111,6 +111,7 @@ pub mod parser;
 pub mod preproc;
 pub mod recursion;
 pub mod roles;
+pub(crate) mod source;
 pub mod space_kind;
 pub mod token_role;
 pub mod tools;

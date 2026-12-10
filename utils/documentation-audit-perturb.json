@@ -12,7 +12,7 @@
     },
     {
       "name": "normalization-loop-does-not-poll",
-      "file": "big-code-analysis-ast/src/documentation/source.rs",
+      "file": "big-code-analysis-ast/src/source.rs",
       "old": "        for range in raw {\n            budget.step()?;",
       "new": "        for range in raw {",
       "expect": ["documentation::collector::cancellation_tests::many_included_ranges_cancel_inside_normalization"]
