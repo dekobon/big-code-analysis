@@ -2,66 +2,16 @@
 //! candidates for owner adapters, not a declaration index or resolved owners.
 
 use crate::lang_helpers::doc_comment::{self, DocBinding, StretchEnd};
-use crate::node::WordSlot;
 use crate::{Ancestors, Checker, Node};
 
 use super::super::{NodeEvidence, SourceContext, SourceError, SourcePieces};
-use crate::documentation::budget::{self as work, NoBudget, WorkBudget, infallible};
+use crate::documentation::budget::{self as work, NoBudget, WorkBudget};
 use crate::documentation::recognition::{PublicRules, SourceRules};
 
-// Separate slots are necessary even on one visited node: Java's empty marker
-// answers differently before the same Last selector runs.
-#[derive(Clone, Copy)]
-pub(crate) enum CandidateView<'s> {
-    Legacy,
-    Source(&'s SourceContext<'s>),
-}
-
-impl CandidateView<'_> {
-    fn marker_with_budget<R: SourceRules, B: WorkBudget>(
-        self,
-        node: &Node,
-        code: &[u8],
-        ancestors: Ancestors,
-        budget: &B,
-    ) -> Result<bool, B::Error> {
-        if !self.covers_with_budget(node.start_byte()..node.end_byte(), budget)? {
-            return Ok(false);
-        }
-        let slot = match self {
-            Self::Legacy => WordSlot::LegacyDocMarker,
-            Self::Source(_) => WordSlot::SourceDocMarker,
-        };
-        Ok(ancestors.try_classified(slot, node, || {
-            marker_reads::record();
-            Ok(u8::from(match self {
-                Self::Legacy => R::Checker::is_doc_comment(node, code),
-                Self::Source(_) => R::marker(node, code, budget)?,
-            }))
-        })? != 0)
-    }
-    pub(crate) fn covers_with_budget<B: WorkBudget>(
-        self,
-        span: std::ops::Range<usize>,
-        budget: &B,
-    ) -> Result<bool, B::Error> {
-        match self {
-            Self::Legacy => Ok(true),
-            Self::Source(context) => context.covers_with_budget(span, budget),
-        }
-    }
-
-    pub(crate) fn marker<T: Checker>(self, node: &Node, code: &[u8], ancestors: Ancestors) -> bool {
-        infallible(self.marker_with_budget::<PublicRules<T>, _>(node, code, ancestors, &NoBudget))
-    }
-}
-
-pub(crate) fn legacy_marker<T: Checker>(node: &Node, code: &[u8], ancestors: Ancestors) -> bool {
-    CandidateView::Legacy.marker::<T>(node, code, ancestors)
-}
+pub(crate) use crate::recognition::{CandidateView, legacy_marker};
 
 // The result cannot reveal extra marker reads or evidence built then discarded.
-crate::observation::counter!(marker_reads, cfg(any(test, feature = "test-support")));
+pub use crate::recognition::marker_reads;
 crate::observation::counter!(evidence_built, cfg(any(test, feature = "test-support")));
 pub use doc_comment::stretches_collected;
 

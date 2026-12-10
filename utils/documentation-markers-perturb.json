@@ -19,14 +19,14 @@
     },
     {
       "name": "source-marker-must-not-reuse-legacy-slot",
-      "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
+      "file": "big-code-analysis-ast/src/recognition/view.rs",
       "old": "Self::Source(_) => WordSlot::SourceDocMarker,",
       "new": "Self::Source(_) => WordSlot::LegacyDocMarker,",
       "expect": ["documentation::streaming::markers::tests::divergent_marker_queries_share_real_cache_in_both_orders"]
     },
     {
       "name": "source-candidates-precede-last-selection",
-      "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
+      "file": "big-code-analysis-ast/src/recognition/view.rs",
       "old": "Self::Source(_) => R::marker(node, code, budget)?,",
       "new": "Self::Source(_) => R::Checker::is_doc_comment(node, code),",
       "expect": ["documentation::streaming::markers::tests::java_source_selects_empty_new_block_before_legacy_selection"]
@@ -89,7 +89,7 @@
     },
     {
       "name": "source-included-byte-barriers-precede-selection",
-      "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
+      "file": "big-code-analysis-ast/src/recognition/view.rs",
       "old": "Self::Source(context) => context.covers_with_budget(span, budget),",
       "new": "Self::Source(_context) => Ok(true),",
       "expect": ["documentation::streaming::markers::regressions::excluded_marker_cannot_supersede_genuine_documentation", "documentation::streaming::markers::regressions::excluded_attachment_and_target_bytes_are_barriers", "documentation::streaming::markers::regressions::excluded_code_keeps_unrelated_later_docs_and_splits_comment_runs"]
