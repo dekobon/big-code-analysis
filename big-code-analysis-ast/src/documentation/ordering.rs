@@ -190,8 +190,24 @@ mod tests {
             Err(crate::documentation::SourceError::Cancelled)
         );
         assert_eq!(budget.work.get(), sort_steps + 20);
+        // The loops of the merge charge one step for each of the 3 chunks
+        // pushed and each of the 3000 keys popped, so the step at
+        // `sort_steps + 20` is reached even when no merge comparison is
+        // charged. Count a whole run instead. expected: more than
+        // `sort_steps + 3 + 3000`, since while two chunks remain every push
+        // compares the new entry with its parent.
+        let whole = StopAt {
+            work: Cell::new(0),
+            stop: usize::MAX,
+        };
         let mut expected = input.clone();
         expected.sort_unstable();
+        assert_eq!(ordered(input.clone(), &whole).unwrap(), expected);
+        assert!(
+            whole.work.get() > sort_steps + 3 + input.len(),
+            "{} steps",
+            whole.work.get()
+        );
         assert_eq!(ordered(input, &NoBudget).unwrap(), expected);
     }
 }

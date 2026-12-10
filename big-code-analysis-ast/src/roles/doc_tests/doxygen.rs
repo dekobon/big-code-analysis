@@ -688,6 +688,14 @@ fn objc_rows_answer_the_table() {
     );
 }
 
+/// A conditional, a terminated macro call and a statement whose `;` the
+/// grammar invents, which every C-family grammar parses alike: the dialect
+/// fixtures above hold no unterminated statement, so without this one the
+/// statement gate's two sides are not both met.
+#[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
+const STATEMENT_RECOVERY: &[u8] =
+    b"#if X\nint a;\n#endif\n/** call */\nFOO(bar);\n/** unterminated */\nx = 1\n";
+
 /// `doxygen_target_with_budget` asks the row's conditional and statement
 /// gates itself, under the budget, before it asks the row. For every node
 /// but an `ERROR` (the Checker's own clause, which no row owns) it must
@@ -701,6 +709,8 @@ macro_rules! doxygen_target_agrees_with_the_row {
             use crate::documentation::budget::{NoBudget, infallible};
             use crate::lang_helpers::doxygen::{DoxygenRow, doxygen_target_with_budget};
             use crate::test_support::for_each_node_with_chain_tolerating_errors;
+            // Which answers the statement gate gave, `[false, true]`.
+            let mut statement_sides = [false; 2];
             for source in [$($source),+] {
                 let (mut statements, mut conditionals) = (0, 0);
                 for_each_node_with_chain_tolerating_errors::<crate::$code>(source, |node, chain| {
@@ -713,34 +723,42 @@ macro_rules! doxygen_target_agrees_with_the_row {
                     ));
                     let row = <crate::$code as DoxygenRow>::doc_target_row(node, source, ancestors);
                     assert_eq!(budgeted, row, "{} at {}", node.kind(), node.start_byte());
-                    statements += usize::from(node.kind() == "expression_statement");
+                    if node.kind() == "expression_statement" {
+                        statements += 1;
+                        statement_sides[usize::from(row)] = true;
+                    }
                     conditionals += usize::from(
                         <crate::$code as DoxygenRow>::conditional_kind(node.kind_id()),
                     );
                 });
                 assert!(statements > 0 && conditionals > 0);
             }
+            assert_eq!(statement_sides, [true, true]);
         }
     };
 }
 
 #[cfg(feature = "c")]
-doxygen_target_agrees_with_the_row!(c_doxygen_target_agrees_with_the_row, CCode, [C_SOURCE]);
+doxygen_target_agrees_with_the_row!(
+    c_doxygen_target_agrees_with_the_row,
+    CCode,
+    [C_SOURCE, STATEMENT_RECOVERY]
+);
 #[cfg(feature = "cpp")]
 doxygen_target_agrees_with_the_row!(
     cpp_doxygen_target_agrees_with_the_row,
     CppCode,
-    [CPP_SOURCE]
+    [CPP_SOURCE, STATEMENT_RECOVERY]
 );
 #[cfg(feature = "mozcpp")]
 doxygen_target_agrees_with_the_row!(
     mozcpp_doxygen_target_agrees_with_the_row,
     MozcppCode,
-    [CPP_SOURCE]
+    [CPP_SOURCE, STATEMENT_RECOVERY]
 );
 #[cfg(feature = "objc")]
 doxygen_target_agrees_with_the_row!(
     objc_doxygen_target_agrees_with_the_row,
     ObjcCode,
-    [OBJC_SOURCE]
+    [OBJC_SOURCE, STATEMENT_RECOVERY]
 );

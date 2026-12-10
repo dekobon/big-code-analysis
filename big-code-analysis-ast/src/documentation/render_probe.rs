@@ -205,7 +205,7 @@ mod tests {
         let document = first.documents().next().unwrap();
         assert!(matches!(
             PreparedRender::new(&second, document),
-            Err(RenderError::Fact(_))
+            Err(RenderError::Fact(FactError::ForeignIndex))
         ));
         assert!(matches!(
             PreparedRender::new(&first, document),

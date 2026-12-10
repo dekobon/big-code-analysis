@@ -594,6 +594,11 @@ fn inline_cost(language: LANG) {
             after.structural_bytes - before.structural_bytes,
         ));
     }
+    // A counter that records nothing reads zero at every size, which the
+    // second differences below accept, so each must also grow.
+    for pair in counts.windows(2) {
+        assert!(pair[1].0 > pair[0].0 && pair[1].1 > pair[0].1, "{counts:?}");
+    }
     for pair in counts.windows(3) {
         assert_eq!(pair[2].0 - pair[1].0, 2 * (pair[1].0 - pair[0].0));
         assert_eq!(pair[2].1 - pair[1].1, 2 * (pair[1].1 - pair[0].1));
@@ -640,6 +645,11 @@ fn gathered_disposition_does_not_rescan_structural_member_per_fragment() {
             size + 1
         );
         counts.push(observations().structural_bytes - before.structural_bytes);
+    }
+    // A counter that records nothing reads zero at every size, which the
+    // second differences below accept, so it must also grow.
+    for pair in counts.windows(2) {
+        assert!(pair[1] > pair[0], "{counts:?}");
     }
     for triple in counts.windows(3) {
         assert_eq!(triple[2] - triple[1], 2 * (triple[1] - triple[0]));
