@@ -164,12 +164,21 @@ fn documentation_rust_literal_source_and_legacy_views_are_independent() {
     use big_code_analysis_ast::{AnyParser, documentation::*};
     let source = b"/// first\n#[doc = r\"second\"]\nfn f() {}";
     let parser = AnyParser::parse(LANG::Rust, source.to_vec(), None, None).unwrap();
+    let idle = observations();
     let index = parser
         .documentation(
             &DocumentationContext::default(),
             &DocumentationOptions::default(),
         )
         .unwrap();
+    let collected = observations();
+    // The collection moves both counters on this thread, so a zero across `analyze` is a
+    // reading. expected: the walk enters every node once; one render for the document.
+    assert_eq!(
+        collected.visits - idle.visits,
+        parser.root_node().preorder().count()
+    );
+    assert_eq!(collected.renders - idle.renders, 1);
     assert_eq!(index.documents().len(), 1);
     assert_eq!(
         index
@@ -733,6 +742,7 @@ fn documentation_optional_rows_follow_anchors_not_filenames() {
 
 #[cfg(feature = "csharp")]
 #[test]
+#[allow(clippy::too_many_lines)]
 fn documentation_csharp_source_and_legacy_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
@@ -784,7 +794,7 @@ fn documentation_csharp_source_and_legacy_views_are_independent() {
             crate::langs::AnyParser::parse(LANG::Csharp, source.to_vec(), None, None).unwrap();
         let idle = observations();
         let unbuilt = evidence_built::observed();
-        parser
+        let index = parser
             .documentation(
                 &DocumentationContext::default(),
                 &DocumentationOptions::default(),
@@ -794,9 +804,28 @@ fn documentation_csharp_source_and_legacy_views_are_independent() {
         let built = evidence_built::observed();
         // The collection moves each counter on this thread, so a zero across `analyze` is
         // a reading.
-        assert_ne!(before.visits - idle.visits, 0, "{name}");
-        assert_ne!(before.renders - idle.renders, 0, "{name}");
-        assert_ne!(built - unbuilt, 0, "{name}");
+        assert_ne!(index.documents().len(), 0, "{name}");
+        // expected: the walk enters every node once.
+        assert_eq!(
+            before.visits - idle.visits,
+            parser.root_node().preorder().count(),
+            "{name}"
+        );
+        // expected: one render per published document.
+        assert_eq!(
+            before.renders - idle.renders,
+            index.documents().len(),
+            "{name}"
+        );
+        // expected: default options build one marker member per document fragment.
+        assert_eq!(
+            built - unbuilt,
+            index
+                .documents()
+                .map(|document| document.get().fragment_count())
+                .sum::<usize>(),
+            "{name}"
+        );
         let space = analyze(
             Source::new(LANG::Csharp, source),
             MetricsOptions::default().with_only(&[Metric::Loc]),
@@ -8105,9 +8134,15 @@ fn documentation_ruby_unit2_legacy_rows_stay_in_place() {
             .documentation(&DocumentationContext::default(), &DocumentationOptions::default())
             .unwrap();
         let collected = observations();
-        assert_ne!(index.documents().len(), 0);
-        assert!(collected.visits > idle.visits);
-        assert!(collected.renders > idle.renders);
+        // expected: one document per `# x` comment, each above a wrapped definition, and
+        // each also one legacy row.
+        assert_eq!(index.documents().len(), rows.len());
+        // expected: the walk enters every node once; one render per document.
+        assert_eq!(
+            collected.visits - idle.visits,
+            parser.root_node().preorder().count()
+        );
+        assert_eq!(collected.renders - idle.renders, rows.len());
         let space = analyze(
             Source::new(LANG::Ruby, source),
             MetricsOptions::default().with_only(&[Metric::Loc]),
@@ -8168,7 +8203,16 @@ fn documentation_php_unit2_legacy_guard_before_and_after_projection() {
             .unwrap();
         let after = counters();
         assert_eq!(after[0] - before[0], index.documents().len());
-        assert!(after[1] > before[1]);
+        // expected: the walk enters every node once.
+        assert_eq!(after[1] - before[1], parser.root_node().preorder().count());
+        // expected: default options build one marker member per document fragment.
+        assert_eq!(
+            after[2] - before[2],
+            index
+                .documents()
+                .map(|document| document.get().fragment_count())
+                .sum::<usize>()
+        );
         assert!(after[2] > before[2]);
         assert!(after[3] > before[3]);
         assert!(after[4] > before[4]);
