@@ -1577,15 +1577,20 @@ fn unit2_comma(language: LANG) {
         .unwrap();
     assert_eq!(index.documents().len(), 1);
     assert_eq!(index.associations().len(), 0);
-    let assessments: Vec<_> = index.assessments().collect();
-    assert!(assessments.iter().any(|assessment| {
-        assessment.get().axis == AssessmentAxis::Owner
-            && assessment.get().reason == AWAITS_OWNER
-            && index.assessed_document(*assessment).unwrap().is_some()
-    }));
+    // The contract states no order for assessments, so the awaiting one is found by its
+    // reason rather than by position.
+    let awaiting: Vec<_> = index
+        .assessments()
+        .filter(|assessment| {
+            assessment.get().axis == AssessmentAxis::Owner
+                && assessment.get().reason == AWAITS_OWNER
+                && index.assessed_document(*assessment).unwrap().is_some()
+        })
+        .collect();
+    assert_eq!(awaiting.len(), 1);
     if language == LANG::C {
         assert_eq!(
-            assessments[0].get().node.map(|node| site(node.node())),
+            awaiting[0].get().node.map(|node| site(node.node())),
             Some((",", 24..25))
         );
     }
