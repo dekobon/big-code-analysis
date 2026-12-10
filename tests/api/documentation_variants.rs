@@ -1029,17 +1029,36 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         }), "{path}: data section occurrence is pending");
                     }
                     "php-define.php" => {
-                        assert!(
-                            !index.assessments().collect::<Vec<_>>().is_empty(),
-                            "{path}"
-                        );
+                        // expected: both blocks are documents with their promised text,
+                        // and neither has an owner yet: each carries one pending owner
+                        // assessment on the `define` statement that follows it.
                         assert_eq!(index.documents().len(), promised.len(), "{path}");
-                        for (document, expected) in index.documents().zip(promised) {
+                        assert_eq!(index.associations().len(), 0, "{path}");
+                        let calls = ["define('X', 1);", "define('Y', 2);"];
+                        for ((document, expected), call) in
+                            index.documents().zip(promised).zip(calls)
+                        {
                             assert_eq!(
                                 index.complete_text(document).unwrap().unwrap().text(),
                                 expected["text"].as_str().unwrap(),
                                 "{path}"
                             );
+                            let pending: Vec<_> = index
+                                .assessments()
+                                .filter(|assessment| {
+                                    index.assessed_document(*assessment).unwrap() == Some(document)
+                                })
+                                .collect();
+                            let [assessment] = pending.as_slice() else {
+                                panic!("{path}: one pending owner for {call}")
+                            };
+                            assert_eq!(
+                                assessment.get().axis,
+                                big_code_analysis_ast::documentation::AssessmentAxis::Owner,
+                                "{path}"
+                            );
+                            let statement = assessment.get().node.unwrap().node().byte_range();
+                            assert_eq!(&bytes[statement], call.as_bytes(), "{path}");
                         }
                     }
                     "groovy-spaces.groovy" => {
@@ -1048,22 +1067,37 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                     }
                     "rust-reach.rs" => {
                         check_form_documents(&index, &bytes, promised, path);
-                        assert!(index.assessments().len() > 0, "{path}");
+                        // expected: the computed carrier keeps its document's composition
+                        // pending.
+                        let document = index.documents().next().unwrap();
+                        assert!(
+                            index.assessments().any(|assessment| {
+                                assessment.get().axis
+                                    == big_code_analysis_ast::documentation::AssessmentAxis::Composition
+                                    && index.assessed_document(assessment).unwrap()
+                                        == Some(document)
+                            }),
+                            "{path}"
+                        );
                     }
                     "doxygen-quoted.h" => {
-                        assert_eq!(index.documents().len(), 2, "{path}");
-                        let texts: Vec<_> = index
-                            .documents()
-                            .map(|d| index.complete_text(d).unwrap().unwrap().text().to_owned())
-                            .collect();
                         assert_eq!(
-                            texts,
+                            index
+                                .documents()
+                                .map(|d| index.complete_text(d).unwrap().unwrap().text().to_owned())
+                                .collect::<Vec<_>>(),
                             [
                                 "\"@file\"\n<![CDATA[ @file ]]>\n\"x\" @file",
                                 "first\nsecond"
                             ],
                             "{path}"
                         );
+                        // The fixture calls the function owner "f"; the index owns the whole
+                        // function_definition, which starts with "int f".
+                        let mut owned = promised.clone();
+                        assert_eq!(owned[1]["owner"], "f", "{path}");
+                        owned[1]["owner"] = serde_json::json!("int f");
+                        check_form_documents(&index, &bytes, &owned, path);
                     }
                     _ => check_form_documents(&index, &bytes, promised, path),
                 }
@@ -1159,7 +1193,6 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
         if !directory.is_dir() || std::fs::read_dir(&directory).unwrap().next().is_none() {
             continue;
         }
-        let mut enabled_candidates = 0;
         let mut selected = Vec::new();
         for entry in walkdir::WalkDir::new(&directory)
             .max_depth(8)
@@ -1214,18 +1247,10 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
             if !language.is_enabled() {
                 continue;
             }
-            enabled_candidates += 1;
             selected.push(path.to_path_buf());
             if selected.len() == 3 {
                 break;
             }
-        }
-        if enabled_candidates > 0 {
-            assert!(
-                !selected.is_empty(),
-                "no supported source in {}",
-                directory.display()
-            );
         }
         selected_all.extend(selected);
     }
@@ -1255,6 +1280,7 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
                 .join(fixture),
         );
     }
+    let mut documents = 0;
     for path in selected_all {
         let ast = Ast::from_path(&path).unwrap();
         let metrics = || {
@@ -1276,6 +1302,7 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
         };
         assert_eq!(index.source(), ast.source());
         let len = ast.source().len();
+        documents += index.documents().len();
         for document in index.documents() {
             assert!(document.get().fragment_count() > 0, "{}", path.display());
             for ordinal in 0..document.get().fragment_count() {
@@ -1384,4 +1411,7 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
         examined += 1;
     }
     assert!(examined > 0);
+    // Every file was selected for a documentation marker, so the bounds checks above
+    // read at least one document.
+    assert!(documents > 0);
 }
