@@ -242,8 +242,8 @@
     {
       "name": "ruby-second-method-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                return Ok(());\n            }\n            if spelling == b\"attr\"",
-      "new": "                continue;\n            }\n            if spelling == b\"attr\"",
+      "old": "children_of(arguments_id) {\n            budget.step()?;\n            let argument = self.index.canonical.node(child);\n            if !argument.is_named() || argument.kind() == \"comment\" {\n                continue;\n            }\n            if visibility {\n                if matches!(argument.kind(), \"method\" | \"singleton_method\")\n                    && let Projection::Ready(owners) =\n                        &self.index.canonical.nodes[child.0].projection\n                {\n                    for _ in owners {\n                        budget.step()?;\n                    }\n                    self.index.canonical.nodes[id.0].projection = Projection::Ready(owners.clone());\n                }\n                return Ok(());\n            }\n            if spelling == b\"attr\"",
+      "new": "children_of(arguments_id).to_vec().iter() {\n            budget.step()?;\n            let argument = self.index.canonical.node(child);\n            if !argument.is_named() || argument.kind() == \"comment\" {\n                continue;\n            }\n            if visibility {\n                if matches!(argument.kind(), \"method\" | \"singleton_method\")\n                    && let Projection::Ready(owners) =\n                        &self.index.canonical.nodes[child.0].projection\n                {\n                    for _ in owners {\n                        budget.step()?;\n                    }\n                    self.index.canonical.nodes[id.0].projection = Projection::Ready(owners.clone());\n                }\n                continue;\n            }\n            if spelling == b\"attr\"",
       "expect": [
         "documentation::collector::ruby_tests::ruby_visibility_and_attribute_deferred_spellings_are_characterized"
       ]

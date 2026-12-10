@@ -49,7 +49,7 @@
       "name": "source-lua-forgets-earlier-file-block",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
       "old": "if opens_run\n",
-      "new": "if source.is_none() && opens_run\n",
+      "new": "if matches!(view, CandidateView::Legacy) && opens_run\n",
       "expect": ["documentation::streaming::positional::tests::lua_plain_marked_first_file_and_later_contexts"]
     },
     {

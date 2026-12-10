@@ -206,8 +206,8 @@
     {
       "name": "skip-enclosing-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));\n        let mut fields = Vec::new();",
-      "new": "        let _ = id;\n        let mut fields = Vec::new();",
+      "old": "        let declaration =\n            self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));\n        let mut fields = Vec::new();",
+      "new": "        let declaration = OwnerId(self.index.facts.owners.len());\n        let mut fields = Vec::new();",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_slot_and_declaration_queries_keep_distinct_owner_identities"
       ]

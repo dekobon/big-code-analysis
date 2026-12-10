@@ -315,7 +315,7 @@
       "name": "elixir-head-without-parentheses-is-read",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
       "old": "            if kind(canonical, *open) == \"(\" && kind(canonical, *close) == \")\" =>\n",
-      "new": "            if node(canonical, *open).start_byte() <= node(canonical, *close).start_byte() =>\n",
+      "new": "            if canonical.node(*open).start_byte() <= canonical.node(*close).start_byte() =>\n",
       "expect": ["documentation::collector::elixir_tests::elixir_definitions_that_are_not_read_stay_pending"]
     },
     {
@@ -693,7 +693,7 @@
       "name": "elixir-read-counts-its-comment",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
       "old": "        [_, arguments] => parts(canonical, arguments, budget)?,\n",
-      "new": "        [_, arguments] => children(canonical, arguments).to_vec(),\n",
+      "new": "        [_, arguments] => canonical.children_of(arguments).to_vec(),\n",
       "expect": ["documentation::collector::elixir_tests::elixir_plain_string_is_the_only_value_with_text", "documentation::collector::elixir_tests::elixir_attribute_read_with_a_comment_sets_nothing", "documentation::collector::elixir_tests::elixir_comment_is_no_structural_child"]
     },
     {
