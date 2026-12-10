@@ -38,8 +38,13 @@ A sweep of several perturbations is a script, never a shell loop.
 modified, untracked or absent, keeps the backup in memory and in a
 `mktemp` directory, rejects an anchor equal to its replacement, and
 restores in a `finally`. Its manifest format and runners (`cargo`,
-`unittest`) are in its module docstring. Rules a hand-rolled driver
-must also follow:
+`unittest`) are in its module docstring. After moving or rewriting code
+that a manifest anchors, check the manifest without a full sweep:
+`--compile-only` builds each mutant and runs no test, `--check-expect`
+reports every `expect` name that `cargo test -- --list` no longer
+lists, and `--case NAME` limits either one, or a sweep, to the named
+cases. None of the three writes the manifest's `record`. Rules a
+hand-rolled driver must also follow:
 
 - Assert `old != new` and `count(old) == 1` before every write; an
   anchor that stopped matching reports zero for the unperturbed code.

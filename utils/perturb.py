@@ -36,6 +36,34 @@ run under it is `HARNESS-ERROR` — loud, but not a result. Under
 `--nocapture` a doctest's compile error is printed outside its captured
 section and reads as `BUILD-ERROR`.
 
+Three options make a run cheaper than a full sweep; none of them writes
+to the manifest's `record`, so a partial run never overwrites the record
+of a full sweep. Their results go to the backup directory instead.
+
+- `--case NAME`, repeatable, runs only the named cases, in manifest
+  order. A name the manifest does not hold is refused with status 2
+  before anything is run or written. It combines with either option
+  below.
+- `--compile-only` builds each mutant and runs no test. For a cargo
+  manifest whose argv is `cargo test`, under `cargo` or `command`, the
+  build is that argv with `--no-run` after `test` and without the bare
+  `--` and the arguments after it, so the toolchain, package, feature,
+  target and manifest-path options stay as the manifest has them. The
+  unmodified tree is built first, and a failure there is
+  `HARNESS-ERROR` with status 2. Each case is then `compiles` or
+  `BUILD-ERROR` with the first compiler error line, and the status is 1
+  when any case is `BUILD-ERROR`. Targets must be tracked and clean, as
+  for a sweep. For any other manifest it prints a note and runs the
+  cases in full.
+- `--check-expect` mutates nothing. For a cargo manifest whose argv is
+  `cargo test` it runs that argv once with `-- --list` in place of the
+  bare `--` and the arguments after it. A test-name filter before the
+  `--` stays, so the listing is the manifest's own selection. Every
+  `expect` name that no `name: test` line lists is reported, and the
+  status is 1 when any is missing, or 2 when the listing run fails or
+  lists no test. For any other manifest it prints a note and exits 0.
+  It cannot be combined with `--compile-only`.
+
 The unittest runner, for a Python subject such as the `utils/*-test.py`
 gates, takes `"command": ["python3", "-B", "-m", "unittest", ...]` (or
 `... -m unittest discover ...`). It:
@@ -194,10 +222,9 @@ def split_short_cluster(tok: str) -> list[str]:
     return split
 
 
-def cargo_test_args(cargo: list[str]) -> list[str] | None:
-    """The `cargo test` options of `cargo`, before any bare `--` and with
-    `--opt=value` and short-option clusters split into separate tokens;
-    None when the argv runs no `cargo test`.
+def test_subcommand_at(cargo: list[str]) -> int | None:
+    """The index of the `test` subcommand in `cargo`, or None when the
+    argv runs no `cargo test`.
 
     Every token named `cargo` is tried in turn and the first that starts a
     `cargo test` invocation is read, which sees through a wrapper program
@@ -206,14 +233,49 @@ def cargo_test_args(cargo: list[str]) -> list[str] | None:
     for start, program in enumerate(cargo):
         if pathlib.PurePath(program).name not in CARGO_PROGRAMS:
             continue
-        rest = cargo[start + 1 :]
-        if rest and rest[0].startswith("+"):
-            rest = rest[1:]
-        while rest and rest[0].startswith("-"):
-            rest = rest[2:] if rest[0] in CARGO_GLOBAL_VALUE_OPTS else rest[1:]
-        if rest and rest[0] in TEST_SUBCOMMANDS:
-            return split_test_options(rest[1:])
+        at = start + 1
+        if at < len(cargo) and cargo[at].startswith("+"):
+            at += 1
+        while at < len(cargo) and cargo[at].startswith("-"):
+            at += 2 if cargo[at] in CARGO_GLOBAL_VALUE_OPTS else 1
+        if at < len(cargo) and cargo[at] in TEST_SUBCOMMANDS:
+            return at
     return None
+
+
+def cargo_test_args(cargo: list[str]) -> list[str] | None:
+    """The `cargo test` options of `cargo`, before any bare `--` and with
+    `--opt=value` and short-option clusters split into separate tokens;
+    None when the argv runs no `cargo test`."""
+    at = test_subcommand_at(cargo)
+    return None if at is None else split_test_options(cargo[at + 1 :])
+
+
+def cargo_test_parts(cargo: list[str]) -> tuple[list[str], list[str]] | None:
+    """`cargo` up to and including its `test` subcommand, and the tokens
+    after that up to any bare `--`, both as written; None when the argv
+    runs no `cargo test`."""
+    at = test_subcommand_at(cargo)
+    if at is None:
+        return None
+    rest = cargo[at + 1 :]
+    return cargo[: at + 1], rest[: rest.index("--")] if "--" in rest else rest
+
+
+def compile_argv(cargo: list[str]) -> list[str] | None:
+    """What `--compile-only` runs for `cargo`: the same invocation with
+    `--no-run` after `test` and without the bare `--` and the test-binary
+    arguments after it; None when the argv runs no `cargo test`."""
+    parts = cargo_test_parts(cargo)
+    return None if parts is None else [*parts[0], "--no-run", *parts[1]]
+
+
+def list_argv(cargo: list[str]) -> list[str] | None:
+    """What `--check-expect` runs for `cargo`: the same invocation with
+    `-- --list` in place of the bare `--` and everything after it; None
+    when the argv runs no `cargo test`."""
+    parts = cargo_test_parts(cargo)
+    return None if parts is None else [*parts[0], *parts[1], "--", "--list"]
 
 
 def split_test_options(tokens: list[str]) -> list[str]:
@@ -583,43 +645,35 @@ def anchor_problem(original: bytes, old: bytes, new: bytes) -> str | None:
     return None
 
 
-def sweep(manifest: dict, backup_dir: pathlib.Path) -> tuple[list[dict], int]:
-    """Runs every case; returns the results and the exit status (1 when
-    any case is not a clean `caught`, or a harness problem occurred)."""
-    cwd = pathlib.Path(manifest["cwd"]).resolve()
-    chosen = manifest_command(manifest)
-    if isinstance(chosen, str):
-        print(f"refusing: {chosen}", file=sys.stderr)
-        return [], 2
-    name, argv = chosen
-    runner = RUNNERS[name]
-    argv_problem = runner.argv_problem(argv)
-    if argv_problem is not None:
-        print(f"refusing: {runner.refusal}: {argv_problem}", file=sys.stderr)
-        if runner.refusal_hint:
-            print(runner.refusal_hint, file=sys.stderr)
-        return [], 2
-    cases = manifest["cases"]
-    files = sorted({case["file"] for case in cases})
-    problems = target_problems(cwd, files)
+def targets_refused(cwd: pathlib.Path, cases: list[dict]) -> bool:
+    """Prints why the cases' targets cannot be mutated and returns True,
+    or returns False when every one is tracked and clean."""
+    problems = target_problems(cwd, sorted({case["file"] for case in cases}))
+    for line in problems:
+        print(f"refusing: mutation target is not tracked and clean: {line}", file=sys.stderr)
     if problems:
-        for line in problems:
-            print(f"refusing: mutation target is not tracked and clean: {line}", file=sys.stderr)
         print(
             "every target must be tracked, unmodified, not ignored and present; "
             "commit or stash first — perturb.py never stashes on your behalf",
             file=sys.stderr,
         )
-        return [], 2
-    if runner.preflight:
-        verdict, failed, detail, _rc = runner.run(cwd, argv, backup_dir)
-        if verdict != "UNCAUGHT":
-            print(f"refusing: the unperturbed suite is not green ({verdict}: {detail or sorted(failed)})", file=sys.stderr)
-            return [], 2
+    return bool(problems)
+
+
+def each_mutant(
+    cwd: pathlib.Path,
+    cases: list[dict],
+    backup_dir: pathlib.Path,
+    measure: Callable[[dict], tuple[dict, bool, str]],
+) -> tuple[list[dict], int]:
+    """Writes each case's mutant in turn, calls `measure(case)` while it is
+    on disk, and restores the file from the in-memory copy in a `finally`.
+    `measure` returns the case's result, whether it is clean, and the line
+    to print once the file is restored. The status is 1 when any case is
+    not clean or its anchor is bad."""
     backups: dict[pathlib.Path, bytes] = {}
     results: list[dict] = []
     rc_all = 0
-    no_expect = 0
     try:
         for case in cases:
             path = cwd / case["file"]
@@ -638,35 +692,70 @@ def sweep(manifest: dict, backup_dir: pathlib.Path) -> tuple[list[dict], int]:
                 continue
             try:
                 path.write_bytes(original.replace(old, new))
-                verdict, failed, detail, rc = runner.run(cwd, argv, backup_dir)
+                result, clean, line = measure(case)
             finally:
                 path.write_bytes(original)
-            expect = set(case.get("expect", []))
-            if not expect:
-                no_expect += 1
-            missing = sorted(expect - failed)
-            results.append(
-                {
-                    "name": case["name"],
-                    "verdict": verdict,
-                    "detail": detail,
-                    "failed": sorted(failed),
-                    "missing_expected": missing,
-                    "rc": rc,
-                }
-            )
-            if verdict != "caught" or missing:
+            results.append(result)
+            if not clean:
                 rc_all = 1
-            print(
-                f"{case['name']}: {verdict} rc={rc} failed={sorted(failed)}"
-                + (f" MISSING={missing}" if missing else "")
-                + (f" ({detail})" if detail else "")
-            )
+            print(line)
     finally:
         for path, data in backups.items():
             if path.read_bytes() != data:
                 path.write_bytes(data)
                 print(f"restored {path} from the in-memory copy", file=sys.stderr)
+    return results, rc_all
+
+
+def sweep(manifest: dict, backup_dir: pathlib.Path) -> tuple[list[dict], int]:
+    """Runs every case; returns the results and the exit status (1 when
+    any case is not a clean `caught`, or a harness problem occurred)."""
+    cwd = pathlib.Path(manifest["cwd"]).resolve()
+    chosen = manifest_command(manifest)
+    if isinstance(chosen, str):
+        print(f"refusing: {chosen}", file=sys.stderr)
+        return [], 2
+    name, argv = chosen
+    runner = RUNNERS[name]
+    argv_problem = runner.argv_problem(argv)
+    if argv_problem is not None:
+        print(f"refusing: {runner.refusal}: {argv_problem}", file=sys.stderr)
+        if runner.refusal_hint:
+            print(runner.refusal_hint, file=sys.stderr)
+        return [], 2
+    cases = manifest["cases"]
+    if targets_refused(cwd, cases):
+        return [], 2
+    if runner.preflight:
+        verdict, failed, detail, _rc = runner.run(cwd, argv, backup_dir)
+        if verdict != "UNCAUGHT":
+            print(f"refusing: the unperturbed suite is not green ({verdict}: {detail or sorted(failed)})", file=sys.stderr)
+            return [], 2
+    no_expect = 0
+
+    def measure(case: dict) -> tuple[dict, bool, str]:
+        nonlocal no_expect
+        verdict, failed, detail, rc = runner.run(cwd, argv, backup_dir)
+        expect = set(case.get("expect", []))
+        if not expect:
+            no_expect += 1
+        missing = sorted(expect - failed)
+        result = {
+            "name": case["name"],
+            "verdict": verdict,
+            "detail": detail,
+            "failed": sorted(failed),
+            "missing_expected": missing,
+            "rc": rc,
+        }
+        line = (
+            f"{case['name']}: {verdict} rc={rc} failed={sorted(failed)}"
+            + (f" MISSING={missing}" if missing else "")
+            + (f" ({detail})" if detail else "")
+        )
+        return result, verdict == "caught" and not missing, line
+
+    results, rc_all = each_mutant(cwd, cases, backup_dir, measure)
     if no_expect:
         print(
             f"note: {no_expect} case(s) name no `expect` test; for those, `caught` means "
@@ -675,20 +764,132 @@ def sweep(manifest: dict, backup_dir: pathlib.Path) -> tuple[list[dict], int]:
     return results, rc_all
 
 
+def first_error(output: str) -> str:
+    """The first line of `output` that starts with `error`, or ""."""
+    return next((line for line in output.splitlines() if line.startswith("error")), "")
+
+
+def cargo_test_variant(manifest: dict, derive: Callable[[list[str]], list[str] | None]) -> list[str] | int | None:
+    """`derive` applied to the argv of a cargo-runner manifest; the
+    refusal status 2, after the reason, when the manifest names no argv
+    unambiguously; None when the cargo runner does not run it or `derive`
+    finds no `cargo test` in it."""
+    chosen = manifest_command(manifest)
+    if isinstance(chosen, str):
+        print(f"refusing: {chosen}", file=sys.stderr)
+        return 2
+    runner, argv = chosen
+    return derive(argv) if runner == "cargo" else None
+
+
+def compile_only(manifest: dict, backup_dir: pathlib.Path) -> tuple[list[dict], int]:
+    """`--compile-only`: builds each case's mutant with `compile_argv` and
+    runs no test. The verdict is `compiles` or `BUILD-ERROR`; the status
+    is 1 when any case is not `compiles`, and 2 when the unmodified tree
+    does not build. A manifest whose argv is not `cargo test` runs as a
+    full sweep after a note."""
+    build = cargo_test_variant(manifest, compile_argv)
+    if isinstance(build, int):
+        return [], build
+    if build is None:
+        print("note: --compile-only applies only to a `cargo test` argv; running the selected cases in full")
+        return sweep(manifest, backup_dir)
+    cwd = pathlib.Path(manifest["cwd"]).resolve()
+    cases = manifest["cases"]
+    if targets_refused(cwd, cases):
+        return [], 2
+
+    def compiles() -> tuple[int, str]:
+        r = subprocess.run(build, cwd=cwd, capture_output=True, text=True, errors="replace")
+        return r.returncode, first_error(r.stdout + r.stderr) or f"exit {r.returncode} with no `error` line"
+
+    rc, detail = compiles()
+    if rc != 0:
+        print(f"refusing: HARNESS-ERROR: the unmodified tree does not build ({detail})", file=sys.stderr)
+        return [], 2
+
+    def measure(case: dict) -> tuple[dict, bool, str]:
+        rc, detail = compiles()
+        verdict, detail = ("compiles", "") if rc == 0 else ("BUILD-ERROR", detail)
+        line = f"{case['name']}: {verdict}" + (f" ({detail})" if detail else "")
+        return {"name": case["name"], "verdict": verdict, "detail": detail, "rc": rc}, rc == 0, line
+
+    return each_mutant(cwd, cases, backup_dir, measure)
+
+
+def check_expect(manifest: dict) -> tuple[list[dict], int]:
+    """`--check-expect`: lists the manifest's own test selection with
+    `list_argv` and reports each case's `expect` names the listing lacks.
+    Mutates nothing. The status is 1 when a name is missing, 2 when the
+    listing fails or lists no test, and 0 for a manifest whose argv is not
+    `cargo test`, after a note."""
+    lister = cargo_test_variant(manifest, list_argv)
+    if isinstance(lister, int):
+        return [], lister
+    if lister is None:
+        print("note: --check-expect applies only to a `cargo test` argv; nothing to check")
+        return [], 0
+    cwd = pathlib.Path(manifest["cwd"]).resolve()
+    r = subprocess.run(lister, cwd=cwd, capture_output=True, text=True, errors="replace")
+    if r.returncode != 0:
+        detail = first_error(r.stdout + r.stderr) or "no `error` line"
+        print(f"refusing: HARNESS-ERROR: the listing run exited {r.returncode} ({detail})", file=sys.stderr)
+        return [], 2
+    listed = {line.removesuffix(": test") for line in r.stdout.splitlines() if line.endswith(": test")}
+    if not listed:
+        print("refusing: HARNESS-ERROR: the listing lists no test: the filter matches nothing", file=sys.stderr)
+        return [], 2
+    results: list[dict] = []
+    for case in manifest["cases"]:
+        missing = sorted(set(case.get("expect", [])) - listed)
+        results.append({"name": case["name"], "missing_expected": missing})
+        if missing:
+            print(f"{case['name']}: MISSING={missing}")
+    stale = sum(1 for result in results if result["missing_expected"])
+    print(f"checked {len(results)} case(s) against {len(listed)} listed test(s): {stale} name a test the listing lacks")
+    return results, 1 if stale else 0
+
+
+def select_cases(cases: list[dict], names: list[str]) -> tuple[list[dict], list[str]]:
+    """The cases named in `names`, in manifest order, and the names no
+    case has."""
+    known = {case["name"] for case in cases}
+    unknown = [name for name in dict.fromkeys(names) if name not in known]
+    return [case for case in cases if case["name"] in names], unknown
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("manifest", type=pathlib.Path, help="the JSON manifest described above")
+    ap.add_argument("--case", action="append", metavar="NAME", help="run only the case NAME; repeatable")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--compile-only", action="store_true", help="build each mutant with `cargo test --no-run`; run no test")
+    mode.add_argument("--check-expect", action="store_true", help="mutate nothing; report `expect` names `-- --list` lacks")
     return ap.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     manifest = json.loads(args.manifest.read_text())
+    if args.case:
+        selected, unknown = select_cases(manifest["cases"], args.case)
+        for name in unknown:
+            print(f"refusing: no case named {name!r} in {args.manifest}", file=sys.stderr)
+        if unknown:
+            return 2
+        manifest = {**manifest, "cases": selected}
     backup_dir = pathlib.Path(tempfile.mkdtemp(prefix="bca-perturb-backup."))
     print(f"on-disk backups: {backup_dir}", file=sys.stderr)
-    results, rc = sweep(manifest, backup_dir)
+    if args.check_expect:
+        results, rc = check_expect(manifest)
+    elif args.compile_only:
+        results, rc = compile_only(manifest, backup_dir)
+    else:
+        results, rc = sweep(manifest, backup_dir)
     if results:
-        if "record" in manifest:
+        # A partial run never overwrites the record of a full sweep.
+        partial = bool(args.case) or args.compile_only or args.check_expect
+        if "record" in manifest and not partial:
             record = pathlib.Path(manifest["cwd"]) / manifest["record"]
         else:
             record = backup_dir / "perturb-results.json"

@@ -1145,6 +1145,255 @@ class PerturbTests(unittest.TestCase):
             self.assertEqual(cm.exception.code, 0 if argv else 2, argv)
             self.assertIn("usage: ", out.getvalue() + err.getvalue())
 
+    # `--case`, `--compile-only` and `--check-expect`, against a stub
+    # `cargo` that builds, lists or tests as its argv asks.
+
+    def _scripted_cargo(self, listed: tuple[str, ...] = ("a::b", "a::c")) -> tuple[pathlib.Path, pathlib.Path]:
+        """An executable named `cargo`, outside the repository, that appends
+        each argv it is given to a calls file as one JSON line. While
+        `src/a.rs` holds `BROKEN` every run fails to build, as a real one
+        would; otherwise `--list` lists `listed`, one `name: test` line
+        each, beside a benchmark, `--no-run` builds, and any other run
+        reports `a::b` failing. Returns the stub and the calls file."""
+        bin_dir = pathlib.Path(self._tmp.name) / "scripted-bin"
+        bin_dir.mkdir()
+        calls = pathlib.Path(self._tmp.name) / "calls.jsonl"
+        listing = "".join(f"{name}: test\n" for name in listed) + f"a::bench_only: bench\n\n{len(listed)} tests, 1 benchmarks\n"
+        broken = (
+            "   Compiling a v0.1.0\n"
+            "error[E0425]: cannot find value `BROKEN` in this scope\n --> src/a.rs:2:1\n\n"
+            "error: could not compile `a` (lib test) due to 1 previous error\n"
+        )
+        stub = bin_dir / "cargo"
+        stub.write_text(
+            f"#!{sys.executable}\n"
+            "import json, pathlib, sys\n"
+            "args = sys.argv[1:]\n"
+            f"with open({str(calls)!r}, 'a') as f:\n"
+            "    f.write(json.dumps(args) + '\\n')\n"
+            f"if b'BROKEN' in pathlib.Path({str(self.repo.target)!r}).read_bytes():\n"
+            f"    sys.stderr.write({broken!r})\n"
+            "    sys.exit(101)\n"
+            "if '--list' in args:\n"
+            f"    sys.stdout.write({listing!r})\n"
+            "    sys.exit(0)\n"
+            "if '--no-run' in args:\n"
+            "    sys.exit(0)\n"
+            f"sys.stdout.write({failing('a::b', escaped=False)!r})\n"
+            "sys.exit(101)\n"
+        )
+        stub.chmod(0o755)
+        return stub, calls
+
+    @staticmethod
+    def _calls(path: pathlib.Path) -> list[list[str]]:
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def _captured(self, fn, *args: object) -> tuple[list[dict], int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            results, rc = fn(*args)
+        return results, rc, out.getvalue(), err.getvalue()
+
+    def _run_main(self, manifest: dict, *options: str) -> tuple[int, str, str, pathlib.Path | None]:
+        """Runs `main` with `options`; returns the status, stdout, stderr
+        and the results file it printed (None when it printed none), after
+        dropping the backup directory once that file has been read."""
+        path = self.repo.root / "m.json"
+        path.write_text(json.dumps(manifest))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = perturb.main([str(path), *options])
+        lines = dict(line.split(": ", 1) for line in err.getvalue().splitlines() if ": " in line)
+        record = pathlib.Path(lines["results"]) if "results" in lines else None
+        return rc, out.getvalue(), err.getvalue(), record
+
+    def _results_and_drop(self, err: str, record: pathlib.Path | None) -> list[dict]:
+        """The results `main` wrote to its backup directory, which is then
+        dropped."""
+        backup = pathlib.Path(dict(line.split(": ", 1) for line in err.splitlines() if ": " in line)["on-disk backups"])
+        self.assertIsNotNone(record, err)
+        self.assertEqual(record, backup / "perturb-results.json", "results go to the backup directory")
+        results = json.loads(record.read_text())
+        self._drop(backup)
+        return results
+
+    def test_case_runs_only_the_named_cases(self) -> None:
+        stub, calls = self._scripted_cargo()
+        cases = [_case(name=name, new=f"{n}\n", expect=["a::b"]) for n, name in enumerate(("c", "d", "e"), start=2)]
+        manifest = {**self.repo.manifest("", 0, cases), "cargo": [str(stub), "test", "-p", "a", "--lib"]}
+        for options, names in ((["--case", "d"], ["d"]), (["--case", "e", "--case", "c"], ["c", "e"])):
+            calls.unlink(missing_ok=True)
+            rc, out, err, record = self._run_main(manifest, *options)
+            self.assertEqual(rc, 0, err)
+            self.assertEqual([r["name"] for r in self._results_and_drop(err, record)], names, options)
+            self.assertEqual(len(self._calls(calls)), len(names), "one test run per selected case and no other")
+            self.assertEqual(self.repo.target.read_bytes(), ORIGINAL)
+
+    def test_an_unknown_case_name_is_refused_before_anything_runs(self) -> None:
+        stub, calls = self._scripted_cargo()
+        manifest = {**self.repo.manifest("", 0, [_case()]), "cargo": [str(stub), "test", "-p", "a", "--lib"]}
+        for options in (
+            ["--case", "nope"],
+            ["--case", "c", "--case", "nope"],
+            ["--case", "nope", "--compile-only"],
+            ["--case", "nope", "--check-expect"],
+        ):
+            rc, _, err, record = self._run_main(manifest, *options)
+            self.assertEqual(rc, 2, options)
+            self.assertIn("no case named 'nope'", err, options)
+            self.assertNotIn("on-disk backups", err, "nothing was set up")
+            self.assertIsNone(record)
+        self.assertEqual(self.repo.target.read_bytes(), ORIGINAL)
+        self.assertFalse(calls.exists(), "cargo never ran")
+
+    def test_compile_only_and_check_expect_together_are_a_usage_error(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as cm:
+            perturb.main([str(self.repo.root / "m.json"), "--compile-only", "--check-expect"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("not allowed with", err.getvalue())
+
+    def test_compile_argv_is_the_manifest_argv_with_no_run_and_no_test_arguments(self) -> None:
+        # The toolchain, package, feature, target and manifest-path options
+        # stay as the manifest has them, and so does a filter before `--`.
+        for argv, expected in (
+            (
+                ["cargo", "+nightly", "test", "--manifest-path", "fuzz/Cargo.toml", "--locked", "--lib", "some::filter", "--", "--exact", "--nocapture"],
+                ["cargo", "+nightly", "test", "--no-run", "--manifest-path", "fuzz/Cargo.toml", "--locked", "--lib", "some::filter"],
+            ),
+            (
+                ["timeout", "60", "cargo", "--config", "build.jobs=2", "test", "-p", "a", "-F", "x", "--target", "t", "--lib", "f", "--", "--", "g"],
+                ["timeout", "60", "cargo", "--config", "build.jobs=2", "test", "--no-run", "-p", "a", "-F", "x", "--target", "t", "--lib", "f"],
+            ),
+            (["cargo", "t", "-p", "a", "--lib"], ["cargo", "t", "--no-run", "-p", "a", "--lib"]),
+        ):
+            self.assertEqual(perturb.compile_argv(argv), expected, argv)
+        for argv in ([], ["cargo", "build", "-p", "a"], [sys.executable, "-B", "-m", "unittest", "t"]):
+            self.assertIsNone(perturb.compile_argv(argv), argv)
+
+    def test_compile_only_builds_each_mutant_and_restores_it(self) -> None:
+        stub, calls = self._scripted_cargo()
+        argv = [str(stub), "+nightly", "test", "-p", "a", "--all-features", "--lib", "a::", "--", "--exact", "--nocapture"]
+        cases = [_case(name="ok", expect=["a::b"]), _case(name="broken", new="BROKEN\n", expect=["a::b"])]
+        results, rc, out, err = self._captured(perturb.compile_only, {**self.repo.manifest("", 0, cases), "cargo": argv}, self.backup)
+        self.assertEqual(rc, 1, err)
+        self.assertEqual([(r["name"], r["verdict"]) for r in results], [("ok", "compiles"), ("broken", "BUILD-ERROR")])
+        self.assertEqual(results[1]["detail"], "error[E0425]: cannot find value `BROKEN` in this scope")
+        self.assertIn("broken: BUILD-ERROR (error[E0425]", out)
+        build = ["+nightly", "test", "--no-run", "-p", "a", "--all-features", "--lib", "a::"]
+        self.assertEqual(self._calls(calls), [build] * 3, "the unmodified tree, then one build per case; never a test run")
+        self.assertEqual(self.repo.target.read_bytes(), ORIGINAL)
+        self.assertEqual((self.backup / "src__a.rs").read_bytes(), ORIGINAL)
+
+    def test_compile_only_stops_when_the_unmodified_tree_does_not_build(self) -> None:
+        stub, calls = self._scripted_cargo()
+        self.repo.target.write_bytes(ORIGINAL + b"BROKEN\n")
+        self._commit("broken")
+        manifest = {**self.repo.manifest("", 0, [_case()]), "cargo": [str(stub), "test", "-p", "a", "--lib"]}
+        results, rc, _, err = self._captured(perturb.compile_only, manifest, self.backup)
+        self.assertEqual((results, rc), ([], 2))
+        self.assertIn("HARNESS-ERROR", err)
+        self.assertIn("error[E0425]", err)
+        self.assertEqual(len(self._calls(calls)), 1, "no case was built")
+        self.assertEqual(list(self.backup.iterdir()), [], "nothing was written")
+
+    def test_compile_only_refuses_a_dirty_target(self) -> None:
+        stub, calls = self._scripted_cargo()
+        self.repo.target.write_bytes(ORIGINAL + b"// uncommitted\n")
+        manifest = {**self.repo.manifest("", 0, [_case()]), "cargo": [str(stub), "test", "-p", "a", "--lib"]}
+        results, rc, _, err = self._captured(perturb.compile_only, manifest, self.backup)
+        self.assertEqual((results, rc), ([], 2))
+        self.assertIn("not tracked and clean", err)
+        self.assertFalse(calls.exists(), "cargo never ran")
+        self.assertEqual(self.repo.target.read_bytes(), ORIGINAL + b"// uncommitted\n")
+
+    def test_compile_only_runs_any_other_manifest_in_full(self) -> None:
+        # The self-tests' stub argv is not `cargo test`, and a unittest
+        # manifest is not either: each runs as a plain sweep after a note.
+        stubbed = self.repo.manifest(failing("a::b"), 101, [_case(expect=["a::b"])])
+        results, rc, out, err = self._captured(perturb.compile_only, stubbed, self.backup)
+        self.assertEqual((rc, [r["verdict"] for r in results]), (0, ["caught"]), err)
+        self.assertEqual(out.count("note: --compile-only"), 1, out)
+        manifest = self._unittest_repo("    def test_value(self):\n        self.assertEqual(t_sub.value(), 1)\n")
+        results, rc, out, err = self._captured(perturb.compile_only, {**manifest, "cases": [self._flip(["t_case.T.test_value"])]}, self.backup)
+        self.assertEqual((rc, [r["verdict"] for r in results]), (0, ["caught"]), err)
+        self.assertEqual(out.count("note: --compile-only"), 1, out)
+
+    def test_check_expect_reports_an_expect_name_the_listing_lacks(self) -> None:
+        stub, calls = self._scripted_cargo(listed=("a::b", "a::c"))
+        argv = [str(stub), "test", "-p", "a", "--lib", "a::", "--", "--exact"]
+        cases = [
+            _case(name="kept", expect=["a::b", "a::c"]),
+            # A benchmark is not a test, so its name is missing too.
+            _case(name="stale", expect=["a::b", "a::gone", "a::bench_only"]),
+        ]
+        results, rc, out, err = self._captured(perturb.check_expect, {**self.repo.manifest("", 0, cases), "cargo": argv})
+        self.assertEqual(rc, 1, err)
+        self.assertEqual([r["missing_expected"] for r in results], [[], ["a::bench_only", "a::gone"]])
+        self.assertIn("stale: MISSING=['a::bench_only', 'a::gone']", out)
+        self.assertNotIn("kept:", out)
+        # The filter before `--` stays; what followed it does not.
+        self.assertEqual(self._calls(calls), [["test", "-p", "a", "--lib", "a::", "--", "--list"]])
+        self.assertEqual(self.repo.target.read_bytes(), ORIGINAL)
+
+    def test_check_expect_passes_when_every_name_is_listed(self) -> None:
+        stub, calls = self._scripted_cargo(listed=("a::b", "a::c", "src/lib.rs - f (line 3)"))
+        # Nothing is mutated, so a modified target is no reason to refuse.
+        self.repo.target.write_bytes(ORIGINAL + b"// uncommitted\n")
+        cases = [_case(expect=["a::b", "src/lib.rs - f (line 3)"]), _case(name="d", expect=[])]
+        manifest = {**self.repo.manifest("", 0, cases), "cargo": [str(stub), "test", "-p", "a", "--lib"]}
+        results, rc, out, err = self._captured(perturb.check_expect, manifest)
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual([r["missing_expected"] for r in results], [[], []])
+        self.assertEqual(self._calls(calls), [["test", "-p", "a", "--lib", "--", "--list"]])
+
+    def test_check_expect_reads_an_empty_or_failed_listing_as_a_harness_error(self) -> None:
+        stub, _ = self._scripted_cargo(listed=())
+        manifest = {**self.repo.manifest("", 0, [_case(expect=["a::b"])]), "cargo": [str(stub), "test", "-p", "a", "--lib"]}
+        results, rc, _, err = self._captured(perturb.check_expect, manifest)
+        self.assertEqual((results, rc), ([], 2))
+        self.assertIn("HARNESS-ERROR", err)
+        self.assertIn("lists no test", err)
+        # A listing run builds first, so a tree that does not build lists
+        # nothing either; the first compiler error is what is reported.
+        self.repo.target.write_bytes(ORIGINAL + b"BROKEN\n")
+        results, rc, _, err = self._captured(perturb.check_expect, manifest)
+        self.assertEqual((results, rc), ([], 2))
+        self.assertIn("HARNESS-ERROR", err)
+        self.assertIn("error[E0425]", err)
+
+    def test_check_expect_does_not_apply_to_other_manifests(self) -> None:
+        manifest = self.repo.manifest(failing("a::b"), 101, [_case(expect=["a::gone"])])
+        results, rc, out, _ = self._captured(perturb.check_expect, manifest)
+        self.assertEqual((results, rc), ([], 0))
+        self.assertEqual(out.count("note: --check-expect"), 1, out)
+
+    def test_no_partial_run_writes_the_manifest_record(self) -> None:
+        stub, _ = self._scripted_cargo()
+        cases = [_case(name="c", expect=["a::b"]), _case(name="d", new="3\n", expect=["a::b"])]
+        manifest = {
+            **self.repo.manifest("", 0, cases),
+            "cargo": [str(stub), "test", "-p", "a", "--lib"],
+            "record": "out/results.json",
+        }
+        (self.repo.root / "out").mkdir()
+        record = self.repo.root / "out" / "results.json"
+        for options in (
+            ["--case", "c"],
+            ["--compile-only"],
+            ["--check-expect"],
+            ["--case", "d", "--compile-only"],
+            ["--case", "c", "--check-expect"],
+        ):
+            rc, _, err, written = self._run_main(manifest, *options)
+            self.assertEqual(rc, 0, (options, err))
+            self.assertFalse(record.exists(), options)
+            self.assertTrue(self._results_and_drop(err, written), options)
+        # The positive control: a full sweep writes it.
+        rc, _, err, written = self._run_main(manifest)
+        self.assertEqual((rc, written), (0, record), err)
+        self._drop(pathlib.Path(dict(line.split(": ", 1) for line in err.splitlines() if ": " in line)["on-disk backups"]))
+
 
 if __name__ == "__main__":
     unittest.main()
