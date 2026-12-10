@@ -2374,7 +2374,17 @@ fn c_unit2_selection_budget_has_two_sides_and_cancels_each_step() {
         let expected = if source.starts_with(b"///") { 70 } else { 41 };
         assert!(steps >= expected, "{steps}");
         assert!(steps <= expected, "{steps}");
-        assert!(budget.byte_charges.get() > 0);
+        // expected: the bytes are the Doxygen structural classifier's. The selection asks it
+        // about `tail` 3 times, `head` 2 times and `@file` 4 times, plus `after` 3 times in
+        // the line form. A comment without a command is read whole: `/** tail */` and
+        // `/** head */` are 11 bytes, `/// after` 9 and `/// head` 8. `@file` is read up to
+        // and including its `@` (5 bytes), and its word is scanned twice, once as a
+        // possible format block and once as the command: `file ` is 5 bytes in the block
+        // form, while `file` at the end of the line form is 4.
+        // Block: 3*11 + 2*11 + 4*5 = 75, plus 4 * 2 * 5 = 40, which is 115.
+        // Line: 3*11 + 3*9 + 2*8 + 4*5 = 96, plus 4 * 2 * 4 = 32, which is 128.
+        let bytes = if source.starts_with(b"///") { 128 } else { 115 };
+        assert_eq!(budget.byte_charges.get(), bytes);
         for fail_at in 1..=steps {
             let probe = Unit2SelectionCounting {
                 fail_at: Some(fail_at),
