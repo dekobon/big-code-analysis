@@ -542,6 +542,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)] // One fixture report, with each validation guard named by its message.
     fn combined_membership_and_source_failure_cannot_hide_behind_legacy_pass() {
         let legacy = scaling::Report {
             rounds: 3,
@@ -607,22 +608,65 @@ mod tests {
             Some((256, std::time::Duration::from_secs(21)));
         assert_eq!(report.failures(), 2);
         assert_eq!(report.exit_code(Mode::Gate), 1);
-        assert!(
-            report
-                .validate(Scope::All, &["legacy"], &["different"])
-                .is_err()
-        );
-        assert!(report.validate(Scope::Legacy, &["legacy"], &[]).is_err());
+        // Each guard is named by its message: an `is_err()` alone is satisfied by
+        // whichever guard happens to fire first.
+        let rejected = |report: &CombinedReport, scope, legacy: &[&str], source: &[&str]| {
+            report.validate(scope, legacy, source).unwrap_err().0
+        };
+        for (scope, legacy, source, message) in [
+            (
+                Scope::All,
+                &["legacy"][..],
+                &["different"][..],
+                "source result membership mismatch",
+            ),
+            (
+                Scope::All,
+                &["other"],
+                &["source"],
+                "legacy result membership mismatch",
+            ),
+            (
+                Scope::All,
+                &["legacy", "legacy"],
+                &["source"],
+                "duplicate expected legacy ID",
+            ),
+            (
+                Scope::Legacy,
+                &["legacy"],
+                &[],
+                "source report scope mismatch",
+            ),
+            (
+                Scope::Source,
+                &[],
+                &["source"],
+                "legacy report scope mismatch",
+            ),
+        ] {
+            assert_eq!(
+                rejected(&report, scope, legacy, source),
+                message,
+                "{scope:?}"
+            );
+        }
         measured_mut(&mut report).results[0].cells.clear();
-        assert!(
-            report
-                .validate(Scope::All, &["legacy"], &["source"])
-                .is_err()
+        assert_eq!(
+            rejected(&report, Scope::All, &["legacy"], &["source"]),
+            "invalid source result"
         );
         let missing = CombinedReport {
             legacy: None,
             source: None,
         };
-        assert!(missing.validate(Scope::All, &[], &[]).is_err());
+        assert_eq!(
+            rejected(&missing, Scope::All, &[], &[]),
+            "legacy report scope mismatch"
+        );
+        assert_eq!(
+            rejected(&missing, Scope::Source, &[], &[]),
+            "source report scope mismatch"
+        );
     }
 }
