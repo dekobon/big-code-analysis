@@ -10936,7 +10936,7 @@ fn documentation_bash_source_and_legacy_views_are_independent() {
         [33, 49, 4]
     );
 }
-#[cfg(all(feature = "irules", feature = "rust"))]
+#[cfg(feature = "irules")]
 #[test]
 #[allow(clippy::too_many_lines)] // The archived fixtures and their independently checked LOC rows are one table.
 fn documentation_irules_legacy_rows_are_unchanged() {
@@ -11143,14 +11143,10 @@ fn documentation_irules_legacy_rows_are_unchanged() {
         ([3, 1, 1, 2, 0, 0], &[0, 1]),
     ];
     assert_eq!(FIXTURES.len(), expected.len());
+    let mut rendered = 0;
     for (&(name, source), &(tuple, cloc_rows)) in FIXTURES.iter().zip(expected) {
-        let parser = crate::langs::AnyParser::parse(
-            LANG::Rust,
-            b"/// doc\nfn f() {}\n".to_vec(),
-            None,
-            None,
-        )
-        .unwrap();
+        let parser =
+            crate::langs::AnyParser::parse(LANG::Irules, source.to_vec(), None, None).unwrap();
         let before = observations();
         let index = parser
             .documentation(
@@ -11159,13 +11155,18 @@ fn documentation_irules_legacy_rows_are_unchanged() {
             )
             .unwrap();
         let collected = observations();
-        assert!(collected.visits > before.visits, "{name}");
-        assert!(collected.renders > before.renders, "{name}");
+        // expected: the walk enters every node once; one render per document.
+        assert_eq!(
+            collected.visits - before.visits,
+            parser.root_node().preorder().count(),
+            "{name}"
+        );
         assert_eq!(
             collected.renders - before.renders,
             index.documents().len(),
             "{name}"
         );
+        rendered += collected.renders - before.renders;
         let space = analyze(
             Source::new(LANG::Irules, source),
             MetricsOptions::default().with_only(&[Metric::Loc]),
@@ -11199,6 +11200,9 @@ fn documentation_irules_legacy_rows_are_unchanged() {
         assert_eq!(cloc, cloc_rows, "{name}");
         assert!(dloc.is_empty(), "{name}");
     }
+    // Several fixtures publish no document; the total is the positive control for the
+    // zero render delta across `analyze`.
+    assert_ne!(rendered, 0);
     let sources: &[(&[u8], [u64; 6])] = &[
         (
             b"# before\nwhen HTTP_REQUEST {\n# inside\n}\n",
