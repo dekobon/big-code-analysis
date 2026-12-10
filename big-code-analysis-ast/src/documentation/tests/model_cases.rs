@@ -71,6 +71,22 @@ fn rejected_target_and_ordinary_doc_kind_remain_raw_evidence() {
             .byte_range(),
         11..21
     );
+    // expected: the collector reads `/**/` as no documentation and the call
+    // as no owner: no document, no association, no retained evidence, and
+    // the statement is not a supported owner.
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default().with_unbound_evidence(true),
+        )
+        .unwrap();
+    assert_eq!(index.documents().len(), 0);
+    assert_eq!(index.associations().len(), 0);
+    assert_eq!(index.evidence().len(), 0);
+    assert!(matches!(
+        index.node_associations(statement.as_tree_sitter()),
+        Err(OwnerError::UnsupportedOwner)
+    ));
 }
 
 #[cfg(feature = "tcl")]
@@ -99,46 +115,93 @@ fn source_callable_owner_does_not_require_metric_space_promotion() {
         context.pieces(21..51).unwrap().pieces()[0].bytes(),
         b"method f {} {\n# audit\nreturn\n}"
     );
+    // expected: the collector does not read TclOO method bodies yet. It
+    // keeps no document and records the body as a pending occurrence,
+    // rather than promoting the method to an owner or documenting the file.
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.documents().len(), 0);
+    assert_eq!(index.associations().len(), 0);
+    assert!(index.assessments().any(|assessment| {
+        assessment.get().axis == AssessmentAxis::Occurrence
+            && index.assessed_document(assessment).unwrap().is_none()
+    }));
 }
 
+/// The collected module docstring and the concatenation after it.
+/// expected: in `"a\x40b"` (0..8) the escape `\x40` (2..6) is one decoded
+/// token for the one output byte `@`, between the copied `a` (1..2) and
+/// `b` (6..7); in `("@au" # ordinary\n "dit")` the two literal interiors,
+/// 11..14 and 29..32, map to adjacent output with the comment between
+/// them in no origin.
 #[cfg(feature = "python")]
 #[test]
 fn mapping_coordinates_preserve_complete_tokens_and_disjoint_origins() {
-    let source = b"\"a\\x40b\"\n\"@au\" # ordinary\n\"dit\"";
+    let source = b"\"a\\x40b\"\n(\"@au\" # ordinary\n \"dit\")\n";
     let parser = AnyParser::parse(LANG::Python, source.to_vec(), None, None).unwrap();
-    let context = SourceContext::new(parser.ts_tree(), source);
-    let maps = [
-        Mapping {
-            output: TextRange::new("a@b", 0..1).unwrap(),
-            origin: Origin::Copied(context.pieces(1..2).unwrap().pieces()[0].clone()),
-        },
-        Mapping {
-            output: TextRange::new("a@b", 1..2).unwrap(),
-            origin: Origin::Decoded(context.pieces(2..6).unwrap()),
-        },
-        Mapping {
-            output: TextRange::new("a@b", 2..3).unwrap(),
-            origin: Origin::Copied(context.pieces(6..7).unwrap().pieces()[0].clone()),
-        },
-    ];
-    let Origin::Decoded(token) = &maps[1].origin else {
-        panic!("decoded token");
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let documents: Vec<_> = index.documents().collect();
+    assert_eq!(documents.len(), 2);
+    let origins = |document| {
+        let text = index.complete_text(document).unwrap().unwrap();
+        let text_len = text.text().len();
+        let portions: Vec<_> = text
+            .origins(0..text_len)
+            .unwrap()
+            .map(|portion| {
+                let pieces = match portion.origin {
+                    OriginView::Copied(piece) => ("copied", vec![piece]),
+                    OriginView::Decoded(pieces) => ("decoded", pieces.to_vec()),
+                    other => panic!("unexpected origin {other:?}"),
+                };
+                (
+                    portion.output.range(),
+                    pieces.0,
+                    pieces
+                        .1
+                        .iter()
+                        .map(|piece| (piece.range(), piece.bytes()))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect();
+        (text.text().to_owned(), portions)
     };
-    assert_eq!(token.pieces()[0].range(), 2..6);
-    assert_eq!(token.pieces()[0].bytes(), b"\\x40");
-    assert_eq!(maps[1].output.range(), 1..2);
-    let concat = [
-        context.pieces(10..13).unwrap(),
-        context.pieces(27..30).unwrap(),
-    ];
-    assert_eq!(concat[0].pieces()[0].bytes(), b"@au");
-    assert_eq!(concat[1].pieces()[0].bytes(), b"dit");
-    let synthetic = Mapping {
-        output: TextRange::new("a\nb", 1..2).unwrap(),
-        origin: Origin::Synthetic,
-    };
-    assert_eq!(synthetic.output.range(), 1..2);
-    assert_eq!(synthetic.origin, Origin::Synthetic);
+    assert_eq!(documents[0].get().role(), DocumentRole::Primary);
+    assert_eq!(
+        origins(documents[0]),
+        (
+            "a@b".to_owned(),
+            vec![
+                (0..1, "copied", vec![(1..2, b"a".as_slice())]),
+                (1..2, "decoded", vec![(2..6, b"\\x40".as_slice())]),
+                (2..3, "copied", vec![(6..7, b"b".as_slice())]),
+            ]
+        )
+    );
+    assert_eq!(
+        documents[1].get().composition(),
+        Composition::LiteralConcatenation
+    );
+    assert_eq!(
+        origins(documents[1]),
+        (
+            "@audit".to_owned(),
+            vec![
+                (0..3, "copied", vec![(11..14, b"@au".as_slice())]),
+                (3..6, "copied", vec![(29..32, b"dit".as_slice())]),
+            ]
+        )
+    );
 }
 
 #[cfg(feature = "rust")]

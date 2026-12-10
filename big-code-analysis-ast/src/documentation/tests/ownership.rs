@@ -210,6 +210,36 @@ fn recovered_owner_retains_ordered_pieces_without_an_envelope_claim() {
     let parser = AnyParser::parse(LANG::Cpp, source.to_vec(), None, None).unwrap();
     assert!(parser.root_node().has_error());
     let context = SourceContext::new(parser.ts_tree(), source);
+    // expected: the collector claims no owner for the recovered declaration
+    // (11..24), neither the declaration nor an envelope; it keeps the text
+    // and records the pending projection on that declaration.
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let document = index.documents().next().unwrap();
+    assert_eq!(
+        index.complete_text(document).unwrap().unwrap().text(),
+        "audit"
+    );
+    assert_eq!(index.associations().len(), 0);
+    assert_eq!(index.facts().owners().len(), 1, "only the file owner");
+    let declaration = parser
+        .root_node()
+        .children()
+        .find(|node| node.kind() == "declaration")
+        .unwrap();
+    assert_eq!(declaration.as_tree_sitter().byte_range(), 11..24);
+    let query = index
+        .node_associations(declaration.as_tree_sitter())
+        .unwrap();
+    assert!(query.projection_pending());
+    assert!(query.assessments().any(|assessment| {
+        assessment.get().axis == AssessmentAxis::Owner
+            && index.assessed_document(assessment).unwrap() == Some(document)
+    }));
     let owner = Owner::Group(OwnerGroup {
         scope: context.node(parser.ts_tree().root_node()).unwrap(),
         pieces: vec![
@@ -251,11 +281,35 @@ fn record_type_owner_does_not_become_the_synthetic_header_space() {
         source,
         Ancestors::unknown()
     ));
-    let owner = Owner::Node(context.node(record.as_tree_sitter()).unwrap());
-    let Owner::Node(node) = owner else {
+    assert_eq!(header.as_tree_sitter().byte_range(), 19..26);
+    // expected: the collected Javadoc is owned by the record (11..29), and
+    // the header the metrics read as a function space is no owner at all.
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let associations: Vec<_> = index.associations().collect();
+    assert_eq!(associations.len(), 1);
+    assert_eq!(associations[0].get().resolution, Resolution::Resolved);
+    assert_eq!(associations[0].get().owner_count(), 1);
+    let Owner::Node(node) = index
+        .facts()
+        .associated_owner(associations[0], 0)
+        .unwrap()
+        .get()
+    else {
         panic!("record owner");
     };
     assert_eq!(node.node().kind(), "record_declaration");
+    assert_eq!(
+        node.node(),
+        context.node(record.as_tree_sitter()).unwrap().node()
+    );
     assert_eq!(node.node().byte_range(), 11..29);
-    assert_eq!(header.as_tree_sitter().byte_range(), 19..26);
+    assert!(matches!(
+        index.node_associations(header.as_tree_sitter()),
+        Err(OwnerError::UnsupportedOwner)
+    ));
 }
