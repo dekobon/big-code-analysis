@@ -4722,23 +4722,36 @@ fn pod_classifiers_charge_what_they_read_and_answer_as_before() {
     // A line of one space ends the `=for comment` paragraph, so `prose` documents:
     // 15 + 1 + 2, then 2 + 1, then 6 + 1.
     assert_eq!(counted(b"=for comment x\n \nprose\n=cut"), (false, (0, 28)));
-    // The cases of the legacy unit test answer alike through both forms.
-    for text in [
-        &b"=begin comment\n\nold();\n\n=end comment\n\n=cut"[..],
-        b"=for comment\nold();\n",
-        b"=begin comment\nold();\n",
-        b"=for comment a\n\n=for comment b\n\n=cut",
-        b"=begin comment\nx\n=end comment\n=for comment y\n\n=cut",
-        b"=for comment\r\nold();\r\n\r\n=cut\r\n",
-        b"=head1 NAME\n\nFoo\n\n=cut",
-        b"=begin html\n\n<p>x</p>\n\n=end html\n\n=cut",
-        b"=begin comments\n=end comments\n=cut",
-        b"=beginning",
-        b"=for comment\nInternal note.\n\n=head1 NAME\n\nFoo - bar\n\n=cut",
-        b"=begin comment\n\nold();\n\n=end comment\n\n=head1 X\n\nDoc.\n\n=cut",
-        b"",
+    // The cases of the legacy unit test keep their answers under a budget. The
+    // unbudgeted form wraps the same function, so the answer is pinned here.
+    for (text, region) in [
+        (
+            &b"=begin comment\n\nold();\n\n=end comment\n\n=cut"[..],
+            true,
+        ),
+        (b"=for comment\nold();\n", true),
+        (b"=begin comment\nold();\n", true),
+        (b"=for comment a\n\n=for comment b\n\n=cut", true),
+        (
+            b"=begin comment\nx\n=end comment\n=for comment y\n\n=cut",
+            true,
+        ),
+        (b"=for comment\r\nold();\r\n\r\n=cut\r\n", true),
+        (b"=head1 NAME\n\nFoo\n\n=cut", false),
+        (b"=begin html\n\n<p>x</p>\n\n=end html\n\n=cut", false),
+        (b"=begin comments\n=end comments\n=cut", false),
+        (b"=beginning", false),
+        (
+            b"=for comment\nInternal note.\n\n=head1 NAME\n\nFoo - bar\n\n=cut",
+            false,
+        ),
+        (
+            b"=begin comment\n\nold();\n\n=end comment\n\n=head1 X\n\nDoc.\n\n=cut",
+            false,
+        ),
+        (b"", false),
     ] {
-        counted(text);
+        assert_eq!(counted(text).0, region, "{}", text.escape_ascii());
     }
     let opens = |line: &[u8]| {
         let budget = Counting::default();
