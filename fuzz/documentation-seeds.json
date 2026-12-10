@@ -673,10 +673,10 @@
       1,
       0
     ],
-    "sha256": "ac9240caa1430decc85baa2153d9ed72a00321a73b25a1dba408896e062eafae",
+    "sha256": "ad833e3f546f6a6c16edb159468f2661ecb2c9032f4418c210dbfbe9d230d836",
     "class": "kotlin-final-newline",
     "provenance": "big-code-analysis-ast/src/parser.rs::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
-    "has_error": false
+    "has_error": true
   },
   {
     "name": "rust-invalid-utf8",

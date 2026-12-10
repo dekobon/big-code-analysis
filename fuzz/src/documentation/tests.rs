@@ -602,7 +602,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(index.documents().len(), 0);
         }
         "kotlin-final-newline" => {
-            assert!(index.source().ends_with(b"// @see g\n"));
+            assert!(index.source().ends_with(b"\n@Ann\n"));
             assert_eq!(text(index).text(), "doc");
         }
         "crlf" => {
@@ -1007,42 +1007,61 @@ fn map_origins_must_lie_in_their_own_document() {
     }
 }
 
-/// Kotlin with no `\n` after its last `@` never finishes in the pinned grammar.
+/// Kotlin whose last line opens with an annotation the pinned grammar cannot
+/// finish reading never finishes parsing.
 /// expected: the typed parse holds the payload plus the one `\n` the parser
 /// appends, so the payload check accepts it, while the included-range mode,
-/// which has nothing to append, skips it. Each run gets a deadline so a
-/// regression fails here instead of hanging the suite.
+/// which has nothing to append, skips it. Input the grammar finishes is
+/// checked in both modes. The included-range mode decides on the bytes the
+/// parser reads, so an excluded NUL neither ends the annotation nor hides it.
+/// Each run gets a deadline so a regression fails here instead of hanging the
+/// suite.
 #[test]
 fn kotlin_the_grammar_cannot_finish_is_padded_or_skipped() {
     // How long one tiny parse may take before it counts as hung.
     const HUNG_AFTER: std::time::Duration = std::time::Duration::from_secs(10);
     let run = |bytes: Vec<u8>| {
         let (sender, receiver) = std::sync::mpsc::channel();
+        let shown = bytes.escape_ascii().to_string();
         std::thread::spawn(move || {
             let _ = sender.send(exercise(&bytes));
         });
         receiver
             .recv_timeout(HUNG_AFTER)
-            .expect("the check returns")
+            .unwrap_or_else(|_| panic!("{shown}: the check did not return"))
     };
+    let typed = |payload: &[u8]| run([&[3, 1, 0][..], payload].concat());
+    let included = |payload: &[u8]| run([&[3, 4, 0][..], payload].concat());
+    let payload = b"class C\n@Ann";
+    assert_eq!(typed(payload), Ok(Outcome::Checked));
+    assert_eq!(
+        included(payload),
+        Ok(Outcome::Skipped(Skip::UnfinishedKotlin))
+    );
     for payload in [
-        &b"class C\n@Ann"[..],
-        b"val e = \"a@b\"",
+        &b"val e = \"a@b\""[..],
         b"/** doc */\nfun f() = 1 // @see g",
+        b"class C\n@Ann\n",
     ] {
-        let typed = [&[3, 1, 0][..], payload].concat();
-        assert_eq!(run(typed), Ok(Outcome::Checked), "{payload:?}");
-        let included = [&[3, 4, 0][..], payload].concat();
+        assert_eq!(typed(payload), Ok(Outcome::Checked), "{payload:?}");
+        assert_eq!(included(payload), Ok(Outcome::Checked), "{payload:?}");
+    }
+    // The last two read as `class C\n@Ann` and `class C\n@A @B` once the NUL
+    // is excluded: decided on the raw payload, they are parsed and never end.
+    for payload in [
+        &b"class C\n@A\0"[..],
+        b"class C\n\0@Ann",
+        b"class C\n@A \0@B",
+    ] {
         assert_eq!(
-            run(included),
+            included(payload),
             Ok(Outcome::Skipped(Skip::UnfinishedKotlin)),
             "{payload:?}"
         );
     }
-    assert_eq!(
-        run(b"\x03\x04\x00class C\n@Ann\n".to_vec()),
-        Ok(Outcome::Checked)
-    );
+    for payload in [&b"class C\n@A\0 "[..], b"class C\n@A(\0) "] {
+        assert_eq!(included(payload), Ok(Outcome::Checked), "{payload:?}");
+    }
 }
 
 #[test]

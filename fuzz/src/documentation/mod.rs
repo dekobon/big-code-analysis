@@ -133,16 +133,18 @@ fn exercise_with(
     }
     // Input the pinned grammar cannot finish: the typed parse appends the `\n`
     // it needs, and a raw parse has nowhere to put one.
-    let unfinished_kotlin =
-        input.language == LANG::Kotlin && kotlin_needs_final_newline(input.source);
+    let cannot_finish =
+        |read: &[u8]| input.language == LANG::Kotlin && kotlin_needs_final_newline(read);
     if input.mode == Mode::IncludedRanges {
-        // Included ranges drop only NUL bytes, which the predicate ignores.
-        if unfinished_kotlin {
-            return Ok(Outcome::Skipped(Skip::UnfinishedKotlin));
-        }
         let Some(ranges) = included_ranges(input.source) else {
             return Ok(Outcome::Skipped(Skip::IncludedRangeLimit));
         };
+        // The scanner reads the included bytes as one run, so an excluded byte
+        // can neither end an annotation nor separate one from its line start.
+        let unfinished_kotlin = cannot_finish(&included_bytes(input.source, &ranges));
+        if unfinished_kotlin {
+            return Ok(Outcome::Skipped(Skip::UnfinishedKotlin));
+        }
         let mut parser = tree_sitter::Parser::new();
         parser
             .set_language(
@@ -175,6 +177,7 @@ fn exercise_with(
     let parser = AnyParser::parse(input.language, input.source.to_vec(), None, None)
         .map_err(|_| "primary parse failed")?;
     observation::record(Event::Parse);
+    let unfinished_kotlin = cannot_finish(input.source);
     let appended: &[u8] = if unfinished_kotlin { b"\n" } else { b"" };
     require(
         parser.code().strip_suffix(appended) == Some(input.source),
@@ -297,4 +300,13 @@ fn included_ranges(source: &[u8]) -> Option<Vec<tree_sitter::Range>> {
         }
     }
     (!ranges.is_empty()).then_some(ranges)
+}
+
+// The bytes a parser restricted to `ranges` reads, in order.
+fn included_bytes(source: &[u8], ranges: &[tree_sitter::Range]) -> Vec<u8> {
+    ranges
+        .iter()
+        .flat_map(|range| &source[range.start_byte..range.end_byte])
+        .copied()
+        .collect()
 }

@@ -202,10 +202,10 @@ def build():
         (
             "kotlin-final-newline",
             [3, 1, 0],
-            b"/** doc */\nfun f() = 1 // @see g",
+            b"/** doc */\nclass C\n@Ann",
             "kotlin-final-newline",
             "big-code-analysis-ast/src/parser.rs::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
-            False,
+            True,
         ),
         (
             "rust-invalid-utf8",
