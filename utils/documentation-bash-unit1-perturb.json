@@ -507,7 +507,7 @@
     },
     {
       "name": "text-row-among-the-rows-is-left-out",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "                _ if started => return Ok(None),\n",
       "new": "",
       "expect": [
@@ -516,7 +516,7 @@
     },
     {
       "name": "text-row-stays-a-member",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "                _ => continue,\n            }\n            members.push(member);",
       "new": "                _ => {}\n            }\n            members.push(member);",
       "expect": [
@@ -526,7 +526,7 @@
     },
     {
       "name": "row-that-opens-no-line-is-selected",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "                Place::Comment { line, .. } => loose |= member.selected && !line,",
       "new": "                Place::Comment { .. } => {}",
       "expect": [
@@ -535,7 +535,7 @@
     },
     {
       "name": "row-behind-excluded-bytes-is-selected",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "                Place::Unknown => loose |= member.selected,",
       "new": "                Place::Unknown => {}",
       "expect": [
@@ -544,7 +544,7 @@
     },
     {
       "name": "function-that-opens-no-line-is-the-owner",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            loose |= !self.opens_line(function.node().start_byte(), budget)?;",
       "new": "            let _ = self.opens_line(function.node().start_byte(), budget)?;",
       "expect": [
@@ -553,7 +553,7 @@
     },
     {
       "name": "loose-run-keeps-its-rows",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            for member in &mut run.members {\n                member.selected = false;\n            }\n",
       "new": "",
       "expect": [
@@ -562,7 +562,7 @@
     },
     {
       "name": "function-end-inside-a-string-is-confirmed",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        let open = target(node) && scan.inside(node.end_byte());",
       "new": "        let open = target(node) && node.is_missing() && scan.inside(node.end_byte());",
       "expect": [
@@ -580,7 +580,7 @@
     },
     {
       "name": "comment-end-is-not-compared",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            if matches!(self.here, Place::Comment { end, .. } if end != node.end_byte()) {\n                self.here = Place::Text;\n            }\n",
       "new": "",
       "expect": [
@@ -589,7 +589,7 @@
     },
     {
       "name": "error-node-is-no-stop",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        if node.is_error() || node.is_missing() {",
       "new": "        if node.is_missing() {",
       "expect": [
@@ -598,7 +598,7 @@
     },
     {
       "name": "missing-node-is-no-stop",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        if node.is_error() || node.is_missing() {",
       "new": "        if node.is_error() {",
       "expect": [
@@ -627,7 +627,7 @@
     },
     {
       "name": "function-behind-the-stop-is-an-owner",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            Place::Form | Place::Unknown | Place::Behind(_) | Place::Code { word: false, .. }",
       "new": "            Place::Form | Place::Unknown | Place::Code { word: false, .. }",
       "expect": [
@@ -636,7 +636,7 @@
     },
     {
       "name": "function-inside-a-word-is-an-owner",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            Place::Form | Place::Unknown | Place::Behind(_) | Place::Code { word: false, .. }",
       "new": "            Place::Form | Place::Unknown | Place::Behind(_)",
       "expect": [
@@ -1162,7 +1162,7 @@
     },
     {
       "name": "excluded-bytes-are-read",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        Ok(Scan::new(source.bytes(), ranges))",
       "new": "        let _ = ranges;\n        Ok(Scan::new(source.bytes(), vec![0..source.bytes().len()]))",
       "expect": [
@@ -1243,7 +1243,7 @@
     },
     {
       "name": "piece-step-removed",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            budget.step().map_err(Into::into)?;\n            ranges.push(range.clone());\n",
       "new": "            ranges.push(range.clone());\n",
       "expect": [
@@ -1252,7 +1252,7 @@
     },
     {
       "name": "scan-start-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            unopened => unopened.insert(Self::open(source, budget)?),",
       "new": "            unopened => unopened.insert(Self::open(source, &crate::documentation::budget::NoBudget)?),",
       "expect": [
@@ -1261,7 +1261,7 @@
     },
     {
       "name": "comment-read-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            scan.read(start, budget).map_err(Into::into)?;",
       "new": "            crate::documentation::budget::infallible(scan.read(start, &crate::documentation::budget::NoBudget));",
       "expect": [
@@ -1270,7 +1270,7 @@
     },
     {
       "name": "advance-to-a-node-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            scan.advance(start, budget).map_err(Into::into)?;",
       "new": "            crate::documentation::budget::infallible(scan.advance(start, &crate::documentation::budget::NoBudget));",
       "expect": [
@@ -1280,7 +1280,7 @@
     },
     {
       "name": "advance-to-a-node-end-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        scan.advance(node.end_byte(), budget)?;",
       "new": "        crate::documentation::budget::infallible(scan.advance(node.end_byte(), &crate::documentation::budget::NoBudget));",
       "expect": [
@@ -1290,7 +1290,7 @@
     },
     {
       "name": "member-step-removed",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        for member in std::mem::take(&mut run.members) {\n            budget.step()?;\n",
       "new": "        for member in std::mem::take(&mut run.members) {\n",
       "expect": [
@@ -1299,7 +1299,7 @@
     },
     {
       "name": "row-search-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            match self.row(member.node.node().start_byte(), budget)? {",
       "new": "            match crate::documentation::budget::infallible(self.row(member.node.node().start_byte(), &crate::documentation::budget::NoBudget)) {",
       "expect": [
@@ -1308,7 +1308,7 @@
     },
     {
       "name": "row-search-steps-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        let at = binary_search_end(self.rows.len(), |at| self.rows[at].0 < start, budget)?;",
       "new": "        let at = binary_search_end(\n            self.rows.len(),\n            |at| self.rows[at].0 < start,\n            &crate::documentation::budget::NoBudget,\n        )\n        .unwrap_or_else(|never| match never {});\n        let _ = budget;",
       "expect": [
@@ -1317,7 +1317,7 @@
     },
     {
       "name": "rows-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        let Some(mut loose) = self.rows(&mut run, budget)? else {",
       "new": "        let Some(mut loose) = crate::documentation::budget::infallible(self.rows(&mut run, &crate::documentation::budget::NoBudget)) else {",
       "expect": [
@@ -1326,7 +1326,7 @@
     },
     {
       "name": "function-line-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "            loose |= !self.opens_line(function.node().start_byte(), budget)?;",
       "new": "            loose |= !crate::documentation::budget::infallible(self.opens_line(function.node().start_byte(), &crate::documentation::budget::NoBudget));",
       "expect": [
@@ -1336,7 +1336,7 @@
     },
     {
       "name": "advance-to-the-function-unbudgeted",
-      "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
       "old": "        scan.advance(start, budget)?;\n        Ok(match scan.place(start) {",
       "new": "        crate::documentation::budget::infallible(scan.advance(start, &crate::documentation::budget::NoBudget));\n        let _ = budget;\n        Ok(match scan.place(start) {",
       "expect": [

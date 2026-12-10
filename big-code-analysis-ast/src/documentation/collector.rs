@@ -23,6 +23,7 @@ mod projections;
 mod python;
 pub(super) mod qualifications;
 mod rust;
+mod shdoc;
 mod tcl;
 mod tcl_rows;
 mod unread;
@@ -159,7 +160,7 @@ struct Builder<'s> {
     /// The Tcl or iRules declaration bodies the walk is inside.
     open_bodies: usize,
     ruff_open: Vec<tcl::OpenProcedure<'s>>,
-    shdoc: crate::lang_helpers::shdoc::Reading<'s>,
+    shdoc: shdoc::Reading<'s>,
 }
 
 impl<'s> Builder<'s> {
@@ -177,7 +178,7 @@ impl<'s> Builder<'s> {
             hidden: unread::UnreadSearch::default(),
             open_bodies: 0,
             ruff_open: Vec::new(),
-            shdoc: crate::lang_helpers::shdoc::Reading::default(),
+            shdoc: shdoc::Reading::default(),
         }
     }
 }

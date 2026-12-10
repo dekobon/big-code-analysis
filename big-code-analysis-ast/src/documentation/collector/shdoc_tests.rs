@@ -6138,7 +6138,7 @@ fn bash_collection_charges_the_scan_to_its_budget() {
 /// The walk of the collector over `node` and the nodes below it, for `reading` alone.
 #[cfg(feature = "bash")]
 fn read_through<'a, B: WorkBudget>(
-    reading: &mut crate::lang_helpers::shdoc::Reading<'a>,
+    reading: &mut super::shdoc::Reading<'a>,
     context: &SourceContext<'a>,
     node: crate::Node<'a>,
     budget: &B,
@@ -6153,10 +6153,10 @@ fn read_through<'a, B: WorkBudget>(
 #[cfg(feature = "bash")]
 #[test]
 fn bash_reading_charges_the_budget_it_is_given() {
+    use super::shdoc::Reading;
     use crate::documentation::budget::NoBudget;
     use crate::documentation::recognition::NativeRules;
     use crate::documentation::streaming::positional::{SourceRequest, source_comment_with_budget};
-    use crate::lang_helpers::shdoc::Reading;
     let source = b"x=$(a)\n# @description x\n# @arg $1 y\n  f() { :; }\n";
     let parser = parsed(source);
     let context = SourceContext::new(parser.ts_tree(), source);
@@ -6216,8 +6216,8 @@ fn bash_reading_charges_the_budget_it_is_given() {
 #[cfg(feature = "bash")]
 #[test]
 fn bash_node_that_ends_elsewhere_than_the_comment_is_no_row() {
+    use super::shdoc::Reading;
     use crate::documentation::budget::NoBudget;
-    use crate::lang_helpers::shdoc::Reading;
     let source = b"# c\n:\n";
     let parser = parsed(source);
     let context = SourceContext::new(parser.ts_tree(), source);
