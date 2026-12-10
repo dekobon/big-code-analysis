@@ -215,13 +215,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/checker.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 524.0
+value = 525.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1352.0
+value = 1353.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/checker.rs"
@@ -1715,7 +1715,7 @@ value = 5.0
 path = "big-code-analysis-ast/src/lang_helpers/python.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 747.0
+value = 748.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc.rs"
