@@ -291,6 +291,13 @@
       "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
     },
     {
+      "name": "nested-ruff-pended-on-the-file",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "            self.pend(id, AssessmentAxis::Composition, NESTED, nested);",
+      "new": "            self.pend(NodeId(0), AssessmentAxis::Composition, NESTED, nested);",
+      "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
+    },
+    {
       "name": "ruff-own-row-never-held",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
       "old": "            open.held.is_none() && self.ruff_open.len() > 1",

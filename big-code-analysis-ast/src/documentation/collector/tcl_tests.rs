@@ -1394,10 +1394,26 @@ fn tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete() {
             Some(1),
         ),
     ];
-    assert_views([(
-        b"proc outer {} {\n# lead\nproc inner {} {\n#ruff x\n}\n}\n",
-        expected,
-    )]);
+    let source: &[u8] = b"proc outer {} {\n# lead\nproc inner {} {\n#ruff x\n}\n}\n";
+    assert_views([(source, expected)]);
+    // The view lists assessments without the procedure they hold back. expected: the
+    // assessment is `outer`'s, so a query of `outer` reaches it and one of the file does not.
+    let parser = parsed(source);
+    let outer = node_at(parser.ts_tree(), "procedure", 0..50);
+    let root = parser.ts_tree().root_node();
+    for index in indexes(&parser, Retain::Nothing) {
+        let nested = |node| -> Vec<_> {
+            index
+                .node_associations(node)
+                .unwrap()
+                .assessments()
+                .filter(|assessment| assessment.get().reason == NESTED)
+                .map(|assessment| spelled(assessment.get().node.unwrap().node()))
+                .collect()
+        };
+        assert_eq!(nested(outer), [("comment", 39..46)]);
+        assert_eq!(nested(root), []);
+    }
     // expected: `#ruff x` (36..43) is `c`'s own row, inside `b`, inside `a`, so both `b`
     // and `a` get the composition assessment.
     let nested: Vec<_> = view(b"proc a {} {\nproc b {} {\nproc c {} {\n#ruff x\n}\n}\n}\n")
