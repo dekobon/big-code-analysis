@@ -1050,7 +1050,7 @@
       "name": "elixir-pass-ignores-the-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
       "old": "        builder.elixir_attributes(&budget)?;\n",
-      "new": "        builder.elixir_attributes(&crate::documentation::budget::NoBudget)?;\n",
+      "new": "        builder.elixir_attributes(&{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget"]
     },
     {
@@ -1078,7 +1078,7 @@
       "name": "elixir-visit-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "            self.elixir_visit(visit, tear, &mut stack, budget)?;\n",
-      "new": "            self.elixir_visit(visit, tear, &mut stack, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "            self.elixir_visit(visit, tear, &mut stack, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget"]
     },
     {
@@ -1092,14 +1092,14 @@
       "name": "elixir-node-reading-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        let inner = self.elixir_node(&visit, budget)?;\n",
-      "new": "        let inner = self.elixir_node(&visit, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "        let inner = self.elixir_node(&visit, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-gap-reading-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        let gaps = self.elixir_gaps(&mut visit, inner, tear, budget)?;\n",
-      "new": "        let gaps = self.elixir_gaps(&mut visit, inner, tear, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "        let gaps = self.elixir_gaps(&mut visit, inner, tear, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget"]
     },
     {
@@ -1119,15 +1119,15 @@
     {
       "name": "elixir-stray-attribute-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            self.elixir_stray(id, place.reason(joined), budget)?;\n",
-      "new": "            self.elixir_stray(id, place.reason(joined), &crate::documentation::budget::NoBudget)?;\n",
+      "old": "    ) -> Result<(), SourceError> {\n        let range = self.index.canonical.node(id).byte_range();\n",
+      "new": "    ) -> Result<(), SourceError> {\n        let _ = budget;\n        let budget = &crate::documentation::budget::NoBudget;\n        let range = self.index.canonical.node(id).byte_range();\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-call-reading-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "            return self.elixir_call(id, place, joined, budget);\n",
-      "new": "            return self.elixir_call(id, place, joined, &crate::documentation::budget::NoBudget);\n",
+      "new": "            return self.elixir_call(id, place, joined, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged });\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1141,21 +1141,21 @@
       "name": "elixir-gaps-ignore-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        let gaps = syntax::gaps(&self.index, visit.id, tear, budget)?;\n",
-      "new": "        let gaps = syntax::gaps(&self.index, visit.id, tear, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "        let gaps = syntax::gaps(&self.index, visit.id, tear, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget"]
     },
     {
       "name": "elixir-module-reading-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "            self.elixir_module(module, visit, &gaps, budget)?;\n",
-      "new": "            self.elixir_module(module, visit, &gaps, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "            self.elixir_module(module, visit, &gaps, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-first-word-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        let word = syntax::word(&self.index, id, budget)?;\n",
-      "new": "        let word = syntax::word(&self.index, id, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "        let word = syntax::word(&self.index, id, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1183,35 +1183,35 @@
       "name": "elixir-body-pass-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        let mut reading = body::read(&self.index, body.id, gaps, budget)?;\n",
-      "new": "        let mut reading = body::read(&self.index, body.id, gaps, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "        let mut reading = body::read(&self.index, body.id, gaps, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-module-owner-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        let owner = self.elixir_module_owner(module, &mut reading, budget)?;\n",
-      "new": "        let owner = self.elixir_module_owner(module, &mut reading, &crate::documentation::budget::NoBudget)?;\n",
+      "old": "    ) -> Result<Option<OwnerId>, SourceError> {\n        let scope = self.index.canonical.nodes[module.0].evidence;\n",
+      "new": "    ) -> Result<Option<OwnerId>, SourceError> {\n        let _ = budget;\n        let budget = &crate::documentation::budget::NoBudget;\n        let scope = self.index.canonical.nodes[module.0].evidence;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-marks-ignore-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        self.elixir_marks(module, &reading, budget)?;\n",
-      "new": "        self.elixir_marks(module, &reading, &crate::documentation::budget::NoBudget)?;\n",
+      "old": "    ) -> Result<(), SourceError> {\n        for carrier in &reading.unowned {\n",
+      "new": "    ) -> Result<(), SourceError> {\n        let _ = budget;\n        let budget = &crate::documentation::budget::NoBudget;\n        for carrier in &reading.unowned {\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-moduledoc-document-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "            self.elixir_document(&reading.moduledocs, owner, &attachment, budget)?;\n",
-      "new": "            self.elixir_document(&reading.moduledocs, owner, &attachment, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "            self.elixir_document(&reading.moduledocs, owner, &attachment, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-groups-ignore-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        self.elixir_groups(module, &reading.groups, doubt, budget)\n",
-      "new": "        self.elixir_groups(module, &reading.groups, doubt, &crate::documentation::budget::NoBudget)\n",
+      "new": "        self.elixir_groups(module, &reading.groups, doubt, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1232,7 +1232,7 @@
       "name": "elixir-group-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "            self.elixir_group(module, group, doubt, budget)?;\n",
-      "new": "            self.elixir_group(module, group, doubt, &crate::documentation::budget::NoBudget)?;\n",
+      "new": "            self.elixir_group(module, group, doubt, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?;\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1274,7 +1274,7 @@
       "name": "elixir-group-document-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        self.elixir_document(&group.carriers, owner, &attachment, budget)\n",
-      "new": "        self.elixir_document(&group.carriers, owner, &attachment, &crate::documentation::budget::NoBudget)\n",
+      "new": "        self.elixir_document(&group.carriers, owner, &attachment, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1294,15 +1294,15 @@
     {
       "name": "elixir-fragments-ignore-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        let fragments = self.elixir_fragments(carriers, budget)?;\n",
-      "new": "        let fragments = self.elixir_fragments(carriers, &crate::documentation::budget::NoBudget)?;\n",
+      "old": "    ) -> Result<Vec<FragmentId>, SourceError> {\n        let mut fragments = Vec::new();\n",
+      "new": "    ) -> Result<Vec<FragmentId>, SourceError> {\n        let _ = budget;\n        let budget = &crate::documentation::budget::NoBudget;\n        let mut fragments = Vec::new();\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
       "name": "elixir-content-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "        let (content, pending) = content(&self.index, carriers, budget)?;\n",
-      "new": "        let (content, pending) = content(&self.index, carriers, &crate::documentation::budget::NoBudget)?;\n",
+      "old": ") -> Result<(Content<'s>, Option<Pending>), SourceError> {\n    let [\n",
+      "new": ") -> Result<(Content<'s>, Option<Pending>), SourceError> {\n    let _ = budget;\n    let budget = &crate::documentation::budget::NoBudget;\n    let [\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
@@ -1460,17 +1460,10 @@
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
-      "name": "elixir-gap-answer-ignores-the-budget",
-      "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "        gaps.push(before.gap(index, &written, states, budget)?);\n",
-      "new": "        gaps.push(before.gap(index, &written, states, &crate::documentation::budget::NoBudget)?);\n",
-      "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget"]
-    },
-    {
       "name": "elixir-gap-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
-      "old": "            Some(before) if !unplaced => gap(index, before, start, budget).map(Some),\n",
-      "new": "            Some(before) if !unplaced => gap(index, before, start, &crate::documentation::budget::NoBudget).map(Some),\n",
+      "old": ") -> Result<Gap, SourceError> {\n    let end = index.canonical.node(before).end_byte();\n",
+      "new": ") -> Result<Gap, SourceError> {\n    let _ = budget;\n    let budget = &crate::documentation::budget::NoBudget;\n    let end = index.canonical.node(before).end_byte();\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget"]
     },
     {
@@ -1596,7 +1589,7 @@
       "name": "elixir-statement-word-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
       "old": "            word(self.index, child, self.budget)?\n",
-      "new": "            word(self.index, child, &crate::documentation::budget::NoBudget)?\n",
+      "new": "            word(self.index, child, &{ struct Uncharged; impl WorkBudget for Uncharged { type Error = SourceError; fn checkpoint(&self) -> Result<(), SourceError> { Ok(()) } fn step(&self) -> Result<(), SourceError> { Ok(()) } fn bytes(&self, _: usize) -> Result<(), SourceError> { Ok(()) } } Uncharged })?\n",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan"]
     },
     {
