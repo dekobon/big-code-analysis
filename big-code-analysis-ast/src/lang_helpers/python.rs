@@ -2,9 +2,10 @@
 //! of a docstring.
 
 use crate::Python;
-use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible, same_bytes};
 use crate::lang_helpers::doc_comment::node_bytes;
+use crate::node::child;
 use crate::node::{AncestorIter, Ancestors, Cursor, FoldLane, Node};
+use crate::work::budget::{NoBudget, WorkBudget, infallible, same_bytes};
 use std::ops::Range;
 
 /// Whether `node` is a Python `lambda` expression, under either of the
@@ -1367,9 +1368,9 @@ mod tests {
     #[cfg(feature = "python")]
     mod reader {
         use super::*;
-        use crate::documentation::SourceError;
         use crate::langs::PythonCode;
         use crate::test_support::for_each_node_with_chain;
+        use crate::work::SourceError;
         use std::cell::Cell;
 
         /// Counts `step` calls and sums `bytes` charges, and can fail on one of either.

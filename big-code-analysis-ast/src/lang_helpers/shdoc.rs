@@ -6,17 +6,19 @@
 
 pub(crate) mod scan;
 
-use crate::documentation::budget::{WorkBudget, binary_search_end};
+use crate::documentation::UnresolvedReason;
 use crate::documentation::streaming::positional::{
     OpenerReason, RunContext, RunSelection, SourceRun,
 };
-use crate::documentation::{SourceContext, SourceError, UnresolvedReason};
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::lang_helpers::doc_text::{
     ShdocRow, shdoc_row_with_budget, shellcheck_directive_with_budget,
 };
 use crate::languages::Bash;
 use crate::node::Node;
+use crate::source::SourceContext;
+use crate::work::SourceError;
+use crate::work::budget::{WorkBudget, binary_search_end};
 use scan::{Place, Scan};
 
 /// A function definition, in either spelling.

@@ -706,7 +706,7 @@ macro_rules! doxygen_target_agrees_with_the_row {
     ($name:ident, $code:ident, [$($source:expr),+]) => {
         #[test]
         fn $name() {
-            use crate::documentation::budget::{NoBudget, infallible};
+            use crate::work::budget::{NoBudget, infallible};
             use crate::lang_helpers::doxygen::{DoxygenRow, doxygen_target_with_budget};
             use crate::test_support::for_each_node_with_chain_tolerating_errors;
             // Which answers the statement gate gave, `[false, true]`.

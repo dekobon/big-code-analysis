@@ -2,11 +2,11 @@
 //! braced-word kind ids.
 
 use crate::Tcl;
-use crate::documentation::budget::WorkBudget;
-use crate::documentation::byte_scan;
 use crate::getter::BracedWordKinds;
 use crate::lang_helpers::tcl_family::{BodyRowKinds, RowMark, tcl_blank};
 use crate::node::{Ancestors, Node, WordSlot};
+use crate::work::budget::WorkBudget;
+use crate::work::bytes as byte_scan;
 
 /// The braced-word kinds `Getter::is_subsumed_braced_word`,
 /// `Getter::braced_word_op_type` and `Getter::is_braced_script_word` are

@@ -6,7 +6,7 @@
 //! to the row; this is where that shows.
 
 use super::*;
-use crate::documentation::budget::{NoBudget, infallible};
+use crate::work::budget::{NoBudget, infallible};
 
 /// Walks `$source` with `$code`'s grammar and asserts, on every node,
 /// that `|$node, $bytes, $chain| $twin` answers what `$roles`'s

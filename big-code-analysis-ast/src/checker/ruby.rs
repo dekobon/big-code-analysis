@@ -2,8 +2,6 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::budget::{self as work, NoBudget, WorkBudget, child, infallible};
-use crate::documentation::byte_scan as scan;
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::lang_helpers::doc_text::ruby_magic_comment_with_budget;
 use crate::lang_helpers::ruby::{
@@ -11,6 +9,9 @@ use crate::lang_helpers::ruby::{
     source_yard_directive_with_budget,
 };
 use crate::node::MemoQuestion;
+use crate::node::child;
+use crate::work::budget::{self as work, NoBudget, WorkBudget, infallible};
+use crate::work::bytes as scan;
 
 /// The statement a comment run directly above `node` documents: `node`
 /// itself, or the statement a wrapper stands for. A statement modifier

@@ -10,11 +10,11 @@ pub(crate) use super::doc_text::{
     tsdoc_block, tsdoc_module,
 };
 use crate::checker::Checker;
-use crate::documentation::budget::{self as work, NoBudget, WorkBudget, infallible};
 use crate::documentation::recognition::{PublicRules, SourceRules, source_target};
 use crate::documentation::streaming::markers::{CandidateView, legacy_marker};
 use crate::documentation::streaming::positional::RunEnd;
 use crate::node::{Ancestors, FoldLane, Node};
+use crate::work::budget::{self as work, NoBudget, WorkBudget, infallible};
 
 /// How a language's tool attaches a doc comment to the declaration after
 /// it (#1613), read from each tool's source rather than its manual
@@ -1201,7 +1201,7 @@ mod tests {
     #[cfg(feature = "rust")]
     #[test]
     fn documentation_exhausted_tail_uses_the_current_lexical_scope() {
-        use crate::documentation::SourceContext;
+        use crate::source::SourceContext;
         use crate::{AnyParser, LANG, RustCode, Search};
         let source = b"mod m { //! audit\n}\nXXXX";
         let mut parser = tree_sitter::Parser::new();

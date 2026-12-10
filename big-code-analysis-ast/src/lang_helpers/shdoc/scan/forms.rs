@@ -5,7 +5,7 @@ use super::{
     CTLESC, CTLNUL, Entry, Frame, Heredoc, LF, Mode, Place, Prev, Read, Scan, Word, breaks,
     forms_opened, name,
 };
-use crate::documentation::budget::WorkBudget;
+use crate::work::budget::WorkBudget;
 
 /// What the byte before the one read can still combine with.
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -4,10 +4,10 @@
 //! section after `__END__`, which the grammar leaves as one leaf.
 
 use crate::Perl;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
-use crate::documentation::byte_scan as scan;
 use crate::lang_helpers::doc_comment::pod_comment_region;
 use crate::node::{Ancestors, Node};
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
+use crate::work::bytes as scan;
 
 /// One classified run of rows in a Perl data section, as reported by
 /// [`perl_data_section_rows`].

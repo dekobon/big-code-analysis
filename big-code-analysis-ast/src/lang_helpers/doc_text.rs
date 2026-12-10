@@ -25,8 +25,8 @@
 //! comments they accept document, and what, is the binding walk's
 //! question in [`super::doc_comment`] (#1649).
 
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
-use crate::documentation::byte_scan as scan;
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
+use crate::work::bytes as scan;
 
 /// `/**` opened by a byte that is neither `*` nor `/`: the Javadoc /
 /// JSDoc / Doxygen block form. Rejects the empty `/**/` and the banner
@@ -1026,7 +1026,7 @@ mod tests {
     }
 
     impl WorkBudget for Charged {
-        type Error = crate::documentation::SourceError;
+        type Error = crate::work::SourceError;
 
         fn checkpoint(&self) -> Result<(), Self::Error> {
             Ok(())
@@ -1040,7 +1040,7 @@ mod tests {
             self.bytes.set(self.bytes.get() + count);
             self.charges.set(self.charges.get() + 1);
             if self.fail_at == Some(self.charges.get()) {
-                Err(crate::documentation::SourceError::Cancelled)
+                Err(crate::work::SourceError::Cancelled)
             } else {
                 Ok(())
             }
@@ -1049,9 +1049,7 @@ mod tests {
 
     /// The answer of `rule` and the bytes it is charged, after showing that a budget
     /// which fails at any one of its charges stops it there.
-    fn charged<T>(
-        rule: impl Fn(&Charged) -> Result<T, crate::documentation::SourceError>,
-    ) -> (T, usize) {
+    fn charged<T>(rule: impl Fn(&Charged) -> Result<T, crate::work::SourceError>) -> (T, usize) {
         let budget = Charged::default();
         let Ok(answer) = rule(&budget) else {
             panic!("a counting budget does not fail")

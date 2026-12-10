@@ -5,10 +5,11 @@
 //! `Catch`, `ElseIf`, `Exit` (#1697) — and
 //! the documentation rows (#1699) are declared.
 
-use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::lang_helpers::case_arms::pattern_is_bare_underscore;
+use crate::node::child;
 use crate::role_table;
 use crate::roles::control_flow::else_if_parent_clause_gate;
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
 use crate::{Ancestors, Node, Rust};
 
 // The chained `if` sits directly inside an `else_clause`; a nested one

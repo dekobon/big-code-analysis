@@ -10,10 +10,11 @@
 //! a reader of the comparison expects, but nothing checks it (#1701).
 
 use crate::Ruby;
-use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
-use crate::documentation::byte_scan as scan;
 use crate::lang_helpers::doc_comment::node_bytes;
+use crate::node::child;
 use crate::node::{Ancestors, FoldLane, Node};
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
+use crate::work::bytes as scan;
 
 /// YARD 0.9.45 `META_MATCH` after `on_comment` hash-line cleanup: remove
 /// the hash run and at most one whitespace byte, then require `@!((\w\.?)+)`

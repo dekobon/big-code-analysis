@@ -5,9 +5,10 @@
 //! `Catch`, `ElseIf`, `Exit` (#1697) — and
 //! the documentation rows (#1699) are declared.
 
-use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::lang_helpers::doc_comment::{node_bytes, phpdoc};
+use crate::node::child;
 use crate::role_table;
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
 use crate::{Ancestors, Node, Php};
 
 // Whether a comment opens with the DocBlock marker PHP's scanner reads

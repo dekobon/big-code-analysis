@@ -16,10 +16,10 @@
 //! [`Getter::is_value_braced_word`]: crate::getter::Getter::is_value_braced_word
 //! [`Getter::is_braced_literal_slot`]: crate::getter::Getter::is_braced_literal_slot
 
-use crate::documentation::budget::WorkBudget;
-use crate::documentation::byte_scan;
 use crate::getter::{BracedWordKinds, node_text};
 use crate::node::{Ancestors, Cursor, MemoQuestion, Node};
+use crate::work::budget::WorkBudget;
+use crate::work::bytes as byte_scan;
 use std::ops::Range;
 
 /// Tcl's horizontal blank between words: space, tab, vertical tab and form

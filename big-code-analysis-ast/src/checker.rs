@@ -14,9 +14,10 @@ use aho_corasick::AhoCorasick;
 use regex::bytes::Regex;
 
 use crate::cfg_predicate::attribute_marks_test as rust_attribute_marks_test;
+use crate::documentation::UnresolvedReason;
 use crate::documentation::streaming::positional::{OpenerReason, PositionalDocs, RunContext};
-use crate::documentation::{SourceContext, UnresolvedReason};
 use crate::lang_helpers::{DocBinding, KeptDocs};
+use crate::source::SourceContext;
 use crate::*;
 
 static AHO_CORASICK: OnceLock<AhoCorasick> = OnceLock::new();

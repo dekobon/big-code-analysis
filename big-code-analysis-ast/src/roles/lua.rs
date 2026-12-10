@@ -5,13 +5,14 @@
 //! `Catch`, `ElseIf`, `Exit` (#1697) — and
 //! the documentation rows (#1699) are declared.
 
-use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
 use crate::documentation::recognition::NativeRules;
 use crate::lang_helpers::doc_comment::{
     node_bytes, outside_function_bodies_with_budget, run_continues_with_budget,
 };
 use crate::lang_helpers::doc_text::ldoc_opener_with_budget;
+use crate::node::child;
 use crate::role_table;
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
 use crate::{Ancestors, Lua, LuaCode, Node};
 
 /// Whether an assignment names one plain or dotted target (`x = 1`,

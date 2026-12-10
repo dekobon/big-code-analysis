@@ -2,12 +2,13 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::budget::{NoBudget, WorkBudget, child, infallible};
-use crate::documentation::byte_scan as scan;
 use crate::documentation::recognition::NativeRules;
 use crate::documentation::streaming::markers::CandidateView;
 use crate::lang_helpers::doc_comment::{lua_long_comment, node_bytes, run_continues_with_budget};
 use crate::lang_helpers::doc_text;
+use crate::node::child;
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
+use crate::work::bytes as scan;
 
 /// What the text of the block `first` opens holds, read over the run
 /// `first` starts, as `leading_doc_run` delimits it.

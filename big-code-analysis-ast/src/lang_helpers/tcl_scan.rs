@@ -11,8 +11,9 @@
 //! CR LF, a CR alone and LF are each one line end. A byte order mark is a
 //! byte like any other, so it is part of the first word.
 
-use crate::documentation::budget::WorkBudget;
-use crate::documentation::{SourceContext, SourceError, byte_scan};
+use crate::source::SourceContext;
+use crate::work::budget::WorkBudget;
+use crate::work::{SourceError, bytes as byte_scan};
 use std::ops::Range;
 
 mod machine;

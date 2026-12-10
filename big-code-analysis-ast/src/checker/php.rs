@@ -2,9 +2,9 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
 use crate::documentation::streaming::markers::CandidateView;
 use crate::lang_helpers::doc_comment::never_joins;
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
 
 /// A top-level node phpDocumentor's `createFileDocBlock` passes over
 /// looking for the file's first element: `Declare_` and `InlineHTML`, which

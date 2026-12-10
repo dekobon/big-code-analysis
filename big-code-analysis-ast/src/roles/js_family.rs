@@ -395,17 +395,17 @@ macro_rules! js_family_doc_gates {
         /// declarator binds a plain identifier — what JSDoc and tsc
         /// name; a destructuring declaration documents no binding.
         fn first_declarator_binds_a_name(node: &$crate::Node<'_>) -> bool {
-            $crate::documentation::budget::infallible(first_declarator_with_budget(
+            $crate::work::budget::infallible(first_declarator_with_budget(
                 node,
-                &$crate::documentation::budget::NoBudget,
+                &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn first_declarator_with_budget<B: $crate::documentation::budget::WorkBudget>(
+        fn first_declarator_with_budget<B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'_>,
             budget: &B,
         ) -> Result<bool, B::Error> {
-            Ok($crate::documentation::budget::child(
+            Ok($crate::node::child(
                 node,
                 |c| c.kind_id() == $lang::VariableDeclarator as u16,
                 budget,
@@ -423,17 +423,17 @@ macro_rules! js_family_doc_gates {
 macro_rules! js_doc_gates {
     ($lang:ident) => {
         fn export_declares(node: &$crate::Node<'_>) -> bool {
-            $crate::documentation::budget::infallible(export_with_budget(
+            $crate::work::budget::infallible(export_with_budget(
                 node,
-                &$crate::documentation::budget::NoBudget,
+                &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn export_with_budget<B: $crate::documentation::budget::WorkBudget>(
+        fn export_with_budget<B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'_>,
             budget: &B,
         ) -> Result<bool, B::Error> {
-            Ok($crate::documentation::budget::child(
+            Ok($crate::node::child(
                 node,
                 |child| child.kind_id() == $lang::ExportClause as u16,
                 budget,
@@ -442,13 +442,13 @@ macro_rules! js_doc_gates {
         }
 
         fn assigns_to_a_name_or_member(node: &$crate::Node<'_>) -> bool {
-            $crate::documentation::budget::infallible(assignment_with_budget(
+            $crate::work::budget::infallible(assignment_with_budget(
                 node,
-                &$crate::documentation::budget::NoBudget,
+                &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn assignment_with_budget<B: $crate::documentation::budget::WorkBudget>(
+        fn assignment_with_budget<B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'_>,
             budget: &B,
         ) -> Result<bool, B::Error> {
@@ -456,11 +456,7 @@ macro_rules! js_doc_gates {
             let mut expr = node.child(0);
             while let Some(e) = expr.filter(|e| e.kind_id() == ParenthesizedExpression) {
                 budget.step()?;
-                expr = $crate::documentation::budget::child(
-                    &e,
-                    |c| c.is_named() && !c.is_extra(),
-                    budget,
-                )?;
+                expr = $crate::node::child(&e, |c| c.is_named() && !c.is_extra(), budget)?;
             }
             Ok(expr
                 .filter(|e| {
@@ -473,7 +469,7 @@ macro_rules! js_doc_gates {
                 .is_some_and(|left| !matches!(left.kind_id().into(), ObjectPattern | ArrayPattern)))
         }
 
-        pub(crate) fn doc_target_with_budget<'s, B: $crate::documentation::budget::WorkBudget>(
+        pub(crate) fn doc_target_with_budget<'s, B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'s>,
             code: &[u8],
             ancestors: $crate::Ancestors<'s, '_>,
@@ -551,14 +547,14 @@ macro_rules! ts_doc_gates {
             node: &$crate::Node<'a>,
             ancestors: $crate::Ancestors<'a, '_>,
         ) -> bool {
-            $crate::documentation::budget::infallible(export_with_budget(
+            $crate::work::budget::infallible(export_with_budget(
                 node,
                 ancestors,
-                &$crate::documentation::budget::NoBudget,
+                &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn export_with_budget<'a, B: $crate::documentation::budget::WorkBudget>(
+        fn export_with_budget<'a, B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'a>,
             ancestors: $crate::Ancestors<'a, '_>,
             budget: &B,
@@ -577,18 +573,16 @@ macro_rules! ts_doc_gates {
                 return Ok(doc_target_with_budget(&inner, &[], ancestors, budget)?
                     || inner.kind_id() == InternalModule as u16);
             }
-            Ok($crate::documentation::budget::child(
-                node,
-                |child| child.kind_id() == ExportClause as u16,
-                budget,
-            )?
-            .is_some()
-                || node.child_by_field_name("value").is_some_and(|value| {
-                    matches!(
-                        value.kind_id().into(),
-                        FunctionExpression | GeneratorFunction | Class
-                    )
-                }))
+            Ok(
+                $crate::node::child(node, |child| child.kind_id() == ExportClause as u16, budget)?
+                    .is_some()
+                    || node.child_by_field_name("value").is_some_and(|value| {
+                        matches!(
+                            value.kind_id().into(),
+                            FunctionExpression | GeneratorFunction | Class
+                        )
+                    }),
+            )
         }
 
         /// The grammar parses `using x = f()` as an assignment its
@@ -597,13 +591,13 @@ macro_rules! ts_doc_gates {
         /// `internal_module` statement (`namespace N { }` after a
         /// modifier) is a declaration too.
         fn using_declares(node: &$crate::Node<'_>) -> bool {
-            $crate::documentation::budget::infallible(using_with_budget(
+            $crate::work::budget::infallible(using_with_budget(
                 node,
-                &$crate::documentation::budget::NoBudget,
+                &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn using_with_budget<B: $crate::documentation::budget::WorkBudget>(
+        fn using_with_budget<B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'_>,
             budget: &B,
         ) -> Result<bool, B::Error> {
@@ -615,7 +609,7 @@ macro_rules! ts_doc_gates {
                 return Ok(true);
             }
             let assignment = if e.kind_id() == AwaitExpression {
-                $crate::documentation::budget::child(&e, |c| c.is_named() && !c.is_extra(), budget)?
+                $crate::node::child(&e, |c| c.is_named() && !c.is_extra(), budget)?
             } else {
                 Some(e)
             };
@@ -627,7 +621,7 @@ macro_rules! ts_doc_gates {
             }))
         }
 
-        pub(crate) fn doc_target_with_budget<'s, B: $crate::documentation::budget::WorkBudget>(
+        pub(crate) fn doc_target_with_budget<'s, B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'s>,
             code: &[u8],
             ancestors: $crate::Ancestors<'s, '_>,

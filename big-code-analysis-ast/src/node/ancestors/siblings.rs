@@ -4,10 +4,10 @@
 //! Tested in the parent module's `tests`.
 
 use super::Ancestors;
-use crate::documentation::budget::{
+use crate::node::Node;
+use crate::work::budget::{
     NoBudget, WorkBudget, WorkPhase, binary_search_end, in_phase, infallible,
 };
-use crate::node::Node;
 
 impl<'tree, 'chain> Ancestors<'tree, 'chain> {
     /// Whether the sibling immediately before `node` has `kind`: the

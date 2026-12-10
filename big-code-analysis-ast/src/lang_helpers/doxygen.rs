@@ -6,10 +6,10 @@
 //! differently.
 
 use crate::checker::Checker;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
-use crate::documentation::byte_scan as scan;
 use crate::lang_helpers::doc_comment::{node_bytes, outside_function_bodies_with_budget};
 use crate::node::{Ancestors, MemoQuestion, Node, NodeMemo};
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
+use crate::work::bytes as scan;
 
 /// A Doxygen block written after the member it documents: `/**<`,
 /// `/*!<`, `///<` or `//!<`. It documents the code before it, so it never

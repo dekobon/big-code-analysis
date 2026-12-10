@@ -5,9 +5,9 @@
 //! `Catch`, `ElseIf`, `Exit` (#1697) — and
 //! the documentation rows (#1699) are declared.
 
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible};
 use crate::lang_helpers::doc_comment::go_directive;
 use crate::role_table;
+use crate::work::budget::{NoBudget, WorkBudget, infallible};
 use crate::{Ancestors, FoldLane, Go, Node};
 
 /// Whether `node` lies outside every function body: its nearest

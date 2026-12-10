@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use super::Ancestors;
 use super::chain::Chain;
 use crate::checker::Checker;
-use crate::documentation::budget::{NoBudget, WorkBudget, infallible, reverse};
 use crate::node::Node;
+use crate::work::budget::{NoBudget, WorkBudget, infallible, reverse};
 
 impl<'tree, 'chain> Ancestors<'tree, 'chain> {
     /// The state of a fold of `step` down `node`'s ancestry, leaving out
