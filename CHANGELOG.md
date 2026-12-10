@@ -106,8 +106,11 @@ for historical reference.
   `/v1/ast` and `/v1/comment` pass source through unnormalised, so
   each such request left a core spinning, and once `max(threads × 2, 4)`
   were stuck every request got `503` until restart. The parser now
-  appends a `\n` to Kotlin source with no `\n` after its last `@`, and
-  `Ast::source()` and those two endpoints include that byte. The `bca`
+  appends a `\n` to Kotlin source whose last line begins, after optional
+  whitespace, with an annotation that the pinned grammar cannot finish
+  reading at the end of input, and `Ast::source()` and those two
+  endpoints include that byte. Source such as `val s = "a@b"` or a
+  trailing `// @see` comment reaches the parser unchanged. The `bca`
   CLI and the metric endpoints already end every file with one.
 
 - **A long C-family documentation comment line with many inline code
