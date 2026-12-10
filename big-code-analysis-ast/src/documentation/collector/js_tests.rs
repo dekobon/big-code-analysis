@@ -682,7 +682,7 @@ fn mozjs_wide_variable_binding_cancels_during_owner_projection() {
 
 #[cfg(all(feature = "typescript", any(feature = "javascript", feature = "mozjs")))]
 #[test]
-fn typescript_variable_binding_remains_pending() {
+fn typescript_variable_binding_is_owned_by_its_declarator_node() {
     let parser = AnyParser::parse(
         LANG::Typescript,
         b"/**audit*/\nconst f = 1, g = 2;".to_vec(),
