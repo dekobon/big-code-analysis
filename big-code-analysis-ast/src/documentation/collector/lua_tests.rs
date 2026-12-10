@@ -1530,8 +1530,7 @@ fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
 #[test]
 #[allow(clippy::naive_bytecount, clippy::single_range_in_vec_init)]
 fn lua_unit2_excluded_name_and_comment_gap_do_not_attach() {
-    let source = b"module(\"m\")\n--- audit\nx = 1\n";
-    let restricted = |parts: &[Range<usize>]| {
+    let restricted = |source: &[u8], parts: &[Range<usize>]| {
         let point = |byte: usize| {
             let prefix = &source[..byte];
             tree_sitter::Point::new(
@@ -1560,19 +1559,37 @@ fn lua_unit2_excluded_name_and_comment_gap_do_not_attach() {
         retain_unbound: true,
         ..DocumentationOptions::default()
     };
-    let excluded_name = restricted(&[0..23, 24..source.len()]);
+    // The `y` of `xy` at 23 is excluded.
+    let named = b"module(\"m\")\n--- audit\nxy = 1\n";
+    let excluded_name = restricted(named, &[0..23, 24..named.len()]);
     assert!(!excluded_name.root_node().has_error());
-    let index = collect(LANG::Lua, &excluded_name, source, &context, &options).unwrap();
+    let index = collect(LANG::Lua, &excluded_name, named, &context, &options).unwrap();
     let assignment = excluded_name.root_node().named_child(2).unwrap();
-    assert_eq!(site(assignment), ("assignment_statement", 22..27));
+    assert_eq!(site(assignment), ("assignment_statement", 22..28));
     assert!(index.node_projection(assignment).unwrap().pending());
     assert_eq!(index.associations().len(), 0);
-    let gap = restricted(&[0..21, 22..source.len()]);
-    let index = collect(LANG::Lua, &gap, source, &context, &options).unwrap();
+    // The indent at 22 between the comment and the statement is excluded. Excluding the
+    // line feed instead would extend the line comment over the statement.
+    let indented = b"module(\"m\")\n--- audit\n x = 1\n";
+    let gap = restricted(indented, &[0..22, 23..indented.len()]);
+    assert_eq!(
+        gap.root_node().named_child(2).map(site),
+        Some(("assignment_statement", 23..28))
+    );
+    let index = collect(LANG::Lua, &gap, indented, &context, &options).unwrap();
+    assert_eq!(index.documents().len(), 0);
     assert_eq!(index.associations().len(), 0);
-    let control = restricted(&[0..source.len()]);
-    let index = collect(LANG::Lua, &control, source, &context, &options).unwrap();
-    assert_eq!(index.associations().len(), 1);
+    assert!(
+        index
+            .evidence()
+            .map(|candidate| candidate.get().disposition)
+            .eq([CandidateDisposition::Unattached])
+    );
+    for source in [named.as_slice(), indented] {
+        let control = restricted(source, &[0..source.len()]);
+        let index = collect(LANG::Lua, &control, source, &context, &options).unwrap();
+        assert_eq!(index.associations().len(), 1, "{}", source.escape_ascii());
+    }
 }
 
 #[cfg(feature = "lua")]
@@ -1626,8 +1643,6 @@ fn lua_unit2_tag_classifier_charges_lines_comparisons_and_cancels() {
         ));
         assert_eq!(b.steps.get(), at);
     }
-    let without_comparisons = charged - b"function".len();
-    assert!(without_comparisons < charged);
     let b = LuaCounting {
         fail_bytes_at: Some(charged),
         ..LuaCounting::default()

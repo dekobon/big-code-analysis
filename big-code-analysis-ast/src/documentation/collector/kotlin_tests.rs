@@ -1166,8 +1166,9 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn kotlin_property_with_excluded_name_or_gap_has_no_slot() {
-    let source = b"/** d */\nval p  = 1\n";
-    for (first, last) in [(0..13, 14..20), (0..14, 15..20)] {
+    // The excluded byte is the `q` of the name `pq` at 14, then the space at 15.
+    let source = b"/** d */\nval pq  = 1\n";
+    for (first, last) in [(0..14, 15..21), (0..15, 16..21)] {
         let point = |offset: usize| {
             let mut rows = source[..offset].split(|byte| *byte == b'\n');
             let last = rows.next_back().unwrap();
@@ -1185,12 +1186,9 @@ fn kotlin_property_with_excluded_name_or_gap_has_no_slot() {
         });
         parser.set_included_ranges(&included).unwrap();
         let tree = parser.parse(source, None).unwrap();
-        if included[0].end_byte == 14 {
-            let property = tree.root_node().named_child(1).unwrap();
-            assert_eq!(property.kind(), "property_declaration");
-            assert!(!property.has_error());
-            assert_eq!(property.byte_range(), 9..19);
-        }
+        let property = tree.root_node().named_child(1).unwrap();
+        assert_eq!(site(property), ("property_declaration", 9..20));
+        assert!(!property.has_error());
         let index = collect(
             LANG::Kotlin,
             &tree,
