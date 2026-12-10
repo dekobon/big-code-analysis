@@ -165,6 +165,27 @@
       "old": "if !raw.ends_with(b\"*/\") {",
       "new": "if false && !raw.ends_with(b\"*/\") {",
       "expect": ["documentation::tests::unterminated_block_comment_keeps_its_document_and_no_text"]
+    },
+    {
+      "name": "recorder-not-restored-on-unwind",
+      "file": "fuzz/src/documentation/observation.rs",
+      "old": "RECORDING.with_borrow_mut(|current| *current = self.0.take());",
+      "new": "if !std::thread::panicking() { RECORDING.with_borrow_mut(|current| *current = self.0.take()); }",
+      "expect": ["documentation::tests::remediation::observation_scope_restores_on_rejection_skip_and_unwind"]
+    },
+    {
+      "name": "skip-node-queries",
+      "file": "fuzz/src/documentation/properties.rs",
+      "old": "for at in selected(nodes.len(), MAX_QUERIES / 2, selector) {",
+      "new": "for at in selected(0, MAX_QUERIES / 2, selector) {",
+      "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+    },
+    {
+      "name": "skip-owner-queries",
+      "file": "fuzz/src/documentation/properties.rs",
+      "old": "for at in selected(owners.len(), MAX_QUERIES / 2, selector) {",
+      "new": "for at in selected(0, MAX_QUERIES / 2, selector) {",
+      "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
     }
   ]
 }

@@ -205,6 +205,18 @@ fn mode_calls_and_active_scope_are_observed() {
         });
         assert_eq!(result, Ok(Outcome::Checked), "mode {mode}");
         assert_eq!(operations(&events), expected, "mode {mode}");
+        // expected: the one property pass of each mode queries both owners, the file
+        // and `f` (the selector `/` picks both of two), and 4 of the 15 tree nodes (the
+        // selector `}` picks `}`, the doc comment, the name and the block, none of them
+        // a declaration), each with one projection, association and owner query.
+        let queries = [
+            Event::OwnerQuery,
+            Event::NodeProjection,
+            Event::NodeAssociations,
+            Event::NodeOwners,
+        ]
+        .map(|kind| events.iter().filter(|event| **event == kind).count());
+        assert_eq!(queries, [2, 4, 4, 4], "mode {mode}");
         assert_eq!(
             exercise(b"\0\0\0///audit\nfn f() {}"),
             Ok(Outcome::Checked),
@@ -226,13 +238,16 @@ fn observation_scope_restores_on_rejection_skip_and_unwind() {
     assert_eq!(result, Ok(Outcome::Rejected(error)));
     assert_eq!(events, [Event::Parse, Event::Collection(Err(error))]);
     let ((), outer) = observation::capture(|| {
+        exercise(&[16, 0, 14]).unwrap();
         assert!(
             std::panic::catch_unwind(|| observation::capture(|| panic!("recorder unwind control")))
                 .is_err()
         );
         exercise(&[16, 0, 14]).unwrap();
     });
-    assert_eq!(outer, events);
+    // expected: both runs, the first recorded before the inner scope unwound. A
+    // recorder the unwind did not restore would hold the second run only.
+    assert_eq!(outer, events.repeat(2));
 }
 
 #[test]
