@@ -1422,8 +1422,9 @@ fn ruby_cost(source: &[u8], kind: &str, budget: &RubyWork) -> Result<usize, Coll
 #[test]
 fn ruby_projection_charges_exact_steps_and_bytes() {
     for (source, steps, bytes, slots) in [
-        // expected: 2 call children, 1 argument, 1 owner-copy; "private" = 7 bytes.
-        (b"# d\nprivate def f; end".as_slice(), 4, 7, 1),
+        // expected: 2 call children, 1 argument; the method's owner set is
+        // copied as one value, with no step per owner; "private" = 7 bytes.
+        (b"# d\nprivate def f; end".as_slice(), 3, 7, 1),
         // expected: 2 call children, 3 argument children, 2 slots ×
         // (1 loop + 2 range-search steps); "attr_accessor" = 13 bytes.
         (b"# d\nattr_accessor :a, :b".as_slice(), 11, 13, 2),
