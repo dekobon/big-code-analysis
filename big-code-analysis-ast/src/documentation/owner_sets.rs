@@ -272,6 +272,7 @@ mod tests {
         assert_eq!(ids(4), [0_usize; 0]);
     }
 
+    #[cfg(debug_assertions)]
     #[test]
     #[should_panic(expected = "an owner is in more than two lists")]
     fn a_third_list_of_one_owner_is_refused_in_debug_builds() {
