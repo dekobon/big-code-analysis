@@ -414,6 +414,18 @@ fn node_queries(
                     query.associations().len() == 0 && query.associations().next().is_none(),
                     "pending query lists associations",
                 )?;
+                require(
+                    query.assessments().eq(projection.assessments()),
+                    "pending query assessments differ from the scope",
+                )?;
+                let mut qualified = HashSet::new();
+                require(
+                    query.qualifications().len() == query.qualifications().count()
+                        && query
+                            .qualifications()
+                            .all(|qualification| qualified.insert(qualification)),
+                    "pending query qualifications",
+                )?;
             }
             Ok(projection) => {
                 let owners: Vec<_> = projection.owners().collect();
@@ -447,6 +459,7 @@ fn node_queries(
                                 && query.qualifications().len() == expected.qualifications().len(),
                             "node-owner count agreement",
                         )?;
+                        require(!query.projection_pending(), "known node query pending")?;
                         require(
                             query.associations().eq(expected.associations()),
                             "node-owner association agreement",
