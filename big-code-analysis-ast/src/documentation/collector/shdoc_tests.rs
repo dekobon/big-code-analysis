@@ -2523,6 +2523,440 @@ fn bash_function_whose_body_opens_with_no_brace_is_not_documented() {
     }
 }
 
+/// The function definition of `parser` whose name is `name`.
+#[cfg(feature = "bash")]
+fn function_named<'a>(parser: &'a AnyParser, name: &str) -> tree_sitter::Node<'a> {
+    let found: Vec<_> = function_nodes(parser.ts_tree().root_node())
+        .into_iter()
+        .filter(|node| {
+            node.child_by_field_name("name")
+                .is_some_and(|word| &parser.code()[word.byte_range()] == name.as_bytes())
+        })
+        .collect();
+    let [found] = found[..] else {
+        panic!("one function `{name}`, found {found:?}")
+    };
+    found
+}
+
+/// Whether the default collection of `parser` resolves a document to the function
+/// named `name`.
+#[cfg(feature = "bash")]
+fn resolved_to(parser: &AnyParser, name: &str) -> bool {
+    let owner = function(function_named(parser, name).byte_range());
+    agreed(parser, &options(false, false))
+        .associations
+        .iter()
+        .any(|edge| edge.resolution == Resolution::Resolved && edge.owners == [owner.clone()])
+}
+
+// expected: the last value of each row is what shdoc 1.4 printed for the source
+// `# @description doc\n` and the row's bytes: `true` where its output holds the
+// heading `### <name>`. shdoc is reconquest/shdoc at commit
+// 52917b2f3471fe77c745ede115494d2d5c9168d1, run under GNU Awk 5.1.0 as
+// `env -i PATH=/usr/bin:/bin LC_ALL=C HOME=<empty> TMPDIR=<empty> gawk --sandbox -f shdoc < source`.
+// Its patterns document a function where `{` follows the name, with `()` or after
+// `function`, on one row, or where a row holds only that declaration and a later row
+// opens with `{`, each row between them blank or holding a `#`. A blank is a space or
+// a tab. shdoc reads `function \` as the declaration of a function named `\`. A row
+// that shdoc does not document gives what a body that opens with no brace gives: no
+// document, and the run is an unattached candidate.
+#[cfg(feature = "bash")]
+#[test]
+#[allow(clippy::too_many_lines)]
+fn bash_function_is_documented_where_shdoc_reads_its_brace() {
+    let rows: [(&str, &[u8], &str, bool); 84] = [
+        ("a01_same_row", b"f() {\n:\n}\n", "f", true),
+        ("a02_glued", b"f(){\n:\n}\n", "f", true),
+        ("a03_keyword", b"function g {\n:\n}\n", "g", true),
+        (
+            "a04_keyword_parentheses",
+            b"function g() {\n:\n}\n",
+            "g",
+            true,
+        ),
+        ("a05_next_row", b"f()\n{\n:\n}\n", "f", true),
+        ("a06_blank_row", b"f()\n\n{\n:\n}\n", "f", true),
+        ("a07_comment_row", b"f()\n# c\n{\n:\n}\n", "f", true),
+        ("a08_keyword_next_row", b"function g\n{\n:\n}\n", "g", true),
+        ("a09_comment_on_the_row", b"f() # c\n{\n:\n}\n", "f", false),
+        ("a10_joined_row", b"f() \\\n{\n:\n}\n", "f", false),
+        (
+            "a11_keyword_comment_on_the_row",
+            b"function g # c\n{\n:\n}\n",
+            "g",
+            false,
+        ),
+        ("a12_command_row", b"f()\n:\n{\n:\n}\n", "f", false),
+        ("a13_subshell", b"f() ( : )\n", "f", false),
+        ("b01_blanks_row", b"f()\n \t \n{\n:\n}\n", "f", true),
+        (
+            "b02_two_comment_rows",
+            b"f()\n# c\n# d\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "b03_description_row",
+            b"f()\n# @description x\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        ("b04_arg_row", b"f()\n# @arg $1 x\n{\n:\n}\n", "f", true),
+        ("b05_blanks_in_the_row", b"f \t( \t) \t{\n:\n}\n", "f", true),
+        (
+            "b06_keyword_blank_in_parentheses",
+            b"function g ( ) {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "b07_blanks_behind_the_declaration",
+            b"f() \t\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "b08_blanks_before_the_brace",
+            b"f()\n  \t{\n:\n}\n",
+            "f",
+            true,
+        ),
+        ("b09_body_on_the_brace_row", b"f()\n{ :; }\n", "f", true),
+        (
+            "b10_blank_comment_blank",
+            b"f()\n\n# c\n\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "b11_comment_ends_in_a_backslash",
+            b"f()\n# c \\\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "b12_joined_in_parentheses",
+            b"f(\\\n) {\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "b13_keyword_joined_to_the_name",
+            b"function \\\ng {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "b14_indented_comment_row",
+            b"f()\n  # c\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "b15_joined_before_blanks",
+            b"f() \\\n  {\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "b16_joined_before_parentheses",
+            b"f \\\n() {\n:\n}\n",
+            "f",
+            false,
+        ),
+        ("b17_backslash_row", b"f()\n\\\n{\n:\n}\n", "f", false),
+        ("b18_example_row", b"f()\n# @example\n{\n:\n}\n", "f", true),
+        (
+            "b19_keyword_parentheses_next_row",
+            b"function g()\n{\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "b20_blank_before_parentheses",
+            b"f ()\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "b21_keyword_comment_row",
+            b"function g\n# c\n{\n:\n}\n",
+            "g",
+            true,
+        ),
+        ("b22_tab_row", b"f()\n\t\n{\n:\n}\n", "f", true),
+        ("b23_tab_comment_row", b"f()\n\t# c\n{\n:\n}\n", "f", true),
+        (
+            "b24_keyword_blank_in_parentheses_next_row",
+            b"function g ( )\n{\n:\n}\n",
+            "g",
+            true,
+        ),
+        ("b25_blank_in_parentheses", b"f( ) {\n:\n}\n", "f", true),
+        ("b26_tab_in_parentheses", b"f(\t)\n{\n:\n}\n", "f", true),
+        ("b27_tab_before_the_brace", b"f()\n\t{\n:\n}\n", "f", true),
+        ("b28_two_blank_rows", b"f()\n\n\n{\n:\n}\n", "f", true),
+        ("b29_empty_comment_row", b"f()\n#\n{\n:\n}\n", "f", true),
+        (
+            "b30_keyword_parentheses_comment",
+            b"function g() # c\n{\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "b31_comment_row_with_a_brace",
+            b"f()\n# c {\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "c01_crlf_on_the_brace_row",
+            b"f() {\r\n:\r\n}\r\n",
+            "f",
+            true,
+        ),
+        (
+            "c02_lone_cr_before_the_brace",
+            b"f()\r{\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "c03_comment_row_ends_in_crlf",
+            b"f()\n# c\r\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        ("c04_blank_and_lone_cr", b"f() \r{\n:\n}\n", "f", false),
+        (
+            "c05_lone_cr_before_a_comment",
+            b"f()\n\r# c\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "c06_comment_on_the_row_crlf",
+            b"f() # c\r\n{\r\n:\r\n}\r\n",
+            "f",
+            false,
+        ),
+        ("c07_lone_cr_behind_the_brace", b"f() {\r:\n}\n", "f", true),
+        ("d01_form_feed_row", b"f()\n\x0c\n{\n:\n}\n", "f", false),
+        (
+            "d02_vertical_tab_before_the_brace",
+            b"f()\x0b{\n:\n}\n",
+            "f",
+            false,
+        ),
+        ("d03_vertical_tab_row", b"f()\n\x0b\n{\n:\n}\n", "f", false),
+        (
+            "d04_form_feed_before_the_brace",
+            b"f()\x0c{\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "d05_form_feed_on_the_brace_row",
+            b"f()\n\x0c{\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "d06_escaped_blank_and_comment",
+            b"f()\n\\ # c\n{\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "d07_escaped_blank_on_the_brace_row",
+            b"f()\n\\ {\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "d08_escaped_blank_before_the_brace",
+            b"f() \\ {\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "e01_keyword_then_comment",
+            b"function # c\ng {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e02_keyword_comment_blank_row",
+            b"function # c\n\ng {\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "e03_keyword_joined_bare_name",
+            b"function \\\ng\n{\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "e04_keyword_joined_declaration",
+            b"function \\\ng()\n{\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e05_keyword_glued_to_a_join",
+            b"function\\\ng {\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "e06_keyword_two_joins",
+            b"function \\\n\\\ng {\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "e07_keyword_joined_indented",
+            b"function \\\n  g {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e08_keyword_tab_and_blanks",
+            b"function \t g {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e09_keyword_joined_comment",
+            b"function \\\ng # c\n{\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "e10_keyword_tab_then_join",
+            b"function\t\\\ng {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e11_keyword_join_blank_row",
+            b"function \\\n\ng {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e12_keyword_join_comment_row",
+            b"function \\\n# c\ng {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e13_keyword_joined_same_row",
+            b"function \\\ng() {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e14_keyword_escaped_blank",
+            b"function \\ g {\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "e15_keyword_joined_then_comment",
+            b"function \\\ng() # c\n{\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "e16_keyword_blanks_then_join",
+            b"function  \\\ng {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e17_keyword_join_indented_comment",
+            b"function \\\n  # c\ng {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e18_keyword_escaped_blank_row_end",
+            b"function \\ \n g {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "e19_keyword_two_joins_declaration",
+            b"function \\\n\\\ng()\n{\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "e20_keyword_join_blank_rows",
+            b"function \\\n\n\ng()\n{\n:\n}\n",
+            "g",
+            true,
+        ),
+        ("f01_tab_before_the_name", b"\tf() {\n:\n}\n", "f", true),
+        (
+            "f02_blanks_before_the_keyword",
+            b"  function g {\n:\n}\n",
+            "g",
+            true,
+        ),
+        (
+            "f03_form_feed_before_the_name",
+            b"\x0cf() {\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "f04_lone_cr_before_the_name",
+            b"\rf() {\n:\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "f05_escaped_blank_before_the_name",
+            b"\\ f() {\n:\n}\n",
+            "f",
+            false,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (name, after, target, documented) in rows {
+        let source = [&b"# @description doc\n"[..], after].concat();
+        let parser = parsed(&source);
+        let view = agreed(&parser, &options(false, false));
+        let (documents, associations) = if documented {
+            let owner = function_named(&parser, target).byte_range();
+            (
+                vec![row(0..18, "@description doc")],
+                vec![owned(0, owner, top(0..source.len()))],
+            )
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        let candidate = agreed(&parser, &options(true, false))
+            .evidence
+            .contains(&(Unattached, 0..18));
+        if resolved_to(&parser, target) != documented
+            || (view.documents, view.associations, candidate)
+                != (documents, associations, !documented)
+        {
+            wrong.push(name);
+        }
+    }
+    assert_eq!(
+        wrong,
+        Vec::<&str>::new(),
+        "rows the adapter reads otherwise than shdoc"
+    );
+}
+
 #[cfg(feature = "bash")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -5440,8 +5874,11 @@ fn shdoc_rules_charge_the_budget_they_are_given() {
     // expected: one step for each of the two rows; the rule reads no node but them.
     assert_eq!(steps, 2);
     // expected: 2 per row for the directive test and 4 for the `@arg` row (its blanks
-    // twice, each with the byte that ends them).
-    assert_eq!(read, 2 + 2 + 4);
+    // twice, each with the byte that ends them). Then 12 for the brace rule on the
+    // bytes of `f` up to its body, `f() {`: 5 for the search for a line feed, and 7 for
+    // the declaration: `f` where the blanks before it end, `f(` for the name, `(`
+    // behind it, `)` inside the parentheses, and ` {` behind them.
+    assert_eq!(read, 2 + 2 + 4 + 12);
 
     // A run that no tag opens stops after the first loop.
     let source = b"echo a\n# plain\nf() { :; }\n";
@@ -6267,9 +6704,14 @@ fn bash_run_width_costs_linear_work() {
         assert_eq!(parser.root_node().preorder().count(), rows + 12);
         assert_eq!(after.visits - before.0.visits, rows + 12);
         // expected: per row 2 bytes for the directive test (the blank after `#` and the
-        // `@`), asked once by the opener and once by the shared member loop. The scan
-        // charges its bytes to the budget and does not use the shared byte scan.
-        assert_eq!(after.classifier_bytes - before.0.classifier_bytes, 4 * rows);
+        // `@`), asked once by the opener and once by the shared member loop, and 12 for
+        // the brace rule on `f() {` (5 for the line-feed search, 7 for the
+        // declaration). The scan charges its bytes to the budget and does not use the
+        // shared byte scan.
+        assert_eq!(
+            after.classifier_bytes - before.0.classifier_bytes,
+            4 * rows + 12
+        );
         // expected: the run is scanned once, at its last row, and holds every row.
         assert_eq!(positional_runs_collected::observed() - before.2, 1);
         assert_eq!(members_materialized::observed() - before.1, rows);
@@ -6312,8 +6754,12 @@ fn bash_withheld_run_costs_linear_work_and_keeps_nothing() {
         assert_eq!(forms_opened::observed() - scanned.1, 1);
         // expected: the counter holds the bytes that the shared byte scan reads. The run
         // costs what a selected run costs: per row 2 bytes for the directive test,
-        // asked once by the opener and once by the shared member loop.
-        assert_eq!(after.classifier_bytes - before.0.classifier_bytes, 4 * rows);
+        // asked once by the opener and once by the shared member loop, and 12 for the
+        // brace rule on `f() {`.
+        assert_eq!(
+            after.classifier_bytes - before.0.classifier_bytes,
+            4 * rows + 12
+        );
         // expected: the run is scanned once, at its last row, and holds every row.
         assert_eq!(positional_runs_collected::observed() - before.2, 1);
         assert_eq!(members_materialized::observed() - before.1, rows);
@@ -6351,4 +6797,38 @@ fn bash_withheld_run_charges_its_scan_to_the_collection_budget() {
     // opener asks whether the row is a directive, and so does the shared member loop.
     // That is 32 intervals of 16384 bytes, each ended by one checkpoint.
     assert_eq!(collect_polls(&large, 0) - collect_polls(&source(1), 0), 32);
+}
+
+#[cfg(feature = "bash")]
+#[test]
+fn bash_brace_rule_costs_linear_work_in_the_rows_before_the_brace() {
+    let mut charged = Vec::new();
+    for blanks in [64, 512, 2048] {
+        let mut source = b"# @description x\nf()\n".to_vec();
+        source.extend_from_slice(&b"\n".repeat(blanks));
+        source.extend_from_slice(b"{ :; }\n");
+        let parser = parsed(&source);
+        let before = observations();
+        let index = parser
+            .documentation(&DocumentationContext::default(), &options(false, false))
+            .unwrap();
+        let bytes = observations().classifier_bytes - before.classifier_bytes;
+        assert_eq!(
+            published(&index).associations[0].resolution,
+            Resolution::Resolved
+        );
+        // expected: 4 for the one row of the run (the directive test, asked twice).
+        // The brace rule reads `f` up to the first byte of its body: on the
+        // declaration row 4 for the line-feed search and 5 for the declaration (`f`
+        // behind no blank, `f(` for the name, `(` behind it and `)` inside; the end of
+        // the row behind them is no byte); on each blank row 1 for the line-feed
+        // search and nothing else; on the row of `{` 1 for the line-feed search, which
+        // ends the bytes, and 2 for the declaration (`{` as no blank, and as no byte of
+        // a name). That is 4 + (4 + 5) + blanks + (1 + 2).
+        assert_eq!(bytes, 4 + 9 + blanks + 3, "{blanks} blank rows");
+        charged.push(bytes);
+    }
+    // expected: one byte more per blank row.
+    assert_eq!(charged[1] - charged[0], 512 - 64);
+    assert_eq!(charged[2] - charged[1], 2048 - 512);
 }

@@ -7,29 +7,149 @@
 
 pub(crate) mod scan;
 
+use std::ops::Range;
+
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::lang_helpers::doc_text::{
     ShdocRow, shdoc_row_with_budget, shellcheck_directive_with_budget,
 };
-use crate::languages::Bash;
 use crate::node::Node;
 use crate::recognition::{OpenerReason, RunContext};
 use crate::work::budget::WorkBudget;
+use crate::work::bytes;
 
 /// A function definition, in either spelling.
 pub(crate) fn target(node: &Node<'_>) -> bool {
     crate::roles::bash::func_opener::lists_kind(node.kind_id())
 }
 
-/// Whether the body of the function definition `node` opens with `{`.
-/// shdoc documents a function only where `{` follows the name on its row,
-/// or opens a row below a row that holds only the name; any other body
-/// ends the run for it. A `compound_statement` of the grammar may open
-/// with `((`.
-fn braced(node: &Node<'_>) -> bool {
-    node.child_by_field_name("body")
-        .and_then(|body| body.child(0))
-        .is_some_and(|first| first.kind_id() == Bash::LBRACE as u16)
+/// A byte of a name in shdoc's function patterns, `[a-zA-Z0-9_\-:-\\.]`
+/// read under `LC_ALL=C`: a letter, a digit, `_`, `-`, `.`, or a byte
+/// from `:` to `\`.
+fn name_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b':'..=b'\\')
+}
+
+/// `[[:blank:]]`.
+fn blank(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t')
+}
+
+/// The end of the run of bytes from `at` in `row` that `class` takes.
+fn span<B: WorkBudget>(
+    row: &[u8],
+    at: usize,
+    class: fn(u8) -> bool,
+    budget: &B,
+) -> Result<usize, B::Error> {
+    let rest = row.get(at..).unwrap_or_default();
+    Ok(at + bytes::position(rest, |byte| !class(byte), budget)?.unwrap_or(rest.len()))
+}
+
+/// A row that one of shdoc's two declaration patterns matches, with the
+/// span of the name shdoc takes from it.
+enum Declaration {
+    /// `{` follows the declaration on its row.
+    Opens(Range<usize>),
+    /// Blanks alone follow it, behind `()` or after `function`.
+    Pending(Range<usize>),
+}
+
+/// The rest of a declaration whose name is `name`: optional blanks, an
+/// optional `()` with optional blanks inside, optional blanks, then `{` or
+/// the end of the row.
+fn declared<B: WorkBudget>(
+    row: &[u8],
+    name: Range<usize>,
+    keyword: bool,
+    budget: &B,
+) -> Result<Option<Declaration>, B::Error> {
+    let mut next = span(row, name.end, blank, budget)?;
+    let mut parentheses = false;
+    if row.get(next) == Some(&b'(') {
+        let close = span(row, next + 1, blank, budget)?;
+        if row.get(close) == Some(&b')') {
+            next = span(row, close + 1, blank, budget)?;
+            parentheses = true;
+        }
+    }
+    Ok(match row.get(next) {
+        Some(b'{') => Some(Declaration::Opens(name)),
+        None if keyword || parentheses => Some(Declaration::Pending(name)),
+        _ => None,
+    })
+}
+
+/// What shdoc's declaration patterns read in `row`: where its first byte
+/// other than a blank stands, and the declaration, if any. After
+/// `function` and a blank the name is the next word; failing that, as for
+/// a row without `function`, it is the first word.
+fn declaration<B: WorkBudget>(
+    row: &[u8],
+    budget: &B,
+) -> Result<(usize, Option<Declaration>), B::Error> {
+    let lead = span(row, 0, blank, budget)?;
+    let word = lead..span(row, lead, name_byte, budget)?;
+    if word.is_empty() {
+        return Ok((lead, None));
+    }
+    if row.get(word.clone()) == Some(b"function") {
+        let at = span(row, word.end, blank, budget)?;
+        if at > word.end {
+            let name = at..span(row, at, name_byte, budget)?;
+            if !name.is_empty()
+                && let Some(found) = declared(row, name, true, budget)?
+            {
+                return Ok((lead, Some(found)));
+            }
+        }
+    }
+    Ok((lead, declared(row, word, false, budget)?))
+}
+
+/// Whether shdoc documents the function definition `node`: its function
+/// patterns read the rows from the function's first byte to the first
+/// byte of its body. shdoc documents a function where `{` follows its name
+/// on its row, or opens a row below a row that holds only the name, behind
+/// `()` or after `function`; each row between them is blank or holds a
+/// `#`. A blank is a space or a tab. A row ends at a line feed, and the CR
+/// of a CR LF is no byte of the row. The function documented is the one
+/// whose name the matching row holds. Any other body ends the run for it,
+/// also the `((` that the grammar reads as a `compound_statement`.
+fn braced<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
+    let (Some(name), Some(body)) = (
+        node.child_by_field_name("name"),
+        node.child_by_field_name("body"),
+    ) else {
+        return Ok(false);
+    };
+    let own = name.start_byte()..name.end_byte();
+    let start = node.start_byte();
+    let mut pending = None;
+    let mut at = start;
+    let header = code.get(start..=body.start_byte()).unwrap_or_default();
+    for line in bytes::lines(header, budget) {
+        let line = line?;
+        let row = line.strip_suffix(b"\r").unwrap_or(line);
+        let (lead, found) = declaration(row, budget)?;
+        let placed = |name: Range<usize>| at + name.start..at + name.end;
+        match found {
+            Some(Declaration::Opens(name)) => return Ok(placed(name) == own),
+            Some(Declaration::Pending(name)) => pending = Some(placed(name)),
+            None if pending.is_some() && row.get(lead) == Some(&b'{') => {
+                return Ok(pending == Some(own));
+            }
+            None if pending.is_some() && lead == row.len() => {}
+            None => {
+                let rest = row.get(lead..).unwrap_or_default();
+                if bytes::position(rest, |byte| byte == b'#', budget)?.is_none() {
+                    return Ok(false);
+                }
+            }
+        }
+        at += line.len() + 1;
+    }
+    Ok(false)
 }
 
 /// A row that is not prose: the `#!` row at the first byte of the source,
@@ -85,7 +205,9 @@ pub(crate) fn opener_with_budget<B: WorkBudget>(
         return Ok(Some(OpenerReason::Explicit));
     }
     Ok(match &run.below {
-        Some(below) if target(below) => braced(below).then_some(OpenerReason::FollowingItem),
+        Some(below) if target(below) => {
+            braced(below, run.code(), budget)?.then_some(OpenerReason::FollowingItem)
+        }
         // A node with a syntax error may be a function the grammar could
         // not read (`f() for …`): the document stays, without an owner.
         Some(below) if below.has_error() || below.is_missing() => Some(OpenerReason::Explicit),
