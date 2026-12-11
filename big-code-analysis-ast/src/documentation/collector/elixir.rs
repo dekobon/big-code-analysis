@@ -452,6 +452,9 @@ impl Builder<'_> {
                 node: Some(self.index.canonical.nodes[first.0].evidence),
                 document: Some(document),
             });
+            self.index
+                .assessment_referrers
+                .push(OwnerSet::One(owner), assessment);
             self.index.assessments_by_owner[owner.0].push(assessment);
         }
         self.elixir_associate(document, owner, first, attachment);

@@ -134,7 +134,6 @@ impl<'s> Builder<'s> {
             spelling,
         );
         self.pod_pending_text(document);
-        let mut owners = Vec::new();
         let mut stored = AssociationOwners::default();
         let mut pending = draft.pending;
         let mut named_resolution = None;
@@ -146,7 +145,6 @@ impl<'s> Builder<'s> {
             for candidate in result.owners {
                 budget.step()?;
                 self.candidate_qualifications(document, candidate, budget)?;
-                owners.push(candidate.owner);
             }
             stored =
                 AssociationOwners::new(&self.index.facts.owner_lists, result.first, result.second);
@@ -162,10 +160,6 @@ impl<'s> Builder<'s> {
                     draft.unresolved = draft.unresolved.or(self.index.canonical.nodes[target.0]
                         .qualification
                         .headline());
-                    for &id in self.index.facts.owner_lists.owners(set) {
-                        budget.step()?;
-                        owners.push(id);
-                    }
                     stored =
                         AssociationOwners::new(&self.index.facts.owner_lists, Some(*set), None);
                 }
@@ -179,20 +173,19 @@ impl<'s> Builder<'s> {
             self.pending_document(
                 &draft,
                 document,
-                &owners,
+                stored,
                 attribute && unassessed_content,
                 budget,
             )?;
             self.pending_conditional_selection(draft.target, document);
         }
         if literal && unassessed_content {
-            self.python_pending_text(document, &owners, draft.target, budget)?;
+            self.python_pending_text(document, stored, draft.target, budget)?;
         }
-        if (!owners.is_empty() && (!pending || draft.target.is_some()))
+        if (stored.count() != 0 && (!pending || draft.target.is_some()))
             || draft.unresolved.is_some()
             || named_resolution.is_some()
         {
-            debug_assert_eq!(stored.count(), owners.len());
             self.index.facts.associations.push(Association {
                 document,
                 owners: stored,
@@ -230,7 +223,7 @@ impl<'s> Builder<'s> {
         &mut self,
         draft: &Draft<'s>,
         document: DocumentId,
-        owners: &[OwnerId],
+        owners: AssociationOwners,
         pending_attribute_composition: bool,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
@@ -256,20 +249,26 @@ impl<'s> Builder<'s> {
         self.attach(assessment, owners, scope, budget)
     }
 
-    /// Attaches an assessment to each owner, or to `fallback`'s pending work
-    /// when there is none.
+    /// Attaches an assessment to each owner set, or to `fallback`'s pending
+    /// work when there is no owner.
     pub(super) fn attach(
         &mut self,
         assessment: AssessmentId,
-        owners: &[OwnerId],
+        owners: AssociationOwners,
         fallback: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        for owner in owners {
-            budget.step()?;
+        if owners.count() != 0 {
+            for set in owners.sets() {
+                budget.step()?;
+                self.index.assessment_referrers.push(set, assessment);
+            }
+        }
+        // TEMPORARY (#1654 S2c): the old per-owner write, uncharged.
+        for owner in owners.iter(&self.index.facts.owner_lists) {
             self.index.assessments_by_owner[owner.0].push(assessment);
         }
-        if owners.is_empty() {
+        if owners.count() == 0 {
             self.index.canonical.nodes[fallback.0]
                 .pending
                 .push(assessment);

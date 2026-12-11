@@ -1110,10 +1110,11 @@ impl<'s> Builder<'s> {
         for &id in &self.index.associations_ordered {
             budget.step()?;
             for set in self.index.facts.associations[id.0].owners.sets() {
+                budget.step()?;
                 self.index.association_referrers.push(set, id);
             }
+            // TEMPORARY (#1654 S2c): the old per-owner write, uncharged.
             for owner in self.index.facts.associations[id.0].owners.iter(lists) {
-                budget.step()?;
                 self.index.associations_by_owner[owner.0].push(id);
             }
         }
@@ -1134,7 +1135,14 @@ impl<'s> Builder<'s> {
                 .sources(lists, owner)
                 .concat();
             associations.sort_by_key(|id| ranks[id.0]);
+            let mut assessments: Vec<AssessmentId> = self
+                .index
+                .assessment_referrers
+                .sources(lists, owner)
+                .concat();
+            assessments.sort_by_key(|id| id.0);
             associations == self.index.associations_by_owner[ordinal]
+                && assessments == self.index.assessments_by_owner[ordinal]
         })
     }
 }

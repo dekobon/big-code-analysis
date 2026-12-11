@@ -70,11 +70,12 @@ impl<'s> Builder<'s> {
         });
         // No parsed source gives `Unsupported` here: the owner is the root or a
         // node the Python target rule accepts.
-        let owners = match &self.index.canonical.nodes[owner.0].projection {
-            Projection::Ready(set) => self.index.facts.owner_lists.owners(set).to_vec(),
-            Projection::Pending | Projection::Unsupported => Vec::new(),
+        let set = match &self.index.canonical.nodes[owner.0].projection {
+            Projection::Ready(set) => Some(*set),
+            Projection::Pending | Projection::Unsupported => None,
         };
-        self.attach(assessment, &owners, owner, budget)
+        let owners = AssociationOwners::new(&self.index.facts.owner_lists, set, None);
+        self.attach(assessment, owners, owner, budget)
     }
 
     /// A run that opens its body: one draft for each member value, the first as the
@@ -179,7 +180,7 @@ impl<'s> Builder<'s> {
     pub(super) fn python_pending_text(
         &mut self,
         document: DocumentId,
-        owners: &[OwnerId],
+        owners: AssociationOwners,
         target: Option<NodeId>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
