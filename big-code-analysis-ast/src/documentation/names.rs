@@ -481,10 +481,12 @@ mod tests {
     fn a_signature_reference_shares_its_exact_and_complex_sets() {
         let mut names = Names::default();
         let mut lists = OwnerLists::default();
-        for (ordinal, signature) in [(0, "int f(int x)"), (1, "int f(int values[2])")]
-            .into_iter()
-            .chain([(2, "int f(int x)"), (3, "int f(int values[2])")])
-        {
+        for (ordinal, signature) in [
+            (0, "int f(int x)"),
+            (1, "int f(int values[2])"),
+            (2, "int f(int x)"),
+            (3, "int f(int values[2])"),
+        ] {
             names
                 .insert(b"f", signature.as_bytes(), OwnerId(ordinal), &NoBudget)
                 .unwrap();
