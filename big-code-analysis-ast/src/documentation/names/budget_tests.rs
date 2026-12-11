@@ -121,7 +121,12 @@ fn ordinary_and_complex_candidates_intern_name_once() {
     assert_eq!(entry.complex.len(), 32);
     let before = name_candidates::observed();
     let result = names
-        .resolve_in(b"void f()", NodeId(0), &super::super::budget::NoBudget)
+        .resolve_in(
+            b"void f()",
+            NodeId(0),
+            &mut OwnerLists::default(),
+            &super::super::budget::NoBudget,
+        )
         .unwrap();
     assert_eq!(result.owners.len(), 64);
     assert!(result.pending);
@@ -143,7 +148,12 @@ fn ordinary_and_complex_candidates_intern_name_once() {
     assert_eq!(key_bytes_stored::observed() - before, 1);
     assert_eq!(
         names
-            .resolve_in(b"f", NodeId(1), &super::super::budget::NoBudget)
+            .resolve_in(
+                b"f",
+                NodeId(1),
+                &mut OwnerLists::default(),
+                &super::super::budget::NoBudget,
+            )
             .unwrap()
             .owners
             .len(),

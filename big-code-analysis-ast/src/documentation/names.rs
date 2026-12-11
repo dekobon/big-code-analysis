@@ -5,6 +5,7 @@ use std::hash::{BuildHasher, Hasher, RandomState};
 
 use super::budget::WorkBudget;
 use super::canonical::NodeId;
+use super::owner_sets::{OwnerLists, OwnerSet};
 use super::qualifications::QualificationSet;
 use super::{OwnerId, UnresolvedReason};
 
@@ -27,6 +28,10 @@ struct NameEntry {
     spelling: Vec<u8>,
     owners: Vec<CandidateId>,
     complex: Vec<CandidateId>,
+    /// The set of `owners`, built by the first resolution that reads it.
+    owner_set: Option<OwnerSet>,
+    /// The set of `complex`, built by the first resolution that reads it.
+    complex_set: Option<OwnerSet>,
 }
 
 #[derive(Clone, Copy)]
@@ -40,6 +45,10 @@ pub(super) struct NamedOwner {
 
 pub(super) struct NameResolution {
     pub(super) owners: Vec<NamedOwner>,
+    /// The stored set of the first part of `owners`.
+    pub(super) first: Option<OwnerSet>,
+    /// The stored set of the rest of `owners`.
+    pub(super) second: Option<OwnerSet>,
     pub(super) reason: Option<UnresolvedReason>,
     pub(super) pending: bool,
 }
@@ -49,6 +58,8 @@ impl NameResolution {
     fn pending() -> Self {
         Self {
             owners: Vec::new(),
+            first: None,
+            second: None,
             reason: None,
             pending: true,
         }
@@ -143,6 +154,8 @@ fn insert_entry<B: WorkBudget>(
             if complex {
                 entry.complex.push(owner);
             }
+            entry.owner_set = None;
+            entry.complex_set = None;
             return Ok(());
         }
     }
@@ -154,15 +167,17 @@ fn insert_entry<B: WorkBudget>(
         spelling,
         owners: vec![owner],
         complex: if complex { vec![owner] } else { Vec::new() },
+        owner_set: None,
+        complex_set: None,
     });
     Ok(())
 }
 
 fn lookup<'a, B: WorkBudget>(
-    bucket: Option<&'a Vec<NameEntry>>,
+    bucket: Option<&'a mut Vec<NameEntry>>,
     key: &[u8],
     budget: &B,
-) -> Result<Option<&'a NameEntry>, B::Error> {
+) -> Result<Option<&'a mut NameEntry>, B::Error> {
     for entry in bucket.into_iter().flatten() {
         budget.step()?;
         if same_spelling(&entry.spelling, key, budget)? {
@@ -170,6 +185,32 @@ fn lookup<'a, B: WorkBudget>(
         }
     }
     Ok(None)
+}
+
+/// Copies the candidates `ids` into `owners`, one step each, and returns
+/// their stored set: `cached`, or else the set this pass builds and caches
+/// there. No candidate gives no set.
+fn read_candidates<B: WorkBudget>(
+    candidates: &[NamedOwner],
+    ids: &[CandidateId],
+    cached: &mut Option<OwnerSet>,
+    owners: &mut Vec<NamedOwner>,
+    lists: &mut OwnerLists,
+    budget: &B,
+) -> Result<Option<OwnerSet>, B::Error> {
+    // bca: suppress(nargs) -- one entry's candidate list and cached set, borrowed apart from `Names`, the resolution's owners, the arena and the budget.
+    let mut built = Vec::new();
+    for &id in ids {
+        budget.step()?;
+        owners.push(candidates[id.0]);
+        if cached.is_none() {
+            built.push(candidates[id.0].owner);
+        }
+    }
+    if cached.is_none() && !built.is_empty() {
+        *cached = Some(lists.set(&built));
+    }
+    Ok(*cached)
 }
 
 impl Names {
@@ -234,21 +275,26 @@ impl Names {
 
     #[cfg(test)]
     pub(super) fn resolve<B: WorkBudget>(
-        &self,
+        &mut self,
         reference: &[u8],
+        lists: &mut OwnerLists,
         budget: &B,
     ) -> Result<(Vec<OwnerId>, Option<UnresolvedReason>), B::Error> {
-        let result = self.resolve_in(reference, NodeId(0), budget)?;
+        let result = self.resolve_in(reference, NodeId(0), lists, budget)?;
         Ok((
             result.owners.into_iter().map(|owner| owner.owner).collect(),
             result.reason,
         ))
     }
 
+    /// Resolves `reference` in `scope`. The candidate sets of the entries it
+    /// reads are stored in `lists` by the first resolution and shared by the
+    /// later ones.
     pub(super) fn resolve_in<B: WorkBudget>(
-        &self,
+        &mut self,
         reference: &[u8],
         scope: NodeId,
+        lists: &mut OwnerLists,
         budget: &B,
     ) -> Result<NameResolution, B::Error> {
         let Some(tokens) = tokens::tokens(reference, budget)? else {
@@ -260,31 +306,43 @@ impl Names {
         let (hash, spelling) = reference_key(&read, &self.hasher, budget)?;
         let signatures = tokens.len() > 1;
         let index = if signatures {
-            &self.signatures
+            &mut self.signatures
         } else {
-            &self.identifiers
+            &mut self.identifiers
         };
         let mut owners = Vec::new();
+        let mut first = None;
+        let mut second = None;
         let mut pending = false;
-        if let Some(entry) = lookup(index.get(&(scope, hash)), &spelling, budget)? {
+        if let Some(entry) = lookup(index.get_mut(&(scope, hash)), &spelling, budget)? {
             if !signatures {
                 pending = !entry.complex.is_empty();
             }
-            for &owner in &entry.owners {
-                budget.step()?;
-                owners.push(self.candidates[owner.0]);
-            }
+            first = read_candidates(
+                &self.candidates,
+                &entry.owners,
+                &mut entry.owner_set,
+                &mut owners,
+                lists,
+                budget,
+            )?;
         }
         if signatures {
             let (name_hash, name_key) = key(read.name, &self.hasher, budget)?;
-            if let Some(entry) =
-                lookup(self.identifiers.get(&(scope, name_hash)), &name_key, budget)?
-            {
+            if let Some(entry) = lookup(
+                self.identifiers.get_mut(&(scope, name_hash)),
+                &name_key,
+                budget,
+            )? {
                 pending = !entry.complex.is_empty();
-                for &owner in &entry.complex {
-                    budget.step()?;
-                    owners.push(self.candidates[owner.0]);
-                }
+                second = read_candidates(
+                    &self.candidates,
+                    &entry.complex,
+                    &mut entry.complex_set,
+                    &mut owners,
+                    lists,
+                    budget,
+                )?;
             }
         }
         let reason = match owners.as_slice() {
@@ -294,6 +352,8 @@ impl Names {
         };
         Ok(NameResolution {
             owners,
+            first,
+            second,
             reason,
             pending,
         })
@@ -319,7 +379,9 @@ mod tests {
         assert_eq!(entry.spelling.len(), 4096);
         assert_eq!(entry.owners.len(), 128);
         let before = name_candidates::observed();
-        let (owners, reason) = names.resolve(&name, &NoBudget).unwrap();
+        let (owners, reason) = names
+            .resolve(&name, &mut OwnerLists::default(), &NoBudget)
+            .unwrap();
         assert_eq!(reason, Some(UnresolvedReason::Ambiguous));
         assert_eq!(owners.len(), 128);
         assert_eq!(name_candidates::observed() - before, 1);
@@ -346,18 +408,140 @@ mod tests {
                     spelling: b"g".to_vec(),
                     owners: vec![CandidateId(0)],
                     complex: Vec::new(),
+                    owner_set: None,
+                    complex_set: None,
                 },
                 NameEntry {
                     spelling: b"f".to_vec(),
                     owners: vec![CandidateId(1)],
                     complex: Vec::new(),
+                    owner_set: None,
+                    complex_set: None,
                 },
             ],
         );
         let before = name_candidates::observed();
-        let (owners, reason) = names.resolve(b"f", &NoBudget).unwrap();
+        let (owners, reason) = names
+            .resolve(b"f", &mut OwnerLists::default(), &NoBudget)
+            .unwrap();
         assert_eq!(reason, None);
         assert_eq!(owners.iter().map(|owner| owner.0).collect::<Vec<_>>(), [1]);
         assert_eq!(name_candidates::observed() - before, 2);
+    }
+
+    fn set_ordinals(lists: &OwnerLists, set: Option<OwnerSet>) -> Vec<usize> {
+        set.map_or_else(Vec::new, |set| {
+            lists.owners(&set).iter().map(|owner| owner.0).collect()
+        })
+    }
+
+    /// Whether both sets name one stored list: the same arena slice, not
+    /// equal contents.
+    fn same_list(lists: &OwnerLists, left: Option<OwnerSet>, right: Option<OwnerSet>) -> bool {
+        match (left, right) {
+            (Some(left @ OwnerSet::Many(_)), Some(right @ OwnerSet::Many(_))) => {
+                std::ptr::eq(lists.owners(&left), lists.owners(&right))
+            }
+            _ => false,
+        }
+    }
+
+    #[test]
+    fn two_resolutions_of_one_name_share_one_stored_set() {
+        let mut names = Names::default();
+        let mut lists = OwnerLists::default();
+        for ordinal in [4, 2, 7] {
+            names
+                .insert(b"f", b"f", OwnerId(ordinal), &NoBudget)
+                .unwrap();
+        }
+        let first = names
+            .resolve_in(b"f", NodeId(0), &mut lists, &NoBudget)
+            .unwrap();
+        // expected: the three candidates are one list, stored once.
+        assert_eq!((lists.lists(), lists.elements()), (1, 3));
+        let second = names
+            .resolve_in(b"f", NodeId(0), &mut lists, &NoBudget)
+            .unwrap();
+        assert_eq!((lists.lists(), lists.elements()), (1, 3));
+        assert!(same_list(&lists, first.first, second.first));
+        assert_eq!(set_ordinals(&lists, second.first), [4, 2, 7]);
+        assert!(first.second.is_none() && second.second.is_none());
+        assert_eq!(
+            second
+                .owners
+                .iter()
+                .map(|owner| owner.owner.0)
+                .collect::<Vec<_>>(),
+            [4, 2, 7]
+        );
+    }
+
+    #[test]
+    fn a_signature_reference_shares_its_exact_and_complex_sets() {
+        let mut names = Names::default();
+        let mut lists = OwnerLists::default();
+        for (ordinal, signature) in [(0, "int f(int x)"), (1, "int f(int values[2])")]
+            .into_iter()
+            .chain([(2, "int f(int x)"), (3, "int f(int values[2])")])
+        {
+            names
+                .insert(b"f", signature.as_bytes(), OwnerId(ordinal), &NoBudget)
+                .unwrap();
+        }
+        let first = names
+            .resolve_in(b"int f(int x)", NodeId(0), &mut lists, &NoBudget)
+            .unwrap();
+        // expected: owners 0 and 2 match the signature exactly, and 1 and 3
+        // are the plain name's complex candidates: two lists of two.
+        assert_eq!((lists.lists(), lists.elements()), (2, 4));
+        assert_eq!(set_ordinals(&lists, first.first), [0, 2]);
+        assert_eq!(set_ordinals(&lists, first.second), [1, 3]);
+        let second = names
+            .resolve_in(b"int f(int x)", NodeId(0), &mut lists, &NoBudget)
+            .unwrap();
+        assert_eq!((lists.lists(), lists.elements()), (2, 4));
+        assert!(same_list(&lists, first.first, second.first));
+        assert!(same_list(&lists, first.second, second.second));
+    }
+
+    #[test]
+    fn a_candidate_inserted_after_a_resolution_is_in_the_next_set() {
+        let mut names = Names::default();
+        let mut lists = OwnerLists::default();
+        for ordinal in [5, 6] {
+            names
+                .insert(b"f", b"f", OwnerId(ordinal), &NoBudget)
+                .unwrap();
+        }
+        let before = names
+            .resolve_in(b"f", NodeId(0), &mut lists, &NoBudget)
+            .unwrap();
+        assert_eq!(set_ordinals(&lists, before.first), [5, 6]);
+        names.insert(b"f", b"f", OwnerId(9), &NoBudget).unwrap();
+        let after = names
+            .resolve_in(b"f", NodeId(0), &mut lists, &NoBudget)
+            .unwrap();
+        assert_eq!(set_ordinals(&lists, after.first), [5, 6, 9]);
+        // expected: the stale list of two stays in the arena and a new list
+        // of three is stored: two lists, five elements.
+        assert_eq!((lists.lists(), lists.elements()), (2, 5));
+        assert_eq!(set_ordinals(&lists, before.first), [5, 6]);
+    }
+
+    #[test]
+    fn a_missing_name_and_one_candidate_store_no_list() {
+        let mut names = Names::default();
+        let mut lists = OwnerLists::default();
+        let missing = names
+            .resolve_in(b"f", NodeId(0), &mut lists, &NoBudget)
+            .unwrap();
+        assert!(missing.first.is_none() && missing.second.is_none());
+        names.insert(b"f", b"f", OwnerId(3), &NoBudget).unwrap();
+        let one = names
+            .resolve_in(b"f", NodeId(0), &mut lists, &NoBudget)
+            .unwrap();
+        assert!(matches!(one.first, Some(OwnerSet::One(OwnerId(3)))));
+        assert_eq!((lists.lists(), lists.elements()), (0, 0));
     }
 }

@@ -18,6 +18,8 @@ fn miss_index(unrelated: usize, collision: bool) -> Names {
                 spelling: b"absent".to_vec(),
                 owners: vec![owner],
                 complex: vec![],
+                owner_set: None,
+                complex_set: None,
             }],
         );
     }
@@ -37,11 +39,15 @@ fn miss_index(unrelated: usize, collision: bool) -> Names {
                     spelling: b"absorb".to_vec(),
                     owners: vec![first],
                     complex: vec![],
+                    owner_set: None,
+                    complex_set: None,
                 },
                 NameEntry {
                     spelling: b"absentx".to_vec(),
                     owners: vec![second],
                     complex: vec![],
+                    owner_set: None,
+                    complex_set: None,
                 },
             ],
         );
@@ -52,10 +58,12 @@ fn miss_index(unrelated: usize, collision: bool) -> Names {
 #[test]
 fn absent_bucket_miss_never_compares_unrelated_names() {
     for unrelated in [0, 8, 64, 256] {
-        let names = miss_index(unrelated, false);
+        let mut names = miss_index(unrelated, false);
         let before_bytes = name_bytes::observed();
         let before_comparisons = name_candidates::observed();
-        let result = names.resolve_in(b"absent", NodeId(0), &NoBudget).unwrap();
+        let result = names
+            .resolve_in(b"absent", NodeId(0), &mut OwnerLists::default(), &NoBudget)
+            .unwrap();
         assert_eq!(result.reason, Some(UnresolvedReason::MissingName));
         assert!(result.owners.is_empty() && !result.pending);
         // One six-byte token scan plus six bytes hashed and copied: 18.
@@ -67,10 +75,12 @@ fn absent_bucket_miss_never_compares_unrelated_names() {
 #[test]
 fn collision_bucket_miss_compares_only_its_nonmatching_spellings() {
     for unrelated in [0, 8, 64, 256] {
-        let names = miss_index(unrelated, true);
+        let mut names = miss_index(unrelated, true);
         let before_bytes = name_bytes::observed();
         let before_comparisons = name_candidates::observed();
-        let result = names.resolve_in(b"absent", NodeId(0), &NoBudget).unwrap();
+        let result = names
+            .resolve_in(b"absent", NodeId(0), &mut OwnerLists::default(), &NoBudget)
+            .unwrap();
         assert_eq!(result.reason, Some(UnresolvedReason::MissingName));
         assert!(result.owners.is_empty() && !result.pending);
         // Key processing is 18 bytes; `absorb` compares four bytes through

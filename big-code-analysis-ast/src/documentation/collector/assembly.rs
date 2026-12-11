@@ -335,7 +335,12 @@ impl<'s> Builder<'s> {
                     record.name_scope
                 };
                 let qualification = record.qualification;
-                let mut result = self.names.resolve_in(command.argument, scope, budget)?;
+                let mut result = self.names.resolve_in(
+                    command.argument,
+                    scope,
+                    &mut self.index.facts.owner_lists,
+                    budget,
+                )?;
                 self.reference_qualifications(document, node, qualification, budget)?;
                 if result.reason != Some(UnresolvedReason::Ambiguous) && !result.pending {
                     result.reason = qualification.headline().or(result.reason);
