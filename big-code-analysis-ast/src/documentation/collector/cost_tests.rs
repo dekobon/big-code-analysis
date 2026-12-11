@@ -302,3 +302,60 @@ fn ruby_modifier_depth_adds_no_owner_storage_or_per_owner_work() {
         chain_cost(LANG::Ruby, &source, "if_modifier", depth, width)
     });
 }
+
+/// Collects C `source`, which must parse without an error into `references`
+/// associations of `owners` owners each, and returns the owner ids the index
+/// retains for its associations and projections.
+#[cfg(feature = "c")]
+fn reference_storage(source: &str, references: usize, owners: usize) -> usize {
+    let parser = AnyParser::parse(LANG::C, source.as_bytes().to_vec(), None, None).unwrap();
+    assert!(!parser.root_node().has_error(), "{source}");
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.associations().len(), references, "{source}");
+    for association in index.associations() {
+        assert_eq!(association.get().owner_count(), owners, "{source}");
+    }
+    index
+        .facts
+        .associations
+        .iter()
+        .map(|association| association.owners.len())
+        .sum::<usize>()
+        + index.facts.owner_lists.elements()
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn repeated_named_references_add_no_owner_storage() {
+    let identifier = |references: usize, candidates: usize| {
+        let source = format!(
+            "{}{}",
+            "void f(int a);\n".repeat(candidates),
+            "/** @fn f */\n".repeat(references)
+        );
+        reference_storage(&source, references, candidates)
+    };
+    let signature = |references: usize, each: usize| {
+        let source = format!(
+            "{}{}{}",
+            "int f(int x);\n".repeat(each),
+            "int f(int values[2]);\n".repeat(each),
+            "/**@fn int f(int x)*/\n".repeat(references)
+        );
+        reference_storage(&source, references, 2 * each)
+    };
+    let cases = [
+        ("identifier", 1, identifier(8, 1), identifier(16, 1)),
+        ("identifier", 64, identifier(8, 64), identifier(16, 64)),
+        ("signature", 2, signature(8, 2), signature(16, 2)),
+        ("signature", 32, signature(8, 32), signature(16, 32)),
+    ];
+    for (shape, width, few, many) in cases {
+        assert_eq!(few, many, "{shape} at width {width}: {cases:?}");
+    }
+}
