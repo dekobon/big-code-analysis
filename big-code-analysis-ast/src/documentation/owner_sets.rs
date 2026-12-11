@@ -95,7 +95,7 @@ mod tests {
         let mut lists = OwnerLists::default();
         let empty = lists.set(&[]);
         assert!(matches!(empty, OwnerSet::Many(_)));
-        assert!(ordinals(&lists, &empty).is_empty());
+        assert_eq!(ordinals(&lists, &empty), [0_usize; 0]);
         assert!(lists.is_empty(empty));
         assert_eq!((lists.lists(), lists.elements()), (1, 0));
         let three = lists.set(&[OwnerId(4), OwnerId(2), OwnerId(9)]);
@@ -104,7 +104,7 @@ mod tests {
         assert!(!lists.is_empty(three));
         assert_eq!((lists.lists(), lists.elements()), (2, 3));
         // The earlier list is unchanged by the later append.
-        assert!(ordinals(&lists, &empty).is_empty());
+        assert_eq!(ordinals(&lists, &empty), [0_usize; 0]);
     }
 
     #[test]
