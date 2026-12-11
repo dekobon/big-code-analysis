@@ -347,13 +347,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1265.0
+value = 1266.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1343.0
+value = 1344.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -425,13 +425,13 @@ value = 7.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::order_results"
 metric = "abc"
-value = 45.39823785126467
+value = 46.52956049652737
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::order_results"
 metric = "halstead.effort"
-value = 93189.34773731629
+value = 98859.61762107322
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -593,7 +593,7 @@ value = 73165.34010572554
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "abc"
-value = 58.82176467941097
+value = 62.96824596572466
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -611,7 +611,7 @@ value = 26.0
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "halstead.effort"
-value = 161362.891492984
+value = 195126.7032914259
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -629,7 +629,7 @@ value = 18.0
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::named_document"
 metric = "halstead.effort"
-value = 50280.809111390474
+value = 53113.724983335516
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -928,14 +928,8 @@ value = 6.0
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names.rs"
 qualified = "Names::resolve_in"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/names.rs"
-qualified = "Names::resolve_in"
 metric = "halstead.effort"
-value = 74758.75885591874
+value = 73764.4378125806
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names.rs"
