@@ -22,6 +22,13 @@ pub(super) enum OwnerSet {
 pub(super) struct OwnerLists {
     elements: Vec<OwnerId>,
     lists: Vec<Range<usize>>,
+    /// The lists each owner is in, by `OwnerId`, in creation order. At most
+    /// two: a slot owner is in its declaration's slot list and is never a
+    /// name candidate; a name candidate is inserted once, into one identifier
+    /// entry and into either one signature entry or that identifier entry's
+    /// complex candidates, and a `NameResolver` stores each entry's two lists
+    /// at most once; every other owner is in none.
+    lists_of: Vec<Vec<ListId>>,
 }
 
 // Hand-written so the public `Facts` debug output shows each list's owners
@@ -41,10 +48,24 @@ impl OwnerLists {
         if let [owner] = owners {
             return OwnerSet::One(*owner);
         }
+        let list = ListId(self.lists.len());
         let start = self.elements.len();
         self.elements.extend_from_slice(owners);
         self.lists.push(start..self.elements.len());
-        OwnerSet::Many(ListId(self.lists.len() - 1))
+        for owner in owners {
+            if self.lists_of.len() <= owner.0 {
+                self.lists_of.resize_with(owner.0 + 1, Vec::new);
+            }
+            let lists = &mut self.lists_of[owner.0];
+            lists.push(list);
+            debug_assert!(lists.len() <= 2, "an owner is in more than two lists");
+        }
+        OwnerSet::Many(list)
+    }
+
+    /// The lists `owner` is in, in creation order.
+    pub(super) fn lists_of(&self, owner: OwnerId) -> &[ListId] {
+        self.lists_of.get(owner.0).map_or(&[], Vec::as_slice)
     }
 
     pub(super) fn owners<'a>(&'a self, set: &'a OwnerSet) -> &'a [OwnerId] {
@@ -116,6 +137,68 @@ impl AssociationOwners {
             .flatten()
             .flat_map(|set| lists.owners(set).iter().copied())
     }
+
+    pub(super) fn sets(&self) -> impl Iterator<Item = OwnerSet> + '_ {
+        self.sets.iter().flatten().copied()
+    }
+}
+
+/// The records that refer to each owner set, each recorded once on the set
+/// it names: per list, by `ListId`, and per owner, by `OwnerId`, for a
+/// single-owner set or a record filed on one owner directly. An owner's
+/// records are those of its own vector and of the lists it is in.
+pub(super) struct SetReferrers<T> {
+    by_list: Vec<Vec<T>>,
+    by_owner: Vec<Vec<T>>,
+}
+
+impl<T> Default for SetReferrers<T> {
+    fn default() -> Self {
+        Self {
+            by_list: Vec::new(),
+            by_owner: Vec::new(),
+        }
+    }
+}
+
+impl<T: Copy> SetReferrers<T> {
+    /// Adds the empty vector of the owner created next.
+    pub(super) fn add_owner(&mut self) {
+        self.by_owner.push(Vec::new());
+    }
+
+    pub(super) fn push(&mut self, set: OwnerSet, referrer: T) {
+        let vector = match set {
+            OwnerSet::One(owner) => &mut self.by_owner[owner.0],
+            OwnerSet::Many(list) => {
+                if self.by_list.len() <= list.0 {
+                    self.by_list.resize_with(list.0 + 1, Vec::new);
+                }
+                &mut self.by_list[list.0]
+            }
+        };
+        vector.push(referrer);
+    }
+
+    /// The vectors that hold `owner`'s records, each in recording order: its
+    /// own, then one per list it is in. Unused entries are empty.
+    pub(super) fn sources<'a>(&'a self, lists: &OwnerLists, owner: OwnerId) -> [&'a [T]; 3] {
+        let mut sources: [&[T]; 3] = [&self.by_owner[owner.0], &[], &[]];
+        for (source, list) in sources[1..].iter_mut().zip(lists.lists_of(owner)) {
+            *source = self.by_list.get(list.0).map_or(&[], Vec::as_slice);
+        }
+        sources
+    }
+
+    /// Every recorded referrer, summed over all sets.
+    #[cfg(test)]
+    pub(super) fn entries(&self) -> usize {
+        self.by_list
+            .iter()
+            .chain(&self.by_owner)
+            .map(Vec::len)
+            .sum()
+    }
 }
 
 #[cfg(test)]
@@ -161,6 +244,41 @@ mod tests {
         assert_eq!(ordinals(&lists, &first), [1, 2]);
         assert_eq!(ordinals(&lists, &second), [1, 2]);
         assert_eq!((lists.lists(), lists.elements()), (2, 4));
+    }
+
+    #[test]
+    fn each_owner_records_the_lists_it_is_in_in_creation_order() {
+        let mut lists = OwnerLists::default();
+        lists.set(&[OwnerId(3)]);
+        let first = lists.set(&[OwnerId(1), OwnerId(3)]);
+        lists.set(&[]);
+        let second = lists.set(&[OwnerId(3), OwnerId(2)]);
+        let ids = |owner| -> Vec<usize> {
+            lists
+                .lists_of(OwnerId(owner))
+                .iter()
+                .map(|list| list.0)
+                .collect()
+        };
+        let (OwnerSet::Many(first), OwnerSet::Many(second)) = (first, second) else {
+            panic!("two owners make a list");
+        };
+        // expected: an inline set and an empty list add no membership; owner 3
+        // is in both lists, 1 in the first, 2 in the second, 0 and 4 in none.
+        assert_eq!(ids(3), [first.0, second.0]);
+        assert_eq!(ids(1), [first.0]);
+        assert_eq!(ids(2), [second.0]);
+        assert_eq!(ids(0), [0_usize; 0]);
+        assert_eq!(ids(4), [0_usize; 0]);
+    }
+
+    #[test]
+    #[should_panic(expected = "an owner is in more than two lists")]
+    fn a_third_list_of_one_owner_is_refused_in_debug_builds() {
+        let mut lists = OwnerLists::default();
+        lists.set(&[OwnerId(0), OwnerId(1)]);
+        lists.set(&[OwnerId(0), OwnerId(2)]);
+        lists.set(&[OwnerId(0), OwnerId(3)]);
     }
 
     #[test]

@@ -376,13 +376,43 @@ fn repeated_named_references_add_no_owner_storage() {
 }
 
 /// What collecting one C source of named references retained in the owners'
-/// reverse lookups, and the steps it charged.
+/// reverse lookups, the most lists one owner is in, and the steps charged.
 #[cfg(feature = "c")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ReferrerEntries {
     associations: usize,
     assessments: usize,
+    lists_per_owner: usize,
     steps: usize,
+}
+
+/// The number of stored lists each owner of `index` is in, by `OwnerId`.
+#[cfg(any(
+    feature = "bash",
+    feature = "c",
+    feature = "cpp",
+    feature = "csharp",
+    feature = "elixir",
+    feature = "go",
+    feature = "groovy",
+    feature = "irules",
+    feature = "java",
+    feature = "javascript",
+    feature = "kotlin",
+    feature = "lua",
+    feature = "objc",
+    feature = "perl",
+    feature = "php",
+    feature = "python",
+    feature = "ruby",
+    feature = "rust",
+    feature = "tcl",
+    feature = "typescript"
+))]
+fn lists_per_owner(index: &DocumentationIndex<'_>) -> Vec<usize> {
+    (0..index.facts.owners.len())
+        .map(|owner| index.facts.owner_lists.lists_of(OwnerId(owner)).len())
+        .collect()
 }
 
 /// Collects C `source`, which must parse without an error into `references`
@@ -406,6 +436,7 @@ fn referrer_entries(source: &str, references: usize, owners: usize) -> ReferrerE
     ReferrerEntries {
         associations: index.associations_by_owner.iter().map(Vec::len).sum(),
         assessments: index.assessments_by_owner.iter().map(Vec::len).sum(),
+        lists_per_owner: lists_per_owner(&index).into_iter().max().unwrap_or(0),
         steps,
     }
 }
@@ -444,11 +475,20 @@ fn named_references_are_recorded_once_per_owner_set() {
         .iter()
         .map(|(shape, references, width, entries)| {
             format!(
-                "{shape} R={references} width={width}: associations {} assessments {} steps {}",
-                entries.associations, entries.assessments, entries.steps
+                "{shape} R={references} width={width}: associations {} assessments {} \
+                 lists per owner {} steps {}",
+                entries.associations, entries.assessments, entries.lists_per_owner, entries.steps
             )
         })
         .collect();
+    for (_, _, _, entries) in cases {
+        // expected: a declaration's one owner is held inline, so it is in no
+        // slot list. The identifier shape stores only the plain name's list;
+        // the signature shape only the exact matches' list and the complex
+        // candidates' list, which share no owner. So every owner is in at
+        // most one list, below the bound of two.
+        assert_eq!(entries.lists_per_owner, 1, "{table:#?}");
+    }
     for (shape, references, _, entries) in cases {
         // expected: an identifier reference is one association on the name's
         // one list and files no assessment; a signature reference refers to
@@ -465,4 +505,91 @@ fn named_references_are_recorded_once_per_owner_set() {
             "{table:#?}"
         );
     }
+}
+
+// The union of the languages the fixtures' extensions name, as for
+// `every_fixture_source_matches_a_scan`: the walk routes each fixture by its
+// extension and skips a disabled language.
+#[cfg(any(
+    feature = "bash",
+    feature = "c",
+    feature = "cpp",
+    feature = "csharp",
+    feature = "elixir",
+    feature = "go",
+    feature = "groovy",
+    feature = "irules",
+    feature = "java",
+    feature = "javascript",
+    feature = "kotlin",
+    feature = "lua",
+    feature = "objc",
+    feature = "perl",
+    feature = "php",
+    feature = "python",
+    feature = "ruby",
+    feature = "rust",
+    feature = "tcl",
+    feature = "typescript"
+))]
+#[test]
+fn no_fixture_owner_is_in_more_than_two_lists() {
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tests/fixtures/documentation/sources");
+    let mut names: Vec<_> = std::fs::read_dir(directory)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    let mut checked = 0;
+    for name in &names {
+        let Some(language) = crate::get_language_for_file(std::path::Path::new(name)) else {
+            continue;
+        };
+        if !language.is_enabled() {
+            continue;
+        }
+        let source = crate::test_support::documentation::source(name);
+        let parser = AnyParser::parse(language, source, None, None).unwrap();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let most = lists_per_owner(&index).into_iter().max().unwrap_or(0);
+        assert!(most <= 2, "{name}: an owner is in {most} lists");
+        checked += 1;
+    }
+    assert!(names.len() >= 40, "listed {} fixture sources", names.len());
+    // expected: every fixture's extension names a language of `all-languages`.
+    #[cfg(feature = "all-languages")]
+    assert_eq!(checked, names.len());
+    assert!(checked > 0);
+}
+
+/// The source of `owner_named_through_two_candidate_lists`: two exact
+/// `f(int x)` and two complex `f(int values[2])`, then the references.
+#[cfg(feature = "c")]
+const TWO_LIST_DECLARATIONS: &str =
+    "int f(int x);\nint f(int x);\nint f(int values[2]);\nint f(int values[2]);\n";
+
+#[cfg(feature = "c")]
+#[test]
+fn a_named_candidate_reaches_the_two_list_bound() {
+    let source =
+        format!("{TWO_LIST_DECLARATIONS}/** @fn f */\n/**@fn int f(int x)*/\n/** @fn f */\n");
+    let parser = AnyParser::parse(LANG::C, source.into_bytes(), None, None).unwrap();
+    assert!(!parser.root_node().has_error());
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    // expected: owner 0 is the file. Each of the four declarations (owners 1
+    // to 4) is in the plain name's list and in one of the signature
+    // reference's two lists (the exact matches 1 and 2, or the complex
+    // candidates 3 and 4): two lists each, the bound.
+    assert_eq!(lists_per_owner(&index), [0, 2, 2, 2, 2]);
 }

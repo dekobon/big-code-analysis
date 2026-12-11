@@ -1,6 +1,7 @@
 //! Immutable source-bound facts and prepared owner queries.
 
 use super::canonical::{CanonicalNodes, Projection};
+use super::owner_sets::SetReferrers;
 use super::*;
 
 /// Whether the selected grammar has a source declaration model.
@@ -88,9 +89,17 @@ pub struct DocumentationIndex<'s> {
     pub(super) evidence: Vec<CandidateEvidence>,
     pub(super) associations_by_owner: Vec<Vec<AssociationId>>,
     pub(super) assessments_by_owner: Vec<Vec<AssessmentId>>,
+    /// Each association, in index order, on each owner set it names.
+    pub(super) association_referrers: SetReferrers<AssociationId>,
+    /// Each assessment filed on owners, in creation order, on each owner set
+    /// it names.
+    pub(super) assessment_referrers: SetReferrers<AssessmentId>,
     pub(super) owner_nodes: Vec<super::canonical::NodeId>,
     pub(super) documents_ordered: Vec<DocumentId>,
     pub(super) associations_ordered: Vec<AssociationId>,
+    /// Each association's position in `associations_ordered`, by
+    /// `AssociationId`.
+    pub(super) association_ranks: Vec<usize>,
     pub(super) source_cleaned: Vec<Option<Content<'s>>>,
     pub(super) qualifications: Vec<Qualification<'s>>,
     pub(super) qualifications_ordered: Vec<QualificationId>,

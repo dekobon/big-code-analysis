@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::budget::{CollectionBudget, WorkBudget};
 use super::canonical::{CanonicalNodes, NodeId, Projection};
-use super::owner_sets::{AssociationOwners, OwnerSet};
+use super::owner_sets::{AssociationOwners, OwnerSet, SetReferrers};
 use super::recognition::{NativeRules, SourceRules};
 use super::streaming::{markers, positional};
 use super::*;
@@ -81,9 +81,12 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         evidence: Vec::new(),
         associations_by_owner: Vec::new(),
         assessments_by_owner: Vec::new(),
+        association_referrers: SetReferrers::default(),
+        assessment_referrers: SetReferrers::default(),
         owner_nodes: Vec::new(),
         documents_ordered: Vec::new(),
         associations_ordered: Vec::new(),
+        association_ranks: Vec::new(),
         source_cleaned: Vec::new(),
         qualifications: Vec::new(),
         qualifications_ordered: Vec::new(),
@@ -227,6 +230,8 @@ impl<'s> Builder<'s> {
         self.index.facts.owners.push(owner);
         self.index.associations_by_owner.push(Vec::new());
         self.index.assessments_by_owner.push(Vec::new());
+        self.index.association_referrers.add_owner();
+        self.index.assessment_referrers.add_owner();
         self.index.qualifications_by_owner.push(Vec::new());
         self.index.owner_nodes.push(id);
         owner_id
@@ -1092,19 +1097,45 @@ impl<'s> Builder<'s> {
                 }
             });
             associations.push((ranks[association.document.0], anchor, slot, ordinal));
+            self.index.association_ranks.push(0);
         }
-        for (_, _, _, ordinal) in super::ordering::ordered(associations, budget)? {
+        for (rank, (_, _, _, ordinal)) in super::ordering::ordered(associations, budget)?
+            .into_iter()
+            .enumerate()
+        {
             budget.step()?;
             self.index.associations_ordered.push(AssociationId(ordinal));
+            self.index.association_ranks[ordinal] = rank;
         }
         for &id in &self.index.associations_ordered {
             budget.step()?;
+            for set in self.index.facts.associations[id.0].owners.sets() {
+                self.index.association_referrers.push(set, id);
+            }
             for owner in self.index.facts.associations[id.0].owners.iter(lists) {
                 budget.step()?;
                 self.index.associations_by_owner[owner.0].push(id);
             }
         }
+        debug_assert!(self.referrers_match_owner_vectors());
         self.order_qualifications(&ranks, budget)
+    }
+
+    // TEMPORARY (#1654 S2c): the per-set referrers, merged per owner, equal
+    // the per-owner vectors they replace.
+    fn referrers_match_owner_vectors(&self) -> bool {
+        let lists = &self.index.facts.owner_lists;
+        let ranks = &self.index.association_ranks;
+        (0..self.index.facts.owners.len()).all(|ordinal| {
+            let owner = OwnerId(ordinal);
+            let mut associations: Vec<AssociationId> = self
+                .index
+                .association_referrers
+                .sources(lists, owner)
+                .concat();
+            associations.sort_by_key(|id| ranks[id.0]);
+            associations == self.index.associations_by_owner[ordinal]
+        })
     }
 }
 
