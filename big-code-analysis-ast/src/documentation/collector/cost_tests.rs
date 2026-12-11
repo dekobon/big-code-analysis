@@ -374,3 +374,95 @@ fn repeated_named_references_add_no_owner_storage() {
     assert_eq!(signature_few, (2, 4), "{cases:?}");
     assert_eq!(signature_wide, (2, 64), "{cases:?}");
 }
+
+/// What collecting one C source of named references retained in the owners'
+/// reverse lookups, and the steps it charged.
+#[cfg(feature = "c")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ReferrerEntries {
+    associations: usize,
+    assessments: usize,
+    steps: usize,
+}
+
+/// Collects C `source`, which must parse without an error into `references`
+/// associations of `owners` owners each.
+#[cfg(feature = "c")]
+fn referrer_entries(source: &str, references: usize, owners: usize) -> ReferrerEntries {
+    let parser = AnyParser::parse(LANG::C, source.as_bytes().to_vec(), None, None).unwrap();
+    assert!(!parser.root_node().has_error(), "{source}");
+    let before = crate::documentation::budget::charges().steps;
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let steps = crate::documentation::budget::charges().steps - before;
+    assert_eq!(index.associations().len(), references, "{source}");
+    for association in index.associations() {
+        assert_eq!(association.get().owner_count(), owners, "{source}");
+    }
+    ReferrerEntries {
+        associations: index.associations_by_owner.iter().map(Vec::len).sum(),
+        assessments: index.assessments_by_owner.iter().map(Vec::len).sum(),
+        steps,
+    }
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn named_references_are_recorded_once_per_owner_set() {
+    let identifier = |references: usize, candidates: usize| {
+        let source = format!(
+            "{}{}",
+            "void f(int a);\n".repeat(candidates),
+            "/** @fn f */\n".repeat(references)
+        );
+        referrer_entries(&source, references, candidates)
+    };
+    let signature = |references: usize, each: usize| {
+        let source = format!(
+            "{}{}{}",
+            "int f(int x);\n".repeat(each),
+            "int f(int values[2]);\n".repeat(each),
+            "/**@fn int f(int x)*/\n".repeat(references)
+        );
+        referrer_entries(&source, references, 2 * each)
+    };
+    let cases = [
+        ("identifier", 8, 2, identifier(8, 2)),
+        ("identifier", 16, 2, identifier(16, 2)),
+        ("identifier", 8, 64, identifier(8, 64)),
+        ("identifier", 16, 64, identifier(16, 64)),
+        ("signature", 8, 2, signature(8, 2)),
+        ("signature", 16, 2, signature(16, 2)),
+        ("signature", 8, 32, signature(8, 32)),
+        ("signature", 16, 32, signature(16, 32)),
+    ];
+    let table: Vec<_> = cases
+        .iter()
+        .map(|(shape, references, width, entries)| {
+            format!(
+                "{shape} R={references} width={width}: associations {} assessments {} steps {}",
+                entries.associations, entries.assessments, entries.steps
+            )
+        })
+        .collect();
+    for (shape, references, _, entries) in cases {
+        // expected: an identifier reference is one association on the name's
+        // one list and files no assessment; a signature reference refers to
+        // the exact matches' list and the complex candidates' list, with one
+        // association and one pending assessment, so two entries of each.
+        let expected = if shape == "identifier" {
+            (references, 0)
+        } else {
+            (2 * references, 2 * references)
+        };
+        assert_eq!(
+            (entries.associations, entries.assessments),
+            expected,
+            "{table:#?}"
+        );
+    }
+}
