@@ -89,6 +89,7 @@ fn declaration<B: WorkBudget>(
     row: &[u8],
     budget: &B,
 ) -> Result<(usize, Option<Declaration>), B::Error> {
+    // bca: suppress(nexits) -- one exit for each charged read of the two patterns.
     let lead = span(row, 0, blank, budget)?;
     let word = lead..span(row, lead, name_byte, budget)?;
     if word.is_empty() {
@@ -106,6 +107,41 @@ fn declaration<B: WorkBudget>(
         }
     }
     Ok((lead, declared(row, word, false, budget)?))
+}
+
+/// What shdoc's function rules do with one row, with `waiting` saying
+/// whether a declaration row waits for its `{` (the rules at lines 904 to
+/// 951 of the program).
+enum RowRule {
+    /// `{` follows the declaration on the row: the function named in the
+    /// span is documented.
+    Opens(Range<usize>),
+    /// The row holds only a declaration: it waits for a `{` row, for the
+    /// function named in the span.
+    Declares(Range<usize>),
+    /// The row opens with `{`: the declaration that waits is documented.
+    Brace,
+    /// The row is blank or holds a `#`: the wait goes on.
+    Keeps,
+    /// Any other row: no declaration waits any longer.
+    Ends,
+}
+
+fn row_rule<B: WorkBudget>(row: &[u8], waiting: bool, budget: &B) -> Result<RowRule, B::Error> {
+    let (lead, found) = declaration(row, budget)?;
+    Ok(match found {
+        Some(Declaration::Opens(name)) => RowRule::Opens(name),
+        Some(Declaration::Pending(name)) => RowRule::Declares(name),
+        None if waiting && row.get(lead) == Some(&b'{') => RowRule::Brace,
+        None if waiting && lead == row.len() => RowRule::Keeps,
+        None => {
+            let rest = row.get(lead..).unwrap_or_default();
+            match bytes::position(rest, |byte| byte == b'#', budget)? {
+                Some(_) => RowRule::Keeps,
+                None => RowRule::Ends,
+            }
+        }
+    })
 }
 
 /// Whether shdoc documents the function definition `node`, read as its
@@ -127,6 +163,7 @@ fn braced<B: WorkBudget>(
     source: &SourceContext<'_>,
     budget: &B,
 ) -> Result<bool, B::Error> {
+    // bca: suppress(halstead, nexits) -- one loop carries shdoc's wait across rows.
     let Some(name) = node.child_by_field_name("name") else {
         return Ok(false);
     };
@@ -141,21 +178,13 @@ fn braced<B: WorkBudget>(
             return Ok(false);
         }
         let row = line.strip_suffix(b"\r").unwrap_or(line);
-        let (lead, found) = declaration(row, budget)?;
         let placed = |name: Range<usize>| at + name.start..at + name.end;
-        match found {
-            Some(Declaration::Opens(name)) => return Ok(placed(name) == own),
-            Some(Declaration::Pending(name)) => pending = Some(placed(name)),
-            None if pending.is_some() && row.get(lead) == Some(&b'{') => {
-                return Ok(pending == Some(own));
-            }
-            None if pending.is_some() && lead == row.len() => {}
-            None => {
-                let rest = row.get(lead..).unwrap_or_default();
-                if bytes::position(rest, |byte| byte == b'#', budget)?.is_none() {
-                    return Ok(false);
-                }
-            }
+        match row_rule(row, pending.is_some(), budget)? {
+            RowRule::Opens(name) => return Ok(placed(name) == own),
+            RowRule::Brace => return Ok(pending == Some(own)),
+            RowRule::Declares(name) => pending = Some(placed(name)),
+            RowRule::Keeps => {}
+            RowRule::Ends => return Ok(false),
         }
         at = end + 1;
         if at > own.start && pending.as_ref() != Some(&own) {

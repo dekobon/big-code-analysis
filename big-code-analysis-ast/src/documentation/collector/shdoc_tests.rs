@@ -2554,7 +2554,8 @@ fn resolved_to(parser: &AnyParser, name: &str) -> bool {
 // `# @description doc\n` and the row's bytes: `true` where its output holds the
 // heading `### <name>`. shdoc is reconquest/shdoc at commit
 // 52917b2f3471fe77c745ede115494d2d5c9168d1, run under GNU Awk 5.1.0 as
-// `env -i PATH=/usr/bin:/bin LC_ALL=C HOME=<empty> TMPDIR=<empty> gawk --sandbox -f shdoc < source`.
+// `env -i PATH=/usr/bin:/bin LC_ALL=C HOME=<empty> TMPDIR=<empty>
+// gawk --sandbox -f shdoc < source`.
 // Its patterns document a function where `{` follows the name, with `()` or after
 // `function`, on one row, or where a row holds only that declaration and a later row
 // opens with `{`, each row between them blank or holding a `#`. A blank is a space or

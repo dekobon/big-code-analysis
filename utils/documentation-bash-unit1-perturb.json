@@ -2050,8 +2050,8 @@
     {
       "name": "any-function-body-is-documented",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "        None => {\n                let rest = row.get(lead..).unwrap_or_default();\n                if bytes::position(rest, |byte| byte == b'#', budget)?.is_none() {\n                    return Ok(false);\n                }\n            }\n        }\n        at = end + 1;\n        if at > own.start && pending.as_ref() != Some(&own) {\n            return Ok(false);\n        }\n    }\n    Ok(false)",
-      "new": "        None => {\n                let rest = row.get(lead..).unwrap_or_default();\n                if bytes::position(rest, |byte| byte == b'#', budget)?.is_none() {\n                    return Ok(true);\n                }\n            }\n        }\n        at = end + 1;\n        if at > own.start && pending.as_ref() != Some(&own) {\n            return Ok(true);\n        }\n    }\n    Ok(true)",
+      "old": "            RowRule::Ends => return Ok(false),\n        }\n        at = end + 1;\n        if at > own.start && pending.as_ref() != Some(&own) {\n            return Ok(false);\n        }\n    }\n    Ok(false)",
+      "new": "            RowRule::Ends => return Ok(true),\n        }\n        at = end + 1;\n        if at > own.start && pending.as_ref() != Some(&own) {\n            return Ok(true);\n        }\n    }\n    Ok(true)",
       "expect": [
         "documentation::collector::shdoc_tests::bash_function_whose_body_opens_with_no_brace_is_not_documented",
         "documentation::collector::shdoc_tests::bash_function_is_documented_where_shdoc_reads_its_brace",
@@ -2061,8 +2061,8 @@
     {
       "name": "compound-statement-body-is-documented",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc.rs",
-      "old": "            None if pending.is_some() && row.get(lead) == Some(&b'{') => {",
-      "new": "            None if pending.is_some() && matches!(row.get(lead), Some(b'{' | b'(')) => {",
+      "old": "        None if waiting && row.get(lead) == Some(&b'{') => RowRule::Brace,",
+      "new": "        None if waiting && matches!(row.get(lead), Some(b'{' | b'(')) => RowRule::Brace,",
       "expect": [
         "documentation::collector::shdoc_tests::bash_function_is_documented_where_shdoc_reads_its_brace"
       ]
