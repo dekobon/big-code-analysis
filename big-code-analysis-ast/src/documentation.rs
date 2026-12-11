@@ -609,7 +609,7 @@ impl<'s> Facts<'s> {
         let id = association
             .fact
             .owners
-            .get(position)
+            .get(&self.owner_lists, position)
             .ok_or(FactError::MissingRecord)?;
         self.required(&self.owners, id.0)
     }

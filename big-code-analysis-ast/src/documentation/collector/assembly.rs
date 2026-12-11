@@ -133,6 +133,7 @@ impl<'s> Builder<'s> {
         );
         self.pod_pending_text(document);
         let mut owners = Vec::new();
+        let mut stored = AssociationOwners::default();
         let mut pending = draft.pending;
         let mut named_resolution = None;
         if self.index.profile == Profile::Doxygen
@@ -145,6 +146,8 @@ impl<'s> Builder<'s> {
                 self.candidate_qualifications(document, candidate, budget)?;
                 owners.push(candidate.owner);
             }
+            stored =
+                AssociationOwners::new(&self.index.facts.owner_lists, result.first, result.second);
             named_resolution = result
                 .reason
                 .map(Resolution::Unresolved)
@@ -161,6 +164,8 @@ impl<'s> Builder<'s> {
                         budget.step()?;
                         owners.push(id);
                     }
+                    stored =
+                        AssociationOwners::new(&self.index.facts.owner_lists, Some(*set), None);
                 }
                 Projection::Pending | Projection::Unsupported => pending = true,
             }
@@ -185,9 +190,10 @@ impl<'s> Builder<'s> {
             || draft.unresolved.is_some()
             || named_resolution.is_some()
         {
+            debug_assert_eq!(stored.count(), owners.len());
             self.index.facts.associations.push(Association {
                 document,
-                owners,
+                owners: stored,
                 resolution: draft
                     .unresolved
                     .map(Resolution::Unresolved)

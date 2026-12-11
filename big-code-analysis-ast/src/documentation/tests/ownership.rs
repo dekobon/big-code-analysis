@@ -1,4 +1,5 @@
 use super::*;
+use crate::documentation::owner_sets::{AssociationOwners, OwnerSet};
 
 #[cfg(feature = "cpp")]
 #[test]
@@ -40,13 +41,14 @@ fn one_document_shared_by_two_owners_is_not_two_alternative_claims() {
             .iter()
             .map(|node| Owner::Node(context.node(node.as_tree_sitter()).unwrap())),
     );
+    let both = facts.owner_lists.set(&[OwnerId(1), OwnerId(2)]);
     for resolution in [
         Resolution::Resolved,
         Resolution::Unresolved(UnresolvedReason::Conditional),
     ] {
         facts.associations.push(Association {
             document: DocumentId(0),
-            owners: vec![OwnerId(1), OwnerId(2)],
+            owners: AssociationOwners::new(&facts.owner_lists, Some(both), None),
             resolution,
             convention: Convention(Profile::Doxygen),
             binding: Some(context.node(declaration.as_tree_sitter()).unwrap()),
@@ -133,7 +135,7 @@ fn export_binding_wrapper_is_distinct_from_semantic_owner_and_lexical_scope() {
         .push(Owner::Node(context.node(owner.as_tree_sitter()).unwrap()));
     facts.associations.push(Association {
         document: DocumentId(1),
-        owners: vec![OwnerId(0)],
+        owners: AssociationOwners::new(&facts.owner_lists, Some(OwnerSet::One(OwnerId(0))), None),
         resolution: Resolution::Resolved,
         convention: Convention(Profile::BcaTypescriptSource),
         binding: Some(context.node(wrapper.as_tree_sitter()).unwrap()),

@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::budget::{CollectionBudget, WorkBudget};
 use super::canonical::{CanonicalNodes, NodeId, Projection};
-use super::owner_sets::OwnerSet;
+use super::owner_sets::{AssociationOwners, OwnerSet};
 use super::recognition::{NativeRules, SourceRules};
 use super::streaming::{markers, positional};
 use super::*;
@@ -1080,9 +1080,10 @@ impl<'s> Builder<'s> {
             ranks[id.0] = rank;
         }
         let mut associations = Vec::new();
+        let lists = &self.index.facts.owner_lists;
         for (ordinal, association) in self.index.facts.associations.iter().enumerate() {
             budget.step()?;
-            let (anchor, slot) = association.owners.first().map_or((0, 0), |id| {
+            let (anchor, slot) = association.owners.get(lists, 0).map_or((0, 0), |id| {
                 let node = &self.index.canonical.nodes[self.index.owner_nodes[id.0].0];
                 match &self.index.facts.owners[id.0] {
                     Owner::Slot(slot) => (slot.source.pieces()[0].range().start, slot.ordinal),
@@ -1097,7 +1098,7 @@ impl<'s> Builder<'s> {
         }
         for &id in &self.index.associations_ordered {
             budget.step()?;
-            for &owner in &self.index.facts.associations[id.0].owners {
+            for owner in self.index.facts.associations[id.0].owners.iter(lists) {
                 budget.step()?;
                 self.index.associations_by_owner[owner.0].push(id);
             }

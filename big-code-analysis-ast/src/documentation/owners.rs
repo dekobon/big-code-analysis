@@ -1,5 +1,6 @@
 //! Semantic owners and profile-qualified associations.
 
+use super::owner_sets::AssociationOwners;
 use super::{DocumentId, NodeEvidence, OwnerId, Profile, SourcePieces};
 
 /// A semantic source owner; none of these variants implies a metric space.
@@ -129,7 +130,7 @@ impl Convention {
 #[non_exhaustive]
 pub struct Association<'s> {
     pub(super) document: DocumentId,
-    pub(super) owners: Vec<OwnerId>,
+    pub(super) owners: AssociationOwners,
     /// Resolved set versus uncertain alternatives; never an existence boolean.
     pub resolution: Resolution,
     /// Convention responsible for selection and attachment.
@@ -147,6 +148,6 @@ impl Association<'_> {
     /// `resolution`. This is the qualifying subset, not all syntactic targets.
     #[must_use]
     pub fn owner_count(&self) -> usize {
-        self.owners.len()
+        self.owners.count()
     }
 }

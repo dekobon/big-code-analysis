@@ -476,7 +476,11 @@ impl Builder<'_> {
         let scope = self.index.canonical.parent_or_root(first);
         self.index.facts.associations.push(Association {
             document,
-            owners: vec![owner],
+            owners: AssociationOwners::new(
+                &self.index.facts.owner_lists,
+                Some(OwnerSet::One(owner)),
+                None,
+            ),
             resolution: unresolved.map_or(Resolution::Resolved, Resolution::Unresolved),
             convention: Convention(self.index.profile),
             binding: attachment

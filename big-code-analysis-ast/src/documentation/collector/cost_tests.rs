@@ -304,10 +304,11 @@ fn ruby_modifier_depth_adds_no_owner_storage_or_per_owner_work() {
 }
 
 /// Collects C `source`, which must parse without an error into `references`
-/// associations of `owners` owners each, and returns the owner ids the index
-/// retains for its associations and projections.
+/// associations of `owners` owners each, and returns the owner lists and list
+/// elements the index retains. Associations and projections hold no owner id
+/// of their own beyond the inline one of a single-owner set.
 #[cfg(feature = "c")]
-fn reference_storage(source: &str, references: usize, owners: usize) -> usize {
+fn reference_storage(source: &str, references: usize, owners: usize) -> (usize, usize) {
     let parser = AnyParser::parse(LANG::C, source.as_bytes().to_vec(), None, None).unwrap();
     assert!(!parser.root_node().has_error(), "{source}");
     let index = parser
@@ -320,13 +321,10 @@ fn reference_storage(source: &str, references: usize, owners: usize) -> usize {
     for association in index.associations() {
         assert_eq!(association.get().owner_count(), owners, "{source}");
     }
-    index
-        .facts
-        .associations
-        .iter()
-        .map(|association| association.owners.len())
-        .sum::<usize>()
-        + index.facts.owner_lists.elements()
+    (
+        index.facts.owner_lists.lists(),
+        index.facts.owner_lists.elements(),
+    )
 }
 
 #[cfg(feature = "c")]
@@ -358,4 +356,21 @@ fn repeated_named_references_add_no_owner_storage() {
     for (shape, width, few, many) in cases {
         assert_eq!(few, many, "{shape} at width {width}: {cases:?}");
     }
+    let [
+        identifier_one,
+        identifier_wide,
+        signature_few,
+        signature_wide,
+    ] = cases.map(|(_, _, few, _)| few);
+    // expected: one candidate is held inline, and each declaration projects
+    // its one owner inline, so no list is stored.
+    assert_eq!(identifier_one, (0, 0), "{cases:?}");
+    // expected: the 64 candidates of `f` are one list, built by the first
+    // reference and shared by the others.
+    assert_eq!(identifier_wide, (1, 64), "{cases:?}");
+    // expected: the N exact matches of `int f(int x)` are one list and the N
+    // complex `int f(int values[2])` candidates of `f` another: two lists of
+    // N, so (2, 4) at N = 2 and (2, 64) at N = 32.
+    assert_eq!(signature_few, (2, 4), "{cases:?}");
+    assert_eq!(signature_wide, (2, 64), "{cases:?}");
 }
