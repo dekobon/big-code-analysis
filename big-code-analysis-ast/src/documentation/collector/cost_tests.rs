@@ -203,3 +203,99 @@ fn growing_text_at_fixed_fanout_is_built_once_in_bounded_chunks() {
         assert_eq!(observations().copy_chunks, after.copy_chunks);
     }
 }
+
+/// What collecting one wrapper chain cost: the steps charged, and the owner ids
+/// the projections of all nodes hold.
+#[cfg(any(feature = "cpp", feature = "ruby"))]
+#[derive(Clone, Copy, Debug)]
+struct ChainCost {
+    steps: usize,
+    held: usize,
+}
+
+/// Collects `source`, which must parse without an error into `depth` nested
+/// `wrapper` nodes, the outermost of which projects `width` owners.
+#[cfg(any(feature = "cpp", feature = "ruby"))]
+fn chain_cost(
+    language: LANG,
+    source: &str,
+    wrapper: &str,
+    depth: usize,
+    width: usize,
+) -> ChainCost {
+    let parser = AnyParser::parse(language, source.as_bytes().to_vec(), None, None).unwrap();
+    let root = parser.root_node();
+    assert!(!root.has_error(), "{source}");
+    let wrappers: Vec<_> = root
+        .preorder()
+        .filter(|node| node.kind() == wrapper)
+        .collect();
+    assert_eq!(wrappers.len(), depth, "{source}");
+    let before = crate::documentation::budget::charges().steps;
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let steps = crate::documentation::budget::charges().steps - before;
+    let outermost = index.node_owners(wrappers[0].as_tree_sitter()).unwrap();
+    assert_eq!(outermost.len(), width, "{source}");
+    let held = index
+        .canonical
+        .nodes
+        .iter()
+        .map(|node| match &node.projection {
+            crate::documentation::canonical::Projection::Ready(owners) => owners.len(),
+            _ => 0,
+        })
+        .sum();
+    ChainCost { steps, held }
+}
+
+/// Checks that eight more wrapper levels add no owner storage, and cost the
+/// same steps at width 1 as at width 64.
+#[cfg(any(feature = "cpp", feature = "ruby"))]
+fn assert_depth_is_independent_of_width(cost: impl Fn(usize, usize) -> ChainCost) {
+    let [shallow, deep, shallow_wide, deep_wide] =
+        [(8, 1), (16, 1), (8, 64), (16, 64)].map(|(depth, width)| cost(depth, width));
+    let all = [shallow, deep, shallow_wide, deep_wide];
+    assert_eq!(shallow.held, deep.held, "{all:?}");
+    assert_eq!(shallow_wide.held, deep_wide.held, "{all:?}");
+    // expected: a wrapper charges one step for each child it reads and none for
+    // each owner it stands for, so eight more levels cost the same at any width.
+    assert_eq!(
+        deep_wide.steps - shallow_wide.steps,
+        deep.steps - shallow.steps,
+        "{all:?}"
+    );
+}
+
+#[cfg(feature = "cpp")]
+#[test]
+fn cpp_template_depth_adds_no_owner_storage_or_per_owner_work() {
+    assert_depth_is_independent_of_width(|depth, width| {
+        let names = (0..width)
+            .map(|at| format!("a{at}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let source = format!("{}int {names};", "template <typename T>\n".repeat(depth));
+        chain_cost(LANG::Cpp, &source, "template_declaration", depth, width)
+    });
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_modifier_depth_adds_no_owner_storage_or_per_owner_work() {
+    assert_depth_is_independent_of_width(|depth, width| {
+        let names = (0..width)
+            .map(|at| format!(":a{at}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let source = format!(
+            "class C\n  attr_reader {names}{}\nend\n",
+            " if x".repeat(depth)
+        );
+        chain_cost(LANG::Ruby, &source, "if_modifier", depth, width)
+    });
+}
