@@ -15,6 +15,7 @@ use crate::lang_helpers::doc_text::{
 };
 use crate::node::Node;
 use crate::recognition::{OpenerReason, RunContext};
+use crate::source::SourceContext;
 use crate::work::budget::WorkBudget;
 use crate::work::bytes;
 
@@ -107,29 +108,38 @@ fn declaration<B: WorkBudget>(
     Ok((lead, declared(row, word, false, budget)?))
 }
 
-/// Whether shdoc documents the function definition `node`: its function
-/// patterns read the rows from the function's first byte to the first
-/// byte of its body. shdoc documents a function where `{` follows its name
-/// on its row, or opens a row below a row that holds only the name, behind
-/// `()` or after `function`; each row between them is blank or holds a
-/// `#`. A blank is a space or a tab. A row ends at a line feed, and the CR
-/// of a CR LF is no byte of the row. The function documented is the one
-/// whose name the matching row holds. Any other body ends the run for it,
-/// also the `((` that the grammar reads as a `compound_statement`.
-fn braced<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
-    let (Some(name), Some(body)) = (
-        node.child_by_field_name("name"),
-        node.child_by_field_name("body"),
-    ) else {
+/// Whether shdoc documents the function definition `node`, read as its
+/// function patterns read the rows from the function's first byte on.
+/// shdoc documents a function where `{` follows its name on its row, or
+/// opens a later row below a row that holds only the name, behind `()` or
+/// after `function`; each row between them is blank or holds a `#`. That
+/// `{` need not open the body: below `f()`, the row `((x)) # c` keeps the
+/// declaration, and a `{` row after it documents `f`. A blank is a space
+/// or a tab. A row ends at a line feed, and the CR of a CR LF is no byte
+/// of the row. The function documented is the one whose name the matching
+/// row holds, so once the row of its name is read and the declaration
+/// that waits is not its own, the answer is no; so it is at a row that
+/// the parse does not include. That only blanks stand before the function
+/// on its first row is the collector's question: `Reading::confirm` in
+/// `documentation/collector/shdoc.rs`.
+fn braced<B: WorkBudget>(
+    node: &Node<'_>,
+    source: &SourceContext<'_>,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    let Some(name) = node.child_by_field_name("name") else {
         return Ok(false);
     };
     let own = name.start_byte()..name.end_byte();
     let start = node.start_byte();
     let mut pending = None;
     let mut at = start;
-    let header = code.get(start..=body.start_byte()).unwrap_or_default();
-    for line in bytes::lines(header, budget) {
+    for line in bytes::lines(source.bytes().get(start..).unwrap_or_default(), budget) {
         let line = line?;
+        let end = at + line.len();
+        if end > node.end_byte() && !source.covers_with_budget(start..end, budget)? {
+            return Ok(false);
+        }
         let row = line.strip_suffix(b"\r").unwrap_or(line);
         let (lead, found) = declaration(row, budget)?;
         let placed = |name: Range<usize>| at + name.start..at + name.end;
@@ -147,7 +157,10 @@ fn braced<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<boo
                 }
             }
         }
-        at += line.len() + 1;
+        at = end + 1;
+        if at > own.start && pending.as_ref() != Some(&own) {
+            return Ok(false);
+        }
     }
     Ok(false)
 }
@@ -206,7 +219,7 @@ pub(crate) fn opener_with_budget<B: WorkBudget>(
     }
     Ok(match &run.below {
         Some(below) if target(below) => {
-            braced(below, run.code(), budget)?.then_some(OpenerReason::FollowingItem)
+            braced(below, run.source, budget)?.then_some(OpenerReason::FollowingItem)
         }
         // A node with a syntax error may be a function the grammar could
         // not read (`f() for …`): the document stays, without an owner.

@@ -2565,7 +2565,7 @@ fn resolved_to(parser: &AnyParser, name: &str) -> bool {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn bash_function_is_documented_where_shdoc_reads_its_brace() {
-    let rows: [(&str, &[u8], &str, bool); 84] = [
+    let rows: [(&str, &[u8], &str, bool); 96] = [
         ("a01_same_row", b"f() {\n:\n}\n", "f", true),
         ("a02_glued", b"f(){\n:\n}\n", "f", true),
         ("a03_keyword", b"function g {\n:\n}\n", "g", true),
@@ -2925,6 +2925,69 @@ fn bash_function_is_documented_where_shdoc_reads_its_brace() {
             "f",
             false,
         ),
+        // The `{` row that shdoc takes need not open the body.
+        (
+            "g01_arithmetic_body_and_comment",
+            b"f()\n((x++)) # c\n{ :; }\n",
+            "f",
+            true,
+        ),
+        (
+            "g02_subshell_body_and_comment",
+            b"f()\n( : ) # c\n{ :; }\n",
+            "f",
+            true,
+        ),
+        ("g03_arithmetic_body", b"f()\n((x++))\n{ :; }\n", "f", false),
+        (
+            "g04_braced_body_and_comment",
+            b"f()\n{ :; } # c\n{ :; }\n",
+            "f",
+            true,
+        ),
+        (
+            "g05_arithmetic_on_the_row",
+            b"f() ((x++)) # c\n{ :; }\n",
+            "f",
+            false,
+        ),
+        (
+            "g06_arithmetic_body_and_rows",
+            b"f()\n((x++)) # c\n# d\n\n{ :; }\n",
+            "f",
+            true,
+        ),
+        (
+            "g07_brace_row_and_comment",
+            b"f()\n{ # c\n:\n}\n",
+            "f",
+            true,
+        ),
+        (
+            "g08_untaken_brace_row",
+            b"f() # c\n{\n  inner() { :; }\n}\n",
+            "f",
+            false,
+        ),
+        (
+            "g09_keyword_alone_on_its_row",
+            b"function\n g {\n:\n}\n",
+            "g",
+            false,
+        ),
+        (
+            "g10_vertical_tab_brace_row",
+            b"f()\n\x0b{ # c\n{ :; }\n}\n",
+            "f",
+            true,
+        ),
+        ("g11_cr_brace_row", b"f()\n\r{ # c\n{ :; }\n}\n", "f", true),
+        (
+            "g12_untaken_brace_row_and_comment",
+            b"f() # c\n{ # x\n  inner() { :; }\n}\n",
+            "f",
+            false,
+        ),
     ];
     let mut wrong = Vec::new();
     for (name, after, target, documented) in rows {
@@ -2955,6 +3018,99 @@ fn bash_function_is_documented_where_shdoc_reads_its_brace() {
         Vec::<&str>::new(),
         "rows the adapter reads otherwise than shdoc"
     );
+}
+
+// The brace rule reads one function's rows, as shdoc's patterns read them, and
+// pins what it gives where shdoc reads its lines otherwise. shdoc 1.4 (commit
+// 52917b2f3471fe77c745ede115494d2d5c9168d1, the command above) prints no heading for
+// k01 and k02: it reads a CR as a byte of its row, so `f()` with CR LF is no row
+// that holds only a declaration. Bash reports a syntax error for both sources, and
+// `Ast::from_path` replaces CR LF by LF before the parse (the limit `crlf`). For k03
+// and k04 shdoc prints `### inner` and `### g`: its description stays across rows
+// that hold a `#` until a row declares a function, whichever function stands below
+// the run. For k05 it prints nothing: the `# @description` row inside the wait
+// replaces the description with an empty one, and an empty description documents
+// nothing. For k06 it prints `### f` twice: the declaration `f()` that it documented
+// stays pending and takes the second `{` row.
+#[cfg(feature = "bash")]
+#[test]
+fn bash_brace_rule_known_differences_keep_their_outcomes() {
+    for case in [
+        Case {
+            name: "k01_crlf_declaration_row",
+            source: b"# @description doc\nf()\r\n{\r\n:\r\n}\r\n",
+            view: View {
+                documents: vec![row(0..18, "@description doc")],
+                associations: vec![owned(0, 19..31, top(0..33))],
+                ..View::default()
+            },
+            owners: vec![19..31],
+            ..Case::default()
+        },
+        Case {
+            name: "k02_crlf_blank_row",
+            source: b"# @description doc\nf()\n\r\n{\n:\n}\n",
+            view: View {
+                documents: vec![row(0..18, "@description doc")],
+                associations: vec![owned(0, 19..30, top(0..31))],
+                ..View::default()
+            },
+            owners: vec![19..30],
+            ..Case::default()
+        },
+        Case {
+            name: "k03_inner_function_below_an_untaken_brace",
+            source: b"# @description doc\nf() # c\n{ # x\n  inner() { :; }\n}\n",
+            unbound: vec![
+                (Unattached, 0..18),
+                (Unattached, 23..26),
+                (Unattached, 29..32),
+            ],
+            both: vec![
+                (Unattached, 0..18),
+                (Unattached, 23..26),
+                (Unattached, 29..32),
+            ],
+            owners: vec![19..51, 35..49],
+            ..Case::default()
+        },
+        Case {
+            name: "k04_declaration_of_another_function",
+            source: b"# @description doc\nf()\n((x++)) # c\ng()\n{ :; }\n",
+            unbound: vec![(Unattached, 0..18), (Unattached, 31..34)],
+            both: vec![(Unattached, 0..18), (Unattached, 31..34)],
+            owners: vec![19..30, 35..45],
+            ..Case::default()
+        },
+        Case {
+            name: "k05_description_row_in_the_wait",
+            source: b"# @description doc\nf()\n# @description\n{\n:\n}\n",
+            view: View {
+                documents: vec![row(0..18, "@description doc")],
+                associations: vec![owned(0, 19..43, top(0..44))],
+                ..View::default()
+            },
+            unbound: vec![(Unattached, 23..37)],
+            both: vec![(Unattached, 23..37)],
+            owners: vec![19..43],
+            ..Case::default()
+        },
+        Case {
+            name: "k06_declaration_kept_after_its_function",
+            source: b"# @description a\nf()\n{ :; }\n# @description doc\nf() # c\n{\n:\n}\n",
+            view: View {
+                documents: vec![row(0..16, "@description a")],
+                associations: vec![owned(0, 17..27, top(0..61))],
+                ..View::default()
+            },
+            unbound: vec![(Unattached, 28..46), (Unattached, 51..54)],
+            both: vec![(Unattached, 28..46), (Unattached, 51..54)],
+            owners: vec![17..27, 47..60],
+            ..Case::default()
+        },
+    ] {
+        check(&case);
+    }
 }
 
 #[cfg(feature = "bash")]
@@ -5874,11 +6030,11 @@ fn shdoc_rules_charge_the_budget_they_are_given() {
     // expected: one step for each of the two rows; the rule reads no node but them.
     assert_eq!(steps, 2);
     // expected: 2 per row for the directive test and 4 for the `@arg` row (its blanks
-    // twice, each with the byte that ends them). Then 12 for the brace rule on the
-    // bytes of `f` up to its body, `f() {`: 5 for the search for a line feed, and 7 for
-    // the declaration: `f` where the blanks before it end, `f(` for the name, `(`
-    // behind it, `)` inside the parentheses, and ` {` behind them.
-    assert_eq!(read, 2 + 2 + 4 + 12);
+    // twice, each with the byte that ends them). Then 18 for the brace rule on the row
+    // of `f`, `f() { :; }`: 11 for the search for its line feed, and 7 for the
+    // declaration: `f` where the blanks before it end, `f(` for the name, `(` behind
+    // it, `)` inside the parentheses, and ` {` behind them.
+    assert_eq!(read, 2 + 2 + 4 + 18);
 
     // A run that no tag opens stops after the first loop.
     let source = b"echo a\n# plain\nf() { :; }\n";
@@ -6704,13 +6860,13 @@ fn bash_run_width_costs_linear_work() {
         assert_eq!(parser.root_node().preorder().count(), rows + 12);
         assert_eq!(after.visits - before.0.visits, rows + 12);
         // expected: per row 2 bytes for the directive test (the blank after `#` and the
-        // `@`), asked once by the opener and once by the shared member loop, and 12 for
-        // the brace rule on `f() {` (5 for the line-feed search, 7 for the
+        // `@`), asked once by the opener and once by the shared member loop, and 18 for
+        // the brace rule on the row `f() { :; }` (11 for the line-feed search, 7 for the
         // declaration). The scan charges its bytes to the budget and does not use the
         // shared byte scan.
         assert_eq!(
             after.classifier_bytes - before.0.classifier_bytes,
-            4 * rows + 12
+            4 * rows + 18
         );
         // expected: the run is scanned once, at its last row, and holds every row.
         assert_eq!(positional_runs_collected::observed() - before.2, 1);
@@ -6754,11 +6910,11 @@ fn bash_withheld_run_costs_linear_work_and_keeps_nothing() {
         assert_eq!(forms_opened::observed() - scanned.1, 1);
         // expected: the counter holds the bytes that the shared byte scan reads. The run
         // costs what a selected run costs: per row 2 bytes for the directive test,
-        // asked once by the opener and once by the shared member loop, and 12 for the
-        // brace rule on `f() {`.
+        // asked once by the opener and once by the shared member loop, and 18 for the
+        // brace rule on the row `f() { :; }`.
         assert_eq!(
             after.classifier_bytes - before.0.classifier_bytes,
-            4 * rows + 12
+            4 * rows + 18
         );
         // expected: the run is scanned once, at its last row, and holds every row.
         assert_eq!(positional_runs_collected::observed() - before.2, 1);
@@ -6818,14 +6974,14 @@ fn bash_brace_rule_costs_linear_work_in_the_rows_before_the_brace() {
             Resolution::Resolved
         );
         // expected: 4 for the one row of the run (the directive test, asked twice).
-        // The brace rule reads `f` up to the first byte of its body: on the
+        // The brace rule reads the rows of `f` up to the row of `{`: on the
         // declaration row 4 for the line-feed search and 5 for the declaration (`f`
         // behind no blank, `f(` for the name, `(` behind it and `)` inside; the end of
         // the row behind them is no byte); on each blank row 1 for the line-feed
-        // search and nothing else; on the row of `{` 1 for the line-feed search, which
-        // ends the bytes, and 2 for the declaration (`{` as no blank, and as no byte of
-        // a name). That is 4 + (4 + 5) + blanks + (1 + 2).
-        assert_eq!(bytes, 4 + 9 + blanks + 3, "{blanks} blank rows");
+        // search and nothing else; on the row `{ :; }` 7 for the line-feed search and
+        // 2 for the declaration (`{` as no blank, and as no byte of a name). That is
+        // 4 + (4 + 5) + blanks + (7 + 2).
+        assert_eq!(bytes, 4 + 9 + blanks + 9, "{blanks} blank rows");
         charged.push(bytes);
     }
     // expected: one byte more per blank row.
