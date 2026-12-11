@@ -1,6 +1,7 @@
 //! Draft composition and once-per-document text materialization.
 
 use super::*;
+use crate::documentation::names::NameResolver;
 use crate::documentation::text::TextError;
 
 impl<'s> Builder<'s> {
@@ -93,6 +94,7 @@ impl<'s> Builder<'s> {
     pub(super) fn document(
         &mut self,
         mut draft: Draft<'s>,
+        resolver: &mut NameResolver,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let literal = self.literal_draft(&draft);
@@ -139,7 +141,7 @@ impl<'s> Builder<'s> {
         if self.index.profile == Profile::Doxygen
             && draft.target.is_none()
             && !draft.gap
-            && let Some(result) = self.named_document(document, draft.scope, budget)?
+            && let Some(result) = self.named_document(document, draft.scope, resolver, budget)?
         {
             for candidate in result.owners {
                 budget.step()?;
@@ -296,6 +298,7 @@ impl<'s> Builder<'s> {
         &mut self,
         document: DocumentId,
         scope: NodeId,
+        resolver: &mut NameResolver,
         budget: &CollectionBudget,
     ) -> Result<Option<super::super::names::NameResolution>, CollectionError> {
         for id in self.index.facts.documents[document.0]
@@ -341,7 +344,7 @@ impl<'s> Builder<'s> {
                     record.name_scope
                 };
                 let qualification = record.qualification;
-                let mut result = self.names.resolve_in(
+                let mut result = resolver.resolve_in(
                     command.argument,
                     scope,
                     &mut self.index.facts.owner_lists,

@@ -58,10 +58,10 @@ fn miss_index(unrelated: usize, collision: bool) -> Names {
 #[test]
 fn absent_bucket_miss_never_compares_unrelated_names() {
     for unrelated in [0, 8, 64, 256] {
-        let mut names = miss_index(unrelated, false);
+        let mut resolver = miss_index(unrelated, false).into_resolver();
         let before_bytes = name_bytes::observed();
         let before_comparisons = name_candidates::observed();
-        let result = names
+        let result = resolver
             .resolve_in(b"absent", NodeId(0), &mut OwnerLists::default(), &NoBudget)
             .unwrap();
         assert_eq!(result.reason, Some(UnresolvedReason::MissingName));
@@ -75,10 +75,10 @@ fn absent_bucket_miss_never_compares_unrelated_names() {
 #[test]
 fn collision_bucket_miss_compares_only_its_nonmatching_spellings() {
     for unrelated in [0, 8, 64, 256] {
-        let mut names = miss_index(unrelated, true);
+        let mut resolver = miss_index(unrelated, true).into_resolver();
         let before_bytes = name_bytes::observed();
         let before_comparisons = name_candidates::observed();
-        let result = names
+        let result = resolver
             .resolve_in(b"absent", NodeId(0), &mut OwnerLists::default(), &NoBudget)
             .unwrap();
         assert_eq!(result.reason, Some(UnresolvedReason::MissingName));

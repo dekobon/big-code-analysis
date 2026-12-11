@@ -1021,9 +1021,10 @@ impl<'s> Builder<'s> {
         self.hidden_end(budget)?;
         self.coalesce_rust(budget)?;
         self.combine_pending(budget)?;
+        let mut resolver = std::mem::take(&mut self.names).into_resolver();
         for draft in std::mem::take(&mut self.drafts) {
             budget.step()?;
-            self.document(draft, budget)?;
+            self.document(draft, &mut resolver, budget)?;
         }
         self.pending_scopes(budget)?;
         self.order_results(budget)

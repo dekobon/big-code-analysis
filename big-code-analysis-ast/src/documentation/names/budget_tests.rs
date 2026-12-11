@@ -119,19 +119,6 @@ fn ordinary_and_complex_candidates_intern_name_once() {
     let entry = &names.identifiers.values().next().unwrap()[0];
     assert_eq!(entry.owners.len(), 64);
     assert_eq!(entry.complex.len(), 32);
-    let before = name_candidates::observed();
-    let result = names
-        .resolve_in(
-            b"void f()",
-            NodeId(0),
-            &mut OwnerLists::default(),
-            &super::super::budget::NoBudget,
-        )
-        .unwrap();
-    assert_eq!(result.owners.len(), 64);
-    assert!(result.pending);
-    assert_eq!(result.reason, Some(UnresolvedReason::Ambiguous));
-    assert_eq!(name_candidates::observed() - before, 2);
     let before = key_bytes_stored::observed();
     names
         .insert_candidate(
@@ -146,8 +133,22 @@ fn ordinary_and_complex_candidates_intern_name_once() {
         )
         .unwrap();
     assert_eq!(key_bytes_stored::observed() - before, 1);
+    let mut resolver = names.into_resolver();
+    let before = name_candidates::observed();
+    let result = resolver
+        .resolve_in(
+            b"void f()",
+            NodeId(0),
+            &mut OwnerLists::default(),
+            &super::super::budget::NoBudget,
+        )
+        .unwrap();
+    assert_eq!(result.owners.len(), 64);
+    assert!(result.pending);
+    assert_eq!(result.reason, Some(UnresolvedReason::Ambiguous));
+    assert_eq!(name_candidates::observed() - before, 2);
     assert_eq!(
-        names
+        resolver
             .resolve_in(
                 b"f",
                 NodeId(1),
