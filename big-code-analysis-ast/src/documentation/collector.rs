@@ -1373,6 +1373,8 @@ mod lua_tests;
 #[cfg(test)]
 mod named_tests;
 #[cfg(test)]
+mod owner_query_tests;
+#[cfg(test)]
 mod perl_tests;
 #[cfg(test)]
 mod php_tests;
