@@ -24,8 +24,8 @@
     {
       "name": "method-as-call-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "Projection::Ready(owners.clone());",
-      "new": "Projection::Ready(vec![OwnerId(0)]);",
+      "old": "                    self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n                }\n                return Ok(());",
+      "new": "                    let _ = set;\n                    self.index.canonical.nodes[id.0].projection =\n                        Projection::Ready(OwnerSet::One(OwnerId(0)));\n                }\n                return Ok(());",
       "expect": [
         "documentation::collector::ruby_tests::ruby_visibility_wrapped_methods_resolve_to_the_inner_method"
       ]
@@ -176,10 +176,10 @@
       ]
     },
     {
-      "name": "ruby-owner-copy-loop-unbudgeted",
+      "name": "ruby-visibility-set-charged-per-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "for _ in owners {\n                        budget.step()?;",
-      "new": "for _ in owners {\n                        let _ = budget;",
+      "old": "                    self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n                }\n                return Ok(());",
+      "new": "                    for _ in self.index.facts.owner_lists.owners(&set) {\n                        budget.step()?;\n                    }\n                    self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n                }\n                return Ok(());",
       "expect": [
         "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
       ]
@@ -242,8 +242,8 @@
     {
       "name": "ruby-second-method-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "children_of(arguments_id) {\n            budget.step()?;\n            let argument = self.index.canonical.node(child);\n            if !argument.is_named() || argument.kind() == \"comment\" {\n                continue;\n            }\n            if visibility {\n                if matches!(argument.kind(), \"method\" | \"singleton_method\")\n                    && let Projection::Ready(owners) =\n                        &self.index.canonical.nodes[child.0].projection\n                {\n                    for _ in owners {\n                        budget.step()?;\n                    }\n                    self.index.canonical.nodes[id.0].projection = Projection::Ready(owners.clone());\n                }\n                return Ok(());\n            }\n            if spelling == b\"attr\"",
-      "new": "children_of(arguments_id).to_vec().iter() {\n            budget.step()?;\n            let argument = self.index.canonical.node(child);\n            if !argument.is_named() || argument.kind() == \"comment\" {\n                continue;\n            }\n            if visibility {\n                if matches!(argument.kind(), \"method\" | \"singleton_method\")\n                    && let Projection::Ready(owners) =\n                        &self.index.canonical.nodes[child.0].projection\n                {\n                    for _ in owners {\n                        budget.step()?;\n                    }\n                    self.index.canonical.nodes[id.0].projection = Projection::Ready(owners.clone());\n                }\n                continue;\n            }\n            if spelling == b\"attr\"",
+      "old": "children_of(arguments_id) {\n            budget.step()?;\n            let argument = self.index.canonical.node(child);\n            if !argument.is_named() || argument.kind() == \"comment\" {\n                continue;\n            }\n            if visibility {\n                if matches!(argument.kind(), \"method\" | \"singleton_method\")\n                    && let Projection::Ready(set) = self.index.canonical.nodes[child.0].projection\n                {\n                    self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n                }\n                return Ok(());\n            }\n            if spelling == b\"attr\"",
+      "new": "children_of(arguments_id).to_vec().iter() {\n            budget.step()?;\n            let argument = self.index.canonical.node(child);\n            if !argument.is_named() || argument.kind() == \"comment\" {\n                continue;\n            }\n            if visibility {\n                if matches!(argument.kind(), \"method\" | \"singleton_method\")\n                    && let Projection::Ready(set) = self.index.canonical.nodes[child.0].projection\n                {\n                    self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n                }\n                continue;\n            }\n            if spelling == b\"attr\"",
       "expect": [
         "documentation::collector::ruby_tests::ruby_visibility_and_attribute_deferred_spellings_are_characterized"
       ]

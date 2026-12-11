@@ -356,7 +356,7 @@
     {
       "name": "elixir-later-clauses-do-not-answer-for-the-group",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            self.index.canonical.nodes[clause.0].projection = Projection::Ready(vec![owner]);\n",
+      "old": "            self.index.canonical.nodes[clause.0].projection =\n                Projection::Ready(OwnerSet::One(owner));\n",
       "new": "",
       "expect": ["documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
     },

@@ -125,7 +125,7 @@
     {
       "name": "go-declaration-node-stays-the-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        self.index.canonical.nodes[id.0].projection = Projection::Ready(fields);",
+      "old": "        let set = self.index.facts.owner_lists.set(&fields);\n        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);",
       "new": "        let _ = fields;",
       "expect": ["documentation::collector::go_tests::go_names_of_a_field_declaration_each_own_a_field_slot", "documentation::collector::go_tests::go_field_queries_answer_per_slot_and_per_declaration"]
     },

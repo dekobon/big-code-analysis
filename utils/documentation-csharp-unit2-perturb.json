@@ -188,8 +188,8 @@
     {
       "name": "leave-one-owner-under-declaration",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        self.index.canonical.nodes[id.0].projection = Projection::Ready(fields);",
-      "new": "        self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![declaration]);",
+      "old": "        let set = self.index.facts.owner_lists.set(&fields);",
+      "new": "        let set = self.index.facts.owner_lists.set(&[declaration]);",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_slot_and_declaration_queries_keep_distinct_owner_identities"
       ]
@@ -197,8 +197,8 @@
     {
       "name": "reverse-slots-at-projection",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        self.index.canonical.nodes[id.0].projection = Projection::Ready(fields);",
-      "new": "        self.index.canonical.nodes[id.0].projection = Projection::Ready(fields.into_iter().rev().collect());",
+      "old": "        let set = self.index.facts.owner_lists.set(&fields);",
+      "new": "        let set = self.index.facts.owner_lists.set(&fields.iter().rev().copied().collect::<Vec<_>>());",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]
