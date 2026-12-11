@@ -1364,3 +1364,56 @@ fn file_owner_lists_its_assessments_in_creation_order() {
         Some("source_file 0..121: owners [0] scope [] query assessments [0 1] qualifications []")
     );
 }
+
+#[cfg(feature = "c")]
+#[test]
+fn owner_named_through_two_candidate_lists() {
+    let shape = shape(
+        LANG::C,
+        "int f(int x);\nint f(int x);\nint f(int values[2]);\nint f(int values[2]);\n\
+         /** @fn f */\n/**@fn int f(int x)*/\n/** @fn f */\n",
+    );
+    let ambiguous = (Resolution::Unresolved(UnresolvedReason::Ambiguous), 4);
+    assert_eq!(shape.associations, [ambiguous, ambiguous, ambiguous]);
+    let named = "Exact named matching awaits supported signature grammar";
+    assert_eq!(shape.assessments, [named, named, named]);
+    assert_eq!(shape.unreached, 0);
+    // expected: the two exact `f(int x)` at 0..13 and 14..27 and the two complex
+    // `f(int values[2])` at 28..49 and 50..71 are the four candidates of the
+    // plain name. References 0 and 2 name `f`; reference 1 gives a signature,
+    // whose exact matches are the first two and whose complex candidates are
+    // the last two. So every declaration is reached through the name's list
+    // (associations 0 and 2) and through one of the signature's two lists
+    // (association 1), and lists the three in index order, never [0 2 1]. Each
+    // reference files one pending assessment on all four, in creation order.
+    assert_eq!(
+        shape.dump,
+        concat!(
+            "0 file: associations [] assessments [] qualifications []\n",
+            "1 declaration 0..13: associations [0 1 2] assessments [0 1 2] qualifications []\n",
+            "2 declaration 14..27: associations [0 1 2] assessments [0 1 2] qualifications []\n",
+            "3 declaration 28..49: associations [0 1 2] assessments [0 1 2] qualifications []\n",
+            "4 declaration 50..71: associations [0 1 2] assessments [0 1 2] qualifications []\n",
+        )
+    );
+    // expected: the name's list and the signature's two lists both give the
+    // four owners in source order.
+    assert_eq!(
+        shape.owners,
+        concat!(
+            "0: owners [1 2 3 4]\n",
+            "1: owners [1 2 3 4]\n",
+            "2: owners [1 2 3 4]\n",
+        )
+    );
+    assert_eq!(
+        shape.nodes,
+        concat!(
+            "translation_unit 0..120: owners [0] scope [] query assessments [] qualifications []\n",
+            "declaration 0..13: owners [1] scope [] query assessments [0 1 2] qualifications []\n",
+            "declaration 14..27: owners [2] scope [] query assessments [0 1 2] qualifications []\n",
+            "declaration 28..49: owners [3] scope [] query assessments [0 1 2] qualifications []\n",
+            "declaration 50..71: owners [4] scope [] query assessments [0 1 2] qualifications []\n",
+        )
+    );
+}
