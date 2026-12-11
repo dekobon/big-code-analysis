@@ -40,6 +40,7 @@ mod index;
 mod names;
 mod options;
 mod ordering;
+mod owner_sets;
 mod owners;
 mod qualifications;
 pub(crate) mod recognition;
@@ -389,6 +390,7 @@ pub struct Facts<'s> {
     documents: Vec<Document<'s>>,
     owners: Vec<Owner<'s>>,
     associations: Vec<Association<'s>>,
+    owner_lists: owner_sets::OwnerLists,
 }
 
 /// A document's place in source order: its first fragment's start and end, then
@@ -494,6 +496,7 @@ impl<'s> Facts<'s> {
             documents: Vec::new(),
             owners: Vec::new(),
             associations: Vec::new(),
+            owner_lists: owner_sets::OwnerLists::default(),
         }
     }
 
