@@ -347,13 +347,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1268.0
+value = 1264.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1346.0
+value = 1342.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -860,6 +860,12 @@ metric = "nexits"
 value = 5.0
 
 [[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/shdoc.rs"
+qualified = "Reading<'s>::confirm"
+metric = "nexits"
+value = 5.0
+
+[[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/tcl.rs"
 qualified = "Builder<'_>::ruff_procedure"
 metric = "halstead.effort"
@@ -984,18 +990,6 @@ path = "big-code-analysis-ast/src/documentation/names/tokens.rs"
 qualified = "tokens"
 metric = "nexits"
 value = 9.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/recognition.rs"
-qualified = "NativeRules<T>::target"
-metric = "halstead.effort"
-value = 65146.32681134069
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/recognition.rs"
-qualified = "source_target"
-metric = "nargs"
-value = 5.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/markers.rs"
@@ -1718,12 +1712,6 @@ metric = "loc.ploc"
 value = 748.0
 
 [[entry]]
-path = "big-code-analysis-ast/src/lang_helpers/shdoc.rs"
-qualified = "Reading<'s>::confirm"
-metric = "nexits"
-value = 5.0
-
-[[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs"
 qualified = "<file>"
 metric = "loc.ploc"
@@ -1858,6 +1846,18 @@ value = 5.0
 [[entry]]
 path = "big-code-analysis-ast/src/preproc.rs"
 qualified = "record_indirect_includes"
+metric = "nargs"
+value = 5.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/recognition.rs"
+qualified = "NativeRules<T>::target"
+metric = "halstead.effort"
+value = 64998.79387430591
+
+[[entry]]
+path = "big-code-analysis-ast/src/recognition.rs"
+qualified = "source_target"
 metric = "nargs"
 value = 5.0
 
