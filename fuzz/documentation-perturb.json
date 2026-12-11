@@ -186,6 +186,20 @@
       "old": "for at in selected(owners.len(), MAX_QUERIES / 2, selector) {",
       "new": "for at in selected(0, MAX_QUERIES / 2, selector) {",
       "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+    },
+    {
+      "name": "owner-assessment-attached-twice",
+      "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
+      "old": "            self.index.assessments_by_owner[owner.0].push(assessment);\n",
+      "new": "            self.index.assessments_by_owner[owner.0].push(assessment);\n            self.index.assessments_by_owner[owner.0].push(assessment);\n",
+      "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
+    },
+    {
+      "name": "pending-node-query-lists-an-association",
+      "file": "big-code-analysis-ast/src/documentation/index.rs",
+      "old": "                associations: &[],\n",
+      "new": "                associations: &self.associations_ordered[..self.associations_ordered.len().min(1)],\n",
+      "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     }
   ]
 }

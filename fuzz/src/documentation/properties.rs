@@ -1,8 +1,8 @@
 use big_code_analysis_ast::documentation::{
-    Content, DocumentationIndex, FactError, Owner, OwnerError, QualificationSubject, SourceError,
-    SourcePiece, UnresolvedReason,
+    Assessment, Content, DocumentationIndex, FactError, FactRef, Owner, OwnerError,
+    QualificationSubject, SourceError, SourcePiece, UnresolvedReason,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::observation::{self, Event, observed};
 use super::{
@@ -268,8 +268,25 @@ fn qualifications<'s>(index: &DocumentationIndex<'s>, references: &References<'s
     )
 }
 
+/// Each assessment of a prepared query is a record of the index, listed once.
+fn distinct_assessments<'i, 's>(
+    assessments: impl Iterator<Item = FactRef<'i, Assessment<'s>>>,
+    all: &HashSet<FactRef<'i, Assessment<'s>>>,
+) -> Check {
+    let mut seen = HashSet::new();
+    for assessment in assessments {
+        require(
+            all.contains(&assessment),
+            "query assessment outside the index",
+        )?;
+        require(seen.insert(assessment), "query assessment repeated")?;
+    }
+    Ok(())
+}
+
 fn owner_queries(index: &DocumentationIndex<'_>, selector: u8) -> Check {
     let owners: Vec<_> = index.facts().owners().collect();
+    let assessments: HashSet<_> = index.assessments().collect();
     for at in selected(owners.len(), MAX_QUERIES / 2, selector) {
         let owner = owners[at];
         let query = observed(Event::OwnerQuery, index.owner_associations(owner))
@@ -287,6 +304,10 @@ fn owner_queries(index: &DocumentationIndex<'_>, selector: u8) -> Check {
             }
         }
         require(
+            query.associations().len() == expected.len(),
+            "owner association count",
+        )?;
+        require(
             query.associations().eq(expected),
             "owner association adjacency",
         )?;
@@ -301,6 +322,10 @@ fn owner_queries(index: &DocumentationIndex<'_>, selector: u8) -> Check {
             }
         }
         require(
+            query.qualifications().len() == expected.len(),
+            "owner qualification count",
+        )?;
+        require(
             query.qualifications().eq(expected),
             "owner qualification adjacency",
         )?;
@@ -313,6 +338,7 @@ fn owner_queries(index: &DocumentationIndex<'_>, selector: u8) -> Check {
                 .assessed_document(assessment)
                 .map_err(|_| "owner assessment foreign")?;
         }
+        distinct_assessments(query.assessments(), &assessments)?;
     }
     Ok(())
 }
@@ -336,14 +362,20 @@ pub(super) fn preorder(tree: &tree_sitter::Tree) -> Vec<tree_sitter::Node<'_>> {
     }
 }
 
+#[allow(clippy::too_many_lines)] // One arm per projection state, each checking all three node queries.
 fn node_queries(
     index: &DocumentationIndex<'_>,
     nodes: &[tree_sitter::Node<'_>],
     selector: u8,
 ) -> Check {
+    let assessments: HashSet<_> = index.assessments().collect();
     for at in selected(nodes.len(), MAX_QUERIES / 2, selector) {
         let node = nodes[at];
-        match observed(Event::NodeProjection, index.node_projection(node)) {
+        let projection = observed(Event::NodeProjection, index.node_projection(node));
+        if let Ok(projection) = &projection {
+            distinct_assessments(projection.assessments(), &assessments)?;
+        }
+        match projection {
             Err(OwnerError::UnsupportedOwner) => {
                 require(
                     matches!(
@@ -378,13 +410,21 @@ fn node_queries(
                     query.projection_pending() && query.assessments().next().is_some(),
                     "pending query flattened to empty",
                 )?;
+                require(
+                    query.associations().len() == 0 && query.associations().next().is_none(),
+                    "pending query lists associations",
+                )?;
             }
             Ok(projection) => {
                 let owners: Vec<_> = projection.owners().collect();
+                let enumerated = observed(Event::NodeOwners, index.node_owners(node))
+                    .map_err(|_| "known projection owners")?;
                 require(
-                    observed(Event::NodeOwners, index.node_owners(node))
-                        .map_err(|_| "known projection owners")?
-                        .eq(owners.iter().copied()),
+                    projection.owners().len() == owners.len() && enumerated.len() == owners.len(),
+                    "projection owner count",
+                )?;
+                require(
+                    enumerated.eq(owners.iter().copied()),
                     "projection owner enumeration",
                 )?;
                 match owners.len() {
@@ -402,6 +442,11 @@ fn node_queries(
                         let expected =
                             observed(Event::OwnerQuery, index.owner_associations(owners[0]))
                                 .map_err(|_| "known owner query")?;
+                        require(
+                            query.associations().len() == expected.associations().len()
+                                && query.qualifications().len() == expected.qualifications().len(),
+                            "node-owner count agreement",
+                        )?;
                         require(
                             query.associations().eq(expected.associations()),
                             "node-owner association agreement",
