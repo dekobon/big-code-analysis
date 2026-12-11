@@ -6958,31 +6958,36 @@ fn bash_withheld_run_charges_its_scan_to_the_collection_budget() {
 #[cfg(feature = "bash")]
 #[test]
 fn bash_brace_rule_costs_linear_work_in_the_rows_before_the_brace() {
+    use crate::documentation::recognition::{NativeRules, SourceRules};
+    use crate::documentation::streaming::positional::{OpenerReason, RunContext};
+    type Rules = NativeRules<crate::BashCode>;
     let mut charged = Vec::new();
     for blanks in [64, 512, 2048] {
         let mut source = b"# @description x\nf()\n".to_vec();
         source.extend_from_slice(&b"\n".repeat(blanks));
         source.extend_from_slice(b"{ :; }\n");
         let parser = parsed(&source);
-        let before = observations();
-        let index = parser
-            .documentation(&DocumentationContext::default(), &options(false, false))
-            .unwrap();
-        let bytes = observations().classifier_bytes - before.classifier_bytes;
-        assert_eq!(
-            published(&index).associations[0].resolution,
-            Resolution::Resolved
-        );
-        // expected: 4 for the one row of the run (the directive test, asked twice).
-        // The brace rule reads the rows of `f` up to the row of `{`: on the
-        // declaration row 4 for the line-feed search and 5 for the declaration (`f`
-        // behind no blank, `f(` for the name, `(` behind it and `)` inside; the end of
-        // the row behind them is no byte); on each blank row 1 for the line-feed
-        // search and nothing else; on the row `{ :; }` 7 for the line-feed search and
-        // 2 for the declaration (`{` as no blank, and as no byte of a name). That is
-        // 4 + (4 + 5) + blanks + (7 + 2).
-        assert_eq!(bytes, 4 + 9 + blanks + 9, "{blanks} blank rows");
-        charged.push(bytes);
+        let context = SourceContext::new(parser.ts_tree(), &source);
+        let members = nodes_of(&parser, "comment");
+        let run = RunContext {
+            members: &members,
+            below: Some(nodes_of(&parser, "function_definition")[0]),
+            source: &context,
+        };
+        let (found, steps, read) =
+            counted(|budget| Rules::opener(&run, crate::Ancestors::unknown(), budget));
+        assert_eq!(found, Ok(Some(OpenerReason::FollowingItem)));
+        // expected: one step for the one row of the run.
+        assert_eq!(steps, 1);
+        // expected: 2 for the directive test of the row. The brace rule reads the rows
+        // of `f` up to the row of `{`: on the declaration row 4 for the line-feed
+        // search and 5 for the declaration (`f` behind no blank, `f(` for the name, `(`
+        // behind it and `)` inside; the end of the row behind them is no byte); on
+        // each blank row 1 for the line-feed search and nothing else; on the row
+        // `{ :; }` 7 for the line-feed search and 2 for the declaration (`{` as no
+        // blank, and as no byte of a name). That is 2 + (4 + 5) + blanks + (7 + 2).
+        assert_eq!(read, 2 + 9 + blanks + 9, "{blanks} blank rows");
+        charged.push(read);
     }
     // expected: one byte more per blank row.
     assert_eq!(charged[1] - charged[0], 512 - 64);
