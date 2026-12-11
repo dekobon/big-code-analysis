@@ -18,10 +18,21 @@ pub(super) enum OwnerSet {
 
 /// Every owner list, each appended once and never changed afterwards, so
 /// nodes that stand for the same owners share one list.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(super) struct OwnerLists {
     elements: Vec<OwnerId>,
     lists: Vec<Range<usize>>,
+}
+
+// Hand-written so the public `Facts` debug output shows each list's owners
+// and no arena offset, as `opaque_id_debug!` does for ids.
+impl std::fmt::Debug for OwnerLists {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_list()
+            .entries(self.lists.iter().map(|list| &self.elements[list.clone()]))
+            .finish()
+    }
 }
 
 impl OwnerLists {
@@ -104,5 +115,13 @@ mod tests {
         assert_eq!(ordinals(&lists, &first), [1, 2]);
         assert_eq!(ordinals(&lists, &second), [1, 2]);
         assert_eq!((lists.lists(), lists.elements()), (2, 4));
+    }
+
+    #[test]
+    fn debug_lists_owners_without_arena_offsets() {
+        let mut lists = OwnerLists::default();
+        lists.set(&[OwnerId(5), OwnerId(6)]);
+        lists.set(&[]);
+        assert_eq!(format!("{lists:?}"), "[[OwnerId(..), OwnerId(..)], []]");
     }
 }

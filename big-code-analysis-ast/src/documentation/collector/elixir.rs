@@ -379,7 +379,8 @@ impl Builder<'_> {
                 source,
                 node: Some(evidence),
             });
-            self.index.canonical.nodes[clause.0].projection = Projection::Ready(vec![owner]);
+            self.index.canonical.nodes[clause.0].projection =
+                Projection::Ready(OwnerSet::One(owner));
         }
         // A query on any clause answers for the group; the first clause
         // anchors it.

@@ -204,13 +204,14 @@ fn growing_text_at_fixed_fanout_is_built_once_in_bounded_chunks() {
     }
 }
 
-/// What collecting one wrapper chain cost: the steps charged, and the owner ids
-/// the projections of all nodes hold.
+/// What collecting one wrapper chain cost: the steps charged, and the owner
+/// lists and list elements the index retains.
 #[cfg(any(feature = "cpp", feature = "ruby"))]
 #[derive(Clone, Copy, Debug)]
 struct ChainCost {
     steps: usize,
-    held: usize,
+    lists: usize,
+    elements: usize,
 }
 
 /// Collects `source`, which must parse without an error into `depth` nested
@@ -241,16 +242,11 @@ fn chain_cost(
     let steps = crate::documentation::budget::charges().steps - before;
     let outermost = index.node_owners(wrappers[0].as_tree_sitter()).unwrap();
     assert_eq!(outermost.len(), width, "{source}");
-    let held = index
-        .canonical
-        .nodes
-        .iter()
-        .map(|node| match &node.projection {
-            crate::documentation::canonical::Projection::Ready(owners) => owners.len(),
-            _ => 0,
-        })
-        .sum();
-    ChainCost { steps, held }
+    ChainCost {
+        steps,
+        lists: index.facts.owner_lists.lists(),
+        elements: index.facts.owner_lists.elements(),
+    }
 }
 
 /// Checks that eight more wrapper levels add no owner storage, and cost the
@@ -260,13 +256,20 @@ fn assert_depth_is_independent_of_width(cost: impl Fn(usize, usize) -> ChainCost
     let [shallow, deep, shallow_wide, deep_wide] =
         [(8, 1), (16, 1), (8, 64), (16, 64)].map(|(depth, width)| cost(depth, width));
     let all = [shallow, deep, shallow_wide, deep_wide];
-    assert_eq!(shallow.held, deep.held, "{all:?}");
-    assert_eq!(shallow_wide.held, deep_wide.held, "{all:?}");
+    let storage = |cost: ChainCost| (cost.lists, cost.elements);
+    assert_eq!(storage(shallow), storage(deep), "{all:?}");
+    assert_eq!(storage(shallow_wide), storage(deep_wide), "{all:?}");
+    // expected: the declaration's 64 slots are the one list; every other owner
+    // is held inline, and each wrapper names its child's list.
+    assert_eq!(storage(deep_wide), (1, 64), "{all:?}");
     // expected: a wrapper charges one step for each child it reads and none for
-    // each owner it stands for, so eight more levels cost the same at any width.
+    // each owner it stands for. The one width-dependent term is the walk's
+    // sibling cache: 64 slots make the declaration (C++) or argument list (Ruby)
+    // wider than `WIDE_PARENT`, and the cache charges one step for each depth
+    // slot it adds above that parent, so one for each of the 16 - 8 extra levels.
     assert_eq!(
         deep_wide.steps - shallow_wide.steps,
-        deep.steps - shallow.steps,
+        deep.steps - shallow.steps + (16 - 8),
         "{all:?}"
     );
 }

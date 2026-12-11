@@ -1373,7 +1373,7 @@ fn ruby_slot_cost<B: WorkBudget<Error = SourceError>>(
     builder.index.canonical.nodes[id.0].projection = Projection::Pending;
     builder.ruby_call_owners(id, budget)?;
     match &builder.index.canonical.nodes[id.0].projection {
-        Projection::Ready(owners) => Ok(owners.len()),
+        Projection::Ready(set) => Ok(builder.index.facts.owner_lists.owners(set).len()),
         _ => Ok(0),
     }
 }

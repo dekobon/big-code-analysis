@@ -71,7 +71,7 @@ impl<'s> Builder<'s> {
         // No parsed source gives `Unsupported` here: the owner is the root or a
         // node the Python target rule accepts.
         let owners = match &self.index.canonical.nodes[owner.0].projection {
-            Projection::Ready(ids) => ids.clone(),
+            Projection::Ready(set) => self.index.facts.owner_lists.owners(set).to_vec(),
             Projection::Pending | Projection::Unsupported => Vec::new(),
         };
         self.attach(assessment, &owners, owner, budget)

@@ -5,7 +5,8 @@ use std::collections::hash_map::Entry;
 use std::ops::Range;
 
 use super::budget::WorkBudget;
-use super::{AssessmentId, NodeEvidence, OwnerId, QualificationId, SourceContext, SourceError};
+use super::owner_sets::OwnerSet;
+use super::{AssessmentId, NodeEvidence, QualificationId, SourceContext, SourceError};
 use crate::Node;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -17,7 +18,7 @@ super::opaque_id_debug!(NodeId);
 pub(super) enum Projection {
     Unsupported,
     Pending,
-    Ready(Vec<OwnerId>),
+    Ready(OwnerSet),
 }
 
 #[derive(Debug)]

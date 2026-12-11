@@ -48,7 +48,7 @@ impl Builder<'_> {
         {
             return Ok(());
         }
-        let mut owners = Vec::new();
+        let mut owners = None;
         for &child in self.index.canonical.children_of(id) {
             budget.step()?;
             let record = &self.index.canonical.nodes[child.0];
@@ -104,12 +104,7 @@ impl Builder<'_> {
                 continue;
             }
             match &record.projection {
-                Projection::Ready(ids) => {
-                    for &owner in ids {
-                        budget.step()?;
-                        owners.push(owner);
-                    }
-                }
+                Projection::Ready(set) => owners = Some(*set),
                 Projection::Pending => {
                     self.index.canonical.nodes[id.0].projection = Projection::Pending;
                     return Ok(());
@@ -123,8 +118,10 @@ impl Builder<'_> {
             }
             break;
         }
-        if !owners.is_empty() {
-            self.index.canonical.nodes[id.0].projection = Projection::Ready(owners);
+        if let Some(set) = owners
+            && !self.index.facts.owner_lists.is_empty(set)
+        {
+            self.index.canonical.nodes[id.0].projection = Projection::Ready(set);
         }
         Ok(())
     }
@@ -250,7 +247,7 @@ impl Builder<'_> {
                 child,
                 Owner::Node(self.index.canonical.nodes[child.0].evidence),
             );
-            self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![owner]);
+            self.index.canonical.nodes[id.0].projection = Projection::Ready(OwnerSet::One(owner));
         }
         Ok(())
     }
@@ -331,13 +328,9 @@ impl Builder<'_> {
             }
             if visibility {
                 if matches!(argument.kind(), "method" | "singleton_method")
-                    && let Projection::Ready(owners) =
-                        &self.index.canonical.nodes[child.0].projection
+                    && let Projection::Ready(set) = self.index.canonical.nodes[child.0].projection
                 {
-                    for _ in owners {
-                        budget.step()?;
-                    }
-                    self.index.canonical.nodes[id.0].projection = Projection::Ready(owners.clone());
+                    self.index.canonical.nodes[id.0].projection = Projection::Ready(set);
                 }
                 return Ok(());
             }
@@ -503,7 +496,8 @@ impl Builder<'_> {
                 slots.push(slot);
             }
         }
-        self.index.canonical.nodes[id.0].projection = Projection::Ready(slots);
+        let set = self.index.facts.owner_lists.set(&slots);
+        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);
         Ok(())
     }
 
@@ -570,7 +564,8 @@ impl Builder<'_> {
             );
             fields.push(field);
         }
-        self.index.canonical.nodes[id.0].projection = Projection::Ready(fields);
+        let set = self.index.facts.owner_lists.set(&fields);
+        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);
         Ok(())
     }
 
@@ -579,10 +574,10 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let Projection::Ready(owners) = &self.index.canonical.nodes[id.0].projection else {
+        let Projection::Ready(set) = &self.index.canonical.nodes[id.0].projection else {
             return Ok(());
         };
-        let Some(&owner) = owners.first() else {
+        let Some(&owner) = self.index.facts.owner_lists.owners(set).first() else {
             return Ok(());
         };
         let node = self.index.canonical.node(id);

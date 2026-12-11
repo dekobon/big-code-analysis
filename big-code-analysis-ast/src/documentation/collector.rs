@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::budget::{CollectionBudget, WorkBudget};
 use super::canonical::{CanonicalNodes, NodeId, Projection};
+use super::owner_sets::OwnerSet;
 use super::recognition::{NativeRules, SourceRules};
 use super::streaming::{markers, positional};
 use super::*;
@@ -215,7 +216,7 @@ impl<'s> Builder<'s> {
     fn add_owner(&mut self, id: NodeId, owner: Owner<'s>) -> OwnerId {
         owner_projections::record();
         let owner_id = self.push_owner(id, owner);
-        self.index.canonical.nodes[id.0].projection = Projection::Ready(vec![owner_id]);
+        self.index.canonical.nodes[id.0].projection = Projection::Ready(OwnerSet::One(owner_id));
         owner_id
     }
 

@@ -487,7 +487,7 @@ impl<'s> DocumentationIndex<'s> {
     ) -> Result<OwnerAssociations<'_, 's>, OwnerError> {
         let id = self.canonical.lookup(node).map_err(OwnerError::Source)?;
         match &self.canonical.nodes[id.0].projection {
-            Projection::Ready(owners) => match owners.as_slice() {
+            Projection::Ready(set) => match self.facts.owner_lists.owners(set) {
                 [owner] => Ok(self.prepared_owner(*owner)),
                 [] => Err(OwnerError::UnsupportedOwner),
                 _ => Err(OwnerError::MultipleOwners),
@@ -516,7 +516,7 @@ impl<'s> DocumentationIndex<'s> {
     ) -> Result<impl ExactSizeIterator<Item = FactRef<'_, Owner<'s>>>, OwnerError> {
         let id = self.canonical.lookup(node).map_err(OwnerError::Source)?;
         let owners = match &self.canonical.nodes[id.0].projection {
-            Projection::Ready(owners) => owners.as_slice(),
+            Projection::Ready(set) => self.facts.owner_lists.owners(set),
             Projection::Pending => return Err(OwnerError::PendingOwner),
             Projection::Unsupported => return Err(OwnerError::UnsupportedOwner),
         };
@@ -535,7 +535,7 @@ impl<'s> DocumentationIndex<'s> {
     ) -> Result<NodeProjection<'_, 's>, OwnerError> {
         let id = self.canonical.lookup(node).map_err(OwnerError::Source)?;
         let (owners, pending) = match &self.canonical.nodes[id.0].projection {
-            Projection::Ready(owners) => (owners.as_slice(), false),
+            Projection::Ready(set) => (self.facts.owner_lists.owners(set), false),
             Projection::Pending => (&[][..], true),
             Projection::Unsupported => return Err(OwnerError::UnsupportedOwner),
         };

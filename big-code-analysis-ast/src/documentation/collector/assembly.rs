@@ -153,11 +153,11 @@ impl<'s> Builder<'s> {
         }
         if let Some(target) = draft.target {
             match &self.index.canonical.nodes[target.0].projection {
-                Projection::Ready(ids) => {
+                Projection::Ready(set) => {
                     draft.unresolved = draft.unresolved.or(self.index.canonical.nodes[target.0]
                         .qualification
                         .headline());
-                    for &id in ids {
+                    for &id in self.index.facts.owner_lists.owners(set) {
                         budget.step()?;
                         owners.push(id);
                     }
