@@ -347,13 +347,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1273.0
+value = 1274.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1351.0
+value = 1352.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -371,7 +371,7 @@ value = 182.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::finish"
 metric = "nexits"
-value = 8.0
+value = 9.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -581,7 +581,7 @@ value = 6.0
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>"
 metric = "wmc"
-value = 87.0
+value = 86.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -593,31 +593,31 @@ value = 73165.34010572554
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "abc"
-value = 57.79273310719956
+value = 54.662601474865795
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "cognitive"
-value = 25.0
+value = 23.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "cyclomatic"
-value = 25.0
+value = 24.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "halstead.effort"
-value = 179212.241772056
+value = 158622.13238165347
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "nexits"
-value = 9.0
+value = 7.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -916,8 +916,14 @@ value = 5.0
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names.rs"
 qualified = "NameResolver::resolve_in"
+metric = "abc"
+value = 40.90232267243512
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/names.rs"
+qualified = "NameResolver::resolve_in"
 metric = "halstead.effort"
-value = 76022.93765522256
+value = 96580.3499379463
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names.rs"
