@@ -190,6 +190,10 @@ impl<'i, 's> NodeProjection<'i, 's> {
     }
 
     /// Scope assessments affecting the queried syntax, including pending owners.
+    ///
+    /// The node's own come first, then those of each enclosing pending scope,
+    /// innermost first; each group is in collection order (see
+    /// [`DocumentationIndex::assessments`]).
     pub fn assessments(&self) -> impl Iterator<Item = FactRef<'i, Assessment<'s>>> + '_ {
         let index = self.index;
         scope_assessments(index, Some(self.id))
@@ -361,6 +365,12 @@ impl<'i, 's> OwnerAssociations<'i, 's> {
     }
 
     /// Pending assessments affecting this owner, visible under default options.
+    ///
+    /// The assessments filed on the owner come first, then those of its
+    /// pending scope and of each enclosing one, innermost first; each group
+    /// is in collection order (see [`DocumentationIndex::assessments`]). The
+    /// view of a node whose projection is pending has only the scope groups,
+    /// starting at that node.
     pub fn assessments(&self) -> impl Iterator<Item = FactRef<'i, Assessment<'s>>> + '_ {
         let index = self.index;
         Merged::new(
@@ -526,11 +536,19 @@ impl<'s> DocumentationIndex<'s> {
     }
 
     /// All pending assessments, including occurrence/owner/composition uncertainty.
+    ///
+    /// They come in collection order, the order the collector created them in:
+    /// the same for the same source, profile and options, but otherwise
+    /// unspecified.
     pub fn assessments(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Assessment<'s>>> {
         self.facts.references(&self.assessments)
     }
 
-    /// Opt-in rejected, superseded and directive evidence in collection order.
+    /// Opt-in rejected, superseded and directive evidence.
+    ///
+    /// It comes in collection order, the order the collector created it in:
+    /// the same for the same source, profile and options, but otherwise
+    /// unspecified.
     pub fn evidence(&self) -> impl ExactSizeIterator<Item = FactRef<'_, CandidateEvidence>> {
         self.facts.references(&self.evidence)
     }

@@ -1481,13 +1481,26 @@ fn java_comment_inside_a_field_declaration_does_not_document_it() {
     }
 }
 
+/// The contract test for the order of `DocumentationIndex::assessments`:
+/// collection order, the same in two collections of one source, profile and
+/// options. The literal below pins this collector's order, which the contract
+/// does not promise beyond repeatability.
 #[cfg(feature = "java")]
 #[test]
-fn java_field_with_a_syntax_error_stays_pending() {
+fn java_field_with_a_syntax_error_stays_pending_and_assessment_order_repeats() {
     // javac recovers from the missing `;` and attaches `d` to `x` and `e` to `y`.
     // The pinned grammar leaves an error in the first declaration, which stays pending.
     let source = "class C {\n/** d */\nint x\n/** e */\nint y;\n}\n";
     assert_eq!(source.len(), 43);
+    let parser = AnyParser::parse(LANG::Java, source.as_bytes().to_vec(), None, None).unwrap();
+    let [first, second] = [(), ()].map(|()| {
+        let index = parser
+            .documentation(&DocumentationContext::default(), &unbound())
+            .unwrap();
+        assessments(&index, index.assessments())
+    });
+    assert_eq!(first.len(), 3);
+    assert_eq!(first, second);
     both(source, &unbound(), |root, index| {
         assert!(node(root, "field_declaration", 19..33).has_error());
         assert_eq!(documents(index), [(vec![10..18], Some("d".to_owned()))]);

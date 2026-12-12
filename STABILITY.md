@@ -114,9 +114,11 @@ section.
     `associated_owner`, `slot_enclosing`, `document_order`) is on
     `DocumentationIndex`; `Facts` iterates the raw records in collection
     order, which is repeatable for the same source, profile and options but
-    otherwise unspecified. `FactRef` handles compare and hash by record
-    identity. `Convention`, `DocumentOrder`, `MappingPortions`, and `TextRange`
-    are re-exported as part of the result model; `DocumentOrder` is an opaque
+    otherwise unspecified. `DocumentationIndex::assessments` and
+    `DocumentationIndex::evidence` follow the same collection order.
+    `FactRef` handles compare and hash by record identity. `Convention`,
+    `DocumentOrder`, `MappingPortions`, and `TextRange` are re-exported as
+    part of the result model; `DocumentOrder` is an opaque
     `Ord` key whose parts have no accessors. `Profile::name()` values are
     shape-stable identifiers: ASCII lowercase words joined by `-`. Node-based
     queries accept the pinned `tree_sitter::Node`, obtainable from

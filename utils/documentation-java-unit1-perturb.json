@@ -33,7 +33,7 @@
       "old": "        if node.has_error()\n            || node.is_missing()\n            || !self",
       "new": "        if (node.has_error() && self.index.profile != Profile::Javadoc)\n            || node.is_missing()\n            || !self",
       "expect": [
-        "documentation::collector::java_tests::java_field_with_a_syntax_error_stays_pending"
+        "documentation::collector::java_tests::java_field_with_a_syntax_error_stays_pending_and_assessment_order_repeats"
       ]
     },
     {
@@ -248,7 +248,7 @@
       "old": "        if node.has_error()\n            || node.is_missing()\n            || !self",
       "new": "        if (node.has_error() && node.kind() != \"constant_declaration\")\n            || node.is_missing()\n            || !self",
       "expect": [
-        "documentation::collector::java_tests::java_field_with_a_syntax_error_stays_pending"
+        "documentation::collector::java_tests::java_field_with_a_syntax_error_stays_pending_and_assessment_order_repeats"
       ]
     },
     {
