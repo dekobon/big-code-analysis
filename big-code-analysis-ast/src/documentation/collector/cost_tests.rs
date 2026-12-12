@@ -1012,3 +1012,38 @@ fn named_references_cost_no_work_per_candidate() {
         }
     }
 }
+
+#[cfg(feature = "c")]
+#[test]
+fn reading_a_candidate_owner_qualifications_reads_one_record() {
+    let source = wide_root(&format!(
+        "#if A\n{}#endif\n{}",
+        "void f(int a);\n".repeat(64),
+        "/** @fn f */\n".repeat(16)
+    ));
+    let parser = AnyParser::parse(LANG::C, source.into_bytes(), None, None).unwrap();
+    assert!(!parser.root_node().has_error());
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.associations().len(), 16);
+    // The last owner is the last conditional `f`, a candidate of all sixteen
+    // references.
+    let owner = index.facts().owners().last().unwrap();
+    let before = observations();
+    let comparisons = merge_comparisons();
+    let view = index.owner_associations(owner).unwrap();
+    let records: Vec<_> = view.qualifications().collect();
+    let after = observations();
+    // expected: one record, read as one; the owner's sixteen associations
+    // are neither read nor merged.
+    assert_eq!(records.len(), 1);
+    assert_eq!(after.qualification_reads - before.qualification_reads, 1);
+    assert_eq!(after.association_reads - before.association_reads, 0);
+    assert_eq!(merge_comparisons() - comparisons, 0);
+    assert_eq!(index.qualified_owner(records[0]).unwrap(), Some(owner));
+    assert_eq!(view.associations().len(), 16);
+}

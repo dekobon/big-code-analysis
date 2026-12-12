@@ -588,3 +588,231 @@ fn fn_reference_in_a_declaration_header_resolves_in_the_enclosing_scope() {
         assert_eq!(resolutions, [(Resolution::Resolved, 1)], "{source}");
     }
 }
+
+#[cfg(feature = "cpp")]
+#[test]
+fn qualification_order_is_range_then_subject_then_position_then_reason() {
+    let source = "#if A\n/**@fn f*/\nvoid f(int x = );\n/**@fn f*/\n#endif\n";
+    let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
+    assert!(parser.root_node().has_error());
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let rows: Vec<_> = index
+        .qualifications()
+        .map(|q| {
+            let record = q.get();
+            (
+                q.ordinal,
+                record.subject,
+                record.reason,
+                record.node.node().byte_range(),
+            )
+        })
+        .collect();
+    // expected: the two references are created first (0, 1), as their
+    // documents are composed, and the recovered conditional `f` at 17..34
+    // after the drafts (2, 3). Ordered by node range, the first reference at
+    // 6..16 precedes the candidate, whose `Conditional` precedes its
+    // `GrammarBoundary`, and the second reference at 35..45 comes last.
+    assert_eq!(
+        rows,
+        [
+            (
+                0,
+                QualificationSubject::Reference,
+                UnresolvedReason::Conditional,
+                6..16
+            ),
+            (
+                2,
+                QualificationSubject::Candidate,
+                UnresolvedReason::Conditional,
+                17..34
+            ),
+            (
+                3,
+                QualificationSubject::Candidate,
+                UnresolvedReason::GrammarBoundary,
+                17..34
+            ),
+            (
+                1,
+                QualificationSubject::Reference,
+                UnresolvedReason::Conditional,
+                35..45
+            ),
+        ]
+    );
+    let documents: Vec<_> = index.documents().collect();
+    for (document, ordinal) in documents.iter().zip([0, 1]) {
+        let listed: Vec<_> = index
+            .document_qualifications(*document)
+            .unwrap()
+            .map(|q| q.ordinal)
+            .collect();
+        assert_eq!(listed, [ordinal]);
+    }
+}
+
+// A candidate's node is a declaration and a reference's a comment, so no
+// collected source gives the two equal ranges. The records are built by hand
+// on an index whose qualifications are empty, all on one node, and ordered by
+// the collector's own pass.
+#[cfg(feature = "cpp")]
+#[test]
+fn qualifications_on_one_range_put_candidates_first() {
+    let source = "void f(int a);\nvoid f(long a);\n/** @fn f */\n";
+    let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
+    let mut index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.qualifications().len(), 0);
+    assert_eq!(index.facts().owners().len(), 3);
+    let node = index.canonical.nodes[0].evidence;
+    let (candidate, reference) = (
+        crate::documentation::qualifications::Qualified::Candidate,
+        crate::documentation::qualifications::Qualified::Reference,
+    );
+    let (conditional, boundary) = (
+        UnresolvedReason::Conditional,
+        UnresolvedReason::GrammarBoundary,
+    );
+    for (of, reason, rank) in [
+        (reference(DocumentId(0)), conditional, 0),
+        (candidate(OwnerId(2)), boundary, 1),
+        (candidate(OwnerId(1)), boundary, 1),
+        (candidate(OwnerId(1)), conditional, 0),
+    ] {
+        index
+            .qualifications
+            .push(Qualification::new(of, reason, rank, node));
+    }
+    let ranks = vec![0; index.facts.documents.len()];
+    let mut builder = super::Builder::new(index);
+    builder
+        .order_qualifications(
+            &ranks,
+            &crate::documentation::budget::CollectionBudget::default(),
+        )
+        .unwrap();
+    let index = builder.index;
+    let order: Vec<_> = index.qualifications().map(|q| q.ordinal).collect();
+    // expected: on equal ranges the candidates come first, even the one
+    // created last and the one whose owner is later; between them owner 1
+    // precedes owner 2; within owner 1 `Conditional` (3) precedes
+    // `GrammarBoundary` (2); the reference, created first, comes last.
+    assert_eq!(order, [3, 2, 1, 0]);
+    let owner_order = |owner: usize| -> Vec<usize> {
+        let handle = index.facts().owners().nth(owner).unwrap();
+        index
+            .owner_associations(handle)
+            .unwrap()
+            .qualifications()
+            .map(|q| q.ordinal)
+            .collect()
+    };
+    assert_eq!(owner_order(1), [3, 2]);
+    assert_eq!(owner_order(2), [1]);
+    let document = index.documents().next().unwrap();
+    let listed: Vec<_> = index
+        .document_qualifications(document)
+        .unwrap()
+        .map(|q| q.ordinal)
+        .collect();
+    assert_eq!(listed, [0]);
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn plain_and_signature_references_reach_one_conditional_candidate_record() {
+    let source =
+        "#if A\nint f(int x);\n#endif\n/** @fn f */\n/** @fn f */\n/**@fn int f(int x)*/\n";
+    let parser = AnyParser::parse(LANG::C, source.as_bytes().to_vec(), None, None).unwrap();
+    assert!(!parser.root_node().has_error());
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    // expected: `f` at 6..19 is the one candidate of the plain name and the
+    // one exact match of the signature; it is one subject with one
+    // `Conditional` record, which all three references reach.
+    let records: Vec<_> = index.qualifications().collect();
+    assert_eq!(records.len(), 1);
+    let record = records[0];
+    assert_eq!(record.get().subject, QualificationSubject::Candidate);
+    assert_eq!(record.get().reason, UnresolvedReason::Conditional);
+    assert_eq!(record.get().node.node().byte_range(), 6..19);
+    let owner = index.qualified_owner(record).unwrap().unwrap();
+    assert_eq!(index.associations().len(), 3);
+    for association in index.associations() {
+        assert_eq!(
+            association.get().resolution,
+            Resolution::Unresolved(UnresolvedReason::Conditional)
+        );
+        assert_eq!(association.get().owner_count(), 1);
+        let reached = index.associated_owner(association, 0).unwrap();
+        assert_eq!(reached, owner);
+        let view = index.owner_associations(reached).unwrap();
+        assert_eq!(view.qualifications().collect::<Vec<_>>(), [record]);
+        let document = index.associated_document(association).unwrap();
+        assert_eq!(index.document_qualifications(document).unwrap().len(), 0);
+    }
+}
+
+#[cfg(feature = "cpp")]
+#[test]
+fn an_unreferenced_conditional_declaration_has_no_qualification() {
+    // expected: `g` sits in `#if A` (and is recovered in the second source)
+    // and is a name candidate, but no reference names it, so neither it, nor
+    // its node, nor the index has a qualification. The second `g` keeps an
+    // owner whose node stays pending: that pending node has none either.
+    for (source, recovered) in [
+        (
+            "#if A\nvoid g(void);\n#endif\nvoid f(void);\n/**@fn f*/\n",
+            false,
+        ),
+        (
+            "#if A\nvoid g(int x = );\n#endif\nvoid f(void);\n/**@fn f*/\n",
+            true,
+        ),
+    ] {
+        let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
+        assert_eq!(parser.root_node().has_error(), recovered, "{source}");
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let resolutions: Vec<_> = index
+            .associations()
+            .map(|association| association.get().resolution)
+            .collect();
+        assert_eq!(resolutions, [Resolution::Resolved], "{source}");
+        assert_eq!(index.qualifications().len(), 0, "{source}");
+        let g = parser
+            .root_node()
+            .preorder()
+            .find(|node| {
+                node.kind() == "declaration"
+                    && &index.source()[node.start_byte()..][..6] == b"void g"
+            })
+            .unwrap();
+        let query = index.node_associations(g.as_tree_sitter()).unwrap();
+        assert_eq!(query.projection_pending(), recovered, "{source}");
+        assert_eq!(query.qualifications().len(), 0, "{source}");
+        for owner in index.facts().owners() {
+            let view = index.owner_associations(owner).unwrap();
+            assert_eq!(view.qualifications().len(), 0, "{source}");
+        }
+    }
+}
