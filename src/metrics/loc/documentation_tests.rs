@@ -216,6 +216,58 @@ fn documentation_rust_literal_source_and_legacy_views_are_independent() {
     }
 }
 
+/// The exact legacy stream that Rust's LOC arm bills for two outer line doc comments
+/// above a function. expected: `///a\n` is 0..5 and `///b\n` 5..10, each holding its
+/// newline. `marker_comment` emits one `Comment` per comment: both carry the marker,
+/// and neither documents by placement, because an outer doc comment binds forward.
+/// `bound_doc_run` waits on `///a`, whose stretch continues, and on `///b`, the last
+/// member, credits both members in source order (`KeptDocs::All`). The stream yields
+/// no `Coverage`: only `positional_comment` does.
+#[cfg(feature = "rust")]
+#[test]
+fn documentation_rust_legacy_event_sequence_is_exact() {
+    use big_code_analysis_ast::documentation::streaming::{
+        CoverageKind, LegacyEvent, marker_comment,
+    };
+    use big_code_analysis_ast::{AnyParser, Checker, RustCode, Search};
+    let source = b"///a\n///b\nfn f(){}";
+    let parser = AnyParser::parse(LANG::Rust, source.to_vec(), None, None).unwrap();
+    let mut events = Vec::new();
+    parser.root_node().act_on_node(&mut |node, ancestors| {
+        if RustCode::is_comment(node) {
+            marker_comment::<RustCode>(node, source, ancestors, |event| {
+                events.push(match event {
+                    LegacyEvent::Comment {
+                        node,
+                        marker,
+                        by_placement,
+                    } => format!(
+                        "comment {:?} marker={marker} by_placement={by_placement}",
+                        node.as_tree_sitter().byte_range()
+                    ),
+                    LegacyEvent::BoundComment(node) => {
+                        format!("bound {:?}", node.as_tree_sitter().byte_range())
+                    }
+                    LegacyEvent::Coverage {
+                        kind: CoverageKind::LeadingRun,
+                        first,
+                        last,
+                    } => format!("coverage {first}..={last}"),
+                });
+            });
+        }
+    });
+    assert_eq!(
+        events,
+        [
+            "comment 0..5 marker=true by_placement=false",
+            "comment 5..10 marker=true by_placement=false",
+            "bound 0..5",
+            "bound 5..10",
+        ]
+    );
+}
+
 #[cfg(feature = "rust")]
 #[test]
 fn documentation_rust_literal_test_pruning_changes_only_legacy_population() {

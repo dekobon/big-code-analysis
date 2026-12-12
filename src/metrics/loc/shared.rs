@@ -176,7 +176,6 @@ fn bill_legacy_event(stats: &mut Stats, event: LegacyEvent<'_>) {
         } => {
             stats.dloc.lines.insert_range(first, last);
         }
-        _ => {}
     }
 }
 

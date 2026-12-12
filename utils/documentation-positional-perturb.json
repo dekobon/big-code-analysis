@@ -88,6 +88,13 @@
       "expect": ["documentation::streaming::positional::tests::go_order_directives_and_candidate_are_independent", "documentation::streaming::positional::tests::go_directive_only_evidence_is_lazy_and_not_prose"]
     },
     {
+      "name": "legacy-bound-members-before-their-comment",
+      "file": "big-code-analysis-ast/src/documentation/streaming.rs",
+      "old": "    sink(LegacyEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LegacyEvent::BoundComment(*member));\n    });\n",
+      "new": "    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LegacyEvent::BoundComment(*member));\n    });\n    sink(LegacyEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n",
+      "expect": ["metrics::loc::documentation_tests::documentation_rust_legacy_event_sequence_is_exact"]
+    },
+    {
       "name": "unattached-run-drops-detached-directives",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "        && !request.retain_unbound\n        && !request.retain_directives\n    {",

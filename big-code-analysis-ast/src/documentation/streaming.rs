@@ -53,7 +53,6 @@ pub fn marker_comment<'t, T: crate::Checker>(
 /// A legacy recognition/coverage event, emitted at the original callback point.
 /// Root LOC retains row sets, physical space attribution and aggregation.
 #[derive(Clone, Copy, Debug)]
-#[non_exhaustive]
 pub enum LegacyEvent<'t> {
     /// Marker and placement answers for the current comment. Keeping them
     /// separate permits Rust's marker-dependent newline correction at the root.
@@ -82,7 +81,6 @@ pub enum LegacyEvent<'t> {
 
 /// The positional callback that produced legacy coverage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum CoverageKind {
     /// Go/Ruby/Lua comment-run callback.
     LeadingRun,

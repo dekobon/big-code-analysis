@@ -12,7 +12,7 @@
 )]
 
 use super::*;
-use big_code_analysis_ast::documentation::streaming::{LegacyEvent, marker_comment};
+use big_code_analysis_ast::documentation::streaming::{CoverageKind, LegacyEvent, marker_comment};
 
 /// The rows a Rust comment renders on. tree-sitter-rust's
 /// `process_line_doc_content` (see `src/scanner.c` in the pinned grammar
@@ -87,7 +87,11 @@ impl Loc for RustCode {
                         let (first, last) = rendered_rows(&member, true);
                         stats.dloc.lines.insert_range(first, last);
                     }
-                    _ => {}
+                    // Only the positional stream yields coverage.
+                    LegacyEvent::Coverage {
+                        kind: CoverageKind::LeadingRun,
+                        ..
+                    } => {}
                 });
             }
             Statement
