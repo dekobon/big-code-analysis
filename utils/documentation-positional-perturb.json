@@ -95,6 +95,27 @@
       "expect": ["lang_helpers::doc_comment::positional_parity_tests::documentation_go_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_ruby_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_lua_positional_prefix_matches_the_old_backward_scan"]
     },
     {
+      "name": "lua-source-target-twin-ignores-the-block",
+      "file": "big-code-analysis-ast/src/checker/lua.rs",
+      "old": "    let item = lua_block_first_with_budget(node, budget)?.unwrap_or(*node);",
+      "new": "    let item = *node;",
+      "expect": ["roles::doc_tests::budget_twins::documentation_lua_source_target_twin_is_the_block_first_row"]
+    },
+    {
+      "name": "ruby-source-target-twin-reads-the-legacy-scope",
+      "file": "big-code-analysis-ast/src/checker/ruby.rs",
+      "old": "    ruby_doc_target_with_budget(node, code, ancestors, RubyView::Source, budget)",
+      "new": "    ruby_doc_target_with_budget(node, code, ancestors, RubyView::Legacy, budget)",
+      "expect": ["roles::doc_tests::budget_twins::documentation_ruby_source_target_twin_is_the_core_row_where_yard_reads"]
+    },
+    {
+      "name": "rust-doc-marker-twin-misses-inner-markers",
+      "file": "big-code-analysis-ast/src/roles/rust.rs",
+      "old": "        && child(node, |child| DOC_MARKERS.contains(&child.kind_id()), budget)?.is_some())",
+      "new": "        && child(node, |child| DOC_MARKERS[..2].contains(&child.kind_id()), budget)?.is_some())",
+      "expect": ["roles::doc_tests::budget_twins::documentation_rust_doc_marker_twin_is_the_marker_child_gate"]
+    },
+    {
       "name": "go-binds-doc-comments",
       "file": "big-code-analysis-ast/src/checker/go.rs",
       "old": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Adjacent;\n",

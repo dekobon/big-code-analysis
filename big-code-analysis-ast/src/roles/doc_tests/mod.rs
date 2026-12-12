@@ -439,6 +439,8 @@ const TARGET: Answers = at(&[DOC_TARGET]);
     feature = "lua",
     feature = "mozjs",
     feature = "php",
+    feature = "ruby",
+    feature = "rust",
     feature = "typescript"
 ))]
 mod budget_twins;
