@@ -210,7 +210,10 @@ fn associations(index: &DocumentationIndex<'_>) -> Check {
 }
 
 fn qualifications<'s>(index: &DocumentationIndex<'s>, references: &References<'s>) -> Check {
+    let owners = comparison::ordinals(index.facts().owners());
+    let documents = comparison::ordinals(index.documents());
     let mut by_document: HashMap<_, Vec<_>> = HashMap::new();
+    let mut identities = HashSet::new();
     let mut last = None;
     for qualification in index.qualifications() {
         let fact = qualification.get();
@@ -220,37 +223,61 @@ fn qualifications<'s>(index: &DocumentationIndex<'s>, references: &References<'s
         let owner = index
             .qualified_owner(qualification)
             .map_err(|_| "qualified owner")?;
-        require(
-            owner.is_some() == (fact.subject == QualificationSubject::Candidate),
-            "qualification subject identity",
-        )?;
-        if let Some(owner) = owner {
-            identity::candidate(owner.get(), fact.node)?;
-        } else {
-            references.validate(document, fact.node)?;
-        }
+        // A candidate record describes its owner and a reference record its
+        // document: exactly one subject each.
+        let subject = match (owner, document) {
+            (Some(owner), None) => {
+                require(
+                    fact.subject == QualificationSubject::Candidate,
+                    "qualification subject identity",
+                )?;
+                identity::candidate(owner.get(), fact.node)?;
+                (
+                    0,
+                    *owners
+                        .get(&address(owner))
+                        .ok_or("qualified owner unenumerated")?,
+                )
+            }
+            (None, Some(document)) => {
+                require(
+                    fact.subject == QualificationSubject::Reference,
+                    "qualification subject identity",
+                )?;
+                references.validate(document, fact.node)?;
+                by_document
+                    .entry(address(document))
+                    .or_default()
+                    .push(qualification);
+                (
+                    1,
+                    *documents
+                        .get(&address(document))
+                        .ok_or("qualification refers to unenumerated document")?,
+                )
+            }
+            _ => return Err("qualification has not exactly one subject"),
+        };
         let rank = match fact.reason {
             UnresolvedReason::Conditional => 0,
             UnresolvedReason::GrammarBoundary => 1,
             _ => return Err("unknown qualification reason"),
         };
+        require(
+            identities.insert((subject, rank)),
+            "qualification identity repeated",
+        )?;
         let key = (
-            index
-                .document_order(document)
-                .map_err(|_| "qualified document order")?,
             fact.node.node().start_byte(),
             fact.node.node().end_byte(),
+            subject,
             rank,
         );
         require(
             last.is_none_or(|last| last <= key),
-            "qualifications out of source order",
+            "qualifications out of order",
         )?;
         last = Some(key);
-        by_document
-            .entry(address(document))
-            .or_default()
-            .push(qualification);
     }
     for document in index.documents() {
         let expected = by_document.remove(&address(document)).unwrap_or_default();
@@ -697,16 +724,22 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
         let b = second
             .qualified_document(right)
             .map_err(|_| "second qualified document")?;
-        comparison::corresponding(a, b, &first_documents, &second_documents)?;
-        require(
-            first
-                .document_order(a)
-                .map_err(|_| "first qualified order")?
-                == second
-                    .document_order(b)
-                    .map_err(|_| "second qualified order")?,
-            "nondeterministic qualification document identity",
-        )?;
+        match (a, b) {
+            (Some(a), Some(b)) => {
+                comparison::corresponding(a, b, &first_documents, &second_documents)?;
+                require(
+                    first
+                        .document_order(a)
+                        .map_err(|_| "first qualified order")?
+                        == second
+                            .document_order(b)
+                            .map_err(|_| "second qualified order")?,
+                    "nondeterministic qualification document identity",
+                )?;
+            }
+            (None, None) => {}
+            _ => return Err("nondeterministic qualification document identity"),
+        }
     }
     for (left, right) in first.assessments().zip(second.assessments()) {
         let a = left.get();

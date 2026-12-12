@@ -725,7 +725,10 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
                     index.qualified_owner(qualification).unwrap().is_some(),
                     candidate
                 );
-                assert_eq!(index.qualified_document(qualification).unwrap(), document);
+                assert_eq!(
+                    index.qualified_document(qualification).unwrap(),
+                    (!candidate).then_some(document)
+                );
                 let node = qualification.get().node.node();
                 if candidate {
                     let owner = index.associated_owner(association, 0).unwrap();
@@ -1178,7 +1181,6 @@ fn qualification_oracle_rejects_same_reasons_on_the_wrong_candidate() {
             "wrong-candidate setup resolution"
         );
         assert_eq!(association.get().owner_count(), 2);
-        let document = index.associated_document(association).unwrap();
         let owner = index.associated_owner(association, 1).unwrap();
         assert_eq!(
             index
@@ -1192,7 +1194,7 @@ fn qualification_oracle_rejects_same_reasons_on_the_wrong_candidate() {
         );
         for qualification in index.qualifications() {
             assert_eq!(qualification.get().subject, QualificationSubject::Candidate);
-            assert_eq!(index.qualified_document(qualification).unwrap(), document);
+            assert_eq!(index.qualified_document(qualification).unwrap(), None);
             assert_eq!(index.qualified_owner(qualification).unwrap(), Some(owner));
             assert_eq!(
                 &index.source()[qualification.get().node.node().byte_range()],
@@ -1253,3 +1255,30 @@ fn unterminated_block_comment_keeps_its_document_and_no_text() {
 }
 
 mod remediation;
+
+/// expected: the two references (6..16 and 35..45) are made before the
+/// recovered conditional candidate's two records (17..34), so only a sort
+/// puts the candidate between them; the oracle checks that order and that
+/// each subject has one record per reason.
+#[test]
+fn qualification_oracle_checks_order_and_one_record_per_subject() {
+    let bytes = b"\x0c\x01\0#if A\n/**@fn f*/\nvoid f(int x = );\n/**@fn f*/\n#endif\n";
+    let result = exercise_with(bytes, |index, _| {
+        let index = index.unwrap();
+        let rows: Vec<_> = index
+            .qualifications()
+            .map(|q| (q.get().subject, q.get().node.node().byte_range()))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (QualificationSubject::Reference, 6..16),
+                (QualificationSubject::Candidate, 17..34),
+                (QualificationSubject::Candidate, 17..34),
+                (QualificationSubject::Reference, 35..45),
+            ]
+        );
+        Ok(())
+    });
+    assert_eq!(result, Ok(Outcome::Checked));
+}
