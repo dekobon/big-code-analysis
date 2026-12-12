@@ -7,6 +7,8 @@ use std::collections::{HashMap, HashSet};
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "perl",
     feature = "python",
     feature = "ruby",
@@ -429,6 +431,8 @@ fn assert_assessments_reachable<'i, 's>(
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "perl",
     feature = "python",
     feature = "ruby",
@@ -461,6 +465,8 @@ fn describe(owner: &Owner<'_>) -> String {
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "perl",
     feature = "python",
     feature = "ruby",
@@ -499,6 +505,8 @@ fn owner_dump(index: &DocumentationIndex<'_>) -> String {
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "perl",
     feature = "python",
     feature = "ruby",
@@ -528,6 +536,8 @@ fn association_dump(index: &DocumentationIndex<'_>) -> String {
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "perl",
     feature = "python",
     feature = "ruby",
@@ -581,6 +591,8 @@ fn node_dump(index: &DocumentationIndex<'_>, tree: &tree_sitter::Tree) -> String
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "python",
     feature = "ruby",
     feature = "rust",
@@ -606,6 +618,8 @@ struct Shape {
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "python",
     feature = "ruby",
     feature = "rust",
@@ -622,6 +636,8 @@ fn shape(language: LANG, source: &str) -> Shape {
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "python",
     feature = "ruby",
     feature = "rust",
@@ -637,6 +653,8 @@ struct RecoveredShape {
     feature = "c",
     feature = "cpp",
     feature = "elixir",
+    feature = "javascript",
+    feature = "mozjs",
     feature = "python",
     feature = "ruby",
     feature = "rust",
@@ -1419,6 +1437,226 @@ fn owner_named_through_two_candidate_lists() {
             "declaration 14..27: owners [2] scope [] query assessments [0 1 2] qualifications []\n",
             "declaration 28..49: owners [3] scope [] query assessments [0 1 2] qualifications []\n",
             "declaration 50..71: owners [4] scope [] query assessments [0 1 2] qualifications []\n",
+        )
+    );
+}
+
+/// The nodes of `kind` in `tree`, in preorder.
+#[cfg(any(feature = "javascript", feature = "mozjs"))]
+fn nodes_of<'t>(tree: &'t tree_sitter::Tree, kind: &str) -> Vec<tree_sitter::Node<'t>> {
+    preorder(tree)
+        .into_iter()
+        .filter(|node| node.kind() == kind)
+        .collect()
+}
+
+/// `node_owners` of `node`, which must succeed.
+#[cfg(any(feature = "javascript", feature = "mozjs"))]
+fn owners_of<'i, 's>(
+    index: &'i DocumentationIndex<'s>,
+    node: tree_sitter::Node<'_>,
+) -> Vec<FactRef<'i, Owner<'s>>> {
+    index
+        .node_owners(node)
+        .unwrap_or_else(|error| panic!("{} {:?}: {error}", node.kind(), node.byte_range()))
+        .collect()
+}
+
+/// `node_associations` of `node`, which must succeed.
+#[cfg(any(feature = "javascript", feature = "mozjs"))]
+fn associations_of<'i, 's>(
+    index: &'i DocumentationIndex<'s>,
+    node: tree_sitter::Node<'_>,
+) -> Vec<FactRef<'i, Association<'s>>> {
+    let query = index
+        .node_associations(node)
+        .unwrap_or_else(|error| panic!("{} {:?}: {error}", node.kind(), node.byte_range()));
+    assert!(!query.projection_pending(), "{}", node.kind());
+    query.associations().collect()
+}
+
+/// A documented `const a = 1;` and an undocumented `const b = 2;` in `language`:
+/// the association names the declarator, and both the declaration and the
+/// declarator answer every node query for that one owner.
+#[cfg(any(feature = "javascript", feature = "mozjs"))]
+fn documented_declarator_answers_for_itself(language: LANG) {
+    let source = "/**audit*/\nconst a = 1;\nconst b = 2;\n";
+    let shape = shape(language, source);
+    assert_eq!(shape.associations, [(Resolution::Resolved, 1)]);
+    assert_eq!(shape.assessments, Vec::<&str>::new());
+    assert_eq!(shape.unreached, 0);
+    // expected: `a = 1` at 17..22 is the owner of the one association; the
+    // undocumented `b = 2` at 30..35 is an owner of its own with none.
+    assert_eq!(
+        shape.dump,
+        concat!(
+            "0 file: associations [] assessments [] qualifications []\n",
+            "1 variable_declarator 17..22: associations [0] assessments [] qualifications []\n",
+            "2 variable_declarator 30..35: associations [] assessments [] qualifications []\n",
+        )
+    );
+    assert_eq!(shape.owners, "0: owners [1]\n");
+    // expected: each lexical declaration and its declarator project the
+    // declarator's owner, as the TypeScript `exported_constant` does.
+    assert_eq!(
+        shape.nodes,
+        concat!(
+            "program 0..37: owners [0] scope [] query assessments [] qualifications []\n",
+            "lexical_declaration 11..23: owners [1] scope [] query assessments [] qualifications []\n",
+            "variable_declarator 17..22: owners [1] scope [] query assessments [] qualifications []\n",
+            "lexical_declaration 24..36: owners [2] scope [] query assessments [] qualifications []\n",
+            "variable_declarator 30..35: owners [2] scope [] query assessments [] qualifications []\n",
+        )
+    );
+    let parser = AnyParser::parse(language, source.as_bytes().to_vec(), None, None).unwrap();
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let tree = parser.ts_tree();
+    let [documented, undocumented] = nodes_of(tree, "lexical_declaration")[..] else {
+        panic!("two declarations");
+    };
+    let [first, second] = nodes_of(tree, "variable_declarator")[..] else {
+        panic!("two declarators");
+    };
+    let association = index.associations().next().unwrap();
+    let owner = index.associated_owner(association, 0).unwrap();
+    assert!(matches!(owner.get(), Owner::Node(node) if node.node() == first));
+    for node in [documented, first] {
+        assert_eq!(owners_of(&index, node), [owner], "{}", node.kind());
+        assert_eq!(
+            associations_of(&index, node),
+            [association],
+            "{}",
+            node.kind()
+        );
+    }
+    let other = owners_of(&index, undocumented);
+    assert_eq!(other.len(), 1);
+    assert_ne!(other[0], owner);
+    assert_eq!(owners_of(&index, second), other);
+    for node in [undocumented, second] {
+        assert_eq!(associations_of(&index, node), [], "{}", node.kind());
+    }
+}
+
+#[cfg(feature = "javascript")]
+#[test]
+fn javascript_documented_declarator_answers_for_itself() {
+    documented_declarator_answers_for_itself(LANG::Javascript);
+}
+
+#[cfg(feature = "mozjs")]
+#[test]
+fn mozjs_documented_declarator_answers_for_itself() {
+    documented_declarator_answers_for_itself(LANG::Mozjs);
+}
+
+/// `const a = 1, b = 2;` under one JSDoc comment: the first declarator is the
+/// one owner, and only it and the declaration answer for it.
+#[cfg(any(feature = "javascript", feature = "mozjs"))]
+fn first_of_two_declarators_owns_the_comment(language: LANG) {
+    let shape = shape(language, "/**audit*/\nconst a = 1, b = 2;\n");
+    assert_eq!(shape.associations, [(Resolution::Resolved, 1)]);
+    assert_eq!(shape.unreached, 0);
+    // expected: the owner is `a = 1` at 17..22; `b = 2` at 24..29 is no owner.
+    assert_eq!(
+        shape.dump,
+        concat!(
+            "0 file: associations [] assessments [] qualifications []\n",
+            "1 variable_declarator 17..22: associations [0] assessments [] qualifications []\n",
+        )
+    );
+    assert_eq!(shape.owners, "0: owners [1]\n");
+    // expected: the declaration and its first declarator project the owner;
+    // the second declarator projects nothing.
+    assert_eq!(
+        shape.nodes,
+        concat!(
+            "program 0..31: owners [0] scope [] query assessments [] qualifications []\n",
+            "lexical_declaration 11..30: owners [1] scope [] query assessments [] qualifications []\n",
+            "variable_declarator 17..22: owners [1] scope [] query assessments [] qualifications []\n",
+        )
+    );
+}
+
+#[cfg(feature = "javascript")]
+#[test]
+fn javascript_first_of_two_declarators_owns_the_comment() {
+    first_of_two_declarators_owns_the_comment(LANG::Javascript);
+}
+
+#[cfg(feature = "mozjs")]
+#[test]
+fn mozjs_first_of_two_declarators_owns_the_comment() {
+    first_of_two_declarators_owns_the_comment(LANG::Mozjs);
+}
+
+/// `export const` in JSDoc: the `export_statement` wrapper copies the
+/// declaration's projection, which names the declarator.
+#[cfg(any(feature = "javascript", feature = "mozjs"))]
+fn exported_declarator_answers_for_itself(language: LANG) {
+    let shape = shape(language, "/**audit*/\nexport const e = 3;\n");
+    assert_eq!(shape.associations, [(Resolution::Resolved, 1)]);
+    assert_eq!(shape.unreached, 0);
+    assert_eq!(
+        shape.dump,
+        concat!(
+            "0 file: associations [] assessments [] qualifications []\n",
+            "1 variable_declarator 24..29: associations [0] assessments [] qualifications []\n",
+        )
+    );
+    assert_eq!(shape.owners, "0: owners [1]\n");
+    // expected: the export statement, the lexical declaration and the declarator
+    // all project the declarator's owner, as in TypeScript.
+    assert_eq!(
+        shape.nodes,
+        concat!(
+            "program 0..31: owners [0] scope [] query assessments [] qualifications []\n",
+            "export_statement 11..30: owners [1] scope [] query assessments [] qualifications []\n",
+            "lexical_declaration 18..30: owners [1] scope [] query assessments [] qualifications []\n",
+            "variable_declarator 24..29: owners [1] scope [] query assessments [] qualifications []\n",
+        )
+    );
+}
+
+#[cfg(feature = "javascript")]
+#[test]
+fn javascript_exported_declarator_answers_for_itself() {
+    exported_declarator_answers_for_itself(LANG::Javascript);
+}
+
+#[cfg(feature = "mozjs")]
+#[test]
+fn mozjs_exported_declarator_answers_for_itself() {
+    exported_declarator_answers_for_itself(LANG::Mozjs);
+}
+
+/// [`exported_constant`] in a TSX file, which takes the TypeScript projection.
+#[cfg(feature = "typescript")]
+#[test]
+fn tsx_exported_constant() {
+    let shape = shape(LANG::Tsx, "/** d */ export const x = 1;\n");
+    assert_eq!(shape.associations, [(Resolution::Resolved, 1)]);
+    assert_eq!(shape.unreached, 0);
+    assert_eq!(
+        shape.dump,
+        concat!(
+            "0 file: associations [] assessments [] qualifications []\n",
+            "1 variable_declarator 22..27: associations [0] assessments [] qualifications []\n",
+        )
+    );
+    assert_eq!(shape.owners, "0: owners [1]\n");
+    assert_eq!(
+        shape.nodes,
+        concat!(
+            "program 0..29: owners [0] scope [] query assessments [] qualifications []\n",
+            "export_statement 9..28: owners [1] scope [] query assessments [] qualifications []\n",
+            "lexical_declaration 16..28: owners [1] scope [] query assessments [] qualifications []\n",
+            "variable_declarator 22..27: owners [1] scope [] query assessments [] qualifications []\n",
         )
     );
 }

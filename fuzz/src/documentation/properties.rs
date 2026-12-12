@@ -330,6 +330,7 @@ fn owner_queries(index: &DocumentationIndex<'_>, selector: u8) -> Check {
                 }
             }
         }
+        let associated = !expected.is_empty();
         require(
             query.associations().len() == expected.len(),
             "owner association count",
@@ -366,8 +367,31 @@ fn owner_queries(index: &DocumentationIndex<'_>, selector: u8) -> Check {
                 .map_err(|_| "owner assessment foreign")?;
         }
         distinct_assessments(query.assessments(), &assessments)?;
+        if associated {
+            node_owner_answers_for_itself(index, owner)?;
+        }
     }
     Ok(())
+}
+
+/// The node an association's `Owner::Node` names projects that owner: a
+/// consumer holding the owner's node can ask the index about it. A recovered
+/// Doxygen declaration stays a name candidate while its own node is pending.
+fn node_owner_answers_for_itself<'i, 's>(
+    index: &'i DocumentationIndex<'s>,
+    owner: FactRef<'i, Owner<'s>>,
+) -> Check {
+    let Owner::Node(node) = owner.get() else {
+        return Ok(());
+    };
+    match observed(Event::NodeOwners, index.node_owners(node.node())) {
+        Ok(mut owners) => require(
+            owners.any(|projected| projected == owner),
+            "owner node does not project its owner",
+        ),
+        Err(OwnerError::PendingOwner) => Ok(()),
+        Err(_) => Err("owner node has no projection"),
+    }
 }
 
 pub(super) fn preorder(tree: &tree_sitter::Tree) -> Vec<tree_sitter::Node<'_>> {

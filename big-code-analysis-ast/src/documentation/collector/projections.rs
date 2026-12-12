@@ -243,13 +243,19 @@ impl Builder<'_> {
         if let Some(child) = budget::in_phase(budget, budget::WorkPhase::Projection, || {
             ts_binding_declarator(&self.index.canonical, id, budget)
         })? {
-            let owner = self.add_owner(
-                child,
-                Owner::Node(self.index.canonical.nodes[child.0].evidence),
-            );
-            self.index.canonical.nodes[id.0].projection = Projection::Ready(OwnerSet::One(owner));
+            self.declarator_owner(id, child);
         }
         Ok(())
+    }
+
+    // The declarator owns as a node, and the declaration answers for it.
+    fn declarator_owner(&mut self, declaration: NodeId, declarator: NodeId) {
+        let owner = self.add_owner(
+            declarator,
+            Owner::Node(self.index.canonical.nodes[declarator.0].evidence),
+        );
+        self.index.canonical.nodes[declaration.0].projection =
+            Projection::Ready(OwnerSet::One(owner));
     }
 
     fn kotlin_property_slot(
@@ -271,7 +277,7 @@ impl Builder<'_> {
         if let Some(declarator) = budget::in_phase(budget, budget::WorkPhase::Projection, || {
             js_first_declarator_with_budget(&self.index.canonical, id, budget)
         })? {
-            self.add_owner(id, Owner::Node(declarator));
+            self.declarator_owner(id, declarator);
         }
         Ok(())
     }
@@ -774,11 +780,11 @@ pub(super) fn php_single_name<B: WorkBudget>(
     Ok(name.map(|name| (name, role)))
 }
 
-pub(super) fn js_first_declarator_with_budget<'s, B: WorkBudget>(
-    canonical: &CanonicalNodes<'s>,
+pub(super) fn js_first_declarator_with_budget<B: WorkBudget>(
+    canonical: &CanonicalNodes<'_>,
     id: NodeId,
     budget: &B,
-) -> Result<Option<NodeEvidence<'s>>, B::Error> {
+) -> Result<Option<NodeId>, B::Error> {
     for &child in canonical.children_of(id) {
         budget.step()?;
         let declarator = &canonical.nodes[child.0];
@@ -791,7 +797,7 @@ pub(super) fn js_first_declarator_with_budget<'s, B: WorkBudget>(
             if matches!(node.kind(), "comment" | "html_comment") {
                 continue;
             }
-            return Ok((node.kind() == "identifier").then_some(declarator.evidence));
+            return Ok((node.kind() == "identifier").then_some(child));
         }
         return Ok(None);
     }

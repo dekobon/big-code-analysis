@@ -89,8 +89,8 @@
     {
       "name": "no-identifier-gate",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "(node.kind() == \"identifier\").then_some(declarator.evidence)",
-      "new": "(node.kind() != \"identifier\").then_some(declarator.evidence)",
+      "old": "(node.kind() == \"identifier\").then_some(child)",
+      "new": "(node.kind() != \"identifier\").then_some(child)",
       "expect": [
         "documentation::collector::js_tests::javascript_variable_binding_owns_first_declarator",
         "documentation::collector::js_tests::mozjs_variable_binding_owns_first_declarator"
@@ -109,7 +109,7 @@
     {
       "name": "wrong-owner-node",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "self.add_owner(id, Owner::Node(declarator));",
+      "old": "self.declarator_owner(id, declarator);",
       "new": "self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));",
       "expect": [
         "documentation::collector::js_tests::javascript_variable_binding_owns_first_declarator",

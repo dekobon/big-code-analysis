@@ -208,7 +208,9 @@ fn mode_calls_and_active_scope_are_observed() {
         // expected: the one property pass of each mode queries both owners, the file
         // and `f` (the selector `/` picks both of two), and 4 of the 15 tree nodes (the
         // selector `}` picks `}`, the doc comment, the name and the block, none of them
-        // a declaration), each with one projection, association and owner query.
+        // a declaration), each with one projection, association and owner query. `f`
+        // is a node owner with an association, so its node is asked for its owners
+        // once more: 4 + 1 owner queries of nodes.
         let queries = [
             Event::OwnerQuery,
             Event::NodeProjection,
@@ -216,7 +218,7 @@ fn mode_calls_and_active_scope_are_observed() {
             Event::NodeOwners,
         ]
         .map(|kind| events.iter().filter(|event| **event == kind).count());
-        assert_eq!(queries, [2, 4, 4, 4], "mode {mode}");
+        assert_eq!(queries, [2, 4, 4, 5], "mode {mode}");
         assert_eq!(
             exercise(b"\0\0\0///audit\nfn f() {}"),
             Ok(Outcome::Checked),
@@ -507,4 +509,23 @@ fn repeat_checks_nondefault_context_and_options() {
     }
     let second = parser.documentation(&context, &options).unwrap();
     assert_eq!(properties::repeat(&first, &second), Ok(()));
+}
+
+/// A JSDoc declaration's owner is its first declarator, and the declarator's
+/// node answers `node_owners` with that owner. The header tags are the
+/// version-one table's JavaScript (7) and Mozjs (8), default profile.
+#[test]
+fn jsdoc_declarator_owner_answers_for_its_node() {
+    for tag in [7, 8] {
+        let bytes = [&[tag, 0, 0][..], b"/**audit*/\nconst a = 1;\n"].concat();
+        let (result, events) = observation::capture(|| exercise(&bytes));
+        assert_eq!(result, Ok(Outcome::Checked), "tag {tag}");
+        // expected: the owner pass queries both owners, the file and `a = 1`
+        // (of two, the selector `/` picks both), and asks the declarator's
+        // node for its owners, the one owner with an association: 2 owner
+        // queries, and one node-owner query more than the node pass's 4.
+        let queries = [Event::OwnerQuery, Event::NodeOwners]
+            .map(|kind| events.iter().filter(|event| **event == kind).count());
+        assert_eq!(queries, [2, 5], "tag {tag}");
+    }
 }
