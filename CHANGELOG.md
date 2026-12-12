@@ -56,7 +56,11 @@ for historical reference.
     namespaces and variable declarators. Parameters stay pending.
   - C, C++, Mozcpp and Objective-C: Doxygen comments before and after
     declarations, file comments, trailing enumerator comments, named
-    references such as `@fn`, and template and linkage wrappers.
+    references such as `@fn`, and template and linkage wrappers. A
+    conditional or recovered candidate of a named reference has one
+    qualification record per reason however many references reach it,
+    read through the association's owners; a document's own
+    qualifications describe only its reference.
   - Go: doc comment groups, struct fields and interface elements.
   - Ruby: YARD on methods, visibility-wrapped definitions and attribute
     slots. As YARD reads it, a block may end up to two rows above its

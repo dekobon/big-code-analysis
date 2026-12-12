@@ -92,6 +92,15 @@ ordered source pieces. Neither a semantic owner nor a lexical scope is necessari
 with multiple owners, use `index.node_owners(node)` instead. Do not reuse a fact handle from
 another index, even over the same tree.
 
+A resolution describes the relationship; a qualification describes one subject of it. A
+Doxygen reference such as `@fn f` can reach a candidate under a preprocessor conditional or
+recovered from a syntax error. That candidate has one qualification per reason, however many
+references reach it, and you read it through the association's owners with
+`index.owner_associations(owner)`. `index.document_qualifications(document)` lists only the
+qualifications of the document's own reference, and `index.qualified_document` is `None` for a
+candidate qualification. An empty qualification list therefore does not prove that an
+association resolved: check its `resolution`.
+
 ## Distinguish empty results from errors {#empty-and-errors}
 
 An empty source can return a valid empty index. A cancelled collection does not return an

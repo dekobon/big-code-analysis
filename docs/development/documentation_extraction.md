@@ -156,6 +156,19 @@ Default enumeration retains selected documents, including disabled/metadata
 states. An explicit evidence option also exposes superseded and dangling
 candidates; ordinary owner queries do not return them as attached documents.
 
+An association's resolution describes the relationship between a document and
+its owners or candidates. A qualification describes one subject of that
+relationship: a named candidate owner that an explicit reference reached
+(`Conditional` under a preprocessor conditional, `GrammarBoundary` when
+recovered from a syntax error), or one document's explicit reference. A
+candidate has one record per reason however many references reach it, read
+through the association's owners; a document's own qualifications describe only
+its reference. So an empty qualification list is not proof that an association
+resolved, and an empty document list says nothing about the candidates. The
+order is node start and end byte, then candidate before reference, then the
+owner's or the document's position, then `Conditional` before
+`GrammarBoundary`.
+
 ### Identity and ordering
 
 Prefer opaque references borrowing their index. Node convenience checks the

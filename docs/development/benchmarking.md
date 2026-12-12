@@ -209,9 +209,12 @@ the legacy runner. It keeps separate typed results:
 
 Each ratio compares per-operation medians. Raw batch durations cannot be compared directly when
 repetition counts differ. Qualification construction holds references or candidates fixed while
-varying the other factor. It reports legitimate association-edge and qualification growth
-separately; a references-times-candidates product is output work, not proof
-of excessive overhead.
+varying the other factor, and reports association-edge and qualification growth separately.
+Enumerating the logical owner edges of R references to C candidates can be product-sized,
+because each association lists every candidate. Qualification storage and collection are not:
+a candidate has one record however many references reach it, and a reference has its own. So Q
+grows with the candidates and references themselves, never with their product, and a
+references-times-candidates term in qualification work is a defect.
 
 Each prepared cell runs one calibration ladder before any scheduled warmup or measurement:
 
