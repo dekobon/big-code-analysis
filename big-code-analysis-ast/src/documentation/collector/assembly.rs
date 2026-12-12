@@ -142,10 +142,6 @@ impl<'s> Builder<'s> {
             && !draft.gap
             && let Some(result) = self.named_document(document, draft.scope, resolver, budget)?
         {
-            for candidate in result.owners {
-                budget.step()?;
-                self.candidate_qualifications(document, candidate, budget)?;
-            }
             stored =
                 AssociationOwners::new(&self.index.facts.owner_lists, result.first, result.second);
             named_resolution = result

@@ -30,6 +30,10 @@ pub(super) struct Names {
 /// set an entry caches on its first resolution stays that entry's set.
 pub(super) struct NameResolver {
     names: Names,
+    /// Whether a resolution returned each candidate, by `CandidateId`. Set
+    /// when an entry's set is built, which is the only time its candidates
+    /// are read.
+    reached: Vec<bool>,
 }
 
 struct NameEntry {
@@ -37,9 +41,17 @@ struct NameEntry {
     owners: Vec<CandidateId>,
     complex: Vec<CandidateId>,
     /// The set of `owners`, built by the first resolution that reads it.
-    owner_set: Option<OwnerSet>,
+    owner_set: Option<StoredSet>,
     /// The set of `complex`, built by the first resolution that reads it.
-    complex_set: Option<OwnerSet>,
+    complex_set: Option<StoredSet>,
+}
+
+/// A candidate set an entry stored, with the qualification headline of its
+/// candidate when it has exactly one, so a later resolution reads neither.
+#[derive(Clone, Copy)]
+struct StoredSet {
+    set: OwnerSet,
+    headline: Option<UnresolvedReason>,
 }
 
 #[derive(Clone, Copy)]
@@ -52,20 +64,28 @@ pub(super) struct NamedOwner {
 }
 
 pub(super) struct NameResolution {
-    pub(super) owners: Vec<NamedOwner>,
-    /// The stored set of the first part of `owners`.
+    /// The stored set of the first owners.
     pub(super) first: Option<OwnerSet>,
-    /// The stored set of the rest of `owners`.
+    /// The stored set of the owners after them.
     pub(super) second: Option<OwnerSet>,
     pub(super) reason: Option<UnresolvedReason>,
     pub(super) pending: bool,
 }
 
 impl NameResolution {
+    /// The owners of `first`, then those of `second`.
+    #[cfg(test)]
+    fn owner_ids(&self, lists: &OwnerLists) -> Vec<OwnerId> {
+        [self.first, self.second]
+            .iter()
+            .flatten()
+            .flat_map(|set| lists.owners(set).iter().copied())
+            .collect()
+    }
+
     /// A reference the narrow grammar cannot read: no owner and no reason.
     fn pending() -> Self {
         Self {
-            owners: Vec::new(),
             first: None,
             second: None,
             reason: None,
@@ -193,29 +213,35 @@ fn lookup<'a, B: WorkBudget>(
     Ok(None)
 }
 
-/// Copies the candidates `ids` into `owners`, one step each, and returns
-/// their stored set: `cached`, or else the set this pass builds and caches
-/// there. No candidate gives no set.
+/// The stored set of the candidates `ids`: `cached`, or else the set built
+/// and cached now. Only the build reads the candidates, one step each, and
+/// marks each one reached. No candidate gives no set.
 fn read_candidates<B: WorkBudget>(
     candidates: &[NamedOwner],
+    reached: &mut [bool],
     ids: &[CandidateId],
-    cached: &mut Option<OwnerSet>,
-    owners: &mut Vec<NamedOwner>,
+    cached: &mut Option<StoredSet>,
     lists: &mut OwnerLists,
     budget: &B,
-) -> Result<Option<OwnerSet>, B::Error> {
-    // bca: suppress(nargs) -- one entry's candidate list and cached set, borrowed apart from `Names`, the resolution's owners, the arena and the budget.
+) -> Result<Option<StoredSet>, B::Error> {
+    // bca: suppress(nargs) -- one entry's candidate list and cached set, borrowed apart from `Names`, the reached flags, the arena and the budget.
+    if cached.is_some() || ids.is_empty() {
+        return Ok(*cached);
+    }
     let mut built = Vec::new();
     for &id in ids {
         budget.step()?;
-        owners.push(candidates[id.0]);
-        if cached.is_none() {
-            built.push(candidates[id.0].owner);
-        }
+        reached[id.0] = true;
+        built.push(candidates[id.0].owner);
     }
-    if cached.is_none() && !built.is_empty() {
-        *cached = Some(lists.set(&built));
-    }
+    let headline = match ids {
+        [id] => candidates[id.0].qualification.headline(),
+        _ => None,
+    };
+    *cached = Some(StoredSet {
+        set: lists.set(&built),
+        headline,
+    });
     Ok(*cached)
 }
 
@@ -281,7 +307,11 @@ impl Names {
 
     /// Ends insertion: the index can only resolve from now on.
     pub(super) fn into_resolver(self) -> NameResolver {
-        NameResolver { names: self }
+        let reached = vec![false; self.candidates.len()];
+        NameResolver {
+            names: self,
+            reached,
+        }
     }
 }
 
@@ -294,10 +324,17 @@ impl NameResolver {
         budget: &B,
     ) -> Result<(Vec<OwnerId>, Option<UnresolvedReason>), B::Error> {
         let result = self.resolve_in(reference, NodeId(0), lists, budget)?;
-        Ok((
-            result.owners.into_iter().map(|owner| owner.owner).collect(),
-            result.reason,
-        ))
+        Ok((result.owner_ids(lists), result.reason))
+    }
+
+    /// Every inserted candidate, in insertion order, with whether a
+    /// resolution returned it.
+    pub(super) fn candidates(&self) -> impl Iterator<Item = (NamedOwner, bool)> + '_ {
+        self.names
+            .candidates
+            .iter()
+            .copied()
+            .zip(self.reached.iter().copied())
     }
 
     /// Resolves `reference` in `scope`. The candidate sets of the entries it
@@ -310,7 +347,7 @@ impl NameResolver {
         lists: &mut OwnerLists,
         budget: &B,
     ) -> Result<NameResolution, B::Error> {
-        let names = &mut self.names;
+        let Self { names, reached } = self;
         let Some(tokens) = tokens::tokens(reference, budget)? else {
             return Ok(NameResolution::pending());
         };
@@ -324,7 +361,6 @@ impl NameResolver {
         } else {
             &mut names.identifiers
         };
-        let mut owners = Vec::new();
         let mut first = None;
         let mut second = None;
         let mut pending = false;
@@ -334,9 +370,9 @@ impl NameResolver {
             }
             first = read_candidates(
                 &names.candidates,
+                reached,
                 &entry.owners,
                 &mut entry.owner_set,
-                &mut owners,
                 lists,
                 budget,
             )?;
@@ -351,23 +387,29 @@ impl NameResolver {
                 pending = !entry.complex.is_empty();
                 second = read_candidates(
                     &names.candidates,
+                    reached,
                     &entry.complex,
                     &mut entry.complex_set,
-                    &mut owners,
                     lists,
                     budget,
                 )?;
             }
         }
-        let reason = match owners.as_slice() {
-            [] => Some(UnresolvedReason::MissingName),
-            [owner] => owner.qualification.headline(),
+        let count: usize = [first, second]
+            .iter()
+            .flatten()
+            .map(|stored| lists.owners(&stored.set).len())
+            .sum();
+        let reason = match count {
+            0 => Some(UnresolvedReason::MissingName),
+            // A set is stored only for a candidate, so the one owner is the
+            // one candidate of whichever set is present.
+            1 => first.or(second).and_then(|stored| stored.headline),
             _ => Some(UnresolvedReason::Ambiguous),
         };
         Ok(NameResolution {
-            owners,
-            first,
-            second,
+            first: first.map(|stored| stored.set),
+            second: second.map(|stored| stored.set),
             reason,
             pending,
         })
@@ -486,9 +528,9 @@ mod tests {
         assert!(first.second.is_none() && second.second.is_none());
         assert_eq!(
             second
-                .owners
+                .owner_ids(&lists)
                 .iter()
-                .map(|owner| owner.owner.0)
+                .map(|owner| owner.0)
                 .collect::<Vec<_>>(),
             [4, 2, 7]
         );

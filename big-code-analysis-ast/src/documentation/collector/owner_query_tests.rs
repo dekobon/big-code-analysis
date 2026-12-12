@@ -792,16 +792,17 @@ fn ambiguous_reference_with_a_conditional_candidate() {
     assert_eq!(shape.unreached, 0);
     // expected: `f(int)` at 0..14 is a plain candidate of both references.
     // `f(long)` at 21..36 sits in `#if A`, so it is a candidate of both and
-    // carries one conditional qualification per reference (0 and 1); it reads
-    // the pending scope of the `preproc_if` (assessment 0). `g` at 43..56 is no
-    // candidate; it reads its `preproc_else` scope (1) and then the enclosing
-    // `preproc_if` (0). `f(char)` at 64..79 is a plain candidate.
+    // carries one conditional qualification (0), however many references
+    // reach it; it reads the pending scope of the `preproc_if` (assessment
+    // 0). `g` at 43..56 is no candidate and, though conditional, has no
+    // qualification; it reads its `preproc_else` scope (1) and then the
+    // enclosing `preproc_if` (0). `f(char)` at 64..79 is a plain candidate.
     assert_eq!(
         shape.dump,
         concat!(
             "0 file: associations [] assessments [] qualifications []\n",
             "1 declaration 0..14: associations [0 1] assessments [] qualifications []\n",
-            "2 declaration 21..36: associations [0 1] assessments [0] qualifications [0 1]\n",
+            "2 declaration 21..36: associations [0 1] assessments [0] qualifications [0]\n",
             "3 declaration 43..56: associations [] assessments [1 0] qualifications []\n",
             "4 declaration 64..79: associations [0 1] assessments [] qualifications []\n",
         )
@@ -819,7 +820,7 @@ fn ambiguous_reference_with_a_conditional_candidate() {
             "translation_unit 0..106: owners [0] scope [] query assessments [] qualifications []\n",
             "declaration 0..14: owners [1] scope [] query assessments [] qualifications []\n",
             "preproc_if 15..63: pending scope [0] query assessments [0] qualifications []\n",
-            "declaration 21..36: owners [2] scope [0] query assessments [0] qualifications [0 1]\n",
+            "declaration 21..36: owners [2] scope [0] query assessments [0] qualifications [0]\n",
             "preproc_else 37..56: pending scope [1 0] query assessments [1 0] qualifications []\n",
             "declaration 43..56: owners [3] scope [1 0] query assessments [1 0] qualifications []\n",
             "declaration 64..79: owners [4] scope [] query assessments [] qualifications []\n",
@@ -1205,13 +1206,17 @@ fn direct_assessments_before_the_pending_scope() {
     // one pending assessment on both owners (0 for the first reference, 1 for
     // the second). Both declarations sit in `#if A`, whose pending scope holds
     // assessment 2. An owner lists its direct assessments in creation order and
-    // then its pending scope: [0 1 2], never [2 0 1].
+    // then its pending scope: [0 1 2], never [2 0 1]. Each declaration has one
+    // conditional qualification however many references reach it, and each
+    // reference comment one of its own. Ordered by node start, the candidate
+    // records at 6..27 and 28..41 (0 and 1) precede the reference records of
+    // the comments further down (2 and 3).
     assert_eq!(
         shape.dump,
         concat!(
             "0 file: associations [] assessments [] qualifications []\n",
-            "1 declaration 6..27: associations [0 1] assessments [0 1 2] qualifications [0 3]\n",
-            "2 declaration 28..41: associations [0 1] assessments [0 1 2] qualifications [1 4]\n",
+            "1 declaration 6..27: associations [0 1] assessments [0 1 2] qualifications [0]\n",
+            "2 declaration 28..41: associations [0 1] assessments [0 1 2] qualifications [1]\n",
         )
     );
     // expected: both associations list the exact match (owner 2) before the
@@ -1227,8 +1232,8 @@ fn direct_assessments_before_the_pending_scope() {
         concat!(
             "translation_unit 0..93: owners [0] scope [] query assessments [] qualifications []\n",
             "preproc_if 0..92: pending scope [2] query assessments [2] qualifications []\n",
-            "declaration 6..27: owners [1] scope [2] query assessments [0 1 2] qualifications [0 3]\n",
-            "declaration 28..41: owners [2] scope [2] query assessments [0 1 2] qualifications [1 4]\n",
+            "declaration 6..27: owners [1] scope [2] query assessments [0 1 2] qualifications [0]\n",
+            "declaration 28..41: owners [2] scope [2] query assessments [0 1 2] qualifications [1]\n",
         )
     );
 }

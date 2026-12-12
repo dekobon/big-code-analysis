@@ -333,8 +333,17 @@ fn ambiguous_candidates_keep_structured_qualification_and_reference_identity() {
                 );
                 assert_eq!(association.get().owner_count(), 2);
                 let document = index.facts().associated_document(association).unwrap();
-                let qualifications: Vec<_> =
-                    index.document_qualifications(document).unwrap().collect();
+                // expected: candidate qualifications are read through the
+                // association's owners, and the document's own list holds
+                // only qualifications of its reference: none here.
+                assert_eq!(index.document_qualifications(document).unwrap().len(), 0);
+                let qualifications: Vec<_> = (0..association.get().owner_count())
+                    .flat_map(|position| {
+                        let owner = index.facts().associated_owner(association, position);
+                        let view = index.owner_associations(owner.unwrap()).unwrap();
+                        view.qualifications().collect::<Vec<_>>()
+                    })
+                    .collect();
                 assert_eq!(
                     qualifications
                         .iter()
@@ -346,7 +355,7 @@ fn ambiguous_candidates_keep_structured_qualification_and_reference_identity() {
                 assert_eq!(index.qualifications().collect::<Vec<_>>(), qualifications);
                 for qualification in qualifications {
                     assert_eq!(qualification.get().subject, QualificationSubject::Candidate);
-                    assert_eq!(index.qualified_document(qualification).unwrap(), document);
+                    assert_eq!(index.qualified_document(qualification).unwrap(), None);
                     let owner = index.qualified_owner(qualification).unwrap().unwrap();
                     let Owner::Node(node) = owner.get() else {
                         panic!("candidate")
@@ -388,10 +397,6 @@ fn ambiguous_candidates_keep_structured_qualification_and_reference_identity() {
                             .unwrap()
                             .projection_pending()
                     );
-                    assert_eq!(
-                        index.document_qualifications(document).unwrap().len(),
-                        expected.len()
-                    );
                     assert!(
                         !index
                             .assessments()
@@ -403,7 +408,10 @@ fn ambiguous_candidates_keep_structured_qualification_and_reference_identity() {
                     foreign.document_qualifications(document),
                     Err(FactError::ForeignIndex)
                 ));
+                // expected: a foreign candidate handle is rejected, not
+                // answered with the `None` a candidate gets at home.
                 if let Some(q) = index.qualifications().next() {
+                    assert_eq!(q.get().subject, QualificationSubject::Candidate);
                     assert!(matches!(
                         foreign.qualified_document(q),
                         Err(FactError::ForeignIndex)
@@ -442,6 +450,15 @@ fn ambiguous_candidates_keep_structured_qualification_and_reference_identity() {
         b"/**@fn f*/"
     );
     assert!(index.qualified_owner(q).unwrap().is_none());
+    let document = index.associated_document(association).unwrap();
+    assert_eq!(index.qualified_document(q).unwrap(), Some(document));
+    assert_eq!(
+        index
+            .document_qualifications(document)
+            .unwrap()
+            .collect::<Vec<_>>(),
+        [q]
+    );
     for position in 0..2 {
         let owner = index
             .facts()
@@ -460,7 +477,7 @@ fn ambiguous_candidates_keep_structured_qualification_and_reference_identity() {
 
 #[cfg(feature = "cpp")]
 #[test]
-fn qualification_order_and_prepared_owner_memberships_follow_document_order() {
+fn two_references_to_one_conditional_candidate_share_its_one_qualification() {
     fn send_sync<T: Send + Sync>() {}
     let source = "/**@fn f*/\n#if FLAG\nvoid f();\n#endif\n/**@fn f*/";
     let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
@@ -474,27 +491,31 @@ fn qualification_order_and_prepared_owner_memberships_follow_document_order() {
     let documents: Vec<_> = index.documents().collect();
     let qualifications: Vec<_> = index.qualifications().collect();
     assert_eq!(documents.len(), 2);
-    assert_eq!(qualifications.len(), 2);
-    let owner = index.qualified_owner(qualifications[0]).unwrap().unwrap();
-    for (qualification, document) in qualifications.iter().zip(&documents) {
-        assert_eq!(index.qualified_document(*qualification).unwrap(), *document);
+    // expected: the conditional `f` is one subject, so the two references
+    // reach one candidate record; neither reference is conditional.
+    assert_eq!(qualifications.len(), 1);
+    let qualification = qualifications[0];
+    assert_eq!(qualification.get().subject, QualificationSubject::Candidate);
+    assert_eq!(qualification.get().reason, UnresolvedReason::Conditional);
+    assert_eq!(index.qualified_document(qualification).unwrap(), None);
+    let owner = index.qualified_owner(qualification).unwrap().unwrap();
+    for document in &documents {
+        assert_eq!(index.document_qualifications(*document).unwrap().len(), 0);
+    }
+    assert_eq!(index.associations().len(), 2);
+    for association in index.associations() {
+        assert_eq!(association.get().owner_count(), 1);
+        let reached = index.associated_owner(association, 0).unwrap();
+        assert_eq!(reached, owner);
         assert_eq!(
             index
-                .document_qualifications(*document)
+                .owner_associations(reached)
                 .unwrap()
+                .qualifications()
                 .collect::<Vec<_>>(),
-            [*qualification]
+            [qualification]
         );
-        assert_eq!(index.qualified_owner(*qualification).unwrap(), Some(owner));
     }
-    assert_eq!(
-        index
-            .owner_associations(owner)
-            .unwrap()
-            .qualifications()
-            .collect::<Vec<_>>(),
-        qualifications
-    );
     send_sync::<Qualification<'static>>();
     send_sync::<DocumentationIndex<'static>>();
 }

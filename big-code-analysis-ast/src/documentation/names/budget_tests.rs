@@ -135,28 +135,25 @@ fn ordinary_and_complex_candidates_intern_name_once() {
     assert_eq!(key_bytes_stored::observed() - before, 1);
     let mut resolver = names.into_resolver();
     let before = name_candidates::observed();
+    let mut lists = OwnerLists::default();
     let result = resolver
         .resolve_in(
             b"void f()",
             NodeId(0),
-            &mut OwnerLists::default(),
+            &mut lists,
             &super::super::budget::NoBudget,
         )
         .unwrap();
-    assert_eq!(result.owners.len(), 64);
+    assert_eq!(result.owner_ids(&lists).len(), 64);
     assert!(result.pending);
     assert_eq!(result.reason, Some(UnresolvedReason::Ambiguous));
     assert_eq!(name_candidates::observed() - before, 2);
+    let mut lists = OwnerLists::default();
     assert_eq!(
         resolver
-            .resolve_in(
-                b"f",
-                NodeId(1),
-                &mut OwnerLists::default(),
-                &super::super::budget::NoBudget,
-            )
+            .resolve_in(b"f", NodeId(1), &mut lists, &super::super::budget::NoBudget,)
             .unwrap()
-            .owners
+            .owner_ids(&lists)
             .len(),
         1
     );

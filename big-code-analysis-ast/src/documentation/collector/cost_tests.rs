@@ -863,13 +863,15 @@ fn an_owner_view_reads_every_list_it_is_in() {
 }
 
 /// What collecting one C source of named references cost: the qualification
-/// records and memberships it made, and the steps charged.
+/// records and memberships it made, the steps charged, and the probes of the
+/// walk's sibling-cache position searches, each of which charges one step.
 #[cfg(feature = "c")]
 #[derive(Clone, Copy, Debug)]
 struct ReferenceCost {
     qualifications: usize,
     memberships: usize,
     steps: usize,
+    sibling_probes: usize,
 }
 
 /// `body` after seventy file-level declarations, so the file root has more
@@ -877,8 +879,13 @@ struct ReferenceCost {
 /// records it at every size alike.
 #[cfg(feature = "c")]
 fn wide_root(body: &str) -> String {
-    let padding: String = (0..70).map(|at| format!("int z{at};\n")).collect();
-    format!("{padding}{body}")
+    use std::fmt::Write as _;
+    let mut source = String::new();
+    for at in 0..70 {
+        writeln!(source, "int z{at};").unwrap();
+    }
+    source.push_str(body);
+    source
 }
 
 /// Collects C `source`, which must parse without an error under a wide root
@@ -890,17 +897,19 @@ fn reference_cost(source: &str, references: usize) -> ReferenceCost {
     assert!(!root.has_error(), "{source}");
     assert!(root.child_count() > crate::node::WIDE_PARENT, "{source}");
     let steps = crate::documentation::budget::charges().steps;
-    let memberships = observations().qualification_memberships;
+    let before = observations();
     let index = parser
         .documentation(
             &DocumentationContext::default(),
             &DocumentationOptions::default(),
         )
         .unwrap();
+    let after = observations();
     let cost = ReferenceCost {
         qualifications: index.qualifications().len(),
-        memberships: observations().qualification_memberships - memberships,
+        memberships: after.qualification_memberships - before.qualification_memberships,
         steps: crate::documentation::budget::charges().steps - steps,
+        sibling_probes: after.sibling_slot_probes - before.sibling_slot_probes,
     };
     assert_eq!(index.associations().len(), references, "{source}");
     cost
@@ -948,8 +957,8 @@ fn named_references_cost_no_work_per_candidate() {
             [(8, few), (16, many)].map(|(references, cost)| {
                 format!(
                     "{shape} R={references} width={width}: qualifications {} memberships {} \
-                     steps {}",
-                    cost.qualifications, cost.memberships, cost.steps
+                     steps {} sibling probes {}",
+                    cost.qualifications, cost.memberships, cost.steps, cost.sibling_probes
                 )
             })
         })
@@ -971,15 +980,35 @@ fn named_references_cost_no_work_per_candidate() {
             );
         }
     }
-    for pair in cases.chunks_exact(2) {
-        let (shape, _, narrow_few, narrow_many) = pair[0];
-        let (_, _, wide_few, wide_many) = pair[1];
-        // expected: eight more references cost the same steps at either width:
-        // no step is charged per (reference, candidate).
+    // The steps eight more references add, without those of the sibling
+    // cache's position searches.
+    let added = |few: ReferenceCost, many: ReferenceCost| {
+        (many.steps - many.sibling_probes) - (few.steps - few.sibling_probes)
+    };
+    for [narrow, wide] in cases.as_chunks::<2>().0 {
+        let (shape, _, narrow_few, narrow_many) = *narrow;
+        let (_, _, wide_few, wide_many) = *wide;
+        // expected: eight more references cost the same steps at either
+        // width, so none is charged per (reference, candidate). The one
+        // width-dependent term is the walk's sibling cache: each reference
+        // comment is a child of the file root, and finding its position
+        // binary-searches the root's children, one step per probe. Plain and
+        // signature candidates are root children too, so that search grows
+        // with log2 of 70 + C + R (by 6 steps here), not with the candidates
+        // a reference names. It is set aside by its probe count.
         assert_eq!(
-            wide_many.steps - wide_few.steps,
-            narrow_many.steps - narrow_few.steps,
+            added(wide_few, wide_many),
+            added(narrow_few, narrow_many),
             "{shape}: {table:#?}"
         );
+        if shape == "conditional" {
+            // expected: the candidates sit in one `preproc_if`, so the root is
+            // as wide at either width and the steps are equal outright.
+            assert_eq!(
+                wide_many.steps - wide_few.steps,
+                narrow_many.steps - narrow_few.steps,
+                "{shape}: {table:#?}"
+            );
+        }
     }
 }

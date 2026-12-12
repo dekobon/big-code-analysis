@@ -1027,6 +1027,7 @@ impl<'s> Builder<'s> {
             budget.step()?;
             self.document(draft, &mut resolver, budget)?;
         }
+        self.candidate_qualifications(&resolver, budget)?;
         self.pending_scopes(budget)?;
         self.order_results(budget)
     }

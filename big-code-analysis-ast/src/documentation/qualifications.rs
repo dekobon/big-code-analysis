@@ -48,8 +48,11 @@ pub enum QualificationSubject {
     Reference,
 }
 
-/// One known conditional/recovery fact for a document and source occurrence.
-/// These records are available by default and do not imply pending implementation.
+/// One known conditional or recovery fact about exactly one subject: a named
+/// candidate owner, or one document's explicit reference. A candidate has one
+/// record per reason however many references reach it, and a reference one
+/// per reason. These records are available by default and do not imply
+/// pending implementation.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Qualification<'s> {
@@ -59,18 +62,60 @@ pub struct Qualification<'s> {
     pub reason: UnresolvedReason,
     /// Canonical candidate declaration or reference comment.
     pub node: NodeEvidence<'s>,
-    pub(super) document: DocumentId,
-    pub(super) owner: Option<OwnerId>,
+    pub(super) of: Qualified,
     pub(super) rank: u8,
 }
 
+/// The one subject a qualification record describes.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Qualified {
+    Candidate(OwnerId),
+    Reference(DocumentId),
+}
+
+impl<'s> Qualification<'s> {
+    /// A record of `reason`, whose rank is `rank`, about `of` at `node`.
+    pub(super) fn new(
+        of: Qualified,
+        reason: UnresolvedReason,
+        rank: u8,
+        node: NodeEvidence<'s>,
+    ) -> Self {
+        let subject = match of {
+            Qualified::Candidate(_) => QualificationSubject::Candidate,
+            Qualified::Reference(_) => QualificationSubject::Reference,
+        };
+        Self {
+            subject,
+            reason,
+            node,
+            of,
+            rank,
+        }
+    }
+}
+
 impl<'s> DocumentationIndex<'s> {
-    /// All semantic qualifications in document, source and explicit reason order.
+    /// Every recorded qualification once, ascending by the qualified node's
+    /// start and end byte, then candidate before reference, then the
+    /// subject's position (a candidate's owner in [`Facts::owners`], a
+    /// reference's document in [`DocumentationIndex::documents`]), then
+    /// `Conditional` before `GrammarBoundary`.
+    ///
+    /// Candidate records describe named owners that an explicit reference
+    /// reached, not every conditional or recovered declaration of the file.
     pub fn qualifications(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Qualification<'s>>> {
         self.qualification_refs(&self.qualifications_ordered)
     }
 
-    /// Known qualifications for one document, without scanning unrelated records.
+    /// The qualifications whose subject is this document's explicit
+    /// reference, in their relative order in
+    /// [`DocumentationIndex::qualifications`], without scanning unrelated
+    /// records.
+    ///
+    /// Candidate qualifications are read through an association's owners
+    /// ([`OwnerAssociations::qualifications`]), so an empty result says
+    /// nothing about the candidates.
     ///
     /// # Errors
     /// Rejects a document handle from another index.
@@ -82,20 +127,29 @@ impl<'s> DocumentationIndex<'s> {
         Ok(self.qualification_refs(&self.qualifications_by_document[document.ordinal]))
     }
 
-    /// The document linked by a qualification.
+    /// The document whose explicit reference this qualification describes,
+    /// or `None` for a candidate qualification.
     ///
     /// # Errors
-    /// Rejects a qualification handle from another index.
+    /// Rejects a qualification handle from another index, whatever its
+    /// subject.
     pub fn qualified_document(
         &self,
         qualification: FactRef<'_, Qualification<'s>>,
-    ) -> Result<FactRef<'_, Document<'s>>, FactError> {
+    ) -> Result<Option<FactRef<'_, Document<'s>>>, FactError> {
         self.facts.check_scope(qualification)?;
-        self.facts
-            .required(&self.facts.documents, qualification.get().document.0)
+        match qualification.get().of {
+            Qualified::Reference(document) => self
+                .facts
+                .required(&self.facts.documents, document.0)
+                .map(Some),
+            Qualified::Candidate(_) => Ok(None),
+        }
     }
 
-    /// The candidate owner, or None for reference-context qualification.
+    /// The named candidate owner this qualification describes, or `None`
+    /// for a reference qualification. For a handle of this index exactly
+    /// one of this and [`DocumentationIndex::qualified_document`] is `Some`.
     ///
     /// # Errors
     /// Rejects a qualification handle from another index.
@@ -104,10 +158,10 @@ impl<'s> DocumentationIndex<'s> {
         qualification: FactRef<'_, Qualification<'s>>,
     ) -> Result<Option<FactRef<'_, Owner<'s>>>, FactError> {
         self.facts.check_scope(qualification)?;
-        Ok(qualification
-            .get()
-            .owner
-            .and_then(|id| self.facts.reference(&self.facts.owners, id.0)))
+        Ok(match qualification.get().of {
+            Qualified::Candidate(owner) => self.facts.reference(&self.facts.owners, owner.0),
+            Qualified::Reference(_) => None,
+        })
     }
 
     pub(super) fn qualification_refs<'i>(

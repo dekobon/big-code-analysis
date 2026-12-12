@@ -332,8 +332,12 @@ crate::observation::counter!(
 );
 
 impl<'i, 's> OwnerAssociations<'i, 's> {
-    /// Known conditional/recovery facts for this candidate, independently of
-    /// association ambiguity and pending implementation assessments.
+    /// This owner's candidate qualifications, each once, in their relative
+    /// order in [`DocumentationIndex::qualifications`], independently of
+    /// association ambiguity and pending implementation assessments. For the
+    /// view of a node whose projection is pending: the candidate
+    /// qualifications anchored on that exact node, not those of its
+    /// enclosing scopes.
     pub fn qualifications(
         &self,
     ) -> impl ExactSizeIterator<Item = FactRef<'i, Qualification<'s>>> + '_ {
