@@ -106,6 +106,12 @@ pub(super) fn pending_output(fixture: Fixture, size: usize) -> usize {
     }
 }
 
+/// The records the last document's qualification query yields: its
+/// reference's, of which only a reference inside the conditional has one.
+pub(super) fn document_qualification_output(fixture: Fixture) -> usize {
+    usize::from(fixture == Fixture::Additional(AdditionalFixture::QualifiedPairs))
+}
+
 pub(super) fn fixture(
     probe: &SourceProbe,
     size: usize,
@@ -210,7 +216,10 @@ fn additional_fixture(
             }
         }
         A::MultilineAdjacentRanges => documents(index, 1, 1, 1, &vec!["audit"; size].join("\n"))?,
-        A::QualifiedCandidates | A::QualifiedReferences | A::QualifiedUnrelated => {
+        A::QualifiedCandidates
+        | A::QualifiedReferences
+        | A::QualifiedUnrelated
+        | A::QualifiedPairs => {
             qualifications(fixture, size, index)?;
         }
         A::PendingAncestry | A::PendingLate => {
@@ -296,10 +305,14 @@ fn qualifications(
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
     use big_code_analysis_ast::documentation::QualificationSubject;
-    let (documents, owners, total) = match fixture {
-        AdditionalFixture::QualifiedCandidates => (1, size, size),
-        AdditionalFixture::QualifiedReferences => (size, 2, 2 * size),
-        AdditionalFixture::QualifiedUnrelated => (size, 1, size),
+    // Documents, owners per association, candidate records, reference
+    // records. A candidate has one record however many references reach
+    // it, and only a reference inside the conditional has one of its own.
+    let (documents, owners, candidates, references) = match fixture {
+        AdditionalFixture::QualifiedCandidates => (1, size, size, 0),
+        AdditionalFixture::QualifiedReferences => (size, 2, 2, 0),
+        AdditionalFixture::QualifiedUnrelated => (size, 1, size, 0),
+        AdditionalFixture::QualifiedPairs => (size, 1, size, size),
         _ => {
             return Err(HarnessError(format!(
                 "{fixture:?} is not a qualification fixture"
@@ -311,9 +324,10 @@ fn qualifications(
         "qualification D/A counts",
     )?;
     require(
-        index.qualifications().len() == total,
+        index.qualifications().len() == candidates + references,
         "qualification output Q",
     )?;
+    let reference_records = usize::from(references > 0);
     for association in index.associations() {
         require(
             association.get().owner_count() == owners,
@@ -321,9 +335,15 @@ fn qualifications(
         )?;
         let doc = index.associated_document(association).map_err(failure)?;
         require(
-            index.document_qualifications(doc).map_err(failure)?.len() == owners,
+            index.document_qualifications(doc).map_err(failure)?.len() == reference_records,
             "document qualification adjacency",
         )?;
+        for q in index.document_qualifications(doc).map_err(failure)? {
+            require(
+                index.qualified_document(q).map_err(failure)? == Some(doc),
+                "qualification document identity",
+            )?;
+        }
         let expected_resolution = if owners > 1 {
             UnresolvedReason::Ambiguous
         } else {
@@ -333,28 +353,45 @@ fn qualifications(
             association.get().resolution == Resolution::Unresolved(expected_resolution),
             "qualified association resolution",
         )?;
-        let ordinal = index
-            .document_qualifications(doc)
-            .map_err(failure)?
-            .next()
-            .ok_or("document has no qualification")?;
-        require(
-            index.qualified_document(ordinal).map_err(failure)? == doc,
-            "qualification document identity",
-        )?;
+        for position in 0..owners {
+            let owner = index
+                .associated_owner(association, position)
+                .map_err(failure)?;
+            require(
+                index
+                    .owner_associations(owner)
+                    .map_err(failure)?
+                    .qualifications()
+                    .len()
+                    == 1,
+                "candidate owner qualification adjacency",
+            )?;
+        }
     }
+    let (mut candidate_records, mut reference_records) = (0, 0);
     for q in index.qualifications() {
+        let owner = index.qualified_owner(q).map_err(failure)?;
+        let document = index.qualified_document(q).map_err(failure)?;
+        let subject = match (owner, document) {
+            (Some(_), None) => {
+                candidate_records += 1;
+                QualificationSubject::Candidate
+            }
+            (None, Some(_)) => {
+                reference_records += 1;
+                QualificationSubject::Reference
+            }
+            _ => return Err("qualification has not exactly one subject".into()),
+        };
         require(
-            q.get().subject == QualificationSubject::Candidate
-                && q.get().reason == UnresolvedReason::Conditional,
-            "candidate qualification kind",
-        )?;
-        require(
-            index.qualified_owner(q).map_err(failure)?.is_some(),
-            "candidate qualification owner identity",
+            q.get().subject == subject && q.get().reason == UnresolvedReason::Conditional,
+            "qualification kind",
         )?;
     }
-    Ok(())
+    require(
+        (candidate_records, reference_records) == (candidates, references),
+        "qualification subjects",
+    )
 }
 
 fn evidence(

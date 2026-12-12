@@ -323,8 +323,10 @@ impl<'i, 's> Prepared<'i, 's> {
             | Operation::Retained
             | Operation::Map
             | Operation::MapPieces
-            | Operation::OwnerQualifications
-            | Operation::DocumentQualifications => 1,
+            | Operation::OwnerQualifications => 1,
+            Operation::DocumentQualifications => {
+                super::validation::document_qualification_output(probe.fixture)
+            }
             Operation::Pending => super::validation::pending_output(probe.fixture, size),
             Operation::Collect | Operation::Render | Operation::EvidencePair => 0,
         };
@@ -390,8 +392,8 @@ impl<'i, 's> Prepared<'i, 's> {
                         .document_qualifications(*document)
                         .map_err(failure)?
                         .count()
-                        == 1,
-                    "document qualification K=1",
+                        == super::validation::document_qualification_output(self.probe.fixture),
+                    "document qualification K",
                 )?;
             }
             Handle::Map(_) | Handle::Retained(_) => {

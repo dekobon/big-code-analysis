@@ -211,7 +211,8 @@ fn rust_registry_has_exact_operations_classes_and_ladders() {
         ("mixed-owner", Owner, [256, 512, 1024]),
         ("split-late-map", MapPieces, [1024, 2048, 4096]),
     ];
-    assert_eq!(REGISTRY.len(), 58);
+    // expected: 58 probes, then `qualifications/pair-document`.
+    assert_eq!(REGISTRY.len(), 59);
     for (probe, (id, operation, sizes)) in REGISTRY[RUST_LADDER].iter().zip(expected) {
         assert_eq!(probe.id, format!("documentation/rust-unit1/{id}"));
         assert_eq!(probe.operation, operation);
@@ -226,9 +227,11 @@ fn rust_registry_has_exact_operations_classes_and_ladders() {
             }
         );
     }
+    // expected: `qualifications/pair-document` is a document query, so a
+    // ninth fixed-output probe.
     for (class, expected) in [
         (StatisticClass::Exponent, 48),
-        (StatisticClass::FixedOutputRatio, 8),
+        (StatisticClass::FixedOutputRatio, 9),
         (StatisticClass::LogMapRatio, 2),
     ] {
         assert_eq!(

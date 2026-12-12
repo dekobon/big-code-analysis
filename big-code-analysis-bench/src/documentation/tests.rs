@@ -113,7 +113,8 @@ fn original_registry_ids_sizes_and_options_are_preserved() {
         assert_eq!(options.profile(), Profile::Default);
         assert!(!options.unbound_evidence() && !options.directive_evidence());
     }
-    assert_eq!(REGISTRY.len() - 31, 27);
+    // expected: 27 added probes, then `qualifications/pair-document`.
+    assert_eq!(REGISTRY.len() - 31, 28);
 }
 
 #[test]
@@ -134,7 +135,17 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
             if probe.class == StatisticClass::FixedOutputRatio
                 || probe.class == StatisticClass::LogMapRatio
             {
-                assert!(pair[0].query_output > 0, "{}", probe.id);
+                // expected: every fixed-output query yields at least one
+                // record, except the last document's of `qualified-unrelated`,
+                // whose qualifications are all candidate records.
+                let unrelated_document = probe.key() == "qualified-unrelated"
+                    && probe.operation == fixtures::Operation::DocumentQualifications;
+                assert_eq!(
+                    pair[0].query_output == 0,
+                    unrelated_document,
+                    "{}",
+                    probe.id
+                );
                 assert_eq!(pair[0].query_output, pair[1].query_output, "{}", probe.id);
             }
             if matches!(
@@ -143,6 +154,7 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                     | "qualified-unrelated"
                     | "qualified-candidates"
                     | "qualified-references"
+                    | "qualified-pairs"
                     | "trailing-enumerators"
             ) {
                 assert_eq!(
@@ -166,12 +178,15 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                 );
             }
             match probe.key() {
-                "qualified-candidates" | "qualified-unrelated" => {
+                "qualified-candidates" | "qualified-unrelated" | "qualified-pairs" => {
                     assert_eq!(pair[1].qualifications, pair[0].qualifications * 2);
                     assert_eq!(pair[1].edges, pair[0].edges * 2);
                 }
                 "qualified-references" => {
-                    assert_eq!(pair[1].qualifications, pair[1].documents * 2);
+                    // expected: the two conditional candidates have one
+                    // record each, however many documents reach them.
+                    assert_eq!(pair[0].qualifications, 2);
+                    assert_eq!(pair[1].qualifications, 2);
                     assert_eq!(pair[1].edges, pair[1].documents * 2);
                 }
                 "wide-depth" => {
@@ -249,9 +264,15 @@ fn prepared_query_counters_charge_only_declared_output() {
                     assert_eq!(after.identity_probes - before.identity_probes, 1);
                 }
                 Operation::OwnerQualifications | Operation::DocumentQualifications => {
+                    // expected: the one record read, except the last document
+                    // of `qualified-unrelated`, which has no reference record.
+                    let read = usize::from(
+                        probe.operation == Operation::OwnerQualifications
+                            || probe.key() == "qualified-pairs",
+                    );
                     assert_eq!(
                         after.qualification_reads - before.qualification_reads,
-                        1,
+                        read,
                         "{}",
                         probe.id
                     );
@@ -328,17 +349,23 @@ fn added_collection_axes_charge_actual_visits_and_qualification_memberships() {
                 probe.id
             );
             if probe.key().starts_with("qualified-") {
-                let q = if probe.key() == "qualified-references" {
-                    2 * size
-                } else {
-                    size
+                // expected: (candidate records, reference records). A
+                // candidate has one record however many references reach it;
+                // only a pair's reference, inside its conditional, has one.
+                let (candidates, references) = match probe.key() {
+                    "qualified-references" => (2, 0),
+                    "qualified-pairs" => (size, size),
+                    _ => (size, 0),
                 };
-                // Each candidate fact is indexed by document, owner and node.
+                // expected: a candidate record is filed on its owner and its
+                // owner's node, a reference record on its document.
                 assert_eq!(
                     after.qualification_memberships - before.qualification_memberships,
-                    3 * q
+                    2 * candidates + references,
+                    "{}",
+                    probe.id
                 );
-                assert_eq!(index.qualifications().len(), q);
+                assert_eq!(index.qualifications().len(), candidates + references);
                 if probe.key() == "qualified-candidates" {
                     // Per candidate: name key 3, one signature scan 12, and
                     // the hash/copy of void\0f\0(\0), as (void) keys as (), 20.
@@ -522,7 +549,7 @@ fn evidence_pair_executes_both_off_and_on_collections() {
 
 #[test]
 fn new_generated_names_keep_affine_bytes() {
-    for key in ["qualified-unrelated", "missing-name"] {
+    for key in ["qualified-unrelated", "qualified-pairs", "missing-name"] {
         let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
         let [a, b, c] = probe.sizes.map(|size| probe.source(size).unwrap().len());
         assert_eq!(c - b, 2 * (b - a), "{key}");
@@ -597,7 +624,8 @@ fn candidate_reference_overlap_and_unknown_signature_controls_are_distinct() {
             );
             assert_eq!(
                 index.qualified_document(q).unwrap(),
-                index.documents().next().unwrap()
+                (subject == QualificationSubject::Reference)
+                    .then(|| index.documents().next().unwrap())
             );
         }
     }

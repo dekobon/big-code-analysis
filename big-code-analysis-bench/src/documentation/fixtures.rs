@@ -75,6 +75,7 @@ pub(super) enum AdditionalFixture {
     QualifiedCandidates,
     QualifiedReferences,
     QualifiedUnrelated,
+    QualifiedPairs,
     PendingAncestry,
     PendingLate,
     WideDepth,
@@ -129,6 +130,7 @@ impl Fixture {
                 AdditionalFixture::QualifiedCandidates => "qualified-candidates",
                 AdditionalFixture::QualifiedReferences => "qualified-references",
                 AdditionalFixture::QualifiedUnrelated => "qualified-unrelated",
+                AdditionalFixture::QualifiedPairs => "qualified-pairs",
                 AdditionalFixture::PendingAncestry => "pending-ancestry",
                 AdditionalFixture::PendingLate => "pending-late",
                 AdditionalFixture::WideDepth => "wide-depth",
@@ -531,6 +533,9 @@ pub const REGISTRY: &[SourceProbe] = &[
         Operation::Collect,
         "grow C with D=1: E=Q=C; no D*C diagonal",
     ),
+    // Each candidate now has one qualification however many references
+    // reach it, so Q = 2, not 2D. The description string is frozen by the
+    // digest in `infrastructure_registry_preserves_every_original_cell_and_policy`.
     probe(
         "documentation/qualifications/references",
         Fixture::Additional(AdditionalFixture::QualifiedReferences),
@@ -547,6 +552,11 @@ pub const REGISTRY: &[SourceProbe] = &[
         Operation::OwnerQualifications,
         "grow unrelated Q/docs/owners; last owner qualification K=1",
     ),
+    // The fixture's qualifications are all candidate records, which a
+    // document's list does not hold, so the last document's query yields no
+    // record (K = 0); `qualifications/pair-document` measures K = 1. The
+    // description string is frozen by the digest in
+    // `infrastructure_registry_preserves_every_original_cell_and_policy`.
     probe(
         "documentation/qualifications/late-document",
         Fixture::Additional(AdditionalFixture::QualifiedUnrelated),
@@ -742,6 +752,14 @@ pub const REGISTRY: &[SourceProbe] = &[
         Operation::Collect,
         "grow enumerators/trailing ///< docs/D=E=n; one enum, depth fixed",
     ),
+    probe(
+        "documentation/qualifications/pair-document",
+        Fixture::Additional(AdditionalFixture::QualifiedPairs),
+        LANG::Cpp,
+        SMALL,
+        Operation::DocumentQualifications,
+        "grow D=C=n pairs: Q=2n; last document's reference qualification K=1",
+    ),
 ];
 
 impl SourceProbe {
@@ -875,6 +893,15 @@ impl SourceProbe {
                     let _ = writeln!(
                         source,
                         "#if FLAG\nvoid f{at:08}(void);\n#endif\n/**@fn f{at:08}*/\nint separator;"
+                    );
+                    source
+                })
+            }
+            Fixture::Additional(A::QualifiedPairs) => {
+                (0..size).fold(String::new(), |mut source, at| {
+                    let _ = writeln!(
+                        source,
+                        "#if FLAG\nvoid f{at:08}(void);\n/**@fn f{at:08}*/\n#endif\nint separator;"
                     );
                     source
                 })
