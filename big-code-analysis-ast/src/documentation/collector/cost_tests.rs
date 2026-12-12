@@ -861,3 +861,125 @@ fn an_owner_view_reads_every_list_it_is_in() {
     let assessments: Vec<_> = view.assessments().map(|record| record.ordinal).collect();
     assert_eq!(assessments, (0..8).collect::<Vec<_>>());
 }
+
+/// What collecting one C source of named references cost: the qualification
+/// records and memberships it made, and the steps charged.
+#[cfg(feature = "c")]
+#[derive(Clone, Copy, Debug)]
+struct ReferenceCost {
+    qualifications: usize,
+    memberships: usize,
+    steps: usize,
+}
+
+/// `body` after seventy file-level declarations, so the file root has more
+/// than `WIDE_PARENT` children at every size: the walk's sibling cache then
+/// records it at every size alike.
+#[cfg(feature = "c")]
+fn wide_root(body: &str) -> String {
+    let padding: String = (0..70).map(|at| format!("int z{at};\n")).collect();
+    format!("{padding}{body}")
+}
+
+/// Collects C `source`, which must parse without an error under a wide root
+/// into `references` associations.
+#[cfg(feature = "c")]
+fn reference_cost(source: &str, references: usize) -> ReferenceCost {
+    let parser = AnyParser::parse(LANG::C, source.as_bytes().to_vec(), None, None).unwrap();
+    let root = parser.root_node();
+    assert!(!root.has_error(), "{source}");
+    assert!(root.child_count() > crate::node::WIDE_PARENT, "{source}");
+    let steps = crate::documentation::budget::charges().steps;
+    let memberships = observations().qualification_memberships;
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let cost = ReferenceCost {
+        qualifications: index.qualifications().len(),
+        memberships: observations().qualification_memberships - memberships,
+        steps: crate::documentation::budget::charges().steps - steps,
+    };
+    assert_eq!(index.associations().len(), references, "{source}");
+    cost
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn named_references_cost_no_work_per_candidate() {
+    let plain = |references: usize, candidates: usize| {
+        let source = wide_root(&format!(
+            "{}{}",
+            "void f(int a);\n".repeat(candidates),
+            "/** @fn f */\n".repeat(references)
+        ));
+        reference_cost(&source, references)
+    };
+    let conditional = |references: usize, candidates: usize| {
+        let source = wide_root(&format!(
+            "#if A\n{}#endif\n{}",
+            "void f(int a);\n".repeat(candidates),
+            "/** @fn f */\n".repeat(references)
+        ));
+        reference_cost(&source, references)
+    };
+    let signature = |references: usize, each: usize| {
+        let source = wide_root(&format!(
+            "{}{}{}",
+            "int f(int x);\n".repeat(each),
+            "int f(int values[2]);\n".repeat(each),
+            "/**@fn int f(int x)*/\n".repeat(references)
+        ));
+        reference_cost(&source, references)
+    };
+    let cases = [
+        ("plain", 2, plain(8, 2), plain(16, 2)),
+        ("plain", 64, plain(8, 64), plain(16, 64)),
+        ("conditional", 2, conditional(8, 2), conditional(16, 2)),
+        ("conditional", 64, conditional(8, 64), conditional(16, 64)),
+        ("signature", 2, signature(8, 2), signature(16, 2)),
+        ("signature", 32, signature(8, 32), signature(16, 32)),
+    ];
+    let table: Vec<_> = cases
+        .iter()
+        .flat_map(|(shape, width, few, many)| {
+            [(8, few), (16, many)].map(|(references, cost)| {
+                format!(
+                    "{shape} R={references} width={width}: qualifications {} memberships {} \
+                     steps {}",
+                    cost.qualifications, cost.memberships, cost.steps
+                )
+            })
+        })
+        .collect();
+    for (shape, width, few, many) in cases {
+        // expected: a conditional candidate has one record, reached by every
+        // reference, filed on its owner and on its owner's node: C records and
+        // 2 x C memberships at R = 8 and at R = 16. No other shape has one.
+        let expected = if shape == "conditional" {
+            (width, 2 * width)
+        } else {
+            (0, 0)
+        };
+        for cost in [few, many] {
+            assert_eq!(
+                (cost.qualifications, cost.memberships),
+                expected,
+                "{table:#?}"
+            );
+        }
+    }
+    for pair in cases.chunks_exact(2) {
+        let (shape, _, narrow_few, narrow_many) = pair[0];
+        let (_, _, wide_few, wide_many) = pair[1];
+        // expected: eight more references cost the same steps at either width:
+        // no step is charged per (reference, candidate).
+        assert_eq!(
+            wide_many.steps - wide_few.steps,
+            narrow_many.steps - narrow_few.steps,
+            "{shape}: {table:#?}"
+        );
+    }
+}
