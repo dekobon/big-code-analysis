@@ -1071,10 +1071,11 @@ fn irules_collection_charges_steps_and_bytes_on_wide_inputs() {
         assert_eq!(index.documents().len(), 1);
         let steps = after.steps - before.steps;
         let bytes = after.bytes - before.bytes;
-        // expected: the fixed root/handler setup charges 165 steps and 48 bytes (the
-        // command scan takes no step for the included ranges);
+        // expected: the fixed root/handler setup charges 164 steps and 48 bytes (the
+        // command scan takes no step for the included ranges; the handler's one
+        // association charges a step for its owner set, none for its one owner);
         // each repeated command adds 62 structural steps and 16 scanned bytes.
-        assert_eq!(steps, 62 * count + 165);
+        assert_eq!(steps, 62 * count + 164);
         assert_eq!(bytes, 16 * count + 48);
     }
 }
@@ -1087,20 +1088,20 @@ fn irules_collection_charges_every_boundary_shape() {
             "single",
             b"# doc\nwhen HTTP_REQUEST {}\n".as_slice(),
             false,
-            (160, 44),
+            (159, 44),
         ),
-        ("run", b"# a\n# b\nwhen HTTP_REQUEST {}\n", false, (203, 50)),
+        ("run", b"# a\n# b\nwhen HTTP_REQUEST {}\n", false, (202, 50)),
         (
             "indented",
             b"  # doc\nwhen HTTP_REQUEST {}\n",
             false,
-            (160, 50),
+            (159, 50),
         ),
         (
             "continued-run",
             b"# a \\\n# b\nwhen HTTP_REQUEST {}\n",
             false,
-            (191, 43),
+            (190, 43),
         ),
         (
             "trim",
@@ -1109,7 +1110,7 @@ fn irules_collection_charges_every_boundary_shape() {
             // The grammar reads `set x 1` as a recovery node, so the bytes behind it are
             // searched for a hidden handler: 18 before the handler, one after it, and
             // the start of each of the three rows.
-            (263, 102),
+            (262, 102),
         ),
         (
             "crlf",
@@ -1123,7 +1124,7 @@ fn irules_collection_charges_every_boundary_shape() {
             "modifier",
             b"# doc\nwhen HTTP_REQUEST priority 100 timing on {}\n",
             false,
-            (242, 71),
+            (241, 71),
         ),
         (
             "late-modifier",
@@ -1131,14 +1132,14 @@ fn irules_collection_charges_every_boundary_shape() {
             false,
             (196, 49),
         ),
-        ("bare-args", b"# doc\nproc f args {}\n", false, (191, 39)),
+        ("bare-args", b"# doc\nproc f args {}\n", false, (190, 39)),
         (
             "escaped-name",
             b"# doc\nproc f\\ g {} {}\n",
             false,
-            (233, 42),
+            (232, 42),
         ),
-        ("braced-args", b"# doc\nproc f {} {}\n", false, (203, 39)),
+        ("braced-args", b"# doc\nproc f {} {}\n", false, (202, 39)),
         (
             "body",
             b"when HTTP_REQUEST {\n# a \\\n# b\n}\n",
@@ -1176,6 +1177,8 @@ fn irules_collection_charges_every_boundary_shape() {
         let after = charges();
         // expected: each input has a fixed parse tree and exact source spelling.
         // The pair is total charged structural steps and visited bytes for that shape.
+        // A document associated with its one owner charges one step for that owner's
+        // set and none for the owner.
         // The command scan reads the source context's included ranges at no step;
         // `nested` never asks it.
         assert_eq!(
