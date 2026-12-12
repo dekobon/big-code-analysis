@@ -109,7 +109,7 @@ pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     request: &mut SourceRequest<'_, 's>,
     budget: &B,
 ) -> Result<(), SourceError> {
-    // bca: suppress(nexits) -- defer or reject before canonicalizing a complete run; every identity failure precedes the sink.
+    // bca: suppress(nexits, halstead) -- defer or reject before canonicalizing a complete run; every identity failure precedes the sink.
     if R::Checker::SOURCE_POSITIONAL == PositionalDocs::Off {
         return Ok(());
     }

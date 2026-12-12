@@ -139,6 +139,7 @@ impl<'t> RunSelection<'t> {
         ancestors: Ancestors<'t, '_>,
         budget: &B,
     ) -> Result<Self, B::Error> {
+        // bca: suppress(halstead) -- one ordered selection: the gatherer, the bound offset, the prefix-gap row and the bound members share the marker and cached forward answers.
         let stretch = &collected.members;
         let code_before = collected.code_before;
         let code = context.bytes();
