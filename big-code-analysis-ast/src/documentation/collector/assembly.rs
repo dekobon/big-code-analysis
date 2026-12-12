@@ -258,16 +258,15 @@ impl<'s> Builder<'s> {
         fallback: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        if owners.count() != 0 {
-            for set in owners.sets() {
-                budget.step()?;
-                self.index.assessment_referrers.push(set, assessment);
-            }
-        }
         if owners.count() == 0 {
             self.index.canonical.nodes[fallback.0]
                 .pending
                 .push(assessment);
+            return Ok(());
+        }
+        for set in owners.sets() {
+            budget.step()?;
+            self.index.assessment_referrers.push(set, assessment);
         }
         Ok(())
     }
