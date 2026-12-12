@@ -750,7 +750,13 @@ impl WordSlot {
 const _: () = assert!(WordSlot::SourceDocMarker as usize + 1 == WordSlot::COUNT);
 
 /// Answers that are a fact of one node, memoised for one walk and keyed
-/// by node id, which is unique within a tree. Most are about the node's
+/// by node id. tree-sitter's id is the address of the node's subtree
+/// slot, so no two nodes of one tree share it, a zero-width MISSING
+/// token or an `ERROR` node included; only a node of another tree can,
+/// when a reparse reuses a subtree. Each walk that lends a memo builds
+/// its own [`FoldCache`] over one tree, so an id names one node here
+/// (`ruby_recovered_nodes_beside_a_documented_def_keep_their_targets`
+/// pins it on recovered trees). Most are about the node's
 /// own subtree: Doxygen's "does this preprocessor conditional hold an
 /// entry", asked of every conditional a doc comment's stretch meets;
 /// the Tcl family's "can this argument list be read by position", asked

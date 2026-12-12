@@ -2605,3 +2605,145 @@ fn ruby_grammar_shapes_the_unit_relies_on() {
     assert_eq!(&source[comment.end_byte()..method.start_byte()], b"\n");
     assert_eq!(&source[method.end_byte()..root.end_byte()], b"\r\n");
 }
+
+#[cfg(feature = "ruby")]
+type RecoveryCase = (
+    &'static [u8],
+    &'static [(&'static str, Range<usize>)],
+    CompleteView,
+);
+
+// The source view memoises its target questions per node id. tree-sitter
+// gives every node of one tree its own id, a recovered one included: a
+// zero-width MISSING token, two zero-width nodes at one offset, an ERROR
+// wrapper. Each fixture asserts that, and that the documented
+// declaration next to the recovered node keeps its own target.
+#[cfg(feature = "ruby")]
+#[test]
+#[allow(clippy::too_many_lines)]
+fn ruby_recovered_nodes_beside_a_documented_def_keep_their_targets() {
+    let awaiting = "Selected local or wrapper form awaits owner projection";
+    let projection = "Recognized declaration requires a semantic projection";
+    let unresolved = Resolution::Unresolved(UnresolvedReason::GrammarBoundary);
+    let pending_edge = |binding: (&'static str, Range<usize>), scope| Edge {
+        document: 0,
+        resolution: unresolved,
+        binding: Some(binding),
+        scope,
+        owners: vec![],
+    };
+    let pending_pair = |site: (&'static str, Range<usize>)| {
+        unordered([
+            pending(awaiting, Some(site.clone()), Some(0)),
+            pending(projection, Some(site), None),
+        ])
+    };
+    let cases: [RecoveryCase; 6] = [
+        // expected: the missing `end` is zero-width at 11; the method
+        // stays the binding, awaiting projection as any recovered def does.
+        (
+            b"# doc\ndef f\n",
+            &[("end", 11..11)],
+            CompleteView {
+                documents: one_doc(0..5, "doc"),
+                associations: vec![pending_edge(("method", 6..11), ("program", 0..12))],
+                assessments: pending_pair(("method", 6..11)),
+                ..CompleteView::default()
+            },
+        ),
+        // expected: an empty heredoc's zero-width `heredoc_end` and the
+        // missing `end` share offset 25 and not an id.
+        (
+            b"# doc\ndef f\n  x = <<~EOS\n",
+            &[("heredoc_end", 25..25), ("end", 25..25)],
+            CompleteView {
+                documents: one_doc(0..5, "doc"),
+                associations: vec![pending_edge(("method", 6..25), ("program", 0..25))],
+                assessments: pending_pair(("method", 6..25)),
+                ..CompleteView::default()
+            },
+        ),
+        // expected: the source target question is asked of the ERROR
+        // twice and answered from the memo; f keeps doc, doc2 attaches to
+        // nothing.
+        (
+            b"# doc\ndef f; end\n# doc2\ndef g(\n",
+            &[("ERROR", 24..30)],
+            CompleteView {
+                documents: one_doc(0..5, "doc"),
+                associations: vec![edge(
+                    0,
+                    ("method", 6..16),
+                    ("program", 0..31),
+                    vec![Owned::Node("method", 6..16)],
+                )],
+                evidence: vec![(CandidateDisposition::Unattached, 17..23)],
+                ..CompleteView::default()
+            },
+        ),
+        // expected: under an ERROR wrapper the modifier still stands for
+        // its method, whose answer the memo also holds for the wrapper.
+        (
+            b"class C\n# a\ndef f; end if\nend\n",
+            &[("ERROR", 0..29)],
+            CompleteView {
+                documents: vec![comment(8..11, "a", [(0..1, Copied(10..11))])],
+                associations: vec![Edge {
+                    owners: vec![Owned::Node("method", 12..22)],
+                    ..pending_edge(("if_modifier", 12..29), ("ERROR", 0..29))
+                }],
+                ..CompleteView::default()
+            },
+        ),
+        // expected: the modifier's missing condition is zero-width at 23.
+        (
+            b"# doc\ndef f; end unless\n",
+            &[("identifier", 23..23)],
+            CompleteView {
+                documents: one_doc(0..5, "doc"),
+                associations: vec![pending_edge(("unless_modifier", 6..23), ("program", 0..24))],
+                assessments: pending_pair(("unless_modifier", 6..23)),
+                ..CompleteView::default()
+            },
+        ),
+        // expected: the ERROR swallows the class; a is left unattached
+        // above the broken f, b documents g.
+        (
+            b"class C\n# a\ndef f\n  x(\nend\n# b\ndef g; end\nend\n",
+            &[("ERROR", 0..45)],
+            CompleteView {
+                documents: vec![comment(27..30, "b", [(0..1, Copied(29..30))])],
+                associations: vec![Edge {
+                    owners: vec![Owned::Node("method", 31..41)],
+                    ..pending_edge(("method", 31..41), ("ERROR", 0..45))
+                }],
+                evidence: vec![(CandidateDisposition::Unattached, 8..11)],
+                ..CompleteView::default()
+            },
+        ),
+    ];
+    for (source, recovered, expected) in cases {
+        let parser = AnyParser::parse(LANG::Ruby, source.to_vec(), None, None).unwrap();
+        for (kind, range) in recovered {
+            let node = node_at(&parser, kind, range.clone());
+            assert!(
+                node.is_missing() || node.is_error() || range.is_empty(),
+                "{kind} {range:?}"
+            );
+        }
+        let mut ids = std::collections::HashSet::new();
+        for node in parser.root_node().preorder() {
+            assert!(ids.insert(node.id()), "{}", source.escape_ascii());
+        }
+        let options = DocumentationOptions {
+            retain_unbound: true,
+            ..DocumentationOptions::default()
+        };
+        assert_eq!(
+            complete_agreed(&indexes(&parser, &options), source),
+            expected,
+            "{}",
+            source.escape_ascii()
+        );
+    }
+}
