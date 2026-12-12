@@ -298,6 +298,7 @@ fn additional_fixture(
         A::ReferenceDiagonal => reference_diagonal(size, index)?,
         A::TemplateSlotsDiagonal => wrapper_diagonal(size, nodes, index, "template_declaration")?,
         A::ModifierSlotsDiagonal => wrapper_diagonal(size, nodes, index, "if_modifier")?,
+        A::TrailingMembersAfterComma => trailing_members(size, nodes, index)?,
     }
     Ok(())
 }
@@ -365,6 +366,59 @@ fn reference_diagonal(size: usize, index: &DocumentationIndex<'_>) -> Result<(),
         candidates.iter().collect::<HashSet<_>>().len() == size,
         "diagonal candidates are distinct",
     )
+}
+
+/// `size` trailing `///<x` rows after the comma of `A`, beside `size` `/**/`
+/// comments, in one `enumerator_list`: each row is its own document of one
+/// fragment and text `x`, and every association names `A`, the enumerator
+/// before the comma.
+fn trailing_members(
+    size: usize,
+    nodes: &[(Node<'_>, usize)],
+    index: &DocumentationIndex<'_>,
+) -> Result<(), HarnessError> {
+    let count = |kind| nodes.iter().filter(|(node, _)| node.kind() == kind).count();
+    require(count("enumerator_list") == 1, "trailing members enum count")?;
+    // `P0`..`P31`, `X`, `A` and `B`; the `/**/` and `///<x` comments.
+    require(count("enumerator") == 35, "trailing members enumerators")?;
+    require(count("comment") == 2 * size, "trailing members comments")?;
+    require(
+        index.assessments().len() == 0,
+        "trailing members assessments",
+    )?;
+    require(
+        index.documents().len() == size && index.associations().len() == size,
+        "trailing members D/A counts",
+    )?;
+    let mut owners = HashSet::new();
+    for association in index.associations() {
+        require(
+            association.get().resolution == Resolution::Resolved
+                && association.get().owner_count() == 1,
+            "trailing members association resolution/owner count",
+        )?;
+        let document = index.associated_document(association).map_err(failure)?;
+        let text = index
+            .complete_text(document)
+            .map_err(failure)?
+            .ok_or("complete text absent")?;
+        require(
+            document.get().fragment_count() == 1 && text.text() == "x",
+            "trailing members document text",
+        )?;
+        let owner = index.associated_owner(association, 0).map_err(failure)?;
+        require(
+            matches!(
+                owner.get(),
+                Owner::Node(node)
+                    if node.node().kind() == "enumerator"
+                        && &index.source()[node.node().byte_range()] == b"A"
+            ),
+            "a trailing member documents the enumerator before its comma",
+        )?;
+        owners.insert(owner);
+    }
+    require(owners.len() == 1, "trailing members share one owner")
 }
 
 /// `size` nested `wrapper` nodes over one declaration of `size` slots, and

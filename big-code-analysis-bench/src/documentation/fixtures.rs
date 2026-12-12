@@ -89,6 +89,7 @@ pub(super) enum AdditionalFixture {
     ReferenceDiagonal,
     TemplateSlotsDiagonal,
     ModifierSlotsDiagonal,
+    TrailingMembersAfterComma,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,6 +148,7 @@ impl Fixture {
                 AdditionalFixture::ReferenceDiagonal => "reference-diagonal",
                 AdditionalFixture::TemplateSlotsDiagonal => "template-slots-diagonal",
                 AdditionalFixture::ModifierSlotsDiagonal => "modifier-slots-diagonal",
+                AdditionalFixture::TrailingMembersAfterComma => "trailing-members-after-comma",
             },
             Self::Rust(fixture) => match fixture {
                 RustFixture::Mixed => "rust-mixed",
@@ -798,6 +800,14 @@ pub const REGISTRY: &[SourceProbe] = &[
         Operation::Collect,
         "grow D=W=n: n if-modifiers over n attr_reader slots; one owner list",
     ),
+    probe(
+        "documentation/remediation/doxygen-trailing-members",
+        Fixture::Additional(AdditionalFixture::TrailingMembersAfterComma),
+        LANG::C,
+        LARGE,
+        Operation::Collect,
+        "grow k trailing ///< members after one comma beside k comments; D=k, one enum",
+    ),
 ];
 
 impl SourceProbe {
@@ -1041,6 +1051,12 @@ impl SourceProbe {
                 "class C\n  attr_reader {}{}\nend\n",
                 names(":a", size),
                 " if x".repeat(size)
+            ),
+            Fixture::Additional(A::TrailingMembersAfterComma) => format!(
+                "enum E {{ {}, X, {}A, {}B }};",
+                names("P", 32),
+                "/**/ ".repeat(size),
+                "///<x\n".repeat(size)
             ),
         };
         Ok(source.into_bytes())

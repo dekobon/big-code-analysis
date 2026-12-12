@@ -164,6 +164,12 @@ guard charged work and retained storage whatever their size:
 `cpp_template_depth_adds_no_owner_storage_or_per_owner_work` and
 `ruby_modifier_depth_adds_no_owner_storage_or_per_owner_work`.
 
+`documentation/remediation/doxygen-trailing-members` grows one factor that hides a product:
+k `///<` members after one enumerator comma, beside k comments that the search for the
+comma's enumerator walks back over. Finding that enumerator once per member costs k × k
+steps. `trailing_members_after_one_comma_find_its_enumerator_once` in the same file pins the
+steps exactly.
+
 Ordinary fixtures parse once through `Ast` and call the borrowed collector with
 `Ast::language`, `Ast::as_tree_sitter` and `Ast::source`. Deliberate included-range fixtures
 retain their exact tree and byte buffer. Storage has three lifetime layers: owned parses,

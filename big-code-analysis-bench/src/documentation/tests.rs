@@ -114,8 +114,8 @@ fn original_registry_ids_sizes_and_options_are_preserved() {
         assert!(!options.unbound_evidence() && !options.directive_evidence());
     }
     // expected: 27 added probes, then `qualifications/pair-document`, then
-    // the three diagonal probes.
-    assert_eq!(REGISTRY.len() - 31, 31);
+    // the three diagonal probes, then `remediation/doxygen-trailing-members`.
+    assert_eq!(REGISTRY.len() - 31, 32);
 }
 
 #[test]
@@ -159,6 +159,7 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                     | "qualified-pairs"
                     | "trailing-enumerators"
                     | "reference-diagonal"
+                    | "trailing-members-after-comma"
             ) {
                 assert_eq!(
                     pair[0].depth, pair[1].depth,
@@ -209,6 +210,21 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                         assert_eq!(counts.documents, n, "{}", probe.id);
                         assert_eq!(counts.edges, n * n, "{}", probe.id);
                         assert_eq!(counts.qualifications, n, "{}", probe.id);
+                    }
+                }
+                "trailing-members-after-comma" => {
+                    // expected: one `enumerator_list` of 35 enumerators, k
+                    // `/**/` comments, k `///<x` rows, 34 commas and two
+                    // braces (2k + 71 children, the widest node); one
+                    // document and one owner edge per row, no qualification.
+                    for (counts, &k) in pair.iter().zip(sizes) {
+                        assert_eq!(counts.width, 2 * k + 71, "{}", probe.id);
+                        assert_eq!(
+                            (counts.documents, counts.edges, counts.qualifications),
+                            (k, k, 0),
+                            "{}",
+                            probe.id
+                        );
                     }
                 }
                 "template-slots-diagonal" | "modifier-slots-diagonal" => {
@@ -727,8 +743,7 @@ fn diagonal_probes_are_the_last_three_collections_on_the_large_ladder() {
             LANG::Ruby,
         ),
     ];
-    assert_eq!(REGISTRY.len(), 59 + expected.len());
-    for (probe, (id, key, language)) in REGISTRY[59..].iter().zip(expected) {
+    for (probe, (id, key, language)) in REGISTRY[59..62].iter().zip(expected) {
         assert_eq!(probe.id, format!("documentation/{id}"));
         assert_eq!(probe.key(), key);
         assert_eq!(probe.language, language);
@@ -736,6 +751,96 @@ fn diagonal_probes_are_the_last_three_collections_on_the_large_ladder() {
         assert_eq!(probe.operation, fixtures::Operation::Collect, "{id}");
         assert_eq!(probe.class, StatisticClass::Exponent, "{id}");
         assert_eq!(probe.bound, 1.50, "{id}");
+    }
+}
+
+#[test]
+fn trailing_members_probe_is_the_last_collection_on_the_model_ladder() {
+    // expected: appended after the diagonal probes; every field but its id,
+    // fixture and dimensions is the one of `doxygen-trailing-enumerators`.
+    let model = REGISTRY
+        .iter()
+        .find(|p| p.id == "documentation/remediation/doxygen-trailing-enumerators")
+        .unwrap();
+    assert_eq!(REGISTRY.len(), 63);
+    let probe = REGISTRY[62];
+    assert_eq!(
+        probe.id,
+        "documentation/remediation/doxygen-trailing-members"
+    );
+    assert_eq!(probe.key(), "trailing-members-after-comma");
+    assert_eq!(
+        probe.dimensions,
+        "grow k trailing ///< members after one comma beside k comments; D=k, one enum"
+    );
+    assert_eq!(probe.language, model.language);
+    assert_eq!(probe.sizes, model.sizes);
+    assert_eq!(probe.operation, model.operation);
+    assert_eq!(probe.class, model.class);
+    assert_eq!(probe.bound, model.bound);
+    assert_eq!(probe.timing, model.timing);
+    assert_eq!(probe.policy, model.policy);
+    let options = |probe: &SourceProbe| {
+        let options = probe.options();
+        (
+            options.profile(),
+            options.unbound_evidence(),
+            options.directive_evidence(),
+        )
+    };
+    assert_eq!(options(&probe), options(model));
+}
+
+#[test]
+fn trailing_members_validation_rejects_a_rung_without_its_shape() {
+    let probe = REGISTRY
+        .iter()
+        .find(|p| p.key() == "trailing-members-after-comma")
+        .unwrap();
+    let parsed = Parsed::new(probe, 32).unwrap();
+    let index = parsed.collect(probe).unwrap();
+    Prepared::new(probe, 32, &parsed, &index).unwrap();
+    let error = Prepared::new(probe, 64, &parsed, &index).err().unwrap();
+    assert_eq!(error.0, "trailing members comments");
+    // The same counts with the rows after `B,` (so they document `B`), and
+    // with every other row spelling `y`.
+    for (source, expected) in [
+        (
+            format!(
+                "enum E {{ {}, X, {}A, B, {}C }};",
+                (0..31)
+                    .map(|at| format!("P{at}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                "/**/ ".repeat(32),
+                "///<x\n".repeat(32)
+            ),
+            "a trailing member documents the enumerator before its comma",
+        ),
+        (
+            format!(
+                "enum E {{ {}, X, {}A, {}B }};",
+                (0..32)
+                    .map(|at| format!("P{at}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                "/**/ ".repeat(32),
+                "///<x\n///<y\n".repeat(16)
+            ),
+            "trailing members document text",
+        ),
+    ] {
+        let parsed = Parsed::Ordinary(
+            big_code_analysis::Ast::parse(big_code_analysis::Source::new(
+                probe.language,
+                source.as_bytes(),
+            ))
+            .unwrap(),
+        );
+        assert!(!parsed.tree().root_node().has_error(), "{source}");
+        let index = parsed.collect(probe).unwrap();
+        let error = Prepared::new(probe, 32, &parsed, &index).err().unwrap();
+        assert_eq!(error.0, expected, "{source}");
     }
 }
 

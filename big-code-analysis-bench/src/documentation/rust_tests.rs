@@ -212,8 +212,8 @@ fn rust_registry_has_exact_operations_classes_and_ladders() {
         ("split-late-map", MapPieces, [1024, 2048, 4096]),
     ];
     // expected: 58 probes, then `qualifications/pair-document`, then the
-    // three diagonal probes.
-    assert_eq!(REGISTRY.len(), 62);
+    // three diagonal probes, then `remediation/doxygen-trailing-members`.
+    assert_eq!(REGISTRY.len(), 63);
     for (probe, (id, operation, sizes)) in REGISTRY[RUST_LADDER].iter().zip(expected) {
         assert_eq!(probe.id, format!("documentation/rust-unit1/{id}"));
         assert_eq!(probe.operation, operation);
@@ -229,10 +229,11 @@ fn rust_registry_has_exact_operations_classes_and_ladders() {
         );
     }
     // expected: `qualifications/pair-document` is a document query, so a
-    // ninth fixed-output probe; the three diagonal probes are collections,
-    // so 48 + 3 exponent probes.
+    // ninth fixed-output probe; the three diagonal probes and
+    // `remediation/doxygen-trailing-members` are collections, so 48 + 4
+    // exponent probes.
     for (class, expected) in [
-        (StatisticClass::Exponent, 51),
+        (StatisticClass::Exponent, 52),
         (StatisticClass::FixedOutputRatio, 9),
         (StatisticClass::LogMapRatio, 2),
     ] {
