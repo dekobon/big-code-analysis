@@ -28,15 +28,16 @@ def cases():
     yield (
         "candidate-root",
         qualification,
-        "let node = self.index.canonical.nodes[self.index.owner_nodes[candidate.owner.0].0].evidence;",
-        f"let node = {root};",
+        "            let node =\n"
+        "                self.index.canonical.nodes[self.index.owner_nodes[candidate.owner.0].0].evidence;",
+        f"            let node = {root};",
         "qualification candidate evidence differs from owner",
     )
     yield (
         "reference-root",
         qualification,
-        "        self.qualify(document, node, qualification, None, budget)",
-        f"        self.qualify(document, {root}, qualification, None, budget)",
+        "        self.qualify(Qualified::Reference(document), node, qualification, budget)",
+        f"        self.qualify(Qualified::Reference(document), {root}, qualification, budget)",
         "qualification reference evidence is not a document fragment",
     )
     for name, reason in [
