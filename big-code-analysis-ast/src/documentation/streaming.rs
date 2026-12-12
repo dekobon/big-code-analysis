@@ -9,6 +9,9 @@ pub mod positional;
 
 /// Stream a positional comment and its completed run's original inclusive rows.
 /// Coverage follows the current comment's billing and excludes directive members.
+/// A language routed here (Go, Ruby, Lua) has no `DOC_BINDING` and no doc marker,
+/// so no `BoundComment` event is emitted; the root test
+/// `documentation_positional_stream_languages_bind_no_doc_comment` pins this.
 pub fn positional_comment<'t, T: crate::Checker>(
     node: &Node<'t>,
     code: &[u8],

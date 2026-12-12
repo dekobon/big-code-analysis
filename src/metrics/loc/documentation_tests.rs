@@ -268,6 +268,136 @@ fn documentation_rust_legacy_event_sequence_is_exact() {
     );
 }
 
+/// `positional_comment` bills a `BoundComment` event as a marker language's, which is
+/// exact only because no language routed to it binds a doc comment. The languages
+/// routed to it are read off the LOC walk itself: a language's comment arm reaches the
+/// positional scan only through `positional_comment`, and that scan counts itself on
+/// `positional_runs_collected` at the last comment of every run. So each language's
+/// primary fixture finds them, provided it holds a comment. The source view's
+/// positional stream is chosen by `SOURCE_POSITIONAL`, and a language read there must
+/// not also bind through the marker stream. expected: the LOC walk routes Go, Ruby and
+/// Lua; the source view reads those and Bash; none of them has a `DOC_BINDING`.
+#[cfg(any(
+    feature = "bash",
+    feature = "c",
+    feature = "c-family-helpers",
+    feature = "cpp",
+    feature = "csharp",
+    feature = "elixir",
+    feature = "go",
+    feature = "groovy",
+    feature = "irules",
+    feature = "java",
+    feature = "javascript",
+    feature = "kotlin",
+    feature = "lua",
+    feature = "mozcpp",
+    feature = "mozjs",
+    feature = "objc",
+    feature = "perl",
+    feature = "php",
+    feature = "python",
+    feature = "ruby",
+    feature = "rust",
+    feature = "tcl",
+    feature = "typescript",
+))]
+#[test]
+fn documentation_positional_stream_languages_bind_no_doc_comment() {
+    use big_code_analysis_ast::documentation::streaming::positional::positional_runs_collected;
+    use big_code_analysis_ast::with_any_parser;
+    let (mut routed, mut read, mut uncommented) = (Vec::new(), Vec::new(), Vec::new());
+    let mut checked = 0;
+    for lang in LANG::into_enum_iter().filter(LANG::is_enabled) {
+        checked += 1;
+        let fixture = big_code_analysis_ast::test_support::documentation::primary(lang);
+        let source = big_code_analysis_ast::test_support::documentation::source(fixture);
+        let parser =
+            big_code_analysis_ast::AnyParser::parse(lang, source.clone(), None, None).unwrap();
+        let facts = with_any_parser!(&parser, |p| stream_facts(p));
+        if !facts.commented {
+            uncommented.push(lang);
+        }
+        if facts.source_positional {
+            assert!(!facts.binds, "{lang:?}");
+            read.push(lang);
+        }
+        let before = positional_runs_collected::observed();
+        analyze(
+            Source::new(lang, &source),
+            MetricsOptions::default().with_only(&[Metric::Loc]),
+        )
+        .unwrap();
+        if positional_runs_collected::observed() != before {
+            assert!(!facts.binds, "{lang:?}");
+            routed.push(lang);
+        }
+    }
+    assert!(checked > 0);
+    let enabled =
+        |langs: &[LANG]| -> Vec<LANG> { langs.iter().copied().filter(LANG::is_enabled).collect() };
+    assert_eq!(
+        read,
+        enabled(&[LANG::Go, LANG::Lua, LANG::Bash, LANG::Ruby])
+    );
+    assert_eq!(routed, enabled(&[LANG::Go, LANG::Lua, LANG::Ruby]));
+    // expected: Elixir's and Python's fixtures document through `@doc` and a
+    // docstring, and the preprocessor helper's holds only a `#define`. Elixir's and
+    // Python's LOC arms send a comment to `add_comment_lines`; the helper has no LOC
+    // arm (`implement_metric_trait!(Loc, PreprocCode, …)`). None reaches the scan.
+    assert_eq!(
+        uncommented,
+        enabled(&[LANG::Elixir, LANG::Python, LANG::Preproc])
+    );
+}
+
+/// What `documentation_positional_stream_languages_bind_no_doc_comment` reads of one
+/// parse's language and tree.
+struct StreamFacts {
+    binds: bool,
+    source_positional: bool,
+    commented: bool,
+}
+
+#[cfg(any(
+    feature = "bash",
+    feature = "c",
+    feature = "c-family-helpers",
+    feature = "cpp",
+    feature = "csharp",
+    feature = "elixir",
+    feature = "go",
+    feature = "groovy",
+    feature = "irules",
+    feature = "java",
+    feature = "javascript",
+    feature = "kotlin",
+    feature = "lua",
+    feature = "mozcpp",
+    feature = "mozjs",
+    feature = "objc",
+    feature = "perl",
+    feature = "php",
+    feature = "python",
+    feature = "ruby",
+    feature = "rust",
+    feature = "tcl",
+    feature = "typescript",
+))]
+fn stream_facts<P: big_code_analysis_ast::ParserTrait>(parser: &P) -> StreamFacts {
+    use big_code_analysis_ast::documentation::streaming::positional::PositionalDocs;
+    use big_code_analysis_ast::{Checker, Search};
+    let mut commented = false;
+    parser.root().act_on_node(&mut |node, _| {
+        commented |= <P::Checker as Checker>::is_comment(node);
+    });
+    StreamFacts {
+        binds: <P::Checker as Checker>::DOC_BINDING.is_some(),
+        source_positional: <P::Checker as Checker>::SOURCE_POSITIONAL != PositionalDocs::Off,
+        commented,
+    }
+}
+
 #[cfg(feature = "rust")]
 #[test]
 fn documentation_rust_literal_test_pruning_changes_only_legacy_population() {

@@ -95,6 +95,13 @@
       "expect": ["lang_helpers::doc_comment::positional_parity_tests::documentation_go_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_ruby_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_lua_positional_prefix_matches_the_old_backward_scan"]
     },
     {
+      "name": "go-binds-doc-comments",
+      "file": "big-code-analysis-ast/src/checker/go.rs",
+      "old": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Adjacent;\n",
+      "new": "    const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::Adjacent;\n    const DOC_BINDING: Option<DocBinding> = Some(DocBinding::new(KeptDocs::All));\n",
+      "expect": ["metrics::loc::documentation_tests::documentation_positional_stream_languages_bind_no_doc_comment"]
+    },
+    {
       "name": "legacy-bound-members-before-their-comment",
       "file": "big-code-analysis-ast/src/documentation/streaming.rs",
       "old": "    sink(LegacyEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LegacyEvent::BoundComment(*member));\n    });\n",
