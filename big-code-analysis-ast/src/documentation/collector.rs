@@ -728,6 +728,9 @@ impl<'s> Builder<'s> {
         let target = self.evidence_id(run.target)?;
         let scope = self.evidence_id(run.containing)?.unwrap_or(NodeId(0));
         let code_before = self.evidence_id(run.code_before)?;
+        // Every member shares `code_before`, so its comma's predecessor is
+        // found once for the run.
+        let mut comma_predecessor = None;
         let mut structural_drafts: HashMap<NodeId, usize> = HashMap::new();
         let run_gap = run.prefix_gap || run.suffix_gap;
         let mut forward = Draft {
@@ -807,12 +810,16 @@ impl<'s> Builder<'s> {
                                 self.index.canonical.node(parent).kind() == "enumerator_list"
                             })
                     {
-                        match enum_comma_predecessor(
-                            &self.index.canonical,
-                            &self.index.source,
-                            comma,
-                            budget,
-                        )? {
+                        let predecessor = match comma_predecessor {
+                            Some(predecessor) => predecessor,
+                            None => *comma_predecessor.insert(enum_comma_predecessor(
+                                &self.index.canonical,
+                                &self.index.source,
+                                comma,
+                                budget,
+                            )?),
+                        };
+                        match predecessor {
                             CommaPredecessor::Gap => {
                                 draft.gap = true;
                                 draft.unresolved = Some(UnresolvedReason::ExcludedGap);
@@ -1250,6 +1257,7 @@ fn ts_await_using<'s, B: WorkBudget>(
 }
 
 /// What precedes the comma before a trailing (`///<`) enumerator comment.
+#[derive(Clone, Copy)]
 enum CommaPredecessor {
     /// Excluded bytes separate the comma from the code before it.
     Gap,

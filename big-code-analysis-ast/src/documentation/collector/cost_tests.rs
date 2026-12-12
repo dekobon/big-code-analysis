@@ -1047,3 +1047,90 @@ fn reading_a_candidate_owner_qualifications_reads_one_record() {
     assert_eq!(index.qualified_owner(records[0]).unwrap(), Some(owner));
     assert_eq!(view.associations().len(), 16);
 }
+
+/// What collecting one enum of trailing members cost: the steps charged and
+/// the walk's sibling-cache position probes, each of which charges one step.
+#[cfg(feature = "c")]
+#[derive(Clone, Copy, Debug)]
+struct TrailingCost {
+    steps: usize,
+    sibling_probes: usize,
+}
+
+/// `k` trailing `///<` members after the comma of `A`, with `k` comments
+/// between `A` and the enumerator before it. Thirty-two leading enumerators
+/// keep the `enumerator_list` (2k + 39 children) wider than `WIDE_PARENT` at
+/// every size, so the walk's sibling cache records it at every size alike.
+#[cfg(feature = "c")]
+fn trailing_members(k: usize) -> String {
+    use std::fmt::Write as _;
+    let mut source = String::from("enum E { ");
+    for at in 0..32 {
+        write!(source, "P{at}, ").unwrap();
+    }
+    source.push_str("X, ");
+    source.push_str(&"/**/ ".repeat(k));
+    source.push_str("A, ");
+    source.push_str(&"///<x\n".repeat(k));
+    source.push_str("B };");
+    source
+}
+
+/// Collects [`trailing_members`] of `k`: `k` documents, each owned by `A`.
+#[cfg(feature = "c")]
+fn trailing_cost(k: usize) -> TrailingCost {
+    let source = trailing_members(k);
+    let parser = AnyParser::parse(LANG::C, source.into_bytes(), None, None).unwrap();
+    let root = parser.root_node();
+    assert!(!root.has_error());
+    let list = root
+        .preorder()
+        .find(|node| node.kind() == "enumerator_list")
+        .unwrap();
+    assert!(list.child_count() > crate::node::WIDE_PARENT);
+    let steps = crate::documentation::budget::charges().steps;
+    let before = observations();
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let after = observations();
+    let cost = TrailingCost {
+        steps: crate::documentation::budget::charges().steps - steps,
+        sibling_probes: after.sibling_slot_probes - before.sibling_slot_probes,
+    };
+    assert_eq!(index.documents().len(), k);
+    assert_eq!(index.associations().len(), k);
+    for association in index.associations() {
+        let Owner::Node(owner) = index.associated_owner(association, 0).unwrap().get() else {
+            panic!("an enumerator owner");
+        };
+        assert_eq!(owner.node().kind(), "enumerator");
+        assert_eq!(&index.source()[owner.node().byte_range()], b"A");
+    }
+    cost
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn trailing_members_after_one_comma_find_its_enumerator_once() {
+    let costs = [8, 16, 32, 64].map(|k| (k, trailing_cost(k)));
+    let net = |cost: TrailingCost| cost.steps - cost.sibling_probes;
+    for pair in costs.windows(2) {
+        let [(k, few), (_, many)] = pair else {
+            unreachable!()
+        };
+        // expected: doubling k adds k `/**/` comments and k `///<` members.
+        // Each pair costs 84 steps (its walk, batch, classification,
+        // composition and ordering, one of them the one search for the
+        // comma's enumerator walking back over one more comment). Both
+        // stretches are collected backwards and reversed in place at one step
+        // per swap, 2 floor(k / 2), which adds k more at these even sizes:
+        // 85 k, once the sibling-cache probes (k log k over the wide list)
+        // are set aside. A search for each member walks back over all k
+        // comments each time; it doubled as 3 k^2 + 86 k.
+        assert_eq!(net(*many) - net(*few), 85 * k, "{costs:?}");
+    }
+}
