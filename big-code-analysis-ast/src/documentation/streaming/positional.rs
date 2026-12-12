@@ -5,8 +5,10 @@ use crate::{Ancestors, Checker, Node};
 
 use super::super::{NodeEvidence, SourceContext, SourceError, SourcePieces, UnresolvedReason};
 use super::markers::CandidateView;
-use crate::documentation::budget::{NoBudget, WorkBudget};
-use crate::documentation::recognition::{PublicRules, SourceRules};
+#[cfg(test)]
+use crate::documentation::budget::NoBudget;
+use crate::documentation::budget::WorkBudget;
+use crate::documentation::recognition::SourceRules;
 
 pub use doc_comment::{members_materialized, positional_runs_collected};
 crate::observation::counter!(evidence_built, cfg(any(test, feature = "test-support")));
@@ -82,20 +84,25 @@ pub struct RunMember<'s> {
     pub selected: bool,
 }
 
+/// Stream native positional evidence at a comment visit, under the
+/// collector's rules and no budget: the one entry the stream tests use.
+#[cfg(test)]
+fn source_comment<'s, T: Checker + crate::traits::LanguageInfo>(
+    comment: &Node<'s>,
+    ancestors: Ancestors<'s, '_>,
+    request: &mut SourceRequest<'_, 's>,
+) -> Result<(), SourceError> {
+    source_comment_with_budget::<crate::documentation::recognition::NativeRules<T>, _>(
+        comment, ancestors, request, &NoBudget,
+    )
+}
+
 /// Stream native positional evidence at a comment visit. Ordinary extras that
 /// are comments join; every other token, including an extra ERROR, stops a run.
 /// No generic leading-comment inference is enabled here.
 ///
 /// # Errors
 /// Rejects foreign parse context or invalid source ranges before emitting a run.
-pub fn source_comment<'s, T: Checker>(
-    comment: &Node<'s>,
-    ancestors: Ancestors<'s, '_>,
-    request: &mut SourceRequest<'_, 's>,
-) -> Result<(), SourceError> {
-    source_comment_with_budget::<PublicRules<T>, _>(comment, ancestors, request, &NoBudget)
-}
-
 pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     comment: &Node<'s>,
     ancestors: Ancestors<'s, '_>,

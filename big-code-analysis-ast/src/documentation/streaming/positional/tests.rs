@@ -9,7 +9,11 @@ mod cycle2;
 mod remediation;
 
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
-fn runs<T: Checker>(parser: &AnyParser, retain: bool, directives: bool) -> Vec<SourceRun<'_>> {
+fn runs<T: Checker + crate::traits::LanguageInfo>(
+    parser: &AnyParser,
+    retain: bool,
+    directives: bool,
+) -> Vec<SourceRun<'_>> {
     let context = SourceContext::new(parser.ts_tree(), parser.code());
     let mut result = Vec::new();
     parser.root_node().act_on_node(&mut |node, ancestors| {
@@ -23,6 +27,44 @@ fn runs<T: Checker>(parser: &AnyParser, retain: bool, directives: bool) -> Vec<S
                     retain_directives: directives,
                     sink: &mut |run| result.push(run),
                 },
+            )
+            .unwrap();
+        }
+    });
+    result
+}
+
+// B-streams: under the `PublicRules` the deleted public entry ran, for the Ruby
+// tests whose expectations differ under the collector's `NativeRules` (YARD's
+// trailing-comment and directive readings, and its row-prefix rule). Whether those
+// expectations should follow `NativeRules` is a decision for the user.
+// test-lang-gates: hand-written(ruby) — only the Ruby tests call it, some through
+//     a generic helper that picks it when `T::lang()` is Ruby
+#[cfg(feature = "ruby")]
+fn public_runs<T: Checker>(
+    parser: &AnyParser,
+    retain: bool,
+    directives: bool,
+    chainless: bool,
+) -> Vec<SourceRun<'_>> {
+    let context = SourceContext::new(parser.ts_tree(), parser.code());
+    let mut result = Vec::new();
+    parser.root_node().act_on_node(&mut |node, ancestors| {
+        if T::is_comment(node) {
+            source_comment_with_budget::<crate::documentation::recognition::PublicRules<T>, _>(
+                node,
+                if chainless {
+                    Ancestors::unknown()
+                } else {
+                    ancestors
+                },
+                &mut SourceRequest {
+                    context: &context,
+                    retain_unbound: retain,
+                    retain_directives: directives,
+                    sink: &mut |run| result.push(run),
+                },
+                &NoBudget,
             )
             .unwrap();
         }

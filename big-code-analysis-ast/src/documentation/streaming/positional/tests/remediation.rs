@@ -151,6 +151,15 @@ fn partial_prefix<T: Checker + crate::traits::LanguageInfo>(
     let parser = restricted(T::lang(), source, &[2..source.len()]);
     assert!(!parser.ts_tree().root_node().has_error());
     for retain in [false, true] {
+        // B-streams: the Ruby instance keeps the rules the deleted public entry
+        // ran; its expectation differs under `NativeRules`.
+        #[cfg(feature = "ruby")]
+        let result = if T::lang() == LANG::Ruby {
+            public_runs::<T>(&parser, retain, true, false)
+        } else {
+            runs::<T>(&parser, retain, true)
+        };
+        #[cfg(not(feature = "ruby"))]
         let result = runs::<T>(&parser, retain, true);
         assert_eq!(result.len(), 1);
         let run = &result[0];
@@ -295,17 +304,23 @@ fn yard_later_directive_cleanup_is_bounded() {
         let result = runs::<crate::RubyCode>(&parser, false, false);
         assert_eq!(result.len(), usize::from(selected), "{line}");
     }
+    // B-streams: the trailing-comment source keeps the rules the deleted public
+    // entry ran; under `NativeRules` YARD gives the trailing `@!method` comment to
+    // `X = 1` and the run is selected.
     for source in [
         b"X = 1 # @!method ghost\n# prose".as_slice(),
         b"foo do\n# prose\n# @!method ghost\nend",
     ] {
         let parser = parse(LANG::Ruby, source);
-        assert!(runs::<crate::RubyCode>(&parser, false, false).is_empty());
+        assert!(public_runs::<crate::RubyCode>(&parser, false, false, false).is_empty());
     }
+    // B-streams: so does the restricted source; under `NativeRules` the
+    // unknown first row is a run of its own beside the clean row below it, so
+    // with retention there are two unattached runs, not one.
     let source = b"XX# @!method ghost\n# prose";
     let parser = restricted(LANG::Ruby, source, &[2..source.len()]);
-    assert!(runs::<crate::RubyCode>(&parser, false, false).is_empty());
-    let result = runs::<crate::RubyCode>(&parser, true, false);
+    assert!(public_runs::<crate::RubyCode>(&parser, false, false, false).is_empty());
+    let result = public_runs::<crate::RubyCode>(&parser, true, false, false);
     assert_eq!(result.len(), 1);
     assert!(result[0].members.iter().all(|member| !member.selected));
 }

@@ -7,8 +7,8 @@ use crate::lang_helpers::doc_comment::{self, DocBinding, StretchEnd};
 use crate::{Ancestors, Checker, Node};
 
 use super::super::{NodeEvidence, SourceContext, SourceError, SourcePieces};
-use crate::documentation::budget::{self as work, NoBudget, WorkBudget};
-use crate::documentation::recognition::{PublicRules, SourceRules};
+use crate::documentation::budget::{self as work, WorkBudget};
+use crate::documentation::recognition::SourceRules;
 
 pub(crate) use crate::recognition::{CandidateView, legacy_marker};
 
@@ -333,20 +333,28 @@ pub enum MarkerPlacement<'s> {
     Gathered(NodeEvidence<'s>),
 }
 
+/// Recognize native source markers at a comment visit, under the collector's
+/// rules and no budget: the one entry the stream tests use.
+#[cfg(test)]
+fn source_comment<'s, T: Checker + crate::traits::LanguageInfo>(
+    comment: &Node<'s>,
+    ancestors: Ancestors<'s, '_>,
+    request: &mut SourceRequest<'_, 's>,
+) -> Result<(), SourceError> {
+    source_comment_with_budget::<crate::documentation::recognition::NativeRules<T>, _>(
+        comment,
+        ancestors,
+        request,
+        &crate::documentation::budget::NoBudget,
+    )
+}
+
 /// Recognize native source markers at a comment visit. Uses the same stretch
 /// selection algorithms as legacy binding, with separate pre-selection predicates
 /// and source-only gap barriers. A deferred member never collects its prefix.
 ///
 /// # Errors
 /// Propagates source identity/range failures; no successful partial run is emitted.
-pub fn source_comment<'s, T: Checker>(
-    comment: &Node<'s>,
-    ancestors: Ancestors<'s, '_>,
-    request: &mut SourceRequest<'_, 's>,
-) -> Result<(), SourceError> {
-    source_comment_with_budget::<PublicRules<T>, _>(comment, ancestors, request, &NoBudget)
-}
-
 pub(in crate::documentation) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     comment: &Node<'s>,
     ancestors: Ancestors<'s, '_>,

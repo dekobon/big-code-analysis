@@ -1,7 +1,11 @@
 use super::*;
 
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
-fn collect<T: Checker>(parser: &AnyParser, retain: bool, chainless: bool) -> Vec<SourceRun<'_>> {
+fn collect<T: Checker + crate::traits::LanguageInfo>(
+    parser: &AnyParser,
+    retain: bool,
+    chainless: bool,
+) -> Vec<SourceRun<'_>> {
     let context = SourceContext::new(parser.ts_tree(), parser.code());
     let mut result = Vec::new();
     parser.root_node().act_on_node(&mut |node, ancestors| {
@@ -24,6 +28,22 @@ fn collect<T: Checker>(parser: &AnyParser, retain: bool, chainless: bool) -> Vec
         }
     });
     result
+}
+
+/// [`collect`], except that a Ruby source runs the rules the deleted public
+/// entry ran. B-streams: the Ruby trailing and prefix tests keep those rules;
+/// their expectations differ under `NativeRules`.
+#[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
+fn collect_public_for_ruby<T: Checker + crate::traits::LanguageInfo>(
+    parser: &AnyParser,
+    retain: bool,
+    chainless: bool,
+) -> Vec<SourceRun<'_>> {
+    #[cfg(feature = "ruby")]
+    if T::lang() == LANG::Ruby {
+        return public_runs::<T>(parser, retain, true, chainless);
+    }
+    collect::<T>(parser, retain, chainless)
 }
 
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
@@ -90,7 +110,7 @@ fn prefix<T: Checker + crate::traits::LanguageInfo>(
     assert!(!parser.ts_tree().root_node().has_error());
     for chainless in [false, true] {
         for retain in [false, true] {
-            let result = collect::<T>(&parser, retain, chainless);
+            let result = collect_public_for_ruby::<T>(&parser, retain, chainless);
             assert_eq!(result.len(), 1);
             let run = &result[0];
             assert!(run.prefix_gap);
@@ -211,8 +231,8 @@ fn trailing<T: Checker + crate::traits::LanguageInfo>(
 ) {
     let parser = parse(T::lang(), source);
     for chainless in [false, true] {
-        assert!(collect::<T>(&parser, false, chainless).is_empty());
-        let result = collect::<T>(&parser, true, chainless);
+        assert!(collect_public_for_ruby::<T>(&parser, false, chainless).is_empty());
+        let result = collect_public_for_ruby::<T>(&parser, true, chainless);
         assert_eq!(result.len(), 1);
         let run = &result[0];
         assert_eq!(run.selection, RunSelection::Unattached);

@@ -20,7 +20,10 @@ mod suffix;
     feature = "csharp",
     feature = "php"
 ))]
-fn runs<T: Checker>(parser: &AnyParser, retain_unbound: bool) -> Vec<MarkerRun<'_>> {
+fn runs<T: Checker + crate::traits::LanguageInfo>(
+    parser: &AnyParser,
+    retain_unbound: bool,
+) -> Vec<MarkerRun<'_>> {
     runs_with::<T>(parser, retain_unbound, false)
 }
 
@@ -38,7 +41,7 @@ fn runs<T: Checker>(parser: &AnyParser, retain_unbound: bool) -> Vec<MarkerRun<'
     feature = "csharp",
     feature = "php"
 ))]
-fn runs_with<T: Checker>(
+fn runs_with<T: Checker + crate::traits::LanguageInfo>(
     parser: &AnyParser,
     retain_unbound: bool,
     chainless: bool,
