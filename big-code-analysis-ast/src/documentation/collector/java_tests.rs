@@ -673,7 +673,8 @@ fn java_forms_fixtures_and_four_star_document_keep_their_text() {
             "Record doc",
             None,
         ),
-        ("/****/\nclass C {}", 0..6, 7..17, "*", None),
+        // expected: javadoc 25 warns "empty comment" and shows no description.
+        ("/****/\nclass C {}", 0..6, 7..17, "", None),
     ] {
         both(source, &unbound(), |root, index| {
             assert_eq!(index.documents().len(), 1);
@@ -717,6 +718,74 @@ fn java_forms_fixtures_and_four_star_document_keep_their_text() {
             });
             assert_eq!(evidence(index), expected);
             assert_eq!(document.get().fragment_count(), 1);
+        });
+    }
+}
+
+// Each case is a comment before `class C {}`, and each expected text is
+// the class description `javadoc -d out -quiet C.java` (JDK 25.0.5.0.3)
+// writes for it, compared as the cases above compare it: the blank a
+// delimiter leaves on its own row is not text.
+#[cfg(feature = "java")]
+#[test]
+fn java_doc_markers_and_text_follow_javadoc() {
+    for (source, fragments, text) in [
+        // expected: a doc comment; javadoc shows `/`, the closing slash its
+        // `trimJavadocComment` keeps. The empty text is the extraction
+        // contract's deliberate difference (documentation_extraction.md).
+        ("/**/\nclass C {}", vec![0..4], ""),
+        // expected: "warning: empty comment" and no description: javac's
+        // `scanDocComment` skips every `*` after `/**`.
+        ("/***/\nclass C {}", vec![0..5], ""),
+        ("/****/\nclass C {}", vec![0..6], ""),
+        ("/*****/\nclass C {}", vec![0..7], ""),
+        // expected: `<div class="block">x</div>`.
+        ("/** x */\nclass C {}", vec![0..8], "x"),
+        ("/*** x */\nclass C {}", vec![0..9], "x"),
+        ("/***\n * x\n */\nclass C {}", vec![0..13], "x"),
+        ("/// x\nclass C {}", vec![0..5], "x"),
+        // expected: `<div class="block">/ x</div>`: javac lexes every
+        // comment that opens with `///` as a Markdown doc comment.
+        ("//// x\nclass C {}", vec![0..6], "/ x"),
+        // expected: one `<div class="block">x\n/ y</div>`: the `////` row
+        // continues the run. javac's text is ` x\n/ y`, the common margin
+        // being none; the Markdown paragraph drops the leading blank.
+        ("/// x\n//// y\nclass C {}", vec![0..5, 6..12], " x\n/ y"),
+        // expected: "warning: empty comment" and no description.
+        ("///\nclass C {}", vec![0..3], ""),
+    ] {
+        both(source, &unbound(), |root, index| {
+            assert!(!root.has_error(), "{source:?}");
+            assert_eq!(index.documents().len(), 1, "{source:?}");
+            let document = index.documents().next().unwrap();
+            let spelled: Vec<_> = (0..document.get().fragment_count())
+                .map(|position| {
+                    let fragment = index.facts().document_fragment(document, position).unwrap();
+                    fragment.get().source().pieces()[0].range()
+                })
+                .collect();
+            assert_eq!(spelled, fragments, "{source:?}");
+            assert_eq!(
+                index
+                    .complete_text(document)
+                    .unwrap()
+                    .map(|complete| complete.text().to_owned()),
+                Some(text.to_owned()),
+                "{source:?}"
+            );
+            let owner = format!("class_declaration {}..{}", source.len() - 10, source.len());
+            assert_eq!(
+                associations(index),
+                [(
+                    0,
+                    Resolution::Resolved,
+                    vec![format!("Node({owner})")],
+                    Some(owner),
+                    format!("program 0..{}", source.len())
+                )],
+                "{source:?}"
+            );
+            assert_eq!(evidence(index), [], "{source:?}");
         });
     }
 }

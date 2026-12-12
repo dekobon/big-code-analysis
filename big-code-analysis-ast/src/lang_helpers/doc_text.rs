@@ -19,7 +19,10 @@
 //! prose); the empty `/**/` is never documentation (javac lexes it as
 //! an empty doc comment, which documents nothing); and a doc marker has
 //! to open the comment — a `/**` found later in a comment's text is
-//! text.
+//! text. Java's source documentation view does not use these markers:
+//! its `Checker::is_source_doc_comment` (`checker/java.rs`) follows
+//! javac and accepts `////` and `/**/`. The legacy DLOC reading keeps
+//! [`java_doc`].
 //!
 //! Every test here reads bytes only and never a `Node`; which of the
 //! comments they accept document, and what, is the binding walk's
@@ -70,7 +73,8 @@ pub(crate) fn doxygen(s: &[u8]) -> bool {
 /// A Javadoc comment: any `/**` block but the empty `/**/` (a third
 /// `*` is just a leading asterisk the spec discards), plus the JEP 467
 /// Markdown form `///`. Javac's lexer also takes `/**/` and `////` as
-/// doc comments; both are rejected here, as the module doc says.
+/// doc comments; this legacy marker, which DLOC reads, rejects both, as
+/// the module doc says. Java's source documentation view accepts them.
 #[inline]
 #[must_use]
 pub(crate) fn java_doc(s: &[u8]) -> bool {

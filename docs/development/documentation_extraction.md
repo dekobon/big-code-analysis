@@ -419,7 +419,9 @@ separator; separate additional strings remain separate logical documents.
   uncertain even when tree-sitter reports no ERROR node. Ordinary docs remain
   supported. For `/**/`, BCA delimiter-cleaned text is empty by design; observed
   JDK 25.0.5 `DocTrees` returns `/`. Java `////` is different: removing `///`
-  leaves the real content `/`, which BCA retains.
+  leaves the real content `/`, which BCA retains. As javac's `scanDocComment`
+  does, a Java block loses every `*` that follows `/**`, so `/****/` has empty
+  text and `/*** x */` has `x`.
 - Elixir supports ordinary strings, heredocs, and `~s`/`~S` string sigils with
   static delimiters and no modifiers. Decode cooked escapes and language-defined
   heredoc indentation. Raw `~S` preserves interpolation-looking bytes and escapes
@@ -442,7 +444,7 @@ output. Freeze these transformations separately from attachment:
 | Python Sphinx comments | Remove `#:` and at most one following ASCII space; do not apply string-literal decoding |
 | Go block comments | Remove `/*` and `*/` and at most one immediate interior ASCII space on either boundary; keep internal indentation and stars literally |
 | Ruby YARD/RDoc blocks | Remove the `=begin` opener line and `=end` terminator line; retain interior text and indentation |
-| Java traditional, KDoc, Groovydoc, PHPDoc, JSDoc, TypeScript, Doxygen and C# block forms | Remove the outer recognized delimiters; remove one immediate ASCII space inside either delimiter on its boundary line; on later lines remove indentation plus one decoration `*` and at most one following space when present |
+| Java traditional, KDoc, Groovydoc, PHPDoc, JSDoc, TypeScript, Doxygen and C# block forms | Remove the outer recognized delimiters, and for Java every further `*` after `/**`; remove one immediate ASCII space inside either delimiter on its boundary line; on later lines remove indentation plus one decoration `*` and at most one following space when present |
 | Lua long documentation comments | Remove the matching long-comment opener/closer, including the matching equals depth; no star decoration rule. A comment spanning rows loses its whole closing row, as LDoc's `tools.grab_block_comment` drops it: `--]]` leaves no `--`, and a block whose only text sits on that row is not selected |
 | Perl POD | Preserve POD markup and internal spacing; omit the terminal `=cut` line and surrounding empty boundary lines; comment-only POD has no prose |
 

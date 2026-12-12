@@ -18,6 +18,12 @@ impl Checker for JavaCode {
     impl_comment_from_rows!(java);
     impl_doc_comment_from_row!(java);
 
+    /// Every comment javac 25's `JavaTokenizer` lexes as a doc comment:
+    /// any that opens with `/**` (the empty `/**/` included) or with
+    /// `///` (`////` included, JEP 467); `javadoc` 25 documents the
+    /// class after each. This deliberately differs from the legacy
+    /// marker `lang_helpers::doc_text::java_doc`, which rejects `/**/`
+    /// and `////` and which the DLOC metric keeps reading.
     fn is_source_doc_comment(node: &Node, code: &[u8]) -> bool {
         Self::is_comment(node)
             && matches!(

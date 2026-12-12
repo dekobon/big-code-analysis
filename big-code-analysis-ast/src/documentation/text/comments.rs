@@ -137,7 +137,15 @@ fn delimiters<B: WorkBudget>(
         if !raw.ends_with(b"*/") {
             return Err(TextError::Unavailable(UnavailableReason::GrammarBoundary));
         }
-        (prefix.min(raw.len() - 2), 2, Delimiters::CBlock)
+        let body_end = raw.len() - 2;
+        let mut prefix = prefix.min(body_end);
+        // javac's `scanDocComment` skips every `*` after `/**`, so `/****/`
+        // has no text and `/*** x */` has `x`.
+        while profile == Profile::Javadoc && prefix < body_end && raw[prefix] == b'*' {
+            charge(budget)?;
+            prefix += 1;
+        }
+        (prefix, 2, Delimiters::CBlock)
     } else if raw.starts_with(b"//") {
         (
             if profile == Profile::GoDoc { 2 } else { 3 },

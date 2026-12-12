@@ -369,6 +369,54 @@
       "expect": [
         "documentation::collector::java_tests::java_package_publication_comparison_observes_collection_cancellation"
       ]
+    },
+    {
+      "name": "java-source-marker-rejects-four-slashes",
+      "file": "big-code-analysis-ast/src/checker/java.rs",
+      "old": "[b'/', b'*', b'*', ..] | [b'/', b'/', b'/', ..]",
+      "new": "[b'/', b'*', b'*', ..] | [b'/', b'/', b'/'] | [b'/', b'/', b'/', b'\\x00'..=b'.' | b'0'..=b'\\xff', ..]",
+      "expect": [
+        "documentation::collector::java_tests::java_doc_markers_and_text_follow_javadoc"
+      ]
+    },
+    {
+      "name": "java-source-marker-rejects-the-empty-block",
+      "file": "big-code-analysis-ast/src/checker/java.rs",
+      "old": "[b'/', b'*', b'*', ..] | [b'/', b'/', b'/', ..]",
+      "new": "[b'/', b'*', b'*', b'\\x00'..=b'.' | b'0'..=b'\\xff', ..] | [b'/', b'/', b'/', ..]",
+      "expect": [
+        "documentation::collector::java_tests::java_doc_markers_and_text_follow_javadoc",
+        "documentation::collector::java_tests::java_forms_fixtures_and_four_star_document_keep_their_text"
+      ]
+    },
+    {
+      "name": "java-block-leaves-the-last-extra-star",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "while profile == Profile::Javadoc && prefix < body_end && raw[prefix] == b'*' {",
+      "new": "while profile == Profile::Javadoc && prefix + 1 < body_end && raw[prefix] == b'*' {",
+      "expect": [
+        "documentation::collector::java_tests::java_doc_markers_and_text_follow_javadoc",
+        "documentation::collector::java_tests::java_forms_fixtures_and_four_star_document_keep_their_text"
+      ]
+    },
+    {
+      "name": "java-block-strips-one-extra-star",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "while profile == Profile::Javadoc && prefix < body_end && raw[prefix] == b'*' {",
+      "new": "if profile == Profile::Javadoc && prefix < body_end && raw[prefix] == b'*' {",
+      "expect": [
+        "documentation::collector::java_tests::java_doc_markers_and_text_follow_javadoc"
+      ]
+    },
+    {
+      "name": "java-block-keeps-extra-stars",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "while profile == Profile::Javadoc && prefix < body_end && raw[prefix] == b'*' {",
+      "new": "while false && profile == Profile::Javadoc && prefix < body_end && raw[prefix] == b'*' {",
+      "expect": [
+        "documentation::collector::java_tests::java_doc_markers_and_text_follow_javadoc",
+        "documentation::collector::java_tests::java_forms_fixtures_and_four_star_document_keep_their_text"
+      ]
     }
   ]
 }
