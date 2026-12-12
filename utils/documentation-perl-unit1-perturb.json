@@ -139,7 +139,7 @@
     {
       "name": "perl-pending-work-is-not-filed-with-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector/unread.rs",
-      "old": "        self.index.assessments_by_owner[0].push(assessment);\n",
+      "old": "        self.index\n            .assessment_referrers\n            .push(OwnerSet::One(OwnerId(0)), assessment);\n",
       "new": "        let _ = assessment;\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld", "documentation::collector::perl_tests::perl_data_section_is_reported_and_not_read", "documentation::collector::perl_tests::perl_pod_with_a_comment_region_has_pending_text"]
     },

@@ -190,22 +190,22 @@
     {
       "name": "owner-assessment-attached-twice",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "            self.index.assessments_by_owner[owner.0].push(assessment);\n",
-      "new": "            self.index.assessments_by_owner[owner.0].push(assessment);\n            self.index.assessments_by_owner[owner.0].push(assessment);\n",
+      "old": "            self.index.assessment_referrers.push(set, assessment);\n",
+      "new": "            self.index.assessment_referrers.push(set, assessment);\n            self.index.assessment_referrers.push(set, assessment);\n",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     },
     {
       "name": "pending-node-query-lists-an-association",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "                associations: &[],\n",
-      "new": "                associations: &self.associations_ordered[..self.associations_ordered.len().min(1)],\n",
+      "old": "                associations: [&[]; 3],\n",
+      "new": "                associations: [\n                    &self.associations_ordered[..self.associations_ordered.len().min(1)],\n                    &[],\n                    &[],\n                ],\n",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     },
     {
       "name": "pending-node-query-reads-parent-scope",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "                assessments: &[],\n                scope: Some(id),\n",
-      "new": "                assessments: &[],\n                scope: self.canonical.nodes[id.0].pending_parent.or(Some(id)),\n",
+      "old": "                assessments: [&[]; 3],\n                scope: Some(id),\n",
+      "new": "                assessments: [&[]; 3],\n                scope: self.canonical.nodes[id.0].pending_parent.or(Some(id)),\n",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     }
   ]

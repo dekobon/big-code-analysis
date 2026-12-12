@@ -328,8 +328,8 @@
     {
       "name": "java-pending-package-gets-an-edge",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "        if (!owners.is_empty() && (!pending || draft.target.is_some()))\n            || draft.unresolved.is_some()\n            || named_resolution.is_some()",
-      "new": "        if (!owners.is_empty() && (!pending || draft.target.is_some()))\n            || draft.unresolved.is_some()\n            || named_resolution.is_some()\n            || (self.index.profile == Profile::Javadoc && draft.target.is_some())",
+      "old": "        if (stored.count() != 0 && (!pending || draft.target.is_some()))\n            || draft.unresolved.is_some()\n            || named_resolution.is_some()\n",
+      "new": "        if (stored.count() != 0 && (!pending || draft.target.is_some()))\n            || draft.unresolved.is_some()\n            || named_resolution.is_some()\n            || (self.index.profile == Profile::Javadoc && draft.target.is_some())\n",
       "expect": [
         "documentation::collector::java_tests::java_broken_package_has_text_but_no_publication_edge"
       ]
