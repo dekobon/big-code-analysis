@@ -197,15 +197,15 @@
     {
       "name": "pending-node-query-lists-an-association",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "                associations: [&[]; 3],\n",
-      "new": "                associations: [\n                    &self.associations_ordered[..self.associations_ordered.len().min(1)],\n                    &[],\n                    &[],\n                ],\n",
+      "old": "                own_associations: &[],\n",
+      "new": "                own_associations: &self.associations_ordered[..self.associations_ordered.len().min(1)],\n",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     },
     {
       "name": "pending-node-query-reads-parent-scope",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "                assessments: [&[]; 3],\n                scope: Some(id),\n",
-      "new": "                assessments: [&[]; 3],\n                scope: self.canonical.nodes[id.0].pending_parent.or(Some(id)),\n",
+      "old": "                lists: &[],\n                scope: Some(id),\n",
+      "new": "                lists: &[],\n                scope: self.canonical.nodes[id.0].pending_parent.or(Some(id)),\n",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     }
   ]

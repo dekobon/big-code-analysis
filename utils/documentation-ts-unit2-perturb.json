@@ -134,8 +134,8 @@
     {
       "name": "queries-lose-owner-membership",
       "file": "big-code-analysis-ast/src/documentation/index.rs",
-      "old": "associations: self.association_referrers.sources(lists, owner),",
-      "new": "associations: [&[]; 3],",
+      "old": "        let ids = Merged::new(\n            self.own_associations,\n            self.list_associations(),\n",
+      "new": "        let ids = Merged::new(\n            &[],\n            self.list_associations().take(0),\n",
       "expect": [
         "documentation::collector::ts_tests::typescript_unit2_owner_forms",
         "documentation::collector::ts_tests::tsx_unit2_owner_forms"
