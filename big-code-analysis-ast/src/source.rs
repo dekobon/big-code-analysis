@@ -42,6 +42,9 @@ impl<'s> SourcePiece<'s> {
 }
 
 /// Ordered intersections of one spelling with the tree's included ranges.
+///
+/// A value from [`SourceContext::pieces`], and any copy of one, holds at least
+/// one piece; one the text builders assemble for a mapping's origin may hold none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourcePieces<'s> {
     pieces: Vec<SourcePiece<'s>>,

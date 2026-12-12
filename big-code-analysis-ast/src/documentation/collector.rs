@@ -1086,13 +1086,18 @@ impl<'s> Builder<'s> {
         let lists = &self.index.facts.owner_lists;
         for (ordinal, association) in self.index.facts.associations.iter().enumerate() {
             budget.step()?;
-            let (anchor, slot) = association.owners.get(lists, 0).map_or((0, 0), |id| {
-                let node = &self.index.canonical.nodes[self.index.owner_nodes[id.0].0];
-                match &self.index.facts.owners[id.0] {
-                    Owner::Slot(slot) => (slot.source.pieces()[0].range().start, slot.ordinal),
-                    _ => (node.evidence.node().start_byte(), node.ordinal),
+            let (anchor, slot) = match association.owners.get(lists, 0) {
+                None => (0, 0),
+                Some(id) => {
+                    if let Owner::Slot(slot) = &self.index.facts.owners[id.0] {
+                        let span = slot.source.span().ok_or(SourceError::Excluded)?;
+                        (span.start, slot.ordinal)
+                    } else {
+                        let node = &self.index.canonical.nodes[self.index.owner_nodes[id.0].0];
+                        (node.evidence.node().start_byte(), node.ordinal)
+                    }
                 }
-            });
+            };
             associations.push((ranks[association.document.0], anchor, slot, ordinal));
             self.index.association_ranks.push(0);
         }

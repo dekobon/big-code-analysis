@@ -361,7 +361,8 @@ impl<'s> Builder<'s> {
             budget.step()?;
             let fragment = &self.index.facts.fragments[id.0];
             attribute |= fragment.form == FragmentForm::Attribute;
-            keys.push((fragment.source.pieces()[0].range().start, id.0));
+            let span = fragment.source.span().ok_or(SourceError::Excluded)?;
+            keys.push((span.start, id.0));
         }
         draft.fragments.clear();
         for (_, id) in crate::documentation::ordering::ordered(keys, budget)? {

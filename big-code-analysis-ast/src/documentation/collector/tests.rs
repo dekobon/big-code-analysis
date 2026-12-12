@@ -1177,3 +1177,82 @@ fn named_profiles_distinguish_deferred_incompatible_and_available() {
         }
     }
 }
+
+/// A collected C index whose first slot owner and first fragment are given
+/// empty source pieces, as `SourcePieces::from_included_pieces` can build.
+#[cfg(feature = "c")]
+fn builder_with_empty_pieces(empty_slot: bool, empty_fragment: bool) -> super::Builder<'static> {
+    let source: &'static [u8] = b"/** d */\nint a, b;\n";
+    let parser: &'static AnyParser = Box::leak(Box::new(
+        AnyParser::parse(LANG::C, source.to_vec(), None, None).unwrap(),
+    ));
+    let mut index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.associations().len(), 1);
+    let empty = || SourcePieces::from_included_pieces(Vec::new());
+    if empty_slot {
+        let slot = index
+            .facts
+            .owners
+            .iter_mut()
+            .find_map(|owner| match owner {
+                Owner::Slot(slot) => Some(slot),
+                _ => None,
+            })
+            .unwrap();
+        slot.source = empty();
+    }
+    if empty_fragment {
+        index.facts.fragments[0].source = empty();
+    }
+    index.documents_ordered.clear();
+    index.associations_ordered.clear();
+    index.association_ranks.clear();
+    index.qualifications_ordered.clear();
+    super::Builder::new(index)
+}
+
+/// An association whose first owner is a slot without source pieces has no
+/// ordering key: ordering reports `Excluded`, as for a document, and does not
+/// index an empty slice.
+#[cfg(feature = "c")]
+#[test]
+fn ordering_a_slot_without_source_pieces_is_an_error() {
+    let budget = crate::documentation::budget::CollectionBudget::default();
+    let mut builder = builder_with_empty_pieces(false, false);
+    assert_eq!(builder.order_results(&budget), Ok(()));
+    let mut builder = builder_with_empty_pieces(true, false);
+    assert_eq!(
+        builder.order_results(&budget),
+        Err(CollectionError::Source(SourceError::Excluded))
+    );
+}
+
+/// A draft fragment without source pieces has no ordering key: composing its
+/// document reports `Excluded` and does not index an empty slice.
+#[cfg(feature = "c")]
+#[test]
+fn rendering_a_fragment_without_source_pieces_is_an_error() {
+    let budget = crate::documentation::budget::CollectionBudget::default();
+    for empty in [false, true] {
+        let mut builder = builder_with_empty_pieces(false, empty);
+        let mut resolver = crate::documentation::names::Names::default().into_resolver();
+        let draft = super::Draft::new(
+            vec![FragmentId(0)],
+            None,
+            super::NodeId(0),
+            DocumentRole::Primary,
+        );
+        let composed = builder.document(draft, &mut resolver, &budget);
+        let expected = if empty {
+            Err(CollectionError::Source(SourceError::Excluded))
+        } else {
+            Ok(())
+        };
+        assert_eq!(composed, expected, "empty {empty}");
+    }
+}
