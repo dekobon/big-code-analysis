@@ -1059,7 +1059,7 @@ struct TrailingCost {
 
 /// `k` trailing `///<` members after the comma of `A`, with `k` comments
 /// between `A` and the enumerator before it. Thirty-two leading enumerators
-/// keep the `enumerator_list` (2k + 39 children) wider than `WIDE_PARENT` at
+/// keep the `enumerator_list` (2k + 71 children) wider than `WIDE_PARENT` at
 /// every size, so the walk's sibling cache records it at every size alike.
 #[cfg(feature = "c")]
 fn trailing_members(k: usize) -> String {
