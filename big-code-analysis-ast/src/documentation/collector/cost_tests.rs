@@ -780,3 +780,73 @@ fn an_owner_view_follows_index_order_not_creation_order() {
     // creation order [0 1].
     assert_eq!(view, [1, 0]);
 }
+
+#[cfg(feature = "c")]
+#[test]
+fn an_owner_view_reads_every_list_it_is_in() {
+    use crate::documentation::owner_sets::{OwnerSet, SetReferrers};
+    // `f(int x)` (owner 1) and `f(int values[2])` (owner 2); each of the
+    // eight signature references makes one association, in index order, and
+    // one pending assessment, both naming the two owners inline.
+    let source = format!(
+        "int f(int x);\nint f(int values[2]);\n{}",
+        "/**@fn int f(int x)*/\n".repeat(8)
+    );
+    let parser = AnyParser::parse(LANG::C, source.into_bytes(), None, None).unwrap();
+    assert!(!parser.root_node().has_error());
+    let mut index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.associations().len(), 8);
+    assert_eq!(index.assessments().len(), 8);
+    // Owner 1 is put in three lists, one more than the collector makes, and
+    // the records are spread over its own vector and the three lists.
+    let lists: Vec<_> = (0..3)
+        .map(|_| {
+            index
+                .facts
+                .owner_lists
+                .set_unchecked_for_tests(&[OwnerId(1), OwnerId(2)])
+        })
+        .collect();
+    assert_eq!(index.facts.owner_lists.lists_of(OwnerId(1)).len(), 3);
+    let sources = [OwnerSet::One(OwnerId(1)), lists[0], lists[1], lists[2]];
+    let mut associations = SetReferrers::default();
+    let mut assessments = SetReferrers::default();
+    for _ in 0..index.facts.owners.len() {
+        associations.add_owner();
+        assessments.add_owner();
+    }
+    // Each source holds two records in order: associations 3 and 7 on the
+    // owner, then 0 and 4, 1 and 5, 2 and 6 on the lists; assessments the
+    // same way, rotated by one source.
+    for ordinal in 0..8 {
+        associations.push(sources[(ordinal + 1) % 4], AssociationId(ordinal));
+        assessments.push(sources[(ordinal + 2) % 4], AssessmentId(ordinal));
+    }
+    index.association_referrers = associations;
+    index.assessment_referrers = assessments;
+    let owner = index.facts().owners().nth(1).unwrap();
+    let view = index.owner_associations(owner).unwrap();
+    assert_eq!(
+        format!("{view:?}"),
+        "OwnerAssociations { projection_pending: false, associations: 8, assessments: 8, \
+         qualifications: 0, .. }"
+    );
+    let mut records = view.associations();
+    let mut read = Vec::new();
+    // expected: all eight, in index order, and an exact length before
+    // every step.
+    for left in (0..=8).rev() {
+        assert_eq!(records.len(), left);
+        if let Some(record) = records.next() {
+            read.push(record.ordinal);
+        }
+    }
+    assert_eq!(read, (0..8).collect::<Vec<_>>());
+    let assessments: Vec<_> = view.assessments().map(|record| record.ordinal).collect();
+    assert_eq!(assessments, (0..8).collect::<Vec<_>>());
+}

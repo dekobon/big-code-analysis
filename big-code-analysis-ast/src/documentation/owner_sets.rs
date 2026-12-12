@@ -48,6 +48,22 @@ impl OwnerLists {
         if let [owner] = owners {
             return OwnerSet::One(*owner);
         }
+        let list = self.append(owners);
+        debug_assert!(
+            owners.iter().all(|owner| self.lists_of(*owner).len() <= 2),
+            "an owner is in more than two lists"
+        );
+        OwnerSet::Many(list)
+    }
+
+    /// Appends a list of `owners`, of any length, with no bound on the
+    /// lists an owner is in: only a test can put an owner in a third list.
+    #[cfg(test)]
+    pub(super) fn set_unchecked_for_tests(&mut self, owners: &[OwnerId]) -> OwnerSet {
+        OwnerSet::Many(self.append(owners))
+    }
+
+    fn append(&mut self, owners: &[OwnerId]) -> ListId {
         let list = ListId(self.lists.len());
         let start = self.elements.len();
         self.elements.extend_from_slice(owners);
@@ -56,11 +72,9 @@ impl OwnerLists {
             if self.lists_of.len() <= owner.0 {
                 self.lists_of.resize_with(owner.0 + 1, Vec::new);
             }
-            let lists = &mut self.lists_of[owner.0];
-            lists.push(list);
-            debug_assert!(lists.len() <= 2, "an owner is in more than two lists");
+            self.lists_of[owner.0].push(list);
         }
-        OwnerSet::Many(list)
+        list
     }
 
     /// The lists `owner` is in, in creation order.
