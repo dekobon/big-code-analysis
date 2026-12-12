@@ -593,3 +593,191 @@ fn a_named_candidate_reaches_the_two_list_bound() {
     // candidates 3 and 4): two lists each, the bound.
     assert_eq!(lists_per_owner(&index), [0, 2, 2, 2, 2]);
 }
+
+#[cfg(feature = "c")]
+fn merge_comparisons() -> usize {
+    crate::documentation::index::owner_merge_comparisons::observed()
+}
+
+/// What reading one owner's prepared view of C `source` gave: the ordinals of
+/// its associations and of its direct and scope assessments, the length of
+/// each of its association sources, and the head comparisons each read cost.
+#[cfg(feature = "c")]
+#[derive(Debug, PartialEq, Eq)]
+struct OwnerView {
+    sources: [usize; 3],
+    associations: Vec<usize>,
+    association_comparisons: usize,
+    assessments: Vec<usize>,
+    assessment_comparisons: usize,
+}
+
+/// Prepares the view of the `owner`-th owner of C `source`, checks that
+/// preparing it compares and reads nothing, then reads it.
+#[cfg(feature = "c")]
+fn owner_view(source: &str, owner: usize) -> OwnerView {
+    let parser = AnyParser::parse(LANG::C, source.as_bytes().to_vec(), None, None).unwrap();
+    assert!(!parser.root_node().has_error(), "{source}");
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let id = OwnerId(owner);
+    let sources = index
+        .association_referrers
+        .sources(&index.facts.owner_lists, id)
+        .map(<[_]>::len);
+    let handle = index.facts().owners().nth(owner).unwrap();
+    let (comparisons, reads) = (merge_comparisons(), observations().association_reads);
+    let view = index.owner_associations(handle).unwrap();
+    assert_eq!(
+        (merge_comparisons(), observations().association_reads),
+        (comparisons, reads),
+        "{source}"
+    );
+    let associations: Vec<_> = view.associations().map(|record| record.ordinal).collect();
+    let association_comparisons = merge_comparisons() - comparisons;
+    assert_eq!(observations().association_reads - reads, associations.len());
+    let comparisons = merge_comparisons();
+    let assessments = view.assessments().map(|record| record.ordinal).collect();
+    OwnerView {
+        sources,
+        associations,
+        association_comparisons,
+        assessments,
+        assessment_comparisons: merge_comparisons() - comparisons,
+    }
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn an_owner_view_merges_its_sources_as_it_is_read() {
+    // expected: three `f` share one name list, which both references name;
+    // `f(char a)` (owner 3) has no other source. One source compares nothing.
+    // Every candidate of `f` is simple, so no reference is pending.
+    assert_eq!(
+        owner_view(
+            "void f(int a);\nvoid f(long a);\nvoid f(char a);\n/** @fn f */\n/** @fn f */\n",
+            3,
+        ),
+        OwnerView {
+            sources: [0, 2, 0],
+            associations: vec![0, 1],
+            association_comparisons: 0,
+            assessments: vec![],
+            assessment_comparisons: 0,
+        }
+    );
+    // expected: `f(int x)` at 0..13 (owner 1) is in the plain name's list
+    // (references 0 and 2) and the signature's exact list (reference 1). Each
+    // of the first two reads compares the two heads; the last has one source
+    // left. Each reference files one pending assessment on its sets, so the
+    // assessments interleave alike.
+    assert_eq!(
+        owner_view(
+            &format!("{TWO_LIST_DECLARATIONS}/** @fn f */\n/**@fn int f(int x)*/\n/** @fn f */\n"),
+            1,
+        ),
+        OwnerView {
+            sources: [0, 2, 1],
+            associations: vec![0, 1, 2],
+            association_comparisons: 2,
+            assessments: vec![0, 1, 2],
+            assessment_comparisons: 2,
+        }
+    );
+    // expected: `f(int y)` (owner 2) has its trailing comment on its own
+    // vector (association 0) and `@fn f` on the name's list (association 1):
+    // one comparison, then one source left.
+    assert_eq!(
+        owner_view("int f(int x);\nint f(int y); ///< trail\n/** @fn f */\n", 2),
+        OwnerView {
+            sources: [1, 1, 0],
+            associations: vec![0, 1],
+            association_comparisons: 1,
+            assessments: vec![],
+            assessment_comparisons: 0,
+        }
+    );
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn reading_an_owner_qualifications_merges_nothing() {
+    let source = format!(
+        "{TWO_LIST_DECLARATIONS}{}",
+        "/** @fn f */\n/**@fn int f(int x)*/\n".repeat(32)
+    );
+    let parser = AnyParser::parse(LANG::C, source.into_bytes(), None, None).unwrap();
+    assert!(!parser.root_node().has_error());
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.associations().len(), 64);
+    // Owner 1, `f(int x)` at 0..13, is in the plain name's list and the
+    // signature's exact list.
+    let owner = index.facts().owners().nth(1).unwrap();
+    let (comparisons, reads) = (merge_comparisons(), observations().association_reads);
+    let view = index.owner_associations(owner).unwrap();
+    assert_eq!(view.qualifications().count(), 0);
+    assert_eq!(
+        (merge_comparisons(), observations().association_reads),
+        (comparisons, reads)
+    );
+    let order: Vec<_> = view
+        .associations()
+        .map(|association| association.ordinal)
+        .collect();
+    assert_eq!(order, (0..64).collect::<Vec<_>>());
+    assert_eq!(observations().association_reads - reads, 64);
+    // expected: the 32 plain references (even ranks) and the 32 signature
+    // references (odd ranks) alternate. Every read before the last compares
+    // the two heads; the last, rank 63, has one source left: 63 comparisons,
+    // within the bound of two per association read.
+    assert_eq!(merge_comparisons() - comparisons, 63);
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn an_owner_view_follows_index_order_not_creation_order() {
+    // `f(int y)` (owner 2) has its trailing comment (association 0) on its own
+    // vector and `@fn f` (association 1) on the name's list.
+    let source = "int f(int x);\nint f(int y); ///< trail\n/** @fn f */\n";
+    let parser = AnyParser::parse(LANG::C, source.as_bytes().to_vec(), None, None).unwrap();
+    let mut index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let sources = index
+        .association_referrers
+        .sources(&index.facts.owner_lists, OwnerId(2))
+        .map(|ids| ids.iter().map(|id| id.0).collect::<Vec<_>>());
+    assert_eq!(sources, [vec![0], vec![1], vec![]]);
+    let ordered = |index: &DocumentationIndex<'_>| -> Vec<usize> {
+        index.associations().map(|record| record.ordinal).collect()
+    };
+    assert_eq!(ordered(&index), [0, 1]);
+    // None of the collected sources tried gives one owner two associations,
+    // from two sources, whose creation order is opposite to their index
+    // order. So the index order is reversed here, and the ranks with it.
+    index.associations_ordered.reverse();
+    index.association_ranks = vec![1, 0];
+    assert_eq!(ordered(&index), [1, 0]);
+    let owner = index.facts().owners().nth(2).unwrap();
+    let view: Vec<_> = index
+        .owner_associations(owner)
+        .unwrap()
+        .associations()
+        .map(|record| record.ordinal)
+        .collect();
+    // expected: the owner's view keeps the index's order, [1 0], not the
+    // creation order [0 1].
+    assert_eq!(view, [1, 0]);
+}
