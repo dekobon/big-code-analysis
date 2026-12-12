@@ -1157,6 +1157,9 @@ fn collect_positional_prefix<'a, R: SourceRules, B: WorkBudget>(
 }
 
 #[cfg(test)]
+mod positional_parity_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -88,6 +88,13 @@
       "expect": ["documentation::streaming::positional::tests::go_order_directives_and_candidate_are_independent", "documentation::streaming::positional::tests::go_directive_only_evidence_is_lazy_and_not_prose"]
     },
     {
+      "name": "backward-scan-forgets-the-clean-row",
+      "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
+      "old": "            clean_first = Some(row_first);",
+      "new": "            clean_first = clean_first.or(Some(row_first));",
+      "expect": ["lang_helpers::doc_comment::positional_parity_tests::documentation_go_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_ruby_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_lua_positional_prefix_matches_the_old_backward_scan"]
+    },
+    {
       "name": "legacy-bound-members-before-their-comment",
       "file": "big-code-analysis-ast/src/documentation/streaming.rs",
       "old": "    sink(LegacyEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LegacyEvent::BoundComment(*member));\n    });\n",
