@@ -141,6 +141,29 @@ Representative ladders separate input growth from output growth:
 - Grow pending ancestry whose query returns more records, then query fixed output near the end
   of unrelated owners and empty scopes.
 
+A ladder that holds one factor fixed cannot detect work proportional to the product of two
+factors. Along that ladder the product grows linearly and fits an exponent near 1. The
+diagonal probes grow both factors together, so the product grows as n². Each is a cold
+collection on n = 1024, 2048 and 4096:
+
+- `documentation/qualifications/diagonal` grows references and candidates together: n
+  `@fn f` references to n declarations of `f` inside one `#if`.
+- `documentation/structure/template-slots-diagonal` grows wrapper depth and slot width
+  together: n nested C++ `template` declarations over one declaration of n names.
+- `documentation/structure/modifier-slots-diagonal` does the same in Ruby: n nested `if`
+  modifiers over one `attr_reader` call with n symbols.
+
+In the two structure descriptions, D is the wrapper depth and W the slot width, not the
+document count of the table above.
+
+A timing probe sees a product term only once it outweighs the linear work. A term that costs
+far less per pair than collection costs per element stays below the fitted bound at these
+sizes. The exact cost tests in `big-code-analysis-ast/src/documentation/collector/cost_tests.rs`
+guard charged work and retained storage whatever their size:
+`named_references_cost_no_work_per_candidate`,
+`cpp_template_depth_adds_no_owner_storage_or_per_owner_work` and
+`ruby_modifier_depth_adds_no_owner_storage_or_per_owner_work`.
+
 Ordinary fixtures parse once through `Ast` and call the borrowed collector with
 `Ast::language`, `Ast::as_tree_sitter` and `Ast::source`. Deliberate included-range fixtures
 retain their exact tree and byte buffer. Storage has three lifetime layers: owned parses,
@@ -208,13 +231,16 @@ the legacy runner. It keeps separate typed results:
 | Pending ancestry returning growing K records | Linear-output fitted exponent | 1.50 |
 
 Each ratio compares per-operation medians. Raw batch durations cannot be compared directly when
-repetition counts differ. Qualification construction holds references or candidates fixed while
-varying the other factor, and reports association-edge and qualification growth separately.
-Enumerating the logical owner edges of R references to C candidates can be product-sized,
-because each association lists every candidate. Qualification storage and collection are not:
-a candidate has one record however many references reach it, and a reference has its own. So Q
-grows with the candidates and references themselves, never with their product, and a
-references-times-candidates term in qualification work is a defect.
+repetition counts differ. The `qualifications/candidates` and `qualifications/references`
+ladders hold one of references and candidates fixed while varying the other, and
+`qualifications/diagonal` grows both together. Each reports association-edge and qualification
+growth separately. Enumerating the logical owner edges of R references to C candidates can be
+product-sized, because each association lists every candidate. On the diagonal that is n × n
+edges. Qualification storage and collection are not product-sized: every association of one
+name refers to the name's one stored candidate list, a candidate has one record however many
+references reach it, and a reference has its own. So Q grows with the candidates and references
+themselves, never with their product, and a references-times-candidates term in qualification
+work is a defect.
 
 Each prepared cell runs one calibration ladder before any scheduled warmup or measurement:
 

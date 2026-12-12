@@ -1,6 +1,6 @@
 //! Untimed semantic and grammar-shape checks for the documentation workloads.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use super::fixtures::{
@@ -295,6 +295,101 @@ fn additional_fixture(
             )?;
         }
         A::Rejected | A::Directives => evidence(fixture, size, parsed, index)?,
+        A::ReferenceDiagonal => reference_diagonal(size, index)?,
+        A::TemplateSlotsDiagonal => wrapper_diagonal(size, nodes, index, "template_declaration")?,
+        A::ModifierSlotsDiagonal => wrapper_diagonal(size, nodes, index, "if_modifier")?,
+    }
+    Ok(())
+}
+
+/// `size` references, each ambiguous between the same `size` conditional
+/// candidates. The `size * size` logical owner edges are checked by count on
+/// every association; only the first and the last association's owners are
+/// read.
+fn reference_diagonal(size: usize, index: &DocumentationIndex<'_>) -> Result<(), HarnessError> {
+    use big_code_analysis_ast::documentation::QualificationSubject;
+    require(
+        index.documents().len() == size && index.associations().len() == size,
+        "diagonal D/A counts",
+    )?;
+    for association in index.associations() {
+        require(
+            association.get().resolution == Resolution::Unresolved(UnresolvedReason::Ambiguous)
+                && association.get().owner_count() == size,
+            "diagonal association resolution/owner count",
+        )?;
+    }
+    for document in index.documents() {
+        require(
+            index
+                .document_qualifications(document)
+                .map_err(failure)?
+                .len()
+                == 0,
+            "diagonal document qualifications",
+        )?;
+    }
+    require(
+        index.qualifications().len() == size,
+        "diagonal qualification output Q",
+    )?;
+    for q in index.qualifications() {
+        require(
+            index.qualified_owner(q).map_err(failure)?.is_some()
+                && index.qualified_document(q).map_err(failure)?.is_none()
+                && q.get().subject == QualificationSubject::Candidate
+                && q.get().reason == UnresolvedReason::Conditional,
+            "diagonal candidate record",
+        )?;
+    }
+    let first = index
+        .associations()
+        .next()
+        .ok_or("diagonal association absent")?;
+    let last = index
+        .associations()
+        .last()
+        .ok_or("diagonal association absent")?;
+    let owners = |association| {
+        (0..size)
+            .map(|position| index.associated_owner(association, position))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(failure)
+    };
+    let candidates = owners(first)?;
+    require(
+        owners(last)? == candidates,
+        "diagonal references name one candidate list",
+    )?;
+    require(
+        candidates.iter().collect::<HashSet<_>>().len() == size,
+        "diagonal candidates are distinct",
+    )
+}
+
+/// `size` nested `wrapper` nodes over one declaration of `size` slots, and
+/// no document: the outermost and the innermost wrapper each stand for all
+/// `size` slot owners.
+fn wrapper_diagonal(
+    size: usize,
+    nodes: &[(Node<'_>, usize)],
+    index: &DocumentationIndex<'_>,
+    wrapper: &str,
+) -> Result<(), HarnessError> {
+    let wrappers: Vec<_> = nodes
+        .iter()
+        .map(|&(node, _)| node)
+        .filter(|node| node.kind() == wrapper)
+        .collect();
+    require(wrappers.len() == size, "diagonal wrapper depth")?;
+    require(index.documents().len() == 0, "diagonal document count")?;
+    // Pre-order: the first wrapper encloses every other, the last none.
+    for node in [wrappers.first(), wrappers.last()] {
+        let node = node.ok_or("diagonal wrapper absent")?;
+        require(
+            index.node_owners(*node).map_err(failure)?.len() == size,
+            "diagonal wrapper owner width",
+        )?;
     }
     Ok(())
 }

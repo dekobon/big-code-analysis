@@ -113,11 +113,13 @@ fn original_registry_ids_sizes_and_options_are_preserved() {
         assert_eq!(options.profile(), Profile::Default);
         assert!(!options.unbound_evidence() && !options.directive_evidence());
     }
-    // expected: 27 added probes, then `qualifications/pair-document`.
-    assert_eq!(REGISTRY.len() - 31, 28);
+    // expected: 27 added probes, then `qualifications/pair-document`, then
+    // the three diagonal probes.
+    assert_eq!(REGISTRY.len() - 31, 31);
 }
 
 #[test]
+#[allow(clippy::too_many_lines)] // One declared growth contract per registered fixture.
 fn declared_growth_axes_match_full_size_input_and_output_counts() {
     for probe in REGISTRY {
         let counts: Vec<_> = probe
@@ -156,6 +158,7 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                     | "qualified-references"
                     | "qualified-pairs"
                     | "trailing-enumerators"
+                    | "reference-diagonal"
             ) {
                 assert_eq!(
                     pair[0].depth, pair[1].depth,
@@ -170,6 +173,8 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                     | "pending-late"
                     | "conditional-depth"
                     | "recovery-depth"
+                    | "template-slots-diagonal"
+                    | "modifier-slots-diagonal"
             ) {
                 assert!(
                     pair[1].depth >= pair[0].depth + sizes[0],
@@ -193,6 +198,44 @@ fn declared_growth_axes_match_full_size_input_and_output_counts() {
                     assert_eq!(pair[0].width, pair[1].width);
                     assert_eq!(pair[0].documents, 32);
                     assert_eq!(pair[1].documents, 32);
+                }
+                "reference-diagonal" => {
+                    // expected: n references, each a document whose
+                    // association lists the same n candidates, so E = n * n
+                    // logical edges (four times as many per doubling), while
+                    // each candidate has one record however many references
+                    // reach it, so Q = n.
+                    for (counts, &n) in pair.iter().zip(sizes) {
+                        assert_eq!(counts.documents, n, "{}", probe.id);
+                        assert_eq!(counts.edges, n * n, "{}", probe.id);
+                        assert_eq!(counts.qualifications, n, "{}", probe.id);
+                    }
+                }
+                "template-slots-diagonal" | "modifier-slots-diagonal" => {
+                    // expected: n wrappers over one declaration of n slots,
+                    // and no document. C++: the innermost of n nested
+                    // template_declarations is at depth n and its
+                    // `typename T` identifier at n + 3; the declaration holds
+                    // `int`, n names, n - 1 commas and `;` (2n + 1). Ruby:
+                    // the innermost if_modifier is at depth n + 2 (under
+                    // program, class and body), and a symbol of its call's
+                    // argument list at n + 5; the list holds n symbols and
+                    // n - 1 commas (2n - 1).
+                    let cpp = probe.key() == "template-slots-diagonal";
+                    for (counts, &n) in pair.iter().zip(sizes) {
+                        let (depth, width) = if cpp {
+                            (n + 3, 2 * n + 1)
+                        } else {
+                            (n + 5, 2 * n - 1)
+                        };
+                        assert_eq!((counts.depth, counts.width), (depth, width), "{}", probe.id);
+                        assert_eq!(
+                            (counts.documents, counts.edges, counts.qualifications),
+                            (0, 0, 0),
+                            "{}",
+                            probe.id
+                        );
+                    }
                 }
                 _ => {}
             }
@@ -348,9 +391,10 @@ fn added_collection_axes_charge_actual_visits_and_qualification_memberships() {
                 "{}",
                 probe.id
             );
-            if probe.key().starts_with("qualified-") {
+            if probe.key().starts_with("qualified-") || probe.key() == "reference-diagonal" {
                 // expected: (candidate records, reference records). A
-                // candidate has one record however many references reach it;
+                // candidate has one record however many references reach it,
+                // so the diagonal's n candidates have n for its n references;
                 // only a pair's reference, inside its conditional, has one.
                 let (candidates, references) = match probe.key() {
                     "qualified-references" => (2, 0),
@@ -664,4 +708,99 @@ fn semantic_validation_rejects_a_fixture_with_its_measured_axis_removed() {
     let parsed = Parsed::new(probe, 32).unwrap();
     let index = parsed.collect(probe).unwrap();
     assert!(Prepared::new(probe, 64, &parsed, &index).is_err());
+}
+
+#[test]
+fn diagonal_probes_are_the_last_three_collections_on_the_large_ladder() {
+    // expected: appended after entry 58, in this order, each a collection on
+    // [1024, 2048, 4096], where the wrapper copy fails the bound.
+    let expected = [
+        ("qualifications/diagonal", "reference-diagonal", LANG::Cpp),
+        (
+            "structure/template-slots-diagonal",
+            "template-slots-diagonal",
+            LANG::Cpp,
+        ),
+        (
+            "structure/modifier-slots-diagonal",
+            "modifier-slots-diagonal",
+            LANG::Ruby,
+        ),
+    ];
+    assert_eq!(REGISTRY.len(), 59 + expected.len());
+    for (probe, (id, key, language)) in REGISTRY[59..].iter().zip(expected) {
+        assert_eq!(probe.id, format!("documentation/{id}"));
+        assert_eq!(probe.key(), key);
+        assert_eq!(probe.language, language);
+        assert_eq!(probe.sizes, [1024, 2048, 4096], "{id}");
+        assert_eq!(probe.operation, fixtures::Operation::Collect, "{id}");
+        assert_eq!(probe.class, StatisticClass::Exponent, "{id}");
+        assert_eq!(probe.bound, 1.50, "{id}");
+    }
+}
+
+#[test]
+fn diagonal_validation_rejects_a_rung_with_either_factor_wrong() {
+    for (key, expected) in [
+        ("reference-diagonal", "diagonal D/A counts"),
+        ("template-slots-diagonal", "diagonal wrapper depth"),
+        ("modifier-slots-diagonal", "diagonal wrapper depth"),
+    ] {
+        let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
+        let parsed = Parsed::new(probe, 32).unwrap();
+        let index = parsed.collect(probe).unwrap();
+        Prepared::new(probe, 32, &parsed, &index).unwrap();
+        let error = Prepared::new(probe, 64, &parsed, &index).err().unwrap();
+        assert_eq!(error.0, expected, "{key}");
+    }
+    // One factor grown without the other: 32 references to 64 candidates,
+    // and 32 wrappers over 64 slots in each language.
+    for (key, source, expected) in [
+        (
+            "reference-diagonal",
+            format!(
+                "#if FLAG\n{}#endif\n{}",
+                "void f(int a);\n".repeat(64),
+                "/**@fn f*/\n".repeat(32)
+            ),
+            "diagonal association resolution/owner count",
+        ),
+        (
+            "template-slots-diagonal",
+            format!(
+                "{}int {};",
+                "template <typename T>\n".repeat(32),
+                (0..64)
+                    .map(|at| format!("a{at}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            "diagonal wrapper owner width",
+        ),
+        (
+            "modifier-slots-diagonal",
+            format!(
+                "class C\n  attr_reader {}{}\nend\n",
+                (0..64)
+                    .map(|at| format!(":a{at}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                " if x".repeat(32)
+            ),
+            "diagonal wrapper owner width",
+        ),
+    ] {
+        let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
+        let parsed = Parsed::Ordinary(
+            big_code_analysis::Ast::parse(big_code_analysis::Source::new(
+                probe.language,
+                source.as_bytes(),
+            ))
+            .unwrap(),
+        );
+        assert!(!parsed.tree().root_node().has_error(), "{key}");
+        let index = parsed.collect(probe).unwrap();
+        let error = Prepared::new(probe, 32, &parsed, &index).err().unwrap();
+        assert_eq!(error.0, expected, "{key}");
+    }
 }

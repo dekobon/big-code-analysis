@@ -980,11 +980,11 @@ mod tests {
     #[test]
     fn source_smoke_exercises_every_registered_cell() {
         let report = run(super::super::REGISTRY, 1, Mode::Smoke).unwrap();
-        // expected: 59 probes of three sizes each, 177 cells.
-        assert_eq!(report.results.len(), 59);
+        // expected: 62 probes of three sizes each, 186 cells.
+        assert_eq!(report.results.len(), 62);
         assert_eq!(
             report.results.iter().map(|r| r.cells.len()).sum::<usize>(),
-            177
+            186
         );
         assert!(!report.to_string().contains(" ok"));
     }

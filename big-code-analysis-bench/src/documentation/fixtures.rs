@@ -86,6 +86,9 @@ pub(super) enum AdditionalFixture {
     Rejected,
     Directives,
     TrailingEnumerators,
+    ReferenceDiagonal,
+    TemplateSlotsDiagonal,
+    ModifierSlotsDiagonal,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,6 +144,9 @@ impl Fixture {
                 AdditionalFixture::Rejected => "rejected",
                 AdditionalFixture::Directives => "directives",
                 AdditionalFixture::TrailingEnumerators => "trailing-enumerators",
+                AdditionalFixture::ReferenceDiagonal => "reference-diagonal",
+                AdditionalFixture::TemplateSlotsDiagonal => "template-slots-diagonal",
+                AdditionalFixture::ModifierSlotsDiagonal => "modifier-slots-diagonal",
             },
             Self::Rust(fixture) => match fixture {
                 RustFixture::Mixed => "rust-mixed",
@@ -525,6 +531,10 @@ pub const REGISTRY: &[SourceProbe] = &[
         Operation::Collect,
         "grow rows/R/intersections/text/maps; D=F=E=1",
     ),
+    // "No D*C diagonal" describes this ladder only: `qualifications/diagonal`
+    // grows references and candidates together. The description string is
+    // frozen by the digest in
+    // `infrastructure_registry_preserves_every_original_cell_and_policy`.
     probe(
         "documentation/qualifications/candidates",
         Fixture::Additional(AdditionalFixture::QualifiedCandidates),
@@ -760,6 +770,34 @@ pub const REGISTRY: &[SourceProbe] = &[
         Operation::DocumentQualifications,
         "grow D=C=n pairs: Q=2n; last document's reference qualification K=1",
     ),
+    // Each of these grows two factors together, so work or storage per
+    // (reference, candidate) or per (wrapper, slot) grows as n * n. It fails
+    // the bound only once it outweighs the linear work per element; the exact
+    // cost tests in the AST crate guard a cheaper product term.
+    probe(
+        "documentation/qualifications/diagonal",
+        Fixture::Additional(AdditionalFixture::ReferenceDiagonal),
+        LANG::Cpp,
+        LARGE,
+        Operation::Collect,
+        "grow R=C=n: n references to n conditional candidates; E=n*n logical, lists and Q stay O(n)",
+    ),
+    probe(
+        "documentation/structure/template-slots-diagonal",
+        Fixture::Additional(AdditionalFixture::TemplateSlotsDiagonal),
+        LANG::Cpp,
+        LARGE,
+        Operation::Collect,
+        "grow D=W=n: n template wrappers over n slots; one owner list",
+    ),
+    probe(
+        "documentation/structure/modifier-slots-diagonal",
+        Fixture::Additional(AdditionalFixture::ModifierSlotsDiagonal),
+        LANG::Ruby,
+        LARGE,
+        Operation::Collect,
+        "grow D=W=n: n if-modifiers over n attr_reader slots; one owner list",
+    ),
 ];
 
 impl SourceProbe {
@@ -989,6 +1027,21 @@ impl SourceProbe {
                 source.push_str("};\n");
                 source
             }
+            Fixture::Additional(A::ReferenceDiagonal) => format!(
+                "#if FLAG\n{}#endif\n{}",
+                "void f(int a);\n".repeat(size),
+                "/**@fn f*/\n".repeat(size)
+            ),
+            Fixture::Additional(A::TemplateSlotsDiagonal) => format!(
+                "{}int {};",
+                "template <typename T>\n".repeat(size),
+                names("a", size)
+            ),
+            Fixture::Additional(A::ModifierSlotsDiagonal) => format!(
+                "class C\n  attr_reader {}{}\nend\n",
+                names(":a", size),
+                " if x".repeat(size)
+            ),
         };
         Ok(source.into_bytes())
     }
@@ -999,4 +1052,12 @@ fn slots(size: usize) -> String {
         .map(|at| format!("v{at}"))
         .collect::<Vec<_>>()
         .join(",")
+}
+
+/// `{prefix}0, {prefix}1, …` up to `size` names.
+fn names(prefix: &str, size: usize) -> String {
+    (0..size)
+        .map(|at| format!("{prefix}{at}"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
