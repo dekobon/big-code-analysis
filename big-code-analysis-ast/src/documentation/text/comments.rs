@@ -131,6 +131,7 @@ fn delimiters<B: WorkBudget>(
     range: Range<usize>,
     budget: &B,
 ) -> Result<(Range<usize>, Delimiters), TextError> {
+    // bca: suppress(abc, cognitive, cyclomatic, halstead, nexits) -- one arm per comment delimiter form, each charging the bytes it reads.
     let raw = &bytes[range.clone()];
     let (prefix, suffix, shape) = if raw.starts_with(b"/*") {
         let prefix = if profile == Profile::GoDoc { 2 } else { 3 };
