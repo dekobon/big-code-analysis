@@ -22,12 +22,16 @@ pub(super) enum OwnerSet {
 pub(super) struct OwnerLists {
     elements: Vec<OwnerId>,
     lists: Vec<Range<usize>>,
-    /// The lists each owner is in, by `OwnerId`, in creation order. At most
-    /// two: a slot owner is in its declaration's slot list and is never a
-    /// name candidate; a name candidate is inserted once, into one identifier
+    /// The lists each owner is in, by `OwnerId`, in creation order. An
+    /// owner's view reads all of them, however many there are. The collector
+    /// puts an owner in at most two, which is what keeps a view's merge cheap:
+    /// a slot owner is in its declaration's slot list and is never a name
+    /// candidate; a name candidate is inserted once, into one identifier
     /// entry and into either one signature entry or that identifier entry's
     /// complex candidates, and a `NameResolver` stores each entry's two lists
-    /// at most once; every other owner is in none.
+    /// at most once; every other owner is in none. `set` checks the bound in
+    /// debug builds to catch a broken lifecycle; correctness does not rest on
+    /// it.
     lists_of: Vec<Vec<ListId>>,
 }
 
@@ -176,10 +180,20 @@ impl<T> Default for SetReferrers<T> {
     }
 }
 
-impl<T: Copy> SetReferrers<T> {
+impl<T> SetReferrers<T> {
     /// Adds the empty vector of the owner created next.
     pub(super) fn add_owner(&mut self) {
         self.by_owner.push(Vec::new());
+    }
+
+    /// The records filed on `owner` itself, in recording order.
+    pub(super) fn owner(&self, owner: OwnerId) -> &[T] {
+        &self.by_owner[owner.0]
+    }
+
+    /// The records that refer to `list`, in recording order.
+    pub(super) fn list(&self, list: ListId) -> &[T] {
+        self.by_list.get(list.0).map_or(&[], Vec::as_slice)
     }
 
     pub(super) fn push(&mut self, set: OwnerSet, referrer: T) {
@@ -192,16 +206,6 @@ impl<T: Copy> SetReferrers<T> {
                 self.by_list[list.0].push(referrer);
             }
         }
-    }
-
-    /// The vectors that hold `owner`'s records, each in recording order: its
-    /// own, then one per list it is in. Unused entries are empty.
-    pub(super) fn sources<'a>(&'a self, lists: &OwnerLists, owner: OwnerId) -> [&'a [T]; 3] {
-        let mut sources: [&[T]; 3] = [&self.by_owner[owner.0], &[], &[]];
-        for (source, list) in sources[1..].iter_mut().zip(lists.lists_of(owner)) {
-            *source = self.by_list.get(list.0).map_or(&[], Vec::as_slice);
-        }
-        sources
     }
 
     /// Every recorded referrer, summed over all sets.

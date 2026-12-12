@@ -596,6 +596,23 @@ fn a_named_candidate_reaches_the_two_list_bound() {
     assert_eq!(lists_per_owner(&index), [0, 2, 2, 2, 2]);
 }
 
+/// The association sources of `owner`, an owner the collector made: its own
+/// vector, then one per list it is in (at most two), empty where unused.
+#[cfg(feature = "c")]
+fn association_sources<'i>(
+    index: &'i DocumentationIndex<'_>,
+    owner: OwnerId,
+) -> [&'i [AssociationId]; 3] {
+    let referrers = &index.association_referrers;
+    let mut sources = [referrers.owner(owner), &[], &[]];
+    let lists = index.facts.owner_lists.lists_of(owner);
+    assert!(lists.len() <= 2);
+    for (source, &list) in sources[1..].iter_mut().zip(lists) {
+        *source = referrers.list(list);
+    }
+    sources
+}
+
 #[cfg(feature = "c")]
 fn merge_comparisons() -> usize {
     crate::documentation::index::owner_merge_comparisons::observed()
@@ -626,11 +643,7 @@ fn owner_view(source: &str, owner: usize) -> OwnerView {
             &DocumentationOptions::default(),
         )
         .unwrap();
-    let id = OwnerId(owner);
-    let sources = index
-        .association_referrers
-        .sources(&index.facts.owner_lists, id)
-        .map(<[_]>::len);
+    let sources = association_sources(&index, OwnerId(owner)).map(<[_]>::len);
     let handle = index.facts().owners().nth(owner).unwrap();
     let (comparisons, reads) = (merge_comparisons(), observations().association_reads);
     let view = index.owner_associations(handle).unwrap();
@@ -754,9 +767,7 @@ fn an_owner_view_follows_index_order_not_creation_order() {
             &DocumentationOptions::default(),
         )
         .unwrap();
-    let sources = index
-        .association_referrers
-        .sources(&index.facts.owner_lists, OwnerId(2))
+    let sources = association_sources(&index, OwnerId(2))
         .map(|ids| ids.iter().map(|id| id.0).collect::<Vec<_>>());
     assert_eq!(sources, [vec![0], vec![1], vec![]]);
     let ordered = |index: &DocumentationIndex<'_>| -> Vec<usize> {

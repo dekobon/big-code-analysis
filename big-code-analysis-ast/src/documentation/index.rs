@@ -1,7 +1,7 @@
 //! Immutable source-bound facts and prepared owner queries.
 
 use super::canonical::{CanonicalNodes, Projection};
-use super::owner_sets::SetReferrers;
+use super::owner_sets::{ListId, SetReferrers};
 use super::*;
 
 /// Whether the selected grammar has a source declaration model.
@@ -109,12 +109,13 @@ pub struct DocumentationIndex<'s> {
 /// pending assessments in separate borrowed sequences.
 pub struct OwnerAssociations<'i, 's> {
     index: &'i DocumentationIndex<'s>,
-    /// The owner's own associations, then those of each list it is in; each
-    /// source in index order and merged only when read.
-    associations: [&'i [AssociationId]; 3],
-    /// The owner's direct assessments by the same sources, each in creation
-    /// order.
-    assessments: [&'i [AssessmentId]; 3],
+    /// The associations filed on the owner itself, in index order. Those of
+    /// each list in `lists` follow, and all are merged only when read.
+    own_associations: &'i [AssociationId],
+    /// The direct assessments filed on the owner itself, in creation order.
+    own_assessments: &'i [AssessmentId],
+    /// Every list the owner is in.
+    lists: &'i [ListId],
     scope: Option<super::canonical::NodeId>,
     projection_pending: bool,
     qualifications: &'i [QualificationId],
@@ -153,11 +154,13 @@ impl std::fmt::Debug for OwnerAssociations<'_, '_> {
             .field("projection_pending", &self.projection_pending)
             .field(
                 "associations",
-                &self.associations.iter().map(|ids| ids.len()).sum::<usize>(),
+                &(self.own_associations.len()
+                    + self.list_associations().map(<[_]>::len).sum::<usize>()),
             )
             .field(
                 "assessments",
-                &self.assessments.iter().map(|ids| ids.len()).sum::<usize>(),
+                &(self.own_assessments.len()
+                    + self.list_assessments().map(<[_]>::len).sum::<usize>()),
             )
             .field("qualifications", &self.qualifications.len())
             .finish_non_exhaustive()
@@ -224,20 +227,52 @@ fn association_refs<'i, 's>(
     })
 }
 
-/// The ids of up to three sources, each ascending by `key`, merged as they
-/// are read: each step yields the lowest head. Making one compares nothing.
+/// The unread part of each source of a merge: inline for the owner's own
+/// vector and the two lists the collector puts an owner in, on the heap only
+/// for more.
+enum Cursors<'i, T> {
+    Inline([&'i [T]; 3]),
+    Heap(Vec<&'i [T]>),
+}
+
+impl<'i, T> Cursors<'i, T> {
+    fn new(own: &'i [T], lists: impl ExactSizeIterator<Item = &'i [T]>) -> Self {
+        if lists.len() < 3 {
+            let mut sources = [own, &[], &[]];
+            for (slot, source) in sources[1..].iter_mut().zip(lists) {
+                *slot = source;
+            }
+            Self::Inline(sources)
+        } else {
+            Self::Heap(std::iter::once(own).chain(lists).collect())
+        }
+    }
+
+    fn as_mut_slice(&mut self) -> &mut [&'i [T]] {
+        match self {
+            Self::Inline(sources) => sources,
+            Self::Heap(sources) => sources,
+        }
+    }
+}
+
+/// The ids of an owner's own vector and of each list it is in, each
+/// ascending by `key`, merged as they are read: each step yields the lowest
+/// head. Making one compares nothing.
 struct Merged<'i, T, K> {
-    sources: [&'i [T]; 3],
+    cursors: Cursors<'i, T>,
     left: usize,
     key: K,
     previous: Option<T>,
 }
 
 impl<'i, T, K> Merged<'i, T, K> {
-    fn new(sources: [&'i [T]; 3], key: K) -> Self {
+    fn new(own: &'i [T], lists: impl ExactSizeIterator<Item = &'i [T]>, key: K) -> Self {
+        let mut cursors = Cursors::new(own, lists);
+        let left = cursors.as_mut_slice().iter().map(|ids| ids.len()).sum();
         Self {
-            sources,
-            left: sources.iter().map(|ids| ids.len()).sum(),
+            cursors,
+            left,
             key,
             previous: None,
         }
@@ -248,8 +283,9 @@ impl<T: Copy + PartialEq, K: Fn(T) -> usize> Iterator for Merged<'_, T, K> {
     type Item = T;
 
     fn next(&mut self) -> Option<T> {
+        let sources = self.cursors.as_mut_slice();
         let mut lowest: Option<(usize, usize)> = None;
-        for (at, source) in self.sources.iter().enumerate() {
+        for (at, source) in sources.iter().enumerate() {
             let Some(&head) = source.first() else {
                 continue;
             };
@@ -263,8 +299,8 @@ impl<T: Copy + PartialEq, K: Fn(T) -> usize> Iterator for Merged<'_, T, K> {
             lowest = Some((at, key));
         }
         let (at, _) = lowest?;
-        let (&head, rest) = self.sources[at].split_first()?;
-        self.sources[at] = rest;
+        let (&head, rest) = sources[at].split_first()?;
+        sources[at] = rest;
         self.left -= 1;
         // The two sets of an association are disjoint, so no record reaches
         // one owner through two sources.
@@ -312,16 +348,40 @@ impl<'i, 's> OwnerAssociations<'i, 's> {
     /// Known association records, without scanning other owners.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> + '_ {
         let ranks = &self.index.association_ranks;
-        let ids = Merged::new(self.associations, |AssociationId(ordinal)| ranks[ordinal]);
+        let ids = Merged::new(
+            self.own_associations,
+            self.list_associations(),
+            |AssociationId(ordinal)| ranks[ordinal],
+        );
         association_refs(self.index, ids)
     }
 
     /// Pending assessments affecting this owner, visible under default options.
     pub fn assessments(&self) -> impl Iterator<Item = FactRef<'i, Assessment<'s>>> + '_ {
         let index = self.index;
-        Merged::new(self.assessments, |AssessmentId(ordinal)| ordinal)
-            .chain(scope_assessments(index, self.scope))
-            .map(|AssessmentId(ordinal)| index.facts.at(&index.assessments, ordinal))
+        Merged::new(
+            self.own_assessments,
+            self.list_assessments(),
+            |AssessmentId(ordinal)| ordinal,
+        )
+        .chain(scope_assessments(index, self.scope))
+        .map(|AssessmentId(ordinal)| index.facts.at(&index.assessments, ordinal))
+    }
+
+    /// The associations recorded on each list the owner is in.
+    fn list_associations(&self) -> impl ExactSizeIterator<Item = &'i [AssociationId]> + '_ {
+        let index = self.index;
+        self.lists
+            .iter()
+            .map(move |&list| index.association_referrers.list(list))
+    }
+
+    /// The assessments recorded on each list the owner is in.
+    fn list_assessments(&self) -> impl ExactSizeIterator<Item = &'i [AssessmentId]> + '_ {
+        let index = self.index;
+        self.lists
+            .iter()
+            .map(move |&list| index.assessment_referrers.list(list))
     }
 }
 
@@ -576,8 +636,9 @@ impl<'s> DocumentationIndex<'s> {
             },
             Projection::Pending => Ok(OwnerAssociations {
                 index: self,
-                associations: [&[]; 3],
-                assessments: [&[]; 3],
+                own_associations: &[],
+                own_assessments: &[],
+                lists: &[],
                 scope: Some(id),
                 projection_pending: true,
                 qualifications: &self.canonical.nodes[id.0].qualifications,
@@ -637,11 +698,11 @@ impl<'s> DocumentationIndex<'s> {
         } else {
             Some(id)
         };
-        let lists = &self.facts.owner_lists;
         OwnerAssociations {
             index: self,
-            associations: self.association_referrers.sources(lists, owner),
-            assessments: self.assessment_referrers.sources(lists, owner),
+            own_associations: self.association_referrers.owner(owner),
+            own_assessments: self.assessment_referrers.owner(owner),
+            lists: self.facts.owner_lists.lists_of(owner),
             scope,
             projection_pending: false,
             qualifications: &self.qualifications_by_owner[owner.0],
