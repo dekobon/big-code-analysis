@@ -347,13 +347,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1266.0
+value = 1273.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1344.0
+value = 1351.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -425,13 +425,13 @@ value = 7.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::order_results"
 metric = "abc"
-value = 46.52956049652737
+value = 49.64876634922564
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::order_results"
 metric = "halstead.effort"
-value = 98859.61762107322
+value = 106254.2713035275
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -539,13 +539,13 @@ value = 18.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "collect_typed"
 metric = "abc"
-value = 52.583267300539625
+value = 53.55371135598354
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "collect_typed"
 metric = "halstead.effort"
-value = 79536.23147453743
+value = 80608.3222996782
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -581,7 +581,7 @@ value = 6.0
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>"
 metric = "wmc"
-value = 88.0
+value = 87.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -593,31 +593,31 @@ value = 73165.34010572554
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "abc"
-value = 62.96824596572466
+value = 57.79273310719956
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "cognitive"
-value = 28.0
+value = 25.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "cyclomatic"
-value = 26.0
+value = 25.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "halstead.effort"
-value = 195126.7032914259
+value = 179212.241772056
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "nexits"
-value = 10.0
+value = 9.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -629,7 +629,7 @@ value = 18.0
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::named_document"
 metric = "halstead.effort"
-value = 53113.724983335516
+value = 52778.35814599107
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
@@ -915,6 +915,18 @@ value = 5.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names.rs"
+qualified = "NameResolver::resolve_in"
+metric = "halstead.effort"
+value = 76022.93765522256
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/names.rs"
+qualified = "NameResolver::resolve_in"
+metric = "nexits"
+value = 10.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/names.rs"
 qualified = "Names::insert_candidate"
 metric = "nargs"
 value = 5.0
@@ -924,18 +936,6 @@ path = "big-code-analysis-ast/src/documentation/names.rs"
 qualified = "Names::insert_candidate"
 metric = "nexits"
 value = 6.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/names.rs"
-qualified = "Names::resolve_in"
-metric = "halstead.effort"
-value = 73764.4378125806
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/names.rs"
-qualified = "Names::resolve_in"
-metric = "nexits"
-value = 10.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/names.rs"
