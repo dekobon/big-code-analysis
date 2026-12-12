@@ -264,10 +264,6 @@ impl<'s> Builder<'s> {
                 self.index.assessment_referrers.push(set, assessment);
             }
         }
-        // TEMPORARY (#1654 S2c): the old per-owner write, uncharged.
-        for owner in owners.iter(&self.index.facts.owner_lists) {
-            self.index.assessments_by_owner[owner.0].push(assessment);
-        }
         if owners.count() == 0 {
             self.index.canonical.nodes[fallback.0]
                 .pending

@@ -63,7 +63,6 @@ impl<'s> Builder<'s> {
         self.index
             .assessment_referrers
             .push(OwnerSet::One(OwnerId(0)), assessment);
-        self.index.assessments_by_owner[0].push(assessment);
     }
 
     /// Ends the search for what the grammar may hide at a find, with one

@@ -87,8 +87,6 @@ pub struct DocumentationIndex<'s> {
     pub(super) capability: Capability,
     pub(super) assessments: Vec<Assessment<'s>>,
     pub(super) evidence: Vec<CandidateEvidence>,
-    pub(super) associations_by_owner: Vec<Vec<AssociationId>>,
-    pub(super) assessments_by_owner: Vec<Vec<AssessmentId>>,
     /// Each association, in index order, on each owner set it names.
     pub(super) association_referrers: SetReferrers<AssociationId>,
     /// Each assessment filed on owners, in creation order, on each owner set
@@ -111,8 +109,12 @@ pub struct DocumentationIndex<'s> {
 /// pending assessments in separate borrowed sequences.
 pub struct OwnerAssociations<'i, 's> {
     index: &'i DocumentationIndex<'s>,
-    associations: &'i [AssociationId],
-    assessments: &'i [AssessmentId],
+    /// The owner's own associations, then those of each list it is in; each
+    /// source in index order and merged only when read.
+    associations: [&'i [AssociationId]; 3],
+    /// The owner's direct assessments by the same sources, each in creation
+    /// order.
+    assessments: [&'i [AssessmentId]; 3],
     scope: Option<super::canonical::NodeId>,
     projection_pending: bool,
     qualifications: &'i [QualificationId],
@@ -149,8 +151,14 @@ impl std::fmt::Debug for OwnerAssociations<'_, '_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("OwnerAssociations")
             .field("projection_pending", &self.projection_pending)
-            .field("associations", &self.associations.len())
-            .field("assessments", &self.assessments.len())
+            .field(
+                "associations",
+                &self.associations.iter().map(|ids| ids.len()).sum::<usize>(),
+            )
+            .field(
+                "assessments",
+                &self.assessments.iter().map(|ids| ids.len()).sum::<usize>(),
+            )
             .field("qualifications", &self.qualifications.len())
             .finish_non_exhaustive()
     }
@@ -208,19 +216,84 @@ fn scope_assessments<'i>(
 /// References to stored associations, each recorded as one association read.
 fn association_refs<'i, 's>(
     index: &'i DocumentationIndex<'s>,
-    ids: &'i [AssociationId],
+    ids: impl ExactSizeIterator<Item = AssociationId> + 'i,
 ) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> + 'i {
-    ids.iter().map(|&AssociationId(ordinal)| {
+    ids.map(move |AssociationId(ordinal)| {
         association_reads::record();
         index.facts.at(&index.facts.associations, ordinal)
     })
 }
+
+/// The ids of up to three sources, each ascending by `key`, merged as they
+/// are read: each step yields the lowest head. Making one compares nothing.
+struct Merged<'i, T, K> {
+    sources: [&'i [T]; 3],
+    left: usize,
+    key: K,
+    previous: Option<T>,
+}
+
+impl<'i, T, K> Merged<'i, T, K> {
+    fn new(sources: [&'i [T]; 3], key: K) -> Self {
+        Self {
+            sources,
+            left: sources.iter().map(|ids| ids.len()).sum(),
+            key,
+            previous: None,
+        }
+    }
+}
+
+impl<T: Copy + PartialEq, K: Fn(T) -> usize> Iterator for Merged<'_, T, K> {
+    type Item = T;
+
+    fn next(&mut self) -> Option<T> {
+        let mut lowest: Option<(usize, usize)> = None;
+        for (at, source) in self.sources.iter().enumerate() {
+            let Some(&head) = source.first() else {
+                continue;
+            };
+            let key = (self.key)(head);
+            if let Some((_, best)) = lowest {
+                owner_merge_comparisons::record();
+                if key >= best {
+                    continue;
+                }
+            }
+            lowest = Some((at, key));
+        }
+        let (at, _) = lowest?;
+        let (&head, rest) = self.sources[at].split_first()?;
+        self.sources[at] = rest;
+        self.left -= 1;
+        // The two sets of an association are disjoint, so no record reaches
+        // one owner through two sources.
+        debug_assert!(
+            self.previous != Some(head),
+            "an owner's view repeats a record"
+        );
+        self.previous = Some(head);
+        Some(head)
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.left, Some(self.left))
+    }
+}
+
+impl<T: Copy + PartialEq, K: Fn(T) -> usize> ExactSizeIterator for Merged<'_, T, K> {}
 
 crate::observation::counter!(
     assessment_scope_reads,
     cfg(any(test, feature = "test-support"))
 );
 crate::observation::counter!(association_reads, cfg(any(test, feature = "test-support")));
+// Counts the source heads an owner's merged view compares, so a test can
+// tell a view merged as it is read from one merged when it is prepared.
+crate::observation::counter!(
+    owner_merge_comparisons,
+    cfg(any(test, feature = "test-support"))
+);
 
 impl<'i, 's> OwnerAssociations<'i, 's> {
     /// Known conditional/recovery facts for this candidate, independently of
@@ -238,15 +311,15 @@ impl<'i, 's> OwnerAssociations<'i, 's> {
     }
     /// Known association records, without scanning other owners.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'i, Association<'s>>> + '_ {
-        association_refs(self.index, self.associations)
+        let ranks = &self.index.association_ranks;
+        let ids = Merged::new(self.associations, |AssociationId(ordinal)| ranks[ordinal]);
+        association_refs(self.index, ids)
     }
 
     /// Pending assessments affecting this owner, visible under default options.
     pub fn assessments(&self) -> impl Iterator<Item = FactRef<'i, Assessment<'s>>> + '_ {
         let index = self.index;
-        self.assessments
-            .iter()
-            .copied()
+        Merged::new(self.assessments, |AssessmentId(ordinal)| ordinal)
             .chain(scope_assessments(index, self.scope))
             .map(|AssessmentId(ordinal)| index.facts.at(&index.assessments, ordinal))
     }
@@ -435,7 +508,7 @@ impl<'s> DocumentationIndex<'s> {
 
     /// Associations in document order, then owner anchor and slot order.
     pub fn associations(&self) -> impl ExactSizeIterator<Item = FactRef<'_, Association<'s>>> {
-        association_refs(self, &self.associations_ordered)
+        association_refs(self, self.associations_ordered.iter().copied())
     }
 
     /// Constant-time access to validated complete text. Other content states
@@ -503,8 +576,8 @@ impl<'s> DocumentationIndex<'s> {
             },
             Projection::Pending => Ok(OwnerAssociations {
                 index: self,
-                associations: &[],
-                assessments: &[],
+                associations: [&[]; 3],
+                assessments: [&[]; 3],
                 scope: Some(id),
                 projection_pending: true,
                 qualifications: &self.canonical.nodes[id.0].qualifications,
@@ -564,10 +637,11 @@ impl<'s> DocumentationIndex<'s> {
         } else {
             Some(id)
         };
+        let lists = &self.facts.owner_lists;
         OwnerAssociations {
             index: self,
-            associations: &self.associations_by_owner[owner.0],
-            assessments: &self.assessments_by_owner[owner.0],
+            associations: self.association_referrers.sources(lists, owner),
+            assessments: self.assessment_referrers.sources(lists, owner),
             scope,
             projection_pending: false,
             qualifications: &self.qualifications_by_owner[owner.0],

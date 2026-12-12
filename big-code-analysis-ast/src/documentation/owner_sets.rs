@@ -131,6 +131,7 @@ impl AssociationOwners {
         None
     }
 
+    #[cfg(test)]
     pub(super) fn iter<'a>(&'a self, lists: &'a OwnerLists) -> impl Iterator<Item = OwnerId> + 'a {
         self.sets
             .iter()
@@ -168,16 +169,15 @@ impl<T: Copy> SetReferrers<T> {
     }
 
     pub(super) fn push(&mut self, set: OwnerSet, referrer: T) {
-        let vector = match set {
-            OwnerSet::One(owner) => &mut self.by_owner[owner.0],
+        match set {
+            OwnerSet::One(owner) => self.by_owner[owner.0].push(referrer),
             OwnerSet::Many(list) => {
                 if self.by_list.len() <= list.0 {
                     self.by_list.resize_with(list.0 + 1, Vec::new);
                 }
-                &mut self.by_list[list.0]
+                self.by_list[list.0].push(referrer);
             }
-        };
-        vector.push(referrer);
+        }
     }
 
     /// The vectors that hold `owner`'s records, each in recording order: its

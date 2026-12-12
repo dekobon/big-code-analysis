@@ -79,8 +79,6 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         },
         assessments: Vec::new(),
         evidence: Vec::new(),
-        associations_by_owner: Vec::new(),
-        assessments_by_owner: Vec::new(),
         association_referrers: SetReferrers::default(),
         assessment_referrers: SetReferrers::default(),
         owner_nodes: Vec::new(),
@@ -228,8 +226,6 @@ impl<'s> Builder<'s> {
     fn push_owner(&mut self, id: NodeId, owner: Owner<'s>) -> OwnerId {
         let owner_id = OwnerId(self.index.facts.owners.len());
         self.index.facts.owners.push(owner);
-        self.index.associations_by_owner.push(Vec::new());
-        self.index.assessments_by_owner.push(Vec::new());
         self.index.association_referrers.add_owner();
         self.index.assessment_referrers.add_owner();
         self.index.qualifications_by_owner.push(Vec::new());
@@ -1113,37 +1109,8 @@ impl<'s> Builder<'s> {
                 budget.step()?;
                 self.index.association_referrers.push(set, id);
             }
-            // TEMPORARY (#1654 S2c): the old per-owner write, uncharged.
-            for owner in self.index.facts.associations[id.0].owners.iter(lists) {
-                self.index.associations_by_owner[owner.0].push(id);
-            }
         }
-        debug_assert!(self.referrers_match_owner_vectors());
         self.order_qualifications(&ranks, budget)
-    }
-
-    // TEMPORARY (#1654 S2c): the per-set referrers, merged per owner, equal
-    // the per-owner vectors they replace.
-    fn referrers_match_owner_vectors(&self) -> bool {
-        let lists = &self.index.facts.owner_lists;
-        let ranks = &self.index.association_ranks;
-        (0..self.index.facts.owners.len()).all(|ordinal| {
-            let owner = OwnerId(ordinal);
-            let mut associations: Vec<AssociationId> = self
-                .index
-                .association_referrers
-                .sources(lists, owner)
-                .concat();
-            associations.sort_by_key(|id| ranks[id.0]);
-            let mut assessments: Vec<AssessmentId> = self
-                .index
-                .assessment_referrers
-                .sources(lists, owner)
-                .concat();
-            assessments.sort_by_key(|id| id.0);
-            associations == self.index.associations_by_owner[ordinal]
-                && assessments == self.index.assessments_by_owner[ordinal]
-        })
     }
 }
 

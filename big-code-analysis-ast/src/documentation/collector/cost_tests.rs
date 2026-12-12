@@ -434,8 +434,8 @@ fn referrer_entries(source: &str, references: usize, owners: usize) -> ReferrerE
         assert_eq!(association.get().owner_count(), owners, "{source}");
     }
     ReferrerEntries {
-        associations: index.associations_by_owner.iter().map(Vec::len).sum(),
-        assessments: index.assessments_by_owner.iter().map(Vec::len).sum(),
+        associations: index.association_referrers.entries(),
+        assessments: index.assessment_referrers.entries(),
         lists_per_owner: lists_per_owner(&index).into_iter().max().unwrap_or(0),
         steps,
     }
