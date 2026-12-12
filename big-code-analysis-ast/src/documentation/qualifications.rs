@@ -158,10 +158,12 @@ impl<'s> DocumentationIndex<'s> {
         qualification: FactRef<'_, Qualification<'s>>,
     ) -> Result<Option<FactRef<'_, Owner<'s>>>, FactError> {
         self.facts.check_scope(qualification)?;
-        Ok(match qualification.get().of {
-            Qualified::Candidate(owner) => self.facts.reference(&self.facts.owners, owner.0),
-            Qualified::Reference(_) => None,
-        })
+        match qualification.get().of {
+            Qualified::Candidate(owner) => {
+                self.facts.required(&self.facts.owners, owner.0).map(Some)
+            }
+            Qualified::Reference(_) => Ok(None),
+        }
     }
 
     pub(super) fn qualification_refs<'i>(
