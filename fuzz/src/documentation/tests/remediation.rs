@@ -511,9 +511,10 @@ fn repeat_checks_nondefault_context_and_options() {
     assert_eq!(properties::repeat(&first, &second), Ok(()));
 }
 
-/// A JSDoc declaration's owner is its first declarator, and the declarator's
-/// node answers `node_owners` with that owner. The header tags are the
-/// version-one table's JavaScript (7) and Mozjs (8), default profile.
+/// A documented JavaScript declaration's owner is its first declarator, and
+/// the declarator's node answers `node_owners` with that owner. The header
+/// tags are the version-one table's JavaScript (7) and Mozjs (8), default
+/// profile.
 #[test]
 fn jsdoc_declarator_owner_answers_for_its_node() {
     for tag in [7, 8] {
