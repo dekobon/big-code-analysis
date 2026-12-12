@@ -137,6 +137,13 @@
       "expect": ["documentation::streaming::markers::regressions::c_gatherer_search_is_once_per_stretch", "documentation::streaming::markers::regressions::cpp_gatherer_search_is_once_per_stretch", "documentation::streaming::markers::regressions::mozcpp_gatherer_search_is_once_per_stretch", "documentation::streaming::markers::regressions::objc_gatherer_search_is_once_per_stretch"]
     },
     {
+      "name": "member-loop-asks-forward-again",
+      "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
+      "old": "            let Some(forward) = self\n                .forward\n                .ask::<R, B>(Some(index), node, request.context, ancestors, budget)\n                .map_err(Into::into)?\n            else {",
+      "new": "            let Some(forward) =\n                R::forward(node, request.context, ancestors, budget).map_err(Into::into)?\n            else {",
+      "expect": ["documentation::collector::c_family_tests::c_unit2_selection_budget_has_two_sides_and_cancels_each_step"]
+    },
+    {
       "name": "php-source-direction-keeps-range-context",
       "file": "big-code-analysis-ast/src/checker/php.rs",
       "old": "CandidateView::Source(context),",

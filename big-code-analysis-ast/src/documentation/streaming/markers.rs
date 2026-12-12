@@ -1,6 +1,8 @@
 //! Native marker selection over borrowed traversal context. These are binding
 //! candidates for owner adapters, not a declaration index or resolved owners.
 
+use std::cell::Cell;
+
 use crate::lang_helpers::doc_comment::{self, DocBinding, StretchEnd};
 use crate::{Ancestors, Checker, Node};
 
@@ -87,6 +89,45 @@ struct RunSelection<'t> {
     gap: bool,
     suffix_gap: bool,
     prefix_gap_row: Option<usize>,
+    forward: ForwardAnswers,
+}
+
+/// Each stretch member's `R::forward` answer, by position. The selection and
+/// the member loop both need it, and a Doxygen answer scans the comment's
+/// bytes, so each member is asked at most once.
+struct ForwardAnswers(Vec<Cell<Forward>>);
+
+/// One member's `R::forward` answer, or that it was not asked yet.
+#[derive(Clone, Copy)]
+enum Forward {
+    Unasked,
+    Asked(Option<bool>),
+}
+
+impl ForwardAnswers {
+    fn new(len: usize) -> Self {
+        Self(vec![Cell::new(Forward::Unasked); len])
+    }
+
+    /// The answer for `node`, the stretch member at `at`. A node of no known
+    /// position is asked afresh.
+    fn ask<'t, R: SourceRules, B: WorkBudget>(
+        &self,
+        at: Option<usize>,
+        node: &Node<'t>,
+        context: &SourceContext<'t>,
+        ancestors: Ancestors<'t, '_>,
+        budget: &B,
+    ) -> Result<Option<bool>, B::Error> {
+        let fresh = Cell::new(Forward::Unasked);
+        let slot = at.and_then(|at| self.0.get(at)).unwrap_or(&fresh);
+        if let Forward::Asked(answer) = slot.get() {
+            return Ok(answer);
+        }
+        let answer = R::forward(node, context, ancestors, budget)?;
+        slot.set(Forward::Asked(answer));
+        Ok(answer)
+    }
 }
 
 impl<'t> RunSelection<'t> {
@@ -104,8 +145,11 @@ impl<'t> RunSelection<'t> {
         let marker = |n: &Node<'t>| {
             CandidateView::Source(context).marker_with_budget::<R, B>(n, code, ancestors, budget)
         };
+        let answers = ForwardAnswers::new(stretch.len());
         let forward = |n: &Node<'t>| {
-            Ok(marker(n)? && R::forward(n, context, ancestors, budget)? == Some(true))
+            Ok(marker(n)?
+                && answers.ask::<R, B>(stretch.element_offset(n), n, context, ancestors, budget)?
+                    == Some(true))
         };
         let gathered = if binding.gathers.is_some() {
             if matches!(end, StretchEnd::AtTarget { .. }) {
@@ -132,6 +176,7 @@ impl<'t> RunSelection<'t> {
                 gap: matches!(end, StretchEnd::ExcludedGap),
                 suffix_gap: matches!(end, StretchEnd::SuffixGap),
                 prefix_gap_row: None,
+                forward: answers,
             });
         };
         let bound_offset = if let Some(gatherer) = gathered.gatherer {
@@ -179,6 +224,7 @@ impl<'t> RunSelection<'t> {
             gap: false,
             suffix_gap: false,
             prefix_gap_row,
+            forward: answers,
         })
     }
 
@@ -213,8 +259,10 @@ impl<'t> RunSelection<'t> {
                 continue;
             }
             let kept = selected.next_if(|n| n.id() == node.id()).is_some();
-            let Some(forward) =
-                R::forward(node, request.context, ancestors, budget).map_err(Into::into)?
+            let Some(forward) = self
+                .forward
+                .ask::<R, B>(Some(index), node, request.context, ancestors, budget)
+                .map_err(Into::into)?
             else {
                 if request.retain_unbound {
                     members.push(excluded_member(request.context, node, budget)?);

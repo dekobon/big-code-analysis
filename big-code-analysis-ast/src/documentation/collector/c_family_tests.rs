@@ -2361,29 +2361,44 @@ fn c_unit2_selection_budget_has_two_sides_and_cancels_each_step() {
         assert!(!parser.ts_tree().root_node().has_error());
         let context = SourceContext::new(parser.ts_tree(), parser.code());
         let budget = Unit2SelectionCounting::default();
+        let calls = crate::lang_helpers::doxygen::structural_calls::observed();
         let result = unit2_selection_with_budget(&parser, &context, &budget).unwrap();
+        let calls = crate::lang_helpers::doxygen::structural_calls::observed() - calls;
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].target.unwrap().node().kind(), "declaration");
+        let line = source.starts_with(b"///");
+        assert_eq!(result[0].members.len(), if line { 4 } else { 3 });
+        // expected: the forward rule asks the structural classifier once per member.
+        // The gatherer search asks it besides: of `tail` and `@file` as it reads back to
+        // `@file`, of `after` between them in the line form, and of `@file` once more
+        // when the placement of that member is read. That is 3 calls, or 4 in the line
+        // form.
+        let gathers = if line { 4 } else { 3 };
+        assert_eq!(calls - gathers, result[0].members.len(), "{calls}");
         let steps = budget.steps.get();
-        // expected: block form charges 41 steps, line continuation charges 70:
-        // The block's 41 = target check 2 + backward stretch 6 + reverse 1
+        // expected: block form charges 39 steps, line continuation charges 67:
+        // The block's 39 = target check 2 + backward stretch 6 + reverse 1
         // + gather-call 1 + gather probes 2 + gathered 2 + offset search 2
-        // + bound-selection 1 + member/coverage/classification 24;
-        // the contiguous line form's 70 adds 29 for one more gathered
+        // + bound-selection 1 + member/coverage/classification 22;
+        // the contiguous line form's 67 adds 28 for one more gathered
         // member, its line adjacency check and the longer source scan.
-        let expected = if source.starts_with(b"///") { 70 } else { 41 };
+        // The member loop reuses the selection's forward answers, so it no
+        // longer folds over the one ancestor of `head` and `tail`, nor of
+        // `after` in the line form: 2 and 3 steps fewer than when it asked
+        // again (41 and 70).
+        let expected = if source.starts_with(b"///") { 67 } else { 39 };
         assert!(steps >= expected, "{steps}");
         assert!(steps <= expected, "{steps}");
         // expected: the bytes are the Doxygen structural classifier's. The selection asks it
-        // about `tail` 3 times, `head` 2 times and `@file` 4 times, plus `after` 3 times in
-        // the line form. A comment without a command is read whole: `/** tail */` and
-        // `/** head */` are 11 bytes, `/// after` 9 and `/// head` 8. `@file` is read up to
-        // and including its `@` (5 bytes), and its word is scanned twice, once as a
-        // possible format block and once as the command: `file ` is 5 bytes in the block
-        // form, while `file` at the end of the line form is 4.
-        // Block: 3*11 + 2*11 + 4*5 = 75, plus 4 * 2 * 5 = 40, which is 115.
-        // Line: 3*11 + 3*9 + 2*8 + 4*5 = 96, plus 4 * 2 * 4 = 32, which is 128.
-        let bytes = if source.starts_with(b"///") { 128 } else { 115 };
+        // about `tail` 2 times, `head` once and `@file` 3 times, plus `after` 2 times in
+        // the line form: the calls counted above. A comment without a command is read
+        // whole: `/** tail */` and `/** head */` are 11 bytes, `/// after` 9 and `/// head`
+        // 8. `@file` is read up to and including its `@` (5 bytes), and its word is
+        // scanned twice, once as a possible format block and once as the command: `file `
+        // is 5 bytes in the block form, while `file` at the end of the line form is 4.
+        // Block: 2*11 + 1*11 + 3*5 = 48, plus 3 * 2 * 5 = 30, which is 78.
+        // Line: 2*11 + 2*9 + 1*8 + 3*5 = 63, plus 3 * 2 * 4 = 24, which is 87.
+        let bytes = if source.starts_with(b"///") { 87 } else { 78 };
         assert_eq!(budget.byte_charges.get(), bytes);
         for fail_at in 1..=steps {
             let probe = Unit2SelectionCounting {
