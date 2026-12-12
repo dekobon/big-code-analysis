@@ -146,8 +146,8 @@
     {
       "name": "ldoc-unbound-retention-disabled",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "if decision.selection == RunSelection::Unattached && !request.retain_unbound {",
-      "new": "if decision.selection == RunSelection::Unattached {",
+      "old": "    if decision.selection == RunSelection::Unattached\n        && !request.retain_unbound\n        && !request.retain_directives\n    {",
+      "new": "    if decision.selection == RunSelection::Unattached {",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_two_unbound_candidates_need_explicit_retention"
       ]

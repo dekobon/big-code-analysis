@@ -763,6 +763,45 @@ fn go_directive_rows_are_evidence_and_not_prose() {
 
 #[cfg(feature = "go")]
 #[test]
+fn go_detached_directive_and_comment_are_retained_independently() {
+    use CandidateDisposition::{Directive, Unattached};
+    // A blank row detaches every run here from the package clause. expected: the
+    // directive is 0..16 in both sources; `// note` is 17..24 in the first, where
+    // both share one run, and 18..25 in the second, where each is a run of its own.
+    // Each option keeps its own kind of member and nothing else.
+    for (source, note) in [
+        (&b"//go:build linux\n// note\n\npackage p"[..], 17..24),
+        (b"//go:build linux\n\n// note\n\npackage p", 18..25),
+    ] {
+        let parser = clean(source);
+        for (unbound, directives, evidence) in [
+            (false, false, vec![]),
+            (false, true, vec![(Directive, 0..16)]),
+            (true, false, vec![(Unattached, note.clone())]),
+            (
+                true,
+                true,
+                vec![(Directive, 0..16), (Unattached, note.clone())],
+            ),
+        ] {
+            let options = DocumentationOptions::default()
+                .with_unbound_evidence(unbound)
+                .with_directive_evidence(directives);
+            assert_eq!(
+                agreed(&indexes(&parser, &options)),
+                View {
+                    evidence,
+                    ..View::default()
+                },
+                "{} unbound={unbound} directives={directives}",
+                source.escape_ascii()
+            );
+        }
+    }
+}
+
+#[cfg(feature = "go")]
+#[test]
 fn go_trailing_comment_documents_nothing() {
     // The comment at 20..24 follows code on its row and is in no document.
     assert_default_then_retained(

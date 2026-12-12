@@ -276,8 +276,8 @@
     {
       "name": "withheld-assessment-names-the-last-row",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                sink: &mut |run| first = run.members.first().map(|member| member.node),",
-      "new": "                sink: &mut |run| first = run.members.last().map(|member| member.node),",
+      "old": "                        first = run.members.first().map(|member| member.node);",
+      "new": "                        first = run.members.last().map(|member| member.node);",
       "expect": [
         "documentation::collector::shdoc_tests::bash_run_behind_the_place_where_the_scan_stops_is_withheld",
         "documentation::collector::shdoc_tests::bash_withheld_run_costs_linear_work_and_keeps_nothing"
@@ -286,8 +286,8 @@
     {
       "name": "withheld-assessment-skips-a-directive-row",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| first",
-      "new": "                retain_unbound: false,\n                retain_directives: false,\n                sink: &mut |run| first",
+      "old": "                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| {",
+      "new": "                retain_unbound: false,\n                retain_directives: false,\n                sink: &mut |run| {",
       "expect": [
         "documentation::collector::shdoc_tests::bash_run_behind_the_place_where_the_scan_stops_is_withheld"
       ]
@@ -295,10 +295,20 @@
     {
       "name": "unselected-run-after-the-boundary-is-assessed",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| first",
-      "new": "                retain_unbound: self.index.options.retain_unbound,\n                retain_directives: true,\n                sink: &mut |run| first",
+      "old": "                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| {\n                    if run.selection != positional::RunSelection::Unattached {",
+      "new": "                retain_unbound: self.index.options.retain_unbound,\n                retain_directives: true,\n                sink: &mut |run| {\n                    if true {",
       "expect": [
-        "documentation::collector::shdoc_tests::bash_run_behind_the_place_where_the_scan_stops_is_withheld"
+        "documentation::collector::shdoc_tests::bash_run_behind_the_place_where_the_scan_stops_is_withheld",
+        "documentation::collector::shdoc_tests::bash_unattached_directive_run_behind_the_stop_is_not_withheld"
+      ]
+    },
+    {
+      "name": "unattached-directive-run-behind-the-boundary-is-assessed",
+      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "old": "                    if run.selection != positional::RunSelection::Unattached {",
+      "new": "                    if true {",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_unattached_directive_run_behind_the_stop_is_not_withheld"
       ]
     },
     {
@@ -440,8 +450,8 @@
     {
       "name": "withheld-scan-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "        positional::source_comment_with_budget::<NativeRules<T>, CollectionBudget>(\n            node,\n            ancestors,\n            &mut positional::SourceRequest {\n                context: &self.index.source,\n                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| first = run.members.first().map(|member| member.node),\n            },\n            budget,\n        )?;",
-      "new": "        positional::source_comment_with_budget::<NativeRules<T>, _>(\n            node,\n            ancestors,\n            &mut positional::SourceRequest {\n                context: &self.index.source,\n                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| first = run.members.first().map(|member| member.node),\n            },\n            &crate::documentation::budget::NoBudget,\n        )?;",
+      "old": "        positional::source_comment_with_budget::<NativeRules<T>, CollectionBudget>(\n            node,\n            ancestors,\n            &mut positional::SourceRequest {\n                context: &self.index.source,\n                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| {\n                    if run.selection != positional::RunSelection::Unattached {\n                        first = run.members.first().map(|member| member.node);\n                    }\n                },\n            },\n            budget,\n        )?;",
+      "new": "        positional::source_comment_with_budget::<NativeRules<T>, _>(\n            node,\n            ancestors,\n            &mut positional::SourceRequest {\n                context: &self.index.source,\n                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| {\n                    if run.selection != positional::RunSelection::Unattached {\n                        first = run.members.first().map(|member| member.node);\n                    }\n                },\n            },\n            &crate::documentation::budget::NoBudget,\n        )?;",
       "expect": [
         "documentation::collector::shdoc_tests::bash_withheld_run_charges_its_scan_to_the_collection_budget"
       ]

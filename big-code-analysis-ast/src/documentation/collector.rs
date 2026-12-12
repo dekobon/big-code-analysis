@@ -604,7 +604,11 @@ impl<'s> Builder<'s> {
                 context: &self.index.source,
                 retain_unbound: false,
                 retain_directives: true,
-                sink: &mut |run| first = run.members.first().map(|member| member.node),
+                sink: &mut |run| {
+                    if run.selection != positional::RunSelection::Unattached {
+                        first = run.members.first().map(|member| member.node);
+                    }
+                },
             },
             budget,
         )?;

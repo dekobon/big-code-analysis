@@ -123,7 +123,10 @@ pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
     let decision =
         SourceDecision::new::<R, B>(&run, &collected, ancestors, request.context, budget)
             .map_err(Into::into)?;
-    if decision.selection == RunSelection::Unattached && !request.retain_unbound {
+    if decision.selection == RunSelection::Unattached
+        && !request.retain_unbound
+        && !request.retain_directives
+    {
         return Ok(());
     }
     let members = source_members::<R, B>(&collected, decision.selection, request, budget)?;
@@ -322,6 +325,9 @@ fn source_members<'s, R: SourceRules, B: WorkBudget>(
             .map_err(Into::into)?
             && R::directive(node, request.context.bytes(), budget).map_err(Into::into)?;
         if directive && !request.retain_directives {
+            continue;
+        }
+        if !directive && selection == RunSelection::Unattached && !request.retain_unbound {
             continue;
         }
         evidence_built::record();

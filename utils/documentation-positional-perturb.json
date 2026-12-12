@@ -88,6 +88,20 @@
       "expect": ["documentation::streaming::positional::tests::go_order_directives_and_candidate_are_independent", "documentation::streaming::positional::tests::go_directive_only_evidence_is_lazy_and_not_prose"]
     },
     {
+      "name": "unattached-run-drops-detached-directives",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "        && !request.retain_unbound\n        && !request.retain_directives\n    {",
+      "new": "        && !request.retain_unbound\n    {",
+      "expect": ["documentation::collector::go_tests::go_detached_directive_and_comment_are_retained_independently", "documentation::collector::ruby_tests::ruby_detached_magic_comment_and_comment_are_retained_independently", "documentation::collector::shdoc_tests::bash_detached_directive_and_comment_are_retained_independently"]
+    },
+    {
+      "name": "unattached-run-keeps-every-member-for-directives",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "if !directive && selection == RunSelection::Unattached && !request.retain_unbound {",
+      "new": "if false && !directive && selection == RunSelection::Unattached && !request.retain_unbound {",
+      "expect": ["documentation::collector::go_tests::go_detached_directive_and_comment_are_retained_independently", "documentation::collector::ruby_tests::ruby_detached_magic_comment_and_comment_are_retained_independently", "documentation::collector::shdoc_tests::bash_detached_directive_and_comment_are_retained_independently"]
+    },
+    {
       "name": "ruby-source-and-legacy-scope-are-different-questions",
       "file": "big-code-analysis-ast/src/lang_helpers/ruby.rs",
       "old": "FoldLane::SourceDocScope",

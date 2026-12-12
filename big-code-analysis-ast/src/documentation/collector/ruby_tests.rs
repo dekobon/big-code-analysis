@@ -2163,6 +2163,52 @@ fn ruby_shebang_and_magic_comment_are_no_text() {
 
 #[cfg(feature = "ruby")]
 #[test]
+fn ruby_detached_magic_comment_and_comment_are_retained_independently() {
+    use CandidateDisposition::{Directive, Unattached};
+    // YARD reads a block for a statement at most two rows above it; three blank rows
+    // detach every run here from the method. expected: the magic comment is 0..29 in
+    // both sources; `# note` is 30..36 in the first, where both share one run, and
+    // 33..39 in the second, where each is a run of its own. Each option keeps its own
+    // kind of member and nothing else.
+    for (source, note) in [
+        (
+            &b"# frozen_string_literal: true\n# note\n\n\n\ndef f; end\n"[..],
+            30..36,
+        ),
+        (
+            b"# frozen_string_literal: true\n\n\n\n# note\n\n\n\ndef f; end\n",
+            33..39,
+        ),
+    ] {
+        let parser = clean(source);
+        for (unbound, directives, evidence) in [
+            (false, false, vec![]),
+            (false, true, vec![(Directive, 0..29)]),
+            (true, false, vec![(Unattached, note.clone())]),
+            (
+                true,
+                true,
+                vec![(Directive, 0..29), (Unattached, note.clone())],
+            ),
+        ] {
+            let options = DocumentationOptions::default()
+                .with_unbound_evidence(unbound)
+                .with_directive_evidence(directives);
+            assert_eq!(
+                agreed(&indexes(&parser, &options), source),
+                View {
+                    evidence,
+                    ..View::default()
+                },
+                "{} unbound={unbound} directives={directives}",
+                source.escape_ascii()
+            );
+        }
+    }
+}
+
+#[cfg(feature = "ruby")]
+#[test]
 fn ruby_comment_on_a_code_row_is_no_document() {
     let alone = b"x = 1 # t\ndef f; end\n";
     assert_default_then_retained(

@@ -3214,6 +3214,7 @@ fn bash_directive_rows_are_candidates_and_not_text() {
         Case {
             name: "s05_only_directives",
             source: b"#!/bin/bash\n# shellcheck shell=bash\nf() { :; }\n",
+            directives: vec![(Directive, 0..11), (Directive, 12..35)],
             both: vec![(Directive, 0..11), (Directive, 12..35)],
             owners: vec![36..46],
             ..Case::default()
@@ -3236,6 +3237,57 @@ fn bash_directive_rows_are_candidates_and_not_text() {
         assert_ne!(case.both, Kept::new());
         check(&case);
     }
+}
+
+// A run without a tag line is unattached. Each retention option keeps its own kind of
+// row of such a run, whichever other option is set.
+#[cfg(feature = "bash")]
+#[test]
+fn bash_detached_directive_and_comment_are_retained_independently() {
+    for case in [
+        // expected: the shebang 0..11 and `# note` 12..18 share one run; `f` is 20..30.
+        Case {
+            name: "s08_shebang_and_comment_in_one_run",
+            source: b"#!/bin/bash\n# note\n\nf() { :; }\n",
+            unbound: vec![(Unattached, 12..18)],
+            directives: vec![(Directive, 0..11)],
+            both: vec![(Directive, 0..11), (Unattached, 12..18)],
+            owners: vec![20..30],
+            ..Case::default()
+        },
+        // expected: the directive 0..27 and `# note` 29..35 are runs of their own; `f`
+        // is 37..47.
+        Case {
+            name: "s09_shellcheck_and_comment_in_two_runs",
+            source: b"# shellcheck disable=SC2034\n\n# note\n\nf() { :; }\n",
+            unbound: vec![(Unattached, 29..35)],
+            directives: vec![(Directive, 0..27)],
+            both: vec![(Directive, 0..27), (Unattached, 29..35)],
+            owners: vec![37..47],
+            ..Case::default()
+        },
+    ] {
+        check(&case);
+    }
+}
+
+// The rules would select no run here, so nothing is withheld, whichever options are
+// set: the directive row behind the stop is no candidate and has no assessment.
+#[cfg(feature = "bash")]
+#[test]
+fn bash_unattached_directive_run_behind_the_stop_is_not_withheld() {
+    // expected: the scan stops at `x=$(` (0..4); the directive is 9..36 and `f` is
+    // 38..48, which waits.
+    check(&Case {
+        name: "m61_unattached_directive_row_behind_the_stop",
+        source: b"x=$(\n:\n)\n# shellcheck disable=SC2034\n\nf() { :; }\n",
+        view: View {
+            assessments: unordered([recognized(function(38..48))]),
+            ..View::default()
+        },
+        pending: vec![38..48],
+        ..Case::default()
+    });
 }
 
 // A document without an owner is a pending outcome: a later unit decides whether the
