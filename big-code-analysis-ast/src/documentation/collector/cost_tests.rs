@@ -568,17 +568,19 @@ fn no_fixture_owner_is_in_more_than_two_lists() {
     assert!(checked > 0);
 }
 
-/// The source of `owner_named_through_two_candidate_lists`: two exact
-/// `f(int x)` and two complex `f(int values[2])`, then the references.
+/// The declarations of `owner_named_through_two_candidate_lists`, two exact
+/// `f(int x)` and two complex `f(int values[2])`, then `references`.
 #[cfg(feature = "c")]
-const TWO_LIST_DECLARATIONS: &str =
-    "int f(int x);\nint f(int x);\nint f(int values[2]);\nint f(int values[2]);\n";
+fn two_list_source(references: &str) -> String {
+    format!(
+        "int f(int x);\nint f(int x);\nint f(int values[2]);\nint f(int values[2]);\n{references}"
+    )
+}
 
 #[cfg(feature = "c")]
 #[test]
 fn a_named_candidate_reaches_the_two_list_bound() {
-    let source =
-        format!("{TWO_LIST_DECLARATIONS}/** @fn f */\n/**@fn int f(int x)*/\n/** @fn f */\n");
+    let source = two_list_source("/** @fn f */\n/**@fn int f(int x)*/\n/** @fn f */\n");
     let parser = AnyParser::parse(LANG::C, source.into_bytes(), None, None).unwrap();
     assert!(!parser.root_node().has_error());
     let index = parser
@@ -677,7 +679,7 @@ fn an_owner_view_merges_its_sources_as_it_is_read() {
     // assessments interleave alike.
     assert_eq!(
         owner_view(
-            &format!("{TWO_LIST_DECLARATIONS}/** @fn f */\n/**@fn int f(int x)*/\n/** @fn f */\n"),
+            &two_list_source("/** @fn f */\n/**@fn int f(int x)*/\n/** @fn f */\n"),
             1,
         ),
         OwnerView {
@@ -706,10 +708,7 @@ fn an_owner_view_merges_its_sources_as_it_is_read() {
 #[cfg(feature = "c")]
 #[test]
 fn reading_an_owner_qualifications_merges_nothing() {
-    let source = format!(
-        "{TWO_LIST_DECLARATIONS}{}",
-        "/** @fn f */\n/**@fn int f(int x)*/\n".repeat(32)
-    );
+    let source = two_list_source(&"/** @fn f */\n/**@fn int f(int x)*/\n".repeat(32));
     let parser = AnyParser::parse(LANG::C, source.into_bytes(), None, None).unwrap();
     assert!(!parser.root_node().has_error());
     let index = parser
