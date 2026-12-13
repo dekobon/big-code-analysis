@@ -145,13 +145,13 @@ fn mapping_coordinates_preserve_complete_tokens_and_disjoint_origins() {
             .origins(0..text_len)
             .unwrap()
             .map(|portion| {
-                let pieces = match portion.origin {
-                    OriginView::Copied(piece) => ("copied", vec![piece]),
+                let pieces = match portion.origin() {
+                    OriginView::Copied(piece) => ("copied", vec![piece.clone()]),
                     OriginView::Decoded(pieces) => ("decoded", pieces.to_vec()),
                     other => panic!("unexpected origin {other:?}"),
                 };
                 (
-                    portion.output.range(),
+                    portion.output().range(),
                     pieces.0,
                     pieces
                         .1

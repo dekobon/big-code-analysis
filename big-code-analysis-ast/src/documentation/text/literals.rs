@@ -256,7 +256,7 @@ mod tests {
         assert_eq!(text.text(), "@audit@");
         let pieces: Vec<_> = text.origins(0..7).unwrap().collect();
         assert_eq!(pieces.len(), 3);
-        let OriginView::Decoded(tokens) = &pieces[2].origin else {
+        let OriginView::Decoded(tokens) = pieces[2].origin() else {
             panic!("decoded escape")
         };
         assert_eq!(tokens[0].range(), 23..27);
@@ -366,7 +366,7 @@ mod tests {
                             .unwrap()
                             .next()
                             .unwrap()
-                            .origin,
+                            .origin(),
                         OriginView::Copied(_)
                     ));
                 }
@@ -451,8 +451,8 @@ mod tests {
             let content = crate::documentation::text::cleanup::ruff(&builder, &NoBudget).unwrap();
             let text = view(&content);
             assert_eq!(text.text(), "# Heading\n  detail");
-            let OriginView::Decoded(pieces) = text.origins(9..10).unwrap().next().unwrap().origin
-            else {
+            let portion = text.origins(9..10).unwrap().next().unwrap();
+            let OriginView::Decoded(pieces) = portion.origin() else {
                 panic!("decoded newline")
             };
             assert_eq!(

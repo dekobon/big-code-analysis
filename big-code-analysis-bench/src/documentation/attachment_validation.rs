@@ -64,10 +64,10 @@ fn comment_text<'s>(
     )?;
     let mapping = &text.mappings()[0];
     require(
-        mapping.output.range() == (0..5),
+        mapping.output().range() == (0..5),
         "combined fixture map output",
     )?;
-    let Origin::Copied(piece) = &mapping.origin else {
+    let Origin::Copied(piece) = mapping.origin() else {
         return Err("combined fixture origin must be copied".into());
     };
     exact_source(piece, start + 3..start + 8, b"audit")

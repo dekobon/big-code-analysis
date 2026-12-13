@@ -59,7 +59,7 @@ fn owners_and_origins() {
         .expect("valid UTF-8 byte range")
         .collect();
     assert_eq!(origin.len(), 1);
-    let OriginView::Copied(piece) = &origin[0].origin else {
+    let OriginView::Copied(piece) = origin[0].origin() else {
         panic!("copied annotation")
     };
     assert_eq!(piece.bytes(), b"@audit");
@@ -71,7 +71,7 @@ fn owners_and_origins() {
     assert!(all.len() > 1);
     assert!(
         all.iter()
-            .any(|portion| matches!(portion.origin, OriginView::Synthetic))
+            .any(|portion| matches!(portion.origin(), OriginView::Synthetic))
     );
     let association = index.associations().next().expect("one association");
     assert_eq!(association.get().resolution, Resolution::Resolved);

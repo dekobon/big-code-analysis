@@ -262,7 +262,11 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
             Some(complete) => {
                 lines.push(format!("  text {:?}", complete.text()));
                 for run in complete.mappings() {
-                    lines.push(format!("  map {:?} {:?}", run.output.range(), run.origin));
+                    lines.push(format!(
+                        "  map {:?} {:?}",
+                        run.output().range(),
+                        run.origin()
+                    ));
                 }
             }
             None => lines.push(format!("  content {:?}", record.content())),
@@ -335,18 +339,18 @@ fn runs(complete: CompleteText<'_, '_>) -> Vec<Run> {
     let map: Vec<Run> = complete
         .mappings()
         .iter()
-        .map(|run| match &run.origin {
-            Origin::Copied(piece) => (run.output.range(), Some(piece.range())),
-            Origin::Synthetic => (run.output.range(), None),
+        .map(|run| match run.origin() {
+            Origin::Copied(piece) => (run.output().range(), Some(piece.range())),
+            Origin::Synthetic => (run.output().range(), None),
             other => panic!("a copied or an inserted run, found {other:?}"),
         })
         .collect();
     let queried: Vec<Run> = complete
         .origins(0..complete.text().len())
         .unwrap()
-        .map(|portion| match portion.origin {
-            OriginView::Copied(piece) => (portion.output.range(), Some(piece.range())),
-            OriginView::Synthetic => (portion.output.range(), None),
+        .map(|portion| match portion.origin() {
+            OriginView::Copied(piece) => (portion.output().range(), Some(piece.range())),
+            OriginView::Synthetic => (portion.output().range(), None),
             other => panic!("a copied or an inserted portion, found {other:?}"),
         })
         .collect();
@@ -810,10 +814,10 @@ fn a_scalar_divided_between_included_ranges_maps_as_one_run() {
     let runs: Vec<_> = complete
         .mappings()
         .iter()
-        .map(|run| match &run.origin {
-            Origin::Copied(piece) => (run.output.range(), vec![piece.range()]),
+        .map(|run| match run.origin() {
+            Origin::Copied(piece) => (run.output().range(), vec![piece.range()]),
             Origin::Decoded(pieces) => (
-                run.output.range(),
+                run.output().range(),
                 pieces.pieces().iter().map(SourcePiece::range).collect(),
             ),
             other => panic!("a copied or a decoded run, found {other:?}"),
@@ -830,8 +834,8 @@ fn a_scalar_divided_between_included_ranges_maps_as_one_run() {
     // Every run is a range the public constructor accepts.
     for run in complete.mappings() {
         assert_eq!(
-            TextRange::new(complete.text(), run.output.range()).as_ref(),
-            Ok(&run.output)
+            TextRange::new(complete.text(), run.output().range()).as_ref(),
+            Ok(run.output())
         );
     }
 }

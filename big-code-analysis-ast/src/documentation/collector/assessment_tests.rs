@@ -38,7 +38,7 @@ fn kotlin_local_pending_owner_keeps_complete_text_and_known_leading_association(
                 let text = index.complete_text(local).unwrap().unwrap();
                 assert_eq!(text.text(), "audit");
                 let origin = text.origins(0..5).unwrap().next().unwrap();
-                let OriginView::Copied(piece) = origin.origin else {
+                let OriginView::Copied(piece) = origin.origin() else {
                     panic!("copied KDoc")
                 };
                 assert_eq!(piece.range(), local_start + 3..local_start + 8);

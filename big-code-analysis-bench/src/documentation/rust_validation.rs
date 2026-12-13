@@ -198,8 +198,8 @@ pub(super) fn mappings(
 ) -> Result<(), HarnessError> {
     require(actual.len() == expected.len(), "Rust full map count")?;
     for (actual, (output, origin)) in actual.iter().zip(expected) {
-        require(actual.output.range() == *output, "Rust map output range")?;
-        match (&actual.origin, origin) {
+        require(actual.output().range() == *output, "Rust map output range")?;
+        match (actual.origin(), origin) {
             (Origin::Copied(actual), ExpectedOrigin::Copied(range)) => {
                 piece_slice(std::slice::from_ref(actual), range.clone(), source, split)?;
             }
@@ -221,10 +221,10 @@ pub(super) fn late_map(
     let mut portions = text.origins(n - 1..n).map_err(failure)?;
     let portion = portions.next().ok_or("Rust late map absent")?;
     require(
-        portion.output.range() == (n - 1..n) && portions.next().is_none(),
+        portion.output().range() == (n - 1..n) && portions.next().is_none(),
         "Rust late map K/output",
     )?;
-    let OriginView::Decoded(actual) = portion.origin else {
+    let OriginView::Decoded(actual) = portion.origin() else {
         return Err("Rust late map transformation".into());
     };
     piece_slice(actual, 9 + 4 * (n - 1)..13 + 4 * (n - 1), source, true)

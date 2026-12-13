@@ -51,12 +51,16 @@ fn rust_origin_validator_rejects_wrong_token_with_unchanged_counts_and_text() {
         (1..2, rust_validation::ExpectedOrigin::Decoded(13..17)),
     ];
     rust_validation::mappings(text.mappings(), &expected, parsed.source(), true).unwrap();
-    let mut corrupted = text.mappings().to_vec();
-    corrupted[1].origin = corrupted[0].origin.clone();
-    assert_eq!(corrupted.len(), 2);
+    // The second run paired with the first run's token: the same counts, text
+    // and bytes (`\x41` twice), only the token's coordinates differ.
+    let wrong_token = [
+        (0..1, rust_validation::ExpectedOrigin::Decoded(9..13)),
+        (1..2, rust_validation::ExpectedOrigin::Decoded(9..13)),
+    ];
+    assert_eq!(text.mappings().len(), 2);
     assert_eq!(text.text(), "AA");
     assert_eq!(
-        rust_validation::mappings(&corrupted, &expected, parsed.source(), true)
+        rust_validation::mappings(text.mappings(), &wrong_token, parsed.source(), true)
             .unwrap_err()
             .0,
         "Rust responsible piece range/bytes"
@@ -91,7 +95,7 @@ fn rust_split_map_consumes_each_borrowed_piece_in_order() {
         .complete_text(index.documents().next().unwrap())
         .unwrap()
         .unwrap();
-    let Origin::Decoded(expected) = &text.mappings()[7].origin else {
+    let Origin::Decoded(expected) = &text.mappings()[7].origin() else {
         panic!("decoded")
     };
     let mut consumed = Vec::new();

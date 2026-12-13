@@ -350,7 +350,7 @@ fn unicode_first_line_star_keeps_ascii_decoration_and_exact_origins() {
                     .unwrap()
                     .next()
                     .unwrap();
-                let OriginView::Copied(pieces) = star.origin else {
+                let OriginView::Copied(pieces) = star.origin() else {
                     panic!("second star copied")
                 };
                 assert_eq!(pieces.range(), width + 8..width + 9);

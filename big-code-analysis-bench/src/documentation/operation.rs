@@ -505,7 +505,7 @@ pub(super) fn consume_map_pieces<'i, 's>(
     let end = text.text().len();
     require(end > 0, "late map pieces query has no text")?;
     for portion in text.origins(black_box(end - 1..end)).map_err(failure)? {
-        let OriginView::Decoded(pieces) = black_box(portion).origin else {
+        let &OriginView::Decoded(pieces) = black_box(portion).origin() else {
             return Err("late map pieces origin not decoded".into());
         };
         let [a, b, c, d] = pieces else {

@@ -398,12 +398,18 @@ mod tests {
             text: &text,
             mappings: &mappings,
         };
-        let OriginView::Decoded(pieces) = view.origins(5..6).unwrap().next().unwrap().origin else {
+        let portion = view.origins(5..6).unwrap().next().unwrap();
+        let OriginView::Decoded(pieces) = portion.origin() else {
             panic!("decoded newline")
         };
         assert_eq!(pieces[0].bytes(), b"\\n");
         assert_eq!(
-            view.origins(15..17).unwrap().next().unwrap().output.range(),
+            view.origins(15..17)
+                .unwrap()
+                .next()
+                .unwrap()
+                .output()
+                .range(),
             15..17
         );
     }

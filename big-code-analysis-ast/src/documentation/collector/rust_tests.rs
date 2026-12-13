@@ -247,7 +247,7 @@ fn rust_literal_escape_origins_are_complete_tokens_after_cleanup() {
                     TextRangeError::ScalarBoundary
                 );
                 let origin = complete.origins(0..4).unwrap().next().unwrap();
-                let OriginView::Decoded(pieces) = origin.origin else {
+                let OriginView::Decoded(pieces) = origin.origin() else {
                     panic!("escape")
                 };
                 assert_eq!(
@@ -1141,7 +1141,7 @@ fn rust_literal_many_adjacent_pieces_do_not_restart_global_intersections() {
                     let complete = text(index);
                     let portions: Vec<_> = complete.origins(size - 1..size).unwrap().collect();
                     assert_eq!(portions.len(), 1);
-                    let OriginView::Decoded(pieces) = &portions[0].origin else {
+                    let OriginView::Decoded(pieces) = portions[0].origin() else {
                         panic!("last escape")
                     };
                     assert_eq!(

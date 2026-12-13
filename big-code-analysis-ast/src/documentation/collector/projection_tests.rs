@@ -27,7 +27,7 @@ fn splices(language: LANG) {
             .origins(0..text.text().len())
             .unwrap()
             .map(|portion| {
-                let OriginView::Copied(piece) = portion.origin else {
+                let OriginView::Copied(piece) = portion.origin() else {
                     panic!("copied splice piece")
                 };
                 piece.range()

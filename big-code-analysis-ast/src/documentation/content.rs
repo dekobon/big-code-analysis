@@ -77,10 +77,22 @@ pub enum Origin<'s> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Mapping<'s> {
+    pub(super) output: TextRange,
+    pub(super) origin: Origin<'s>,
+}
+
+impl<'s> Mapping<'s> {
     /// Document-local output coordinates.
-    pub output: TextRange,
+    #[must_use]
+    pub fn output(&self) -> &TextRange {
+        &self.output
+    }
+
     /// The source transformation for this run.
-    pub origin: Origin<'s>,
+    #[must_use]
+    pub fn origin(&self) -> &Origin<'s> {
+        &self.origin
+    }
 }
 
 /// Local prose state. Missing documentation is absence of a document, not a
@@ -180,11 +192,23 @@ pub enum OriginView<'i, 's> {
 #[derive(Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MappingPortion<'i, 's> {
+    output: TextRange,
+    origin: OriginView<'i, 's>,
+}
+
+impl<'i, 's> MappingPortion<'i, 's> {
     /// Half-open UTF-8 byte coordinates in the complete text, the same type
-    /// as [`Mapping::output`]; it never divides a scalar.
-    pub output: TextRange,
+    /// as [`Mapping::output()`]; it never divides a scalar.
+    #[must_use]
+    pub fn output(&self) -> &TextRange {
+        &self.output
+    }
+
     /// The responsible source bytes or synthetic origin.
-    pub origin: OriginView<'i, 's>,
+    #[must_use]
+    pub fn origin(&self) -> &OriginView<'i, 's> {
+        &self.origin
+    }
 }
 
 /// Lazy, allocation-free portions of a validated mapping query.

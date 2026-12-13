@@ -64,12 +64,12 @@ let annotation = complete.text().find("@audit").expect("annotation");
 let origin: Vec<_> = complete.origins(annotation..annotation + "@audit".len())
     .expect("valid UTF-8 byte range").collect();
 assert_eq!(origin.len(), 1);
-let OriginView::Copied(piece) = &origin[0].origin else { panic!("copied annotation") };
+let OriginView::Copied(piece) = origin[0].origin() else { panic!("copied annotation") };
 assert_eq!(piece.bytes(), b"@audit");
 assert_eq!(piece.range(), 4..10);
 let all: Vec<_> = complete.origins(0..complete.text().len()).expect("valid range").collect();
 assert!(all.len() > 1);
-assert!(all.iter().any(|portion| matches!(portion.origin, OriginView::Synthetic)));
+assert!(all.iter().any(|portion| matches!(portion.origin(), OriginView::Synthetic)));
 let association = index.associations().next().expect("one association");
 assert_eq!(association.get().resolution, Resolution::Resolved);
 assert_eq!(association.get().owner_count(), 1);

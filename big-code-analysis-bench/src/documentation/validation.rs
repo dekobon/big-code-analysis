@@ -72,11 +72,11 @@ pub(super) fn documents(
         require(text.text() == expected, "complete text mismatch")?;
         let mut end = 0;
         for portion in text.origins(0..expected.len()).map_err(failure)? {
-            require(portion.output.range().start == end, "map coverage start")?;
-            end = portion.output.range().end;
-            if let OriginView::Copied(piece) = portion.origin {
+            require(portion.output().range().start == end, "map coverage start")?;
+            end = portion.output().range().end;
+            if let OriginView::Copied(piece) = portion.origin() {
                 require(
-                    piece.bytes() == &expected.as_bytes()[portion.output.range()],
+                    piece.bytes() == &expected.as_bytes()[portion.output().range()],
                     "copied origin bytes",
                 )?;
             }
@@ -159,7 +159,7 @@ fn additional_fixture(
                 .map_err(failure)?
                 .collect();
             require(portions.len() == 1, "late map K")?;
-            let OriginView::Copied(piece) = &portions[0].origin else {
+            let OriginView::Copied(piece) = portions[0].origin() else {
                 return Err("late map not copied".into());
             };
             require(

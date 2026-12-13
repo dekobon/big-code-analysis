@@ -63,7 +63,7 @@ fn positive(index: &DocumentationIndex<'_>, row: &Value) {
         .unwrap()
         .collect();
     assert_eq!(portions.len(), 1);
-    let OriginView::Copied(piece) = &portions[0].origin else {
+    let OriginView::Copied(piece) = portions[0].origin() else {
         panic!("positive needs copied source mapping")
     };
     assert_eq!(piece.bytes(), complete.text().as_bytes());
@@ -387,16 +387,16 @@ fn rust_included_literal_seed(
         assert_eq!(complete.mappings().len(), 3);
         assert_eq!(portions.len(), 3);
         for (at, portion) in portions.iter().enumerate() {
-            assert_eq!(portion.output.range(), at..at + 1);
+            assert_eq!(portion.output().range(), at..at + 1);
         }
         for (at, span) in [(0, 10..11), (2, 13..14)] {
-            let OriginView::Copied(piece) = &portions[at].origin else {
+            let OriginView::Copied(piece) = portions[at].origin() else {
                 panic!("copied")
             };
             assert_eq!(piece.range(), span.clone());
             assert_eq!(piece.bytes(), &source[span]);
         }
-        let OriginView::Decoded(pieces) = &portions[1].origin else {
+        let OriginView::Decoded(pieces) = portions[1].origin() else {
             panic!("physical CRLF")
         };
         assert_eq!(
@@ -542,7 +542,7 @@ fn rust_literal_seed(class: &str, index: &DocumentationIndex<'_>) {
         .mappings()
         .iter()
         .map(|mapping| {
-            let (decoded, pieces) = match &mapping.origin {
+            let (decoded, pieces) = match mapping.origin() {
                 Origin::Copied(piece) => (false, std::slice::from_ref(piece)),
                 Origin::Decoded(pieces) => (true, pieces.pieces()),
                 Origin::Synthetic => (false, &[][..]),
@@ -550,7 +550,7 @@ fn rust_literal_seed(class: &str, index: &DocumentationIndex<'_>) {
                 _ => panic!("unexpected Rust origin"),
             };
             (
-                mapping.output.range(),
+                mapping.output().range(),
                 decoded,
                 pieces.iter().map(SourcePiece::range).collect::<Vec<_>>(),
             )
@@ -654,7 +654,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(text(index).text(), "a\nb");
             assert_eq!(text(index).mappings().len(), 3);
             assert!(matches!(
-                text(index).mappings()[1].origin,
+                text(index).mappings()[1].origin(),
                 Origin::Synthetic
             ));
         }
@@ -821,9 +821,9 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             let [mapping] = complete.mappings() else {
                 panic!("one run, found {:?}", complete.mappings())
             };
-            assert_eq!(mapping.output.range(), 0..2);
-            let Origin::Decoded(pieces) = &mapping.origin else {
-                panic!("a decoded run, found {:?}", mapping.origin)
+            assert_eq!(mapping.output().range(), 0..2);
+            let Origin::Decoded(pieces) = mapping.origin() else {
+                panic!("a decoded run, found {:?}", mapping.origin())
             };
             let ranges: Vec<_> = pieces.pieces().iter().map(SourcePiece::range).collect();
             assert_eq!(ranges, [3..4, 4..5]);
@@ -834,9 +834,9 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             let mapping = complete
                 .mappings()
                 .iter()
-                .find(|mapping| matches!(mapping.origin, Origin::Decoded(_)))
+                .find(|mapping| matches!(mapping.origin(), Origin::Decoded(_)))
                 .unwrap();
-            let Origin::Decoded(pieces) = &mapping.origin else {
+            let Origin::Decoded(pieces) = mapping.origin() else {
                 unreachable!()
             };
             assert_eq!(pieces.pieces().len(), 2);
@@ -849,7 +849,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
                 b"\r\n"
             );
             let portion = complete.origins(1..2).unwrap().next().unwrap();
-            assert_eq!(portion.origin, OriginView::Decoded(pieces.pieces()));
+            assert_eq!(portion.origin(), &OriginView::Decoded(pieces.pieces()));
         }
         "source-gap" => {
             assert_eq!(index.documents().len(), 0);
@@ -997,7 +997,7 @@ fn map_origins_must_lie_in_their_own_document() {
             texts[0]
                 .mappings()
                 .iter()
-                .any(|mapping| matches!(mapping.origin, Origin::Decoded(_))),
+                .any(|mapping| matches!(mapping.origin(), Origin::Decoded(_))),
             decoded
         );
         for (mine, theirs) in [(0, 1), (1, 0)] {

@@ -76,12 +76,12 @@ pub(super) fn validate(
     };
     let mut end = 0;
     for mapping in complete.mappings() {
-        let range = mapping.output.range();
+        let range = mapping.output().range();
         require(
             range.start == end && range.start < range.end && range.end <= complete.text().len(),
             "map must partition output",
         )?;
-        match &mapping.origin {
+        match mapping.origin() {
             Origin::Copied(piece) => {
                 coverage.pieces(std::slice::from_ref(piece))?;
                 inside(piece)?;
@@ -148,14 +148,17 @@ pub(super) fn queries(complete: CompleteText<'_, '_>, selector: u8) -> Check {
             (Ok(()), Ok(mut actual)) => {
                 if !query.is_empty() {
                     for mapping in complete.mappings() {
-                        let range = mapping.output.range();
+                        let range = mapping.output().range();
                         let intersection = range.start.max(query.start)..range.end.min(query.end);
                         if intersection.start >= intersection.end {
                             continue;
                         }
                         let portion = actual.next().ok_or("missing map query portion")?;
-                        require(portion.output.range() == intersection, "map query clipping")?;
-                        match (&mapping.origin, portion.origin) {
+                        require(
+                            portion.output().range() == intersection,
+                            "map query clipping",
+                        )?;
+                        match (mapping.origin(), portion.origin()) {
                             (Origin::Copied(source), OriginView::Copied(piece)) => {
                                 let start = source.range().start + intersection.start - range.start;
                                 require(
@@ -169,7 +172,7 @@ pub(super) fn queries(complete: CompleteText<'_, '_>, selector: u8) -> Check {
                             }
                             (Origin::Decoded(pieces), OriginView::Decoded(actual))
                             | (Origin::Expanded(pieces), OriginView::Expanded(actual)) => require(
-                                pieces.pieces() == actual,
+                                pieces.pieces() == *actual,
                                 "transformed query lost token pieces",
                             )?,
                             (Origin::Synthetic, OriginView::Synthetic) => {}

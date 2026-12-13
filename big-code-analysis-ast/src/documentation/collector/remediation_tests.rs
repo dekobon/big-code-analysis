@@ -100,15 +100,15 @@ fn rust_same_target_composition_and_roles_are_independent_of_placement() {
                     let text = index.complete_text(document).unwrap().unwrap();
                     let origins: Vec<_> = text.origins(0..11).unwrap().collect();
                     assert_eq!(origins.len(), 3);
-                    let OriginView::Copied(first) = &origins[0].origin else {
+                    let OriginView::Copied(first) = origins[0].origin() else {
                         panic!("copy")
                     };
-                    let OriginView::Copied(last) = &origins[2].origin else {
+                    let OriginView::Copied(last) = origins[2].origin() else {
                         panic!("copy")
                     };
                     assert_eq!(first.range(), 4..9);
                     assert_eq!(last.range(), 22..27);
-                    assert_eq!(origins[1].origin, OriginView::Synthetic);
+                    assert_eq!(origins[1].origin(), &OriginView::Synthetic);
                 }
             }
         }
@@ -547,8 +547,8 @@ fn boundary_members(language: LANG, source: &str, expected: &str) {
     assert_eq!(text.text(), expected);
     let mut end = 0;
     for portion in text.origins(0..expected.len()).unwrap() {
-        assert_eq!(portion.output.range().start, end);
-        end = portion.output.range().end;
+        assert_eq!(portion.output().range().start, end);
+        end = portion.output().range().end;
     }
     assert_eq!(end, expected.len());
 }
@@ -802,15 +802,15 @@ fn rust_raw_two_fragment_smoke_and_file_binding() {
     assert_eq!(text.text(), "a\nb");
     let portions: Vec<_> = text.origins(0..3).unwrap().collect();
     assert_eq!(portions.len(), 3);
-    let OriginView::Copied(a) = &portions[0].origin else {
+    let OriginView::Copied(a) = portions[0].origin() else {
         panic!("copy")
     };
-    let OriginView::Copied(b) = &portions[2].origin else {
+    let OriginView::Copied(b) = portions[2].origin() else {
         panic!("copy")
     };
     assert_eq!(a.range(), 3..4);
     assert_eq!(b.range(), 8..9);
-    assert_eq!(portions[1].origin, OriginView::Synthetic);
+    assert_eq!(portions[1].origin(), &OriginView::Synthetic);
     let parser = AnyParser::parse(
         LANG::Rust,
         b"//! crate\n/// item\nfn f() {}".to_vec(),

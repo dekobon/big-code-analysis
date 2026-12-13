@@ -67,7 +67,7 @@ fn assert_positive(
         assert_eq!(query.associations().count(), 1);
         let origins: Vec<_> = complete.origins(0..text.len()).unwrap().collect();
         assert_eq!(origins.len(), 1);
-        let OriginView::Copied(piece) = &origins[0].origin else {
+        let OriginView::Copied(piece) = origins[0].origin() else {
             panic!("copied origin")
         };
         assert_eq!(piece.bytes(), text.as_bytes());
@@ -293,13 +293,13 @@ fn rust_joint_smoke_pins_exact_composition_and_maps() {
     assert_eq!(text.text(), "a\nb");
     let portions: Vec<_> = text.origins(0..3).unwrap().collect();
     assert_eq!(portions.len(), 3);
-    let OriginView::Copied(a) = &portions[0].origin else {
+    let OriginView::Copied(a) = portions[0].origin() else {
         panic!("copied a")
     };
     assert_eq!(a.range(), 3..4);
-    assert_eq!(portions[1].origin, OriginView::Synthetic);
-    assert_eq!(portions[1].output.range(), 1..2);
-    let OriginView::Copied(b) = &portions[2].origin else {
+    assert_eq!(portions[1].origin(), &OriginView::Synthetic);
+    assert_eq!(portions[1].output().range(), 1..2);
+    let OriginView::Copied(b) = portions[2].origin() else {
         panic!("copied b")
     };
     assert_eq!(b.range(), 8..9);

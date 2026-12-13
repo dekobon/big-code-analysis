@@ -41,24 +41,25 @@ fn copied_decoded_expanded_and_synthetic_origins_keep_exact_responsibility() {
     assert_eq!(view.text(), "abc@   \n");
     let portions: Vec<_> = view.origins(1..8).unwrap().collect();
     assert_eq!(portions.len(), 4);
-    assert_eq!(portions[0].output.range(), 1..3);
-    let OriginView::Copied(piece) = &portions[0].origin else {
+    assert_eq!(portions[0].output().range(), 1..3);
+    let OriginView::Copied(piece) = portions[0].origin() else {
         panic!("copied origin")
     };
     assert_eq!(piece.range(), 1..3);
     assert_eq!(piece.bytes(), b"bc");
-    let OriginView::Decoded(pieces) = &portions[1].origin else {
+    let OriginView::Decoded(pieces) = portions[1].origin() else {
         panic!("decoded origin")
     };
     assert_eq!(pieces[0].range(), 4..8);
     assert_eq!(pieces[0].bytes(), b"\\x40");
-    let OriginView::Expanded(pieces) = &view.origins(5..6).unwrap().next().unwrap().origin else {
+    let portion = view.origins(5..6).unwrap().next().unwrap();
+    let OriginView::Expanded(pieces) = portion.origin() else {
         panic!("expanded origin")
     };
     assert_eq!(pieces[0].range(), 9..10);
     assert_eq!(pieces[0].bytes(), b"\t");
-    assert_eq!(portions[3].origin, OriginView::Synthetic);
-    assert_eq!(portions[3].output.range(), 7..8);
+    assert_eq!(portions[3].origin(), &OriginView::Synthetic);
+    assert_eq!(portions[3].output().range(), 7..8);
 }
 
 #[cfg(feature = "rust")]
@@ -84,8 +85,8 @@ fn transformed_queries_return_every_disjoint_responsible_piece() {
     let view = complete(&content);
     for range in [0..2, 3..4] {
         let part = view.origins(range.clone()).unwrap().next().unwrap();
-        assert_eq!(part.output.range(), range);
-        let (OriginView::Decoded(pieces) | OriginView::Expanded(pieces)) = part.origin else {
+        assert_eq!(part.output().range(), range);
+        let (OriginView::Decoded(pieces) | OriginView::Expanded(pieces)) = part.origin() else {
             panic!("transformed")
         };
         assert_eq!(pieces.len(), 2);
@@ -134,7 +135,7 @@ fn late_and_empty_queries_do_not_scan_or_copy_preceding_runs() {
     let before = crate::documentation::content::map_searches::observed();
     let portions: Vec<_> = view.origins(4095..4096).unwrap().collect();
     assert_eq!(portions.len(), 1);
-    assert_eq!(portions[0].output.range(), 4095..4096);
+    assert_eq!(portions[0].output().range(), 4095..4096);
     // expected: Rust slice::partition_point performs log2(4096) + 1 comparisons.
     assert_eq!(
         crate::documentation::content::map_searches::observed() - before,
@@ -202,12 +203,12 @@ fn comment_cleanup_preserves_markup_hard_breaks_and_phase_two_splices() {
         let portions: Vec<_> = view.origins(0..view.text().len()).unwrap().collect();
         let mut offset = 0;
         for portion in portions {
-            assert_eq!(portion.output.range().start, offset);
-            offset = portion.output.range().end;
-            if let OriginView::Copied(piece) = portion.origin {
+            assert_eq!(portion.output().range().start, offset);
+            offset = portion.output().range().end;
+            if let OriginView::Copied(piece) = portion.origin() {
                 assert_eq!(
                     piece.bytes(),
-                    &view.text().as_bytes()[portion.output.range()]
+                    &view.text().as_bytes()[portion.output().range()]
                 );
                 assert_eq!(piece.bytes(), &source.as_bytes()[piece.range()]);
             }
@@ -252,9 +253,9 @@ fn copied_utf8_scalar_can_cross_adjacent_included_pieces() {
     // One run names both pieces, so no output range ends inside the scalar.
     let portions: Vec<_> = view.origins(0..2).unwrap().collect();
     assert_eq!(portions.len(), 1);
-    assert_eq!(portions[0].output.range(), 0..2);
-    let OriginView::Decoded(pieces) = &portions[0].origin else {
-        panic!("one decoded run, found {:?}", portions[0].origin)
+    assert_eq!(portions[0].output().range(), 0..2);
+    let OriginView::Decoded(pieces) = portions[0].origin() else {
+        panic!("one decoded run, found {:?}", portions[0].origin())
     };
     let ranges: Vec<_> = pieces.iter().map(SourcePiece::range).collect();
     assert_eq!(ranges, [0..1, 1..2]);

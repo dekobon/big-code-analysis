@@ -1327,10 +1327,10 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
             if let Some(complete) = index.complete_text(document).unwrap() {
                 let mut end = 0;
                 for mapping in complete.mappings() {
-                    let output = mapping.output.range();
+                    let output = mapping.output().range();
                     assert_eq!(output.start, end, "{}", path.display());
                     end = output.end;
-                    let pieces = match &mapping.origin {
+                    let pieces = match mapping.origin() {
                         Origin::Copied(piece) => Some(std::slice::from_ref(piece)),
                         Origin::Decoded(p) | Origin::Expanded(p) => Some(p.pieces()),
                         Origin::Synthetic => None,
@@ -1348,12 +1348,12 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
                 assert_eq!(end, complete.text().len(), "{}", path.display());
                 for portion in complete.origins(0..complete.text().len()).unwrap() {
                     assert!(
-                        portion.output.range().start <= portion.output.range().end
-                            && portion.output.range().end <= complete.text().len(),
+                        portion.output().range().start <= portion.output().range().end
+                            && portion.output().range().end <= complete.text().len(),
                         "{}",
                         path.display()
                     );
-                    let spans: Option<Vec<_>> = match portion.origin {
+                    let spans: Option<Vec<_>> = match portion.origin() {
                         OriginView::Copied(piece) => Some(vec![piece.range()]),
                         OriginView::Decoded(pieces) | OriginView::Expanded(pieces) => {
                             Some(pieces.iter().map(SourcePiece::range).collect())
