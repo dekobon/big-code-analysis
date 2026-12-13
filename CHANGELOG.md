@@ -37,8 +37,13 @@ for historical reference.
   unattached candidates and directive comments are kept on request. Every
   record is read through accessor methods, complete text through the opaque
   `CompleteContent`, and the result enums name only what an adapter
-  produces, so each can grow in a minor release. It is a Rust library API
-  only: `bca`, `bca-web` and the Python bindings do not expose it.
+  produces, so each can grow in a minor release. The node queries
+  (`node_associations`, `node_owners`, `node_projection`) take the crate's
+  `Node`, as `Ast::find` and `Ast::root_node` return it, and a record's
+  `NodeEvidence` gives one back through `node()`; two `NodeEvidence` values
+  are equal when they name the same node of the same tree. It is a Rust
+  library API only: `bca`, `bca-web` and the Python bindings do not expose
+  it.
   `STABILITY.md` covers its shape; extracted values may change with grammar
   and adapter fixes. Released metrics, DLOC included, are unchanged.
   Coverage is partial in every language (#1654):
@@ -85,6 +90,12 @@ for historical reference.
     comments and declarations the grammar hides behind a syntax error stay
     pending.
   - `Ccomment` and `Preproc` report that they have no declaration model.
+- **`Node::byte_range()`** returns `start_byte()..end_byte()`, and
+  **`Node::from_tree_sitter()`** is now public: the inverse of
+  `Node::as_tree_sitter()`, for a caller that walks a tree with
+  tree-sitter's own API and then asks a documentation node query about a
+  node. Like `as_tree_sitter`, it is an escape hatch whose parameter type
+  follows the tree-sitter pin (`STABILITY.md`, "Escape hatches").
 
 ### Changed
 

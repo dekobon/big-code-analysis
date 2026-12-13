@@ -218,8 +218,9 @@ pub use crate::spaces::{Ast, CodeMetrics, FuncSpace, MetricsOptions, Source, Spa
 ///
 /// A completed index can still hold pending [`Assessment`](crate::documentation::Assessment)s for forms an
 /// adapter recognizes but does not yet resolve; check them before reading a
-/// missing association as an absence. Node queries accept nodes from
-/// [`Ast::as_tree_sitter`]. This is a Rust library API only: neither `bca`,
+/// missing association as an absence. Node queries take a [`Node`] of the
+/// same tree, such as one from [`Ast::find`] or [`Ast::root_node`]. This is a
+/// Rust library API only: neither `bca`,
 /// `bca-web` nor the Python bindings expose it. The
 /// [book chapter](https://dekobon.github.io/big-code-analysis/library/documentation.html)
 /// walks through the model, and STABILITY.md states what is shape-stable.
@@ -412,7 +413,8 @@ pub(crate) use crate::metric_suite::MetricSuite;
 /// reading at the end of input; append a `\n` before parsing such input
 /// yourself. The inner
 /// node of a [`Node`] is reached the same way, through
-/// [`Node::as_tree_sitter`], and carries the same value-not-stable
+/// [`Node::as_tree_sitter`], and wrapped again with
+/// [`Node::from_tree_sitter`]; both carry the same value-not-stable
 /// caveat.
 pub use ::tree_sitter;
 

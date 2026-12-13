@@ -29,7 +29,8 @@ The headlines:
   event and is flagged in the changelog under **(breaking)**; see
   [STABILITY.md § MSRV policy][stability-msrv].
 - **Escape hatches.** The [`Node`][Node] wrapper exposes its
-  `tree_sitter::Node` through `Node::as_tree_sitter()`, and the
+  `tree_sitter::Node` through `Node::as_tree_sitter()` and wraps one
+  with `Node::from_tree_sitter()`, and the
   `tree_sitter` crate is re-exported as
   `big_code_analysis::tree_sitter`. `Node` also carries the accessors
   the metric walk itself uses (`kind`, `kind_id`, `child`, `children`,

@@ -93,8 +93,11 @@ retains candidates, not owner claims. Owners can be `Owner::Node` for a declarat
 for a multi-piece declaration. A slot's enclosing owner is `index.slot_enclosing(owner)`; a
 group's `pieces()` are its ordered source pieces. Neither a semantic owner nor a lexical scope is necessarily a metric
 `FuncSpace`. Use `index.node_associations(node)` for a node from this exact tree; for wrappers
-with multiple owners, use `index.node_owners(node)` instead. Do not reuse a fact handle from
-another index, even over the same tree.
+with multiple owners, use `index.node_owners(node)` instead. Both take the crate's `Node`, as
+`Ast::find` and `Ast::root_node` return it and as a record's `NodeEvidence::node()` returns it.
+Wrap a node from your own tree-sitter walk with `Node::from_tree_sitter`. Two `NodeEvidence`
+values compare equal when they name the same node of the same tree. Do not reuse a fact handle
+from another index, even over the same tree.
 
 A resolution describes the relationship; a qualification describes one subject of it. A
 Doxygen reference such as `@fn f` can reach a candidate under a preprocessor conditional or

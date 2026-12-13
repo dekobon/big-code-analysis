@@ -134,10 +134,15 @@ section.
     `DocumentOrder`, `MappingPortions`, and `TextRange` are re-exported as
     part of the result model; `DocumentOrder` is an opaque
     `Ord` key whose parts have no accessors. `Profile::name()` values are
-    shape-stable identifiers: ASCII lowercase words joined by `-`. Node-based
-    queries accept the pinned `tree_sitter::Node`, obtainable from
-    `Ast::as_tree_sitter()`; this parameter and `NodeEvidence::node()` follow
-    the tree-sitter escape-hatch pin.
+    shape-stable identifiers: ASCII lowercase words joined by `-`. The node
+    queries (`node_associations`, `node_owners`, `node_projection`) and
+    `NodeEvidence::validate` take this crate's `Node`, as `Ast::find` and
+    `Ast::root_node` return it, and `NodeEvidence::node()` returns one, so no
+    signature of the result model names a `tree_sitter` type. A caller holding a
+    raw tree-sitter node wraps it with the `Node::from_tree_sitter` escape hatch
+    (see [Escape hatches](#escape-hatches)). `NodeEvidence` implements
+    `PartialEq` and `Eq`: two values are equal exactly when `validate` accepts
+    the other's node, that is, when they name the same node of the same tree.
     `CollectionError`, `OwnerError`, `FactError`, `SourceError` and
     `TextRangeError` implement `Display + Error`; their display wording is not
     shape-stable, nor is `Assessment::reason()`, nor any `Debug` output.
@@ -811,12 +816,19 @@ reach the raw tree-sitter surface.
   reach for `Node::as_tree_sitter` only when you already hold a
   `Node` from this surface.
 
+  `Node::from_tree_sitter(tree_sitter::Node<'a>) -> Node<'a>` is the
+  inverse, for a caller that walks a tree with tree-sitter's own API and
+  then passes a node to an API of this crate that takes a `Node`, such
+  as the documentation node queries. Its parameter type follows the same
+  pin.
+
   Since the #1376 split `Node` also exposes the accessors the metric
   walk itself uses: `kind`, `kind_id`, `id`, `is_named`, `utf8_text`,
   `start_byte` / `end_byte`, `start_position` / `end_position`,
   `start_row` / `end_row` / `end_line`, `child`, `child_count`,
   `child_by_field_name`, `children`, `children_with`, `cursor`,
-  `parent` and `previous_sibling`. Their *signatures* are shape-stable
+  `parent` and `previous_sibling`, and, added with the documentation
+  API, `byte_range`. Their *signatures* are shape-stable
   within `2.x` (additive from here). Their *values* follow the
   tree-sitter pin exactly as `as_tree_sitter` does: `kind()` strings
   and `kind_id()` numbers are the pinned grammar's and move when it is
