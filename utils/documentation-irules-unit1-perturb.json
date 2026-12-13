@@ -144,7 +144,7 @@
       "old": "Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => Some(end),",
       "new": "Some(end) if true => Some(end),",
       "expect": [
-        "documentation::collector::irules_tests::irules_body_blank_same_row_and_multirow_assessment"
+        "documentation::collector::irules_tests::irules_blank_rows_before_the_initial_body_block_do_not_end_it"
       ]
     },
     {
