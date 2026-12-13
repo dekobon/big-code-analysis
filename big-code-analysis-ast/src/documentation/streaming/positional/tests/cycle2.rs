@@ -31,9 +31,9 @@ fn collect<T: Checker + crate::traits::LanguageInfo>(
 }
 
 /// [`collect`], except that a Ruby source runs the rules the deleted public
-/// entry ran. B-streams: the Ruby trailing and prefix tests keep those rules;
-/// their expectations differ under `NativeRules`.
-#[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
+/// entry ran. B-streams: the Ruby prefix test keeps those rules; its
+/// expectations differ under `NativeRules`.
+#[cfg(any(feature = "go", feature = "ruby"))]
 fn collect_public_for_ruby<T: Checker + crate::traits::LanguageInfo>(
     parser: &AnyParser,
     retain: bool,
@@ -223,7 +223,7 @@ fn uncertain_multiline_prefix_excludes_all_row_connected_members() {
     assert_eq!(result[0].uncertainty, None);
 }
 
-#[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
+#[cfg(any(feature = "go", feature = "lua"))]
 fn trailing<T: Checker + crate::traits::LanguageInfo>(
     source: &[u8],
     span: Range<usize>,
@@ -231,8 +231,8 @@ fn trailing<T: Checker + crate::traits::LanguageInfo>(
 ) {
     let parser = parse(T::lang(), source);
     for chainless in [false, true] {
-        assert!(collect_public_for_ruby::<T>(&parser, false, chainless).is_empty());
-        let result = collect_public_for_ruby::<T>(&parser, true, chainless);
+        assert!(collect::<T>(&parser, false, chainless).is_empty());
+        let result = collect::<T>(&parser, true, chainless);
         assert_eq!(result.len(), 1);
         let run = &result[0];
         assert_eq!(run.selection, RunSelection::Unattached);
@@ -243,6 +243,16 @@ fn trailing<T: Checker + crate::traits::LanguageInfo>(
         identity(run.target.unwrap(), target.0, target.1.clone());
         identity(run.following.unwrap(), target.0, target.1.clone());
     }
+    excluded_target::<T>(source, target);
+}
+
+/// With one byte of the following target excluded, the trailing run keeps no
+/// candidate and is uncertain.
+#[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
+fn excluded_target<T: Checker + crate::traits::LanguageInfo>(
+    source: &[u8],
+    target: &(&str, Range<usize>),
+) {
     let parser = restricted(
         T::lang(),
         source,
@@ -267,7 +277,50 @@ fn go_trailing_only_keeps_candidate_without_selection() {
 #[cfg(feature = "ruby")]
 #[test]
 fn ruby_trailing_only_keeps_candidate_without_selection() {
-    trailing::<crate::RubyCode>(b"X = 1 # note\ndef f; end", 6..12, &("method", 13..23));
+    // YARD gives a lone comment trailing a statement with no block above it to
+    // that statement. expected: `X = 1` is the assignment 0..5, `# note` 6..12
+    // and `def f; end` 13..23.
+    let source = b"X = 1 # note\ndef f; end";
+    let parser = parse(LANG::Ruby, source);
+    for chainless in [false, true] {
+        for retain in [false, true] {
+            let result = collect::<crate::RubyCode>(&parser, retain, chainless);
+            let [run] = &result[..] else {
+                panic!("one run, found {result:?}")
+            };
+            assert_eq!(run.selection, RunSelection::FollowingTarget);
+            identity(run.target.unwrap(), "assignment", 0..5);
+            identity(run.following.unwrap(), "method", 13..23);
+            members(run, &[(6..12, b"# note", false)]);
+            assert!(!run.prefix_gap);
+            assert!(!run.suffix_gap);
+            assert_eq!(run.uncertainty, None);
+        }
+    }
+    // `# lead` is the assignment's block, so the statement leaves `# note` and
+    // its run has no eligible member: the method below stays its candidate,
+    // unselected. expected: `# lead` 0..6 documents `X = 1` 7..12; `# note` is
+    // 13..19 and `def f; end` 20..30.
+    let parser = parse(LANG::Ruby, b"# lead\nX = 1 # note\ndef f; end");
+    for chainless in [false, true] {
+        for retain in [false, true] {
+            let result = collect::<crate::RubyCode>(&parser, retain, chainless);
+            assert_eq!(result.len(), 1 + usize::from(retain), "{result:?}");
+            let lead = &result[0];
+            assert_eq!(lead.selection, RunSelection::FollowingTarget);
+            identity(lead.target.unwrap(), "assignment", 7..12);
+            members(lead, &[(0..6, b"# lead", false)]);
+            if retain {
+                let note = &result[1];
+                assert_eq!(note.selection, RunSelection::Unattached);
+                assert_eq!(note.uncertainty, None);
+                members(note, &[(13..19, b"# note", false)]);
+                identity(note.target.unwrap(), "method", 20..30);
+                identity(note.following.unwrap(), "method", 20..30);
+            }
+        }
+    }
+    excluded_target::<crate::RubyCode>(source, &("method", 13..23));
 }
 #[cfg(feature = "lua")]
 #[test]
