@@ -4,7 +4,7 @@ use super::*;
 use crate::documentation::names::NamedOwner;
 
 impl Builder<'_> {
-    #[allow(clippy::too_many_lines)]
+    #[allow(clippy::too_many_lines)] // Doxygen name indexing, then one wrapper rule per profile.
     pub(super) fn finalize_projection(
         &mut self,
         id: NodeId,
