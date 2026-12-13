@@ -1,7 +1,7 @@
 use super::super::{SourceContext, SourceError};
 use crate::cancel::ParseCancel;
 use crate::parser::ParseCompletion;
-use crate::{AnyParser, LANG, ParserTrait, RustParser};
+use crate::{AnyParser, LANG, Node, ParserTrait, RustParser};
 
 #[cfg(feature = "rust")]
 #[test]
@@ -84,23 +84,23 @@ fn canonical_evidence_rejects_clones_shifted_roots_and_edited_values() {
     let context = SourceContext::new(parser.ts_tree(), parser.code());
     let root = parser.ts_tree().root_node();
     let canonical = context.node(root).unwrap();
-    assert_eq!(canonical.validate(root), Ok(()));
+    assert_eq!(canonical.validate(Node::from_tree_sitter(root)), Ok(()));
     let child = root.named_child(0).unwrap();
     assert_eq!(child.range(), root.range());
     assert_eq!(child.into_raw().context, root.into_raw().context);
     assert_ne!(child.id(), root.id());
     assert_ne!(child.kind_id(), root.kind_id());
     assert_eq!(
-        canonical.validate(child),
+        canonical.validate(Node::from_tree_sitter(child)),
         Err(SourceError::NoncanonicalNode)
     );
     assert_eq!(
-        canonical.validate(second.ts_tree().root_node()),
+        canonical.validate(second.root_node()),
         Err(SourceError::ForeignTree)
     );
     let cloned = parser.ts_tree().clone();
     assert_eq!(
-        canonical.validate(cloned.root_node()),
+        canonical.validate(Node::from_tree_sitter(cloned.root_node())),
         Err(SourceError::ForeignTree)
     );
     assert!(matches!(
@@ -111,7 +111,7 @@ fn canonical_evidence_rejects_clones_shifted_roots_and_edited_values() {
         .ts_tree()
         .root_node_with_offset(5, tree_sitter::Point::new(1, 2));
     assert_eq!(
-        canonical.validate(shifted),
+        canonical.validate(Node::from_tree_sitter(shifted)),
         Err(SourceError::NoncanonicalNode)
     );
     let mut edited = root;
@@ -124,9 +124,78 @@ fn canonical_evidence_rejects_clones_shifted_roots_and_edited_values() {
         new_end_position: tree_sitter::Point::new(0, 1),
     });
     assert_eq!(
-        canonical.validate(edited),
+        canonical.validate(Node::from_tree_sitter(edited)),
         Err(SourceError::NoncanonicalNode)
     );
+}
+
+// Equality is `validate` between two evidence values, so each rejection above is an
+// inequality here, and the relation is reflexive and symmetric over all of them.
+#[cfg(feature = "rust")]
+#[test]
+fn evidence_equality_is_validation_between_two_evidence_values() {
+    let parser = AnyParser::parse(LANG::Rust, b"fn f() {}".to_vec(), None, None).unwrap();
+    let second = AnyParser::parse(LANG::Rust, b"fn f() {}".to_vec(), None, None).unwrap();
+    let cloned = parser.ts_tree().clone();
+    let context = SourceContext::new(parser.ts_tree(), parser.code());
+    let second_context = SourceContext::new(second.ts_tree(), second.code());
+    let cloned_context = SourceContext::new(&cloned, parser.code());
+    let root = parser.ts_tree().root_node();
+    // expected: the source file and its one item share bytes 0..9 and the position
+    // context, and differ in id and kind.
+    let child = root.named_child(0).unwrap();
+    assert_eq!(child.byte_range(), root.byte_range());
+    assert_eq!(child.into_raw().context, root.into_raw().context);
+    let mut edited = root;
+    edited.edit(&tree_sitter::InputEdit {
+        start_byte: 0,
+        old_end_byte: 0,
+        new_end_byte: 1,
+        start_position: tree_sitter::Point::new(0, 0),
+        old_end_position: tree_sitter::Point::new(0, 0),
+        new_end_position: tree_sitter::Point::new(0, 1),
+    });
+    let values = [
+        context.node(root).unwrap(),
+        context.node(child).unwrap(),
+        second_context.node(second.ts_tree().root_node()).unwrap(),
+        cloned_context.node(cloned.root_node()).unwrap(),
+        context
+            .node(
+                parser
+                    .ts_tree()
+                    .root_node_with_offset(5, tree_sitter::Point::new(1, 2)),
+            )
+            .unwrap(),
+        context.node(edited).unwrap(),
+        // The root's kind and bytes, one row and two columns on: only the point differs.
+        context
+            .node(
+                parser
+                    .ts_tree()
+                    .root_node_with_offset(0, tree_sitter::Point::new(1, 2)),
+            )
+            .unwrap(),
+    ];
+    assert_eq!(values[6].node().byte_range(), root.byte_range());
+    assert_eq!(values[6].node().kind(), root.kind());
+    // A clone's root is a new node, but below it the clone shares the original's
+    // nodes: the item has the same id, kind, range and context, in another tree.
+    let cloned_child = cloned_context
+        .node(cloned.root_node().named_child(0).unwrap())
+        .unwrap();
+    assert_eq!(cloned_child.node().id(), child.id());
+    assert_eq!(cloned_child.node().byte_range(), child.byte_range());
+    let values: Vec<_> = values.into_iter().chain([cloned_child]).collect();
+    let again = context.node(parser.ts_tree().root_node()).unwrap();
+    assert_eq!(values[0], again);
+    assert_eq!(again, values[0]);
+    for (at, left) in values.iter().enumerate() {
+        for (other, right) in values.iter().enumerate() {
+            assert_eq!(left == right, at == other, "{at} == {other}");
+            assert_eq!(left.validate(right.node()).is_ok(), at == other);
+        }
+    }
 }
 
 #[test]

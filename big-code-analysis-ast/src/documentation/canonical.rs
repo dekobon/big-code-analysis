@@ -125,7 +125,7 @@ impl<'s> CanonicalNodes<'s> {
             .copied();
         for id in first.into_iter().chain(shared) {
             identity_probes::record();
-            if self.nodes[id.0].evidence.validate(raw).is_ok() {
+            if self.nodes[id.0].evidence.validate(node).is_ok() {
                 return Ok(id);
             }
         }

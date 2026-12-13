@@ -275,11 +275,14 @@ fn rust_included_literal_seed(
     let function = canonical
         .iter()
         .find(|node| node.kind() == "function_item")
+        .map(|node| big_code_analysis_ast::Node::from_tree_sitter(*node))
         .unwrap();
     let attribute = canonical
         .iter()
         .find(|node| node.kind() == "attribute_item")
+        .map(|node| big_code_analysis_ast::Node::from_tree_sitter(*node))
         .unwrap();
+    let root = big_code_analysis_ast::Node::from_tree_sitter(tree.root_node());
     let end = if gap { 14 } else { 16 };
     assert_eq!(attribute.byte_range(), 0..end);
     assert_eq!(function.byte_range(), end + 1..end + 10);
@@ -291,7 +294,7 @@ fn rust_included_literal_seed(
     assert_eq!(document.get().composition(), Composition::AttributeSequence);
     let fragment = index.document_fragment(document, 0).unwrap();
     assert_eq!(fragment.get().form(), FragmentForm::Attribute);
-    fragment.get().node().unwrap().validate(*attribute).unwrap();
+    fragment.get().node().unwrap().validate(attribute).unwrap();
     assert_eq!(fragment.get().source().has_excluded_gap(), gap);
     let spans: Vec<_> = (0..end)
         .filter(|at| !gap || *at != 10)
@@ -318,25 +321,21 @@ fn rust_included_literal_seed(
         .get()
         .binding()
         .unwrap()
-        .validate(*function)
+        .validate(function)
         .unwrap();
-    association
-        .get()
-        .lexical_scope()
-        .validate(tree.root_node())
-        .unwrap();
+    association.get().lexical_scope().validate(root).unwrap();
     assert_eq!(association.get().owner_count(), 1);
     let owner = index.associated_owner(association, 0).unwrap();
     let Owner::Node(node) = owner.get() else {
         panic!("function owner")
     };
-    node.validate(*function).unwrap();
+    node.validate(function).unwrap();
     assert_eq!(index.facts().owners().len(), 2);
     let file = index.facts().owners().next().unwrap();
     let Owner::File(node) = file.get() else {
         panic!("file owner")
     };
-    node.validate(tree.root_node()).unwrap();
+    node.validate(root).unwrap();
     let mut publications = index
         .assessments()
         .filter(|assessment| assessment.get().axis() == AssessmentAxis::Publication);
@@ -346,11 +345,11 @@ fn rust_included_literal_seed(
         .get()
         .node()
         .unwrap()
-        .validate(*attribute)
+        .validate(attribute)
         .unwrap();
     assert_eq!(
         index
-            .node_associations(big_code_analysis_ast::Node::from_tree_sitter(*function))
+            .node_associations(function)
             .unwrap()
             .associations()
             .collect::<Vec<_>>(),

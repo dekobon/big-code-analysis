@@ -21,7 +21,7 @@
       "name": "validator-restores-id-only-evidence-equality",
       "file": "big-code-analysis-bench/src/documentation/rust_validation.rs",
       "old": "(self.0)(role, actual).validate(expected).is_ok()",
-      "new": "(self.0)(role, actual).node().as_tree_sitter() == expected",
+      "new": "(self.0)(role, actual).node().id() == expected.id()",
       "expect": ["documentation::rust_validation::tests::full_validator_rejects_same_id_edited_evidence_at_every_role"]
     },
     {

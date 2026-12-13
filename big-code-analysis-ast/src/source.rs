@@ -312,6 +312,13 @@ mod coverage_tests {
 
 /// A safe borrowed canonical value; raw pointers are only compared transiently.
 /// This retains the tree-sitter node's `Send + Sync` guarantees.
+///
+/// Two values are equal when they name the same node of the same tree, which is
+/// exactly what [`NodeEvidence::validate`] accepts: the same tree, node id,
+/// position context, kind and byte and point range. So the evidence of one node
+/// reached through two records, or through two indexes over one `Ast`, is equal,
+/// while the same node of another parse or of a cloned tree is not, nor is a copy
+/// of the node shifted or edited to another position.
 #[derive(Clone, Copy, Debug)]
 pub struct NodeEvidence<'s> {
     canonical: tree_sitter::Node<'s>,
@@ -326,9 +333,13 @@ impl<'s> NodeEvidence<'s> {
 
     /// Validate tree and full node context rather than only ID or byte range.
     ///
+    /// Answers for a node found by walking the tree, for example from
+    /// `Ast::find`, the question `==` answers for two evidence values.
+    ///
     /// # Errors
     /// Distinguishes foreign trees from changed/noncanonical node values.
-    pub fn validate(self, node: tree_sitter::Node<'_>) -> Result<(), SourceError> {
+    pub fn validate(self, node: Node<'_>) -> Result<(), SourceError> {
+        let node = node.as_tree_sitter();
         let expected = self.canonical.into_raw();
         let actual = node.into_raw();
         if actual.tree != expected.tree {
@@ -344,3 +355,12 @@ impl<'s> NodeEvidence<'s> {
         Ok(())
     }
 }
+
+/// Equal when [`NodeEvidence::validate`] accepts the other value's node.
+impl PartialEq for NodeEvidence<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.validate(other.node()).is_ok()
+    }
+}
+
+impl Eq for NodeEvidence<'_> {}

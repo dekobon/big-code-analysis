@@ -257,6 +257,7 @@ impl<F> EvidenceCheck<F> {
     where
         F: Fn(EvidenceRole, NodeEvidence<'s>) -> NodeEvidence<'s>,
     {
+        let expected = big_code_analysis_ast::Node::from_tree_sitter(expected);
         (self.0)(role, actual).validate(expected).is_ok()
     }
 }
@@ -640,7 +641,7 @@ mod tests {
                     assert_ne!(edited.range(), original.node().as_tree_sitter().range());
                     let malformed = context.node(edited).unwrap();
                     assert_eq!(
-                        malformed.validate(original.node().as_tree_sitter()),
+                        malformed.validate(original.node()),
                         Err(SourceError::NoncanonicalNode)
                     );
                     if key == "rust-mixed" && role == EvidenceRole::Binding {
