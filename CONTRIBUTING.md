@@ -131,6 +131,14 @@ gate. In one parallel pass it runs:
   `--update` can only shrink; the module doc of
   `big-code-analysis-ast/src/roles/mod.rs` describes what each cannot
   see.
+- `make check-doc-kinds` (`utils/check-doc-kinds.py`): every string the
+  documentation collector compares with a node's `kind()` must be a
+  kind that a pinned grammar emits, read from the generated
+  `big-code-analysis-ast/src/languages/language_<lang>.rs`. A file that
+  the script's table gives to one language, or to a few, is checked
+  against those grammars; a file in its shared list, against all of
+  them. A file in neither list, and a comparison the scan cannot
+  follow, fail the gate.
 - `make check-test-lang-gates` (every test carries the `#[cfg(feature)]`
   gate of the grammars it names; see
   [`docs/development/testing.md`](docs/development/testing.md)).
