@@ -197,7 +197,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                     .map(|at| pieces(facts.document_fragment(document, at).unwrap().get()))
                     .collect(),
                 text: match document.get().content() {
-                    Content::Complete { .. } => {
+                    Content::Complete(_) => {
                         let complete = index.complete_text(document).unwrap().unwrap();
                         Complete(complete.text().to_owned(), maps(&complete))
                     }

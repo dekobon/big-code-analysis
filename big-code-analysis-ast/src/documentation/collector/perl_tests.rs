@@ -389,7 +389,7 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
             Doc {
                 fragment: fragment_pieces(fragment.get(), source),
                 text: match document.get().content() {
-                    Content::Complete { .. } => {
+                    Content::Complete(_) => {
                         let complete = index.complete_text(document).unwrap().unwrap();
                         Text::Complete(
                             complete.text().to_owned(),
@@ -4907,7 +4907,7 @@ fn pod_text_charges_its_lines_and_copies() {
             ));
         }
         (
-            matches!(content, Content::Complete { .. }),
+            matches!(content, Content::Complete(_)),
             budget.steps.get(),
             budget.bytes.get(),
             budget.checkpoints.get(),

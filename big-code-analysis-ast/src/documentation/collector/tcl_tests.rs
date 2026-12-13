@@ -430,7 +430,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                 fragments,
                 carrier: carriers[0],
                 text: match (document.get().content(), complete) {
-                    (Content::Complete { .. }, Some(complete)) => Text::Complete(
+                    (Content::Complete(_), Some(complete)) => Text::Complete(
                         complete.text().to_owned(),
                         complete
                             .mappings()

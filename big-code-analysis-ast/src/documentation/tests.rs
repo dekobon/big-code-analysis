@@ -274,28 +274,28 @@ fn primary_additional_documents_differ_from_literal_concatenation() {
             fragments: vec![FragmentId(0)],
             composition: Composition::Single,
             role: DocumentRole::Primary,
-            content: Content::Complete {
+            content: Content::Complete(CompleteContent {
                 text: String::new(),
                 mappings: vec![],
-            },
+            }),
         },
         Document {
             fragments: vec![FragmentId(1)],
             composition: Composition::Single,
             role: DocumentRole::Additional,
-            content: Content::Complete {
+            content: Content::Complete(CompleteContent {
                 text: "extra".into(),
                 mappings: vec![],
-            },
+            }),
         },
         Document {
             fragments: vec![FragmentId(2), FragmentId(3)],
             composition: Composition::LiteralConcatenation,
             role: DocumentRole::Additional,
-            content: Content::Complete {
+            content: Content::Complete(CompleteContent {
                 text: "@audit".into(),
                 mappings: vec![],
-            },
+            }),
         },
     ];
     let docs: Vec<_> = facts.documents().collect();
@@ -362,10 +362,10 @@ fn empty_and_unavailable_states_have_physical_evidence() {
     let context = SourceContext::new(parser.ts_tree(), source);
     let mut facts = Facts::empty();
     let states = [
-        Content::Complete {
+        Content::Complete(CompleteContent {
             text: String::new(),
             mappings: vec![],
-        },
+        }),
         Content::Unavailable(UnavailableReason::Dynamic),
     ];
     for (ordinal, (range, content)) in [36..43, 44..57].into_iter().zip(states).enumerate() {
@@ -384,7 +384,7 @@ fn empty_and_unavailable_states_have_physical_evidence() {
     let docs: Vec<_> = facts.documents().collect();
     assert_eq!(docs.len(), 2);
     assert!(
-        matches!(docs[0].get().content(), Content::Complete { text, mappings } if text.is_empty() && mappings.is_empty())
+        matches!(docs[0].get().content(), Content::Complete(CompleteContent { text, mappings }) if text.is_empty() && mappings.is_empty())
     );
     assert!(matches!(
         docs[1].get().content(),

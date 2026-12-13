@@ -297,7 +297,9 @@ mod tests {
     use super::*;
     use crate::documentation::budget::NoBudget;
     use crate::documentation::text::literals::{LiteralPolicy, decode};
-    use crate::documentation::{CompleteText, OriginView, SourceContext, SourceError, SourcePiece};
+    use crate::documentation::{
+        CompleteContent, CompleteText, OriginView, SourceContext, SourceError, SourcePiece,
+    };
     use crate::{AnyParser, LANG};
     use std::cell::Cell;
 
@@ -349,7 +351,8 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, mappings } = python(&builder, budget)? else {
+        let Content::Complete(CompleteContent { text, mappings }) = python(&builder, budget)?
+        else {
             panic!("complete value")
         };
         let runs = mappings
@@ -390,7 +393,9 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, mappings } = python(&builder, &NoBudget).unwrap() else {
+        let Content::Complete(CompleteContent { text, mappings }) =
+            python(&builder, &NoBudget).unwrap()
+        else {
             panic!("complete value")
         };
         assert_eq!(text, "first\nsecond  \n  third");
@@ -429,7 +434,8 @@ mod tests {
             &NoBudget,
         )
         .unwrap();
-        let Content::Complete { text, .. } = python(&builder, &NoBudget).unwrap() else {
+        let Content::Complete(CompleteContent { text, .. }) = python(&builder, &NoBudget).unwrap()
+        else {
             panic!("complete value")
         };
         assert_eq!(text, "alpha\nbeta");

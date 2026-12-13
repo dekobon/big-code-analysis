@@ -45,7 +45,7 @@ impl<'i, 's> PreparedRender<'i, 's> {
             .check_scope(document)
             .map_err(RenderError::Fact)?;
         let document = &index.facts.documents[document.ordinal];
-        if !matches!(document.content, Content::Complete { .. })
+        if !matches!(document.content, Content::Complete(_))
             || !matches!(
                 document.composition,
                 Composition::Single | Composition::CommentRun
@@ -109,7 +109,9 @@ impl<'i, 's> PreparedRender<'i, 's> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::documentation::{DocumentationContext, DocumentationOptions, observations};
+    use crate::documentation::{
+        CompleteContent, DocumentationContext, DocumentationOptions, observations,
+    };
     use crate::{AnyParser, LANG};
 
     #[cfg(feature = "rust")]
@@ -127,7 +129,8 @@ mod tests {
         let prepared = PreparedRender::new(&index, document).unwrap();
         let before = observations();
         for _ in 0..3 {
-            let Content::Complete { text, mappings } = prepared.render().unwrap() else {
+            let Content::Complete(CompleteContent { text, mappings }) = prepared.render().unwrap()
+            else {
                 panic!("complete")
             };
             assert_eq!(text, "a\nb");
@@ -171,11 +174,11 @@ mod tests {
                 Err(RenderError::Source(SourceError::Cancelled))
             ));
             assert_eq!(observations().renders, before.renders);
-            assert!(matches!(prepared.render(), Ok(Content::Complete { .. })));
+            assert!(matches!(prepared.render(), Ok(Content::Complete(_))));
             let active = crate::cancel::ParseCancel::new();
             assert!(matches!(
                 active.run(|| prepared.render()),
-                Ok(Content::Complete { .. })
+                Ok(Content::Complete(_))
             ));
         }
     }
@@ -290,7 +293,8 @@ mod tests {
         .unwrap();
         let document = index.documents().next().unwrap();
         let prepared = PreparedRender::new(&index, document).unwrap();
-        let Content::Complete { text, mappings } = prepared.render().unwrap() else {
+        let Content::Complete(CompleteContent { text, mappings }) = prepared.render().unwrap()
+        else {
             panic!("complete")
         };
         assert_eq!(text, "é");
@@ -324,7 +328,8 @@ mod tests {
             let document = index.documents().next().unwrap();
             let prepared = PreparedRender::new(&index, document).unwrap();
             let before = observations();
-            let Content::Complete { text, mappings } = prepared.render().unwrap() else {
+            let Content::Complete(CompleteContent { text, mappings }) = prepared.render().unwrap()
+            else {
                 panic!("complete")
             };
             assert_eq!(text, expected);

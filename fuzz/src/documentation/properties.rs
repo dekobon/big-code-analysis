@@ -94,15 +94,15 @@ pub(super) fn check(
             .complete_text(document)
             .map_err(|_| "same-index text handle rejected")?;
         match (document.get().content(), complete) {
-            (Content::Complete { text, mappings, .. }, Some(complete)) => {
+            (Content::Complete(content), Some(complete)) => {
                 require(
-                    complete.text() == text && complete.mappings() == mappings,
+                    complete.text() == content.text() && complete.mappings() == content.mappings(),
                     "retained text differs",
                 )?;
                 maps::validate(complete, &coverage, &fragment_pieces)?;
                 mapped = Some(complete);
             }
-            (Content::Complete { .. }, None) => return Err("complete text unavailable"),
+            (Content::Complete(_), None) => return Err("complete text unavailable"),
             (_, Some(_)) => return Err("noncomplete state flattened to text"),
             (_, None) => {}
         }
@@ -641,18 +641,10 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
             )?;
         }
         match (left.get().content(), right.get().content()) {
-            (
-                Content::Complete {
-                    text: a,
-                    mappings: am,
-                    ..
-                },
-                Content::Complete {
-                    text: b,
-                    mappings: bm,
-                    ..
-                },
-            ) => require(a == b && am == bm, "nondeterministic complete content")?,
+            (Content::Complete(a), Content::Complete(b)) => require(
+                a.text() == b.text() && a.mappings() == b.mappings(),
+                "nondeterministic complete content",
+            )?,
             (Content::Unavailable(a), Content::Unavailable(b)) => {
                 require(a == b, "nondeterministic unavailable reason")?;
             }

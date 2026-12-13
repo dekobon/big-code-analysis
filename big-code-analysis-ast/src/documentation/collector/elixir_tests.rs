@@ -155,7 +155,7 @@ fn document_text<'s>(
     assert_eq!(index.document_qualifications(document).unwrap().len(), 0);
     let complete = index.complete_text(document).unwrap();
     let content = match fact.content() {
-        Content::Complete { .. } => {
+        Content::Complete(_) => {
             let complete = complete.unwrap();
             let mut text = format!("{:?}", complete.text());
             for mapping in complete.mappings() {

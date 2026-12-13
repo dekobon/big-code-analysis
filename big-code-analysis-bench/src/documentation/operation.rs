@@ -366,12 +366,12 @@ impl<'i, 's> Prepared<'i, 's> {
             }
             Handle::Render(render) => {
                 let rendered = render.render().map_err(failure)?;
-                let Content::Complete { text, mappings, .. } = rendered else {
+                let Content::Complete(fresh) = rendered else {
                     return Err("fresh render incomplete".into());
                 };
                 let retained = self.text.ok_or("retained render control missing")?;
                 require(
-                    text == retained.text() && mappings == retained.mappings(),
+                    fresh.text() == retained.text() && fresh.mappings() == retained.mappings(),
                     "fresh render text/map mismatch",
                 )?;
             }

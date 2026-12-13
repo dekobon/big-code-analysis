@@ -226,13 +226,13 @@ pub use crate::spaces::{Ast, CodeMetrics, FuncSpace, MetricsOptions, Source, Spa
 pub mod documentation {
     pub use big_code_analysis_ast::documentation::{
         Assessment, AssessmentAxis, Association, CandidateDisposition, CandidateEvidence,
-        Capability, CollectionError, CompleteText, Composition, Content, Convention, Document,
-        DocumentOrder, DocumentRole, DocumentationContext, DocumentationIndex,
-        DocumentationOptions, FactError, FactRef, Facts, Fragment, FragmentForm, Mapping,
-        MappingPortion, MappingPortions, NodeEvidence, NodeProjection, Origin, OriginView, Owner,
-        OwnerAssociations, OwnerError, OwnerGroup, OwnerPiece, Profile, Publication, Qualification,
-        QualificationSubject, Resolution, Slot, SlotRole, SourceError, SourcePiece, SourcePieces,
-        TextRange, TextRangeError, UnavailableReason, UnresolvedReason,
+        Capability, CollectionError, CompleteContent, CompleteText, Composition, Content,
+        Convention, Document, DocumentOrder, DocumentRole, DocumentationContext,
+        DocumentationIndex, DocumentationOptions, FactError, FactRef, Facts, Fragment,
+        FragmentForm, Mapping, MappingPortion, MappingPortions, NodeEvidence, NodeProjection,
+        Origin, OriginView, Owner, OwnerAssociations, OwnerError, OwnerGroup, OwnerPiece, Profile,
+        Publication, Qualification, QualificationSubject, Resolution, Slot, SlotRole, SourceError,
+        SourcePiece, SourcePieces, TextRange, TextRangeError, UnavailableReason, UnresolvedReason,
     };
 }
 

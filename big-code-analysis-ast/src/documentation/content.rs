@@ -101,13 +101,7 @@ impl<'s> Mapping<'s> {
 #[non_exhaustive]
 pub enum Content<'s> {
     /// Complete decoded/cleaned local text; `""` is present-empty prose.
-    #[non_exhaustive]
-    Complete {
-        /// UTF-8 local markup, without generator expansion.
-        text: String,
-        /// Ordered forward origins; empty for empty text.
-        mappings: Vec<Mapping<'s>>,
-    },
+    Complete(CompleteContent<'s>),
     /// A complete value cannot be provided; raw fragments are retained.
     Unavailable(UnavailableReason),
     /// An adapter has not assessed every contributing occurrence or composition
@@ -118,8 +112,43 @@ pub enum Content<'s> {
 impl<'s> Content<'s> {
     pub(super) fn complete(&self) -> Option<CompleteText<'_, 's>> {
         match self {
-            Self::Complete { text, mappings } => Some(CompleteText { text, mappings }),
+            Self::Complete(content) => Some(content.view()),
             _ => None,
+        }
+    }
+}
+
+/// Complete local text and its forward mappings, as a document retains them.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct CompleteContent<'s> {
+    pub(super) text: String,
+    pub(super) mappings: Vec<Mapping<'s>>,
+}
+
+impl<'s> CompleteContent<'s> {
+    /// UTF-8 local markup, without generator expansion; `""` is present-empty
+    /// prose.
+    #[must_use]
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    /// Ordered forward origins; empty for empty text.
+    #[must_use]
+    pub fn mappings(&self) -> &[Mapping<'s>] {
+        &self.mappings
+    }
+
+    /// The borrowed view [`DocumentationIndex::complete_text`] returns for a
+    /// document with this content, with its origin queries.
+    ///
+    /// [`DocumentationIndex::complete_text`]: super::DocumentationIndex::complete_text
+    #[must_use]
+    pub fn view(&self) -> CompleteText<'_, 's> {
+        CompleteText {
+            text: &self.text,
+            mappings: &self.mappings,
         }
     }
 }

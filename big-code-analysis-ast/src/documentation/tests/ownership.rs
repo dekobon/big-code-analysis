@@ -23,10 +23,10 @@ fn one_document_shared_by_two_owners_is_not_two_alternative_claims() {
         fragments: vec![FragmentId(0)],
         composition: Composition::Single,
         role: DocumentRole::LeadingComment,
-        content: Content::Complete {
+        content: Content::Complete(CompleteContent {
             text: "both".into(),
             mappings: vec![],
-        },
+        }),
     });
     let names: Vec<_> = declaration
         .children()
@@ -124,10 +124,10 @@ fn export_binding_wrapper_is_distinct_from_semantic_owner_and_lexical_scope() {
             fragments: vec![FragmentId(ordinal)],
             composition: Composition::Single,
             role: DocumentRole::LeadingComment,
-            content: Content::Complete {
+            content: Content::Complete(CompleteContent {
                 text: text.into(),
                 mappings: vec![],
-            },
+            }),
         });
     }
     facts

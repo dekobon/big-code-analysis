@@ -91,7 +91,7 @@
       "name": "pending-composition-becomes-empty-complete",
       "file": "big-code-analysis-ast/src/documentation/collector/rust.rs",
       "old": "Ok(Content::PendingAdapter)",
-      "new": "Ok(Content::Complete { text: String::new(), mappings: Vec::new() })",
+      "new": "Ok(Content::Complete(CompleteContent { text: String::new(), mappings: Vec::new() }))",
       "expect": ["documentation::collector::tests::rust_pending_attributes_never_report_complete_partial_text"]
     },
     {

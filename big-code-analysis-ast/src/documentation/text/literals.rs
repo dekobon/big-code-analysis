@@ -227,7 +227,7 @@ mod tests {
     #![allow(clippy::similar_names)]
     use super::*;
     use crate::documentation::budget::NoBudget;
-    use crate::documentation::{CompleteText, Content, OriginView};
+    use crate::documentation::{CompleteContent, CompleteText, Content, OriginView};
     use crate::{AnyParser, LANG};
 
     #[cfg(any(feature = "python", feature = "tcl"))]
@@ -307,7 +307,7 @@ mod tests {
         let context = SourceContext::new(parser.ts_tree(), source);
         let mut output = TextBuilder::default();
         decode(&context, 2..18, LiteralPolicy::Raw, &mut output, &NoBudget).unwrap();
-        let Content::Complete { text, .. } = output.finish() else {
+        let Content::Complete(CompleteContent { text, .. }) = output.finish() else {
             panic!("raw projection")
         };
         assert_eq!(text, "@description a\\\n");
@@ -401,7 +401,7 @@ mod tests {
             )
             .unwrap();
             let content = output.finish();
-            let Content::Complete { text, mappings } = &content else {
+            let Content::Complete(CompleteContent { text, mappings }) = &content else {
                 panic!("complete literal")
             };
             assert_eq!(text, expected);

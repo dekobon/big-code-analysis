@@ -51,8 +51,8 @@
     {
       "name": "empty-complete-is-not-missing",
       "file": "big-code-analysis-ast/src/documentation/content.rs",
-      "old": "Self::Complete { text, mappings } => Some(CompleteText { text, mappings }),",
-      "new": "Self::Complete { text, mappings } if !text.is_empty() => Some(CompleteText { text, mappings }),",
+      "old": "Self::Complete(content) => Some(content.view()),",
+      "new": "Self::Complete(content) if !content.text.is_empty() => Some(content.view()),",
       "expect": [
         "book_documentation_examples::present_empty_and_unavailable"
       ]

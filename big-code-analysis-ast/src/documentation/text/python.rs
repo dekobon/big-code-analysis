@@ -87,7 +87,7 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
 #[cfg(all(test, feature = "python"))]
 mod tests {
     use super::*;
-    use crate::documentation::FragmentForm;
+    use crate::documentation::{CompleteContent, FragmentForm};
     use crate::{AnyParser, LANG};
     use std::cell::Cell;
 
@@ -176,7 +176,7 @@ mod tests {
             }
             let envelope = nodes[0].start_byte()..nodes[fragments - 1].end_byte();
             assert_eq!(context.covers_with_budget(envelope, &parts), Ok(true));
-            let Content::Complete { text: expected, .. } =
+            let Content::Complete(CompleteContent { text: expected, .. }) =
                 cleanup::python(&builder, &parts).unwrap()
             else {
                 panic!("complete text")
@@ -189,7 +189,8 @@ mod tests {
             assert_ne!(parts.steps.get(), 0);
 
             let whole = Counting::default();
-            let Content::Complete { text, .. } = render(&context, &borrowed, &whole).unwrap()
+            let Content::Complete(CompleteContent { text, .. }) =
+                render(&context, &borrowed, &whole).unwrap()
             else {
                 panic!("complete text")
             };

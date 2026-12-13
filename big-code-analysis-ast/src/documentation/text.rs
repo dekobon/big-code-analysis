@@ -4,8 +4,8 @@ use std::ops::Range;
 
 use super::budget::{BYTE_INTERVAL, WorkBudget};
 use super::{
-    Content, Mapping, Origin, SourceContext, SourceError, SourcePiece, SourcePieces, TextRange,
-    UnavailableReason,
+    CompleteContent, Content, Mapping, Origin, SourceContext, SourceError, SourcePiece,
+    SourcePieces, TextRange, UnavailableReason,
 };
 
 pub(super) mod cleanup;
@@ -284,10 +284,10 @@ impl<'s> TextBuilder<'s> {
 
     pub(super) fn finish(self) -> Content<'s> {
         renders::record();
-        Content::Complete {
+        Content::Complete(CompleteContent {
             text: self.text,
             mappings: self.mappings,
-        }
+        })
     }
 }
 
