@@ -112,7 +112,7 @@ pub(crate) fn contains_ci<B: WorkBudget>(
     }
     for window in bytes.windows(needle.len()) {
         budget.bytes(needle.len())?;
-        (0..needle.len()).for_each(|_| bytes_read::record());
+        bytes_read::record_n(needle.len());
         if window.eq_ignore_ascii_case(needle) {
             return Ok(true);
         }

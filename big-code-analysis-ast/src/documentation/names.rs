@@ -148,9 +148,7 @@ fn emit_key<B: WorkBudget>(
 
 fn charge<B: WorkBudget>(count: usize, budget: &B) -> Result<(), B::Error> {
     budget.bytes(count)?;
-    for _ in 0..count {
-        name_bytes::record();
-    }
+    name_bytes::record_n(count);
     Ok(())
 }
 
@@ -187,8 +185,8 @@ fn insert_entry<B: WorkBudget>(
     }
     for _ in &spelling {
         budget.bytes(1)?;
-        key_bytes_stored::record();
     }
+    key_bytes_stored::record_n(spelling.len());
     bucket.push(NameEntry {
         spelling,
         owners: vec![owner],

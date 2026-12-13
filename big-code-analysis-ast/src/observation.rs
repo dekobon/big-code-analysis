@@ -66,8 +66,18 @@ macro_rules! observation_counter {
             /// counted path may bump it, so a counter cannot drift into
             /// meaning "whatever any caller felt like recording".
             #[inline]
+            #[allow(dead_code)] // A counter may record only runs.
             pub(super) fn record() {
                 COUNT.with(|count| count.set(count.get() + 1));
+            }
+
+            /// Records `count` occurrences on this thread with one update:
+            /// a run of units, such as the bytes of one charge, that would
+            /// otherwise take `count` calls to `record`.
+            #[inline]
+            #[allow(dead_code)] // A counter may record only single occurrences.
+            pub(super) fn record_n(count: usize) {
+                COUNT.with(|total| total.set(total.get() + count));
             }
 
             /// Occurrences recorded on this thread. Only this accessor
