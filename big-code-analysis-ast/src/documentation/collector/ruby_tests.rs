@@ -2479,6 +2479,101 @@ fn ruby_pending_forms_keep_their_outcome() {
 
 #[cfg(feature = "ruby")]
 #[test]
+fn ruby_trailing_comment_on_an_assignment_stays_pending() {
+    // YARD gives `# note` (6..12) to `X = 1` (0..5), the statement on its row with no
+    // block above it. expected: an assignment is a pending projection, as for a leading
+    // comment, so the document has no association and both owner assessments name the
+    // assignment; `def f; end` takes nothing.
+    assert_eq!(
+        complete_view(b"X = 1 # note\ndef f; end"),
+        CompleteView {
+            documents: one_doc(6..12, "note"),
+            assessments: unordered([
+                pending(
+                    "Selected local or wrapper form awaits owner projection",
+                    Some(("assignment", 0..5)),
+                    Some(0),
+                ),
+                pending(
+                    "Recognized declaration requires a semantic projection",
+                    Some(("assignment", 0..5)),
+                    None,
+                ),
+            ]),
+            ..CompleteView::default()
+        }
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_trailing_directive_opener_has_no_concrete_owner() {
+    // expected: `@!method` makes the comment 6..22 an explicit opener, which clears the
+    // target, so its document waits with no node; the assignment 0..5 is still assessed
+    // on its own. `# prose` (23..30) starts in another column, is a run of its own and
+    // is unattached evidence on request.
+    let source = b"X = 1 # @!method ghost\n# prose";
+    let mut expected = CompleteView {
+        documents: one_doc(6..22, "@!method ghost"),
+        assessments: unordered([
+            pending(
+                "Selected local or wrapper form awaits owner projection",
+                None,
+                Some(0),
+            ),
+            pending(
+                "Recognized declaration requires a semantic projection",
+                Some(("assignment", 0..5)),
+                None,
+            ),
+        ]),
+        ..CompleteView::default()
+    };
+    assert_eq!(complete_view(source), expected);
+    let options = DocumentationOptions::default().with_unbound_evidence(true);
+    expected.evidence = vec![(CandidateDisposition::Unattached, 23..30)];
+    assert_eq!(
+        complete_agreed(&indexes(&clean(source), &options), source),
+        expected
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_row_after_an_excluded_column_documents_the_method() {
+    // `XX` is excluded, so `# a` (2..5) starts in column 2 and `# b` (6..9) in column 0:
+    // two YARD blocks. expected: `# b` documents `def f; end` (10..20) with complete text
+    // and a resolved owner, in the program the included bytes span (2..20); `# a` is
+    // unattached evidence on request.
+    let source = b"XX# a\n# b\ndef f; end";
+    let parser =
+        AnyParser::from_tree(LANG::Ruby, ruby_restricted(source, 0..2), source.to_vec()).unwrap();
+    assert!(!parser.root_node().has_error());
+    let mut expected = CompleteView {
+        documents: one_doc(6..9, "b"),
+        associations: vec![edge(
+            0,
+            ("method", 10..20),
+            ("program", 2..20),
+            vec![Owned::Node("method", 10..20)],
+        )],
+        ..CompleteView::default()
+    };
+    let options = DocumentationOptions::default();
+    assert_eq!(
+        complete_agreed(&indexes(&parser, &options), source),
+        expected
+    );
+    let options = options.with_unbound_evidence(true);
+    expected.evidence = vec![(CandidateDisposition::Unattached, 2..5)];
+    assert_eq!(
+        complete_agreed(&indexes(&parser, &options), source),
+        expected
+    );
+}
+
+#[cfg(feature = "ruby")]
+#[test]
 #[allow(clippy::too_many_lines)]
 fn ruby_grammar_shapes_the_unit_relies_on() {
     let source = b"# a\n# b\ndef f\nend\n";
