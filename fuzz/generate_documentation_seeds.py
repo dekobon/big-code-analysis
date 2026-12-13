@@ -44,7 +44,6 @@ LANGUAGES = [
     "ccomment",
     "preproc",
 ]
-DEFERRED = set()
 # The default profile gives these one document that belongs to the file.
 FILE_DOCUMENT = {"perl"}
 
@@ -80,9 +79,7 @@ def build():
     for tag, language in enumerate(LANGUAGES):
         row = inventory[language]
         assertion = (
-            "deferred"
-            if language in DEFERRED
-            else "file-document"
+            "file-document"
             if language in FILE_DOCUMENT
             else ("helper" if language in {"ccomment", "preproc"} else "positive")
         )
@@ -303,20 +300,30 @@ def build():
             "tests.rs::named_profiles_distinguish_deferred_incompatible_and_available",
             False,
         ),
+        # Retired profile tags (RDoc 14, phpDocumentor 8, helper 21): the
+        # decoder rejects them before parsing, and no tag is reused.
         (
             "ruby-rdoc-deferred",
             [16, 0, 14],
             b"# audit\ndef f\nend",
-            "deferred-profile",
-            "tests.rs::named_profiles_distinguish_deferred_incompatible_and_available",
+            "retired-profile",
+            "fuzz decoder: retired profile tag rejected before parsing",
             False,
         ),
         (
             "php-documentor-deferred",
             [6, 0, 8],
             b"<?php\n/** audit */\nfunction f() {}",
-            "deferred-profile",
-            "tests.rs::named_profiles_distinguish_deferred_incompatible_and_available",
+            "retired-profile",
+            "fuzz decoder: retired profile tag rejected before parsing",
+            False,
+        ),
+        (
+            "ccomment-helper-retired",
+            [23, 0, 21],
+            b"/**audit*/",
+            "retired-profile",
+            "fuzz decoder: retired profile tag rejected before parsing",
             False,
         ),
         (

@@ -37,17 +37,51 @@ fn decoder_mode_table_is_independent() {
         assert!(input.options.unbound_evidence() && input.options.directive_evidence());
         assert_eq!(input.source, &[0xff, b'\r']);
     }
-    for (bytes, profile, language) in [
-        ([16, 0, 14], Profile::Rdoc, LANG::Ruby),
-        ([6, 0, 8], Profile::PhpDocumentor, LANG::Php),
-    ] {
-        assert_eq!(
-            exercise(&bytes),
-            Ok(Outcome::Rejected(CollectionError::adapter_unavailable(
-                language, profile
-            )))
-        );
+}
+
+/// Tags 8, 14 and 21 (phpDocumentor, `RDoc`, helper) are retired: the decoder
+/// rejects them under any language, and every other version-one tag still
+/// decodes to the request it always named.
+#[test]
+fn decoder_rejects_retired_profile_tags_and_keeps_every_other_tag() {
+    let named = [
+        (1, Profile::Rust),
+        (2, Profile::Python),
+        (3, Profile::Javadoc),
+        (4, Profile::Kdoc),
+        (5, Profile::Groovydoc),
+        (6, Profile::CsharpXml),
+        (7, Profile::BcaPhpSource),
+        (9, Profile::Jsdoc),
+        (10, Profile::BcaTypescriptSource),
+        (11, Profile::Doxygen),
+        (12, Profile::GoDoc),
+        (13, Profile::Yard),
+        (15, Profile::Ldoc),
+        (16, Profile::Pod),
+        (17, Profile::Elixir),
+        (18, Profile::Shdoc),
+        (19, Profile::Ruff),
+        (20, Profile::Irules),
+    ];
+    for language in 0..25 {
+        for tag in 0..32u8 {
+            let decoded = Input::decode(&[language, 0, tag]).map(|input| input.options.profile());
+            let expected = match tag {
+                0 => Ok(None),
+                8 | 14 | 21 => Err(Skip::RetiredProfile),
+                22.. => Err(Skip::UnknownProfile),
+                _ => Ok(named
+                    .iter()
+                    .find(|(named, _)| *named == tag)
+                    .map(|&(_, profile)| profile)),
+            };
+            assert_eq!(decoded, expected, "language {language} tag {tag}");
+        }
     }
+    // expected: 18 named tags, plus 0 (no request) and the 3 retired ones,
+    // fill the 22-entry version-one table.
+    assert_eq!(named.len() + 1 + 3, 22);
 }
 
 fn operations(events: &[Event]) -> Vec<Event> {
@@ -234,18 +268,18 @@ fn observation_scope_restores_on_rejection_skip_and_unwind() {
         assert!(matches!(result, Ok(Outcome::Skipped(_))));
         assert_eq!(events, []);
     }
-    // RDoc for Ruby is rejected whichever language adapters are switched on.
-    let (result, events) = observation::capture(|| exercise(&[16, 0, 14]));
-    let error = CollectionError::adapter_unavailable(LANG::Ruby, Profile::Rdoc);
+    // Python's convention requested for Rust source is rejected after the parse.
+    let (result, events) = observation::capture(|| exercise(&[0, 0, 2]));
+    let error = CollectionError::unsupported_profile(LANG::Rust, Profile::Python);
     assert_eq!(result, Ok(Outcome::Rejected(error)));
     assert_eq!(events, [Event::Parse, Event::Collection(Err(error))]);
     let ((), outer) = observation::capture(|| {
-        exercise(&[16, 0, 14]).unwrap();
+        exercise(&[0, 0, 2]).unwrap();
         assert!(
             std::panic::catch_unwind(|| observation::capture(|| panic!("recorder unwind control")))
                 .is_err()
         );
-        exercise(&[16, 0, 14]).unwrap();
+        exercise(&[0, 0, 2]).unwrap();
     });
     // expected: both runs, the first recorded before the inner scope unwound. A
     // recorder the unwind did not restore would hold the second run only.

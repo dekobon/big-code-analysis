@@ -666,56 +666,67 @@ fn mismatched_raw_grammar_is_rejected_before_predicates() {
     ));
 }
 
-#[cfg(feature = "ruby")]
-#[test]
-fn unavailable_adapter_is_not_an_empty_success() {
-    // A documented source under a profile whose adapter does not exist is rejected.
-    // RDoc for Ruby is such a profile whichever language adapters are switched on.
-    let parser =
-        AnyParser::parse(LANG::Ruby, b"# audit\ndef f\nend\n".to_vec(), None, None).unwrap();
-    let context = DocumentationContext::default();
-    assert_eq!(
-        parser
-            .documentation(&context, &DocumentationOptions::default())
-            .unwrap()
-            .documents()
-            .len(),
-        1
-    );
-    let options = DocumentationOptions {
-        profile: Some(Profile::Rdoc),
-        ..DocumentationOptions::default()
-    };
-    assert!(matches!(
-        parser.documentation(&context, &options),
-        Err(CollectionError::AdapterUnavailable {
-            language: LANG::Ruby,
-            profile: Profile::Rdoc
-        })
-    ));
-}
-
+/// A helper grammar has no convention and no declaration model, whatever the
+/// evidence options: no record of any kind, and every node, the root
+/// included, is outside the model for all three node queries.
 #[cfg(feature = "c-family-helpers")]
 #[test]
 fn helper_capability_is_explicit_and_owner_lookup_is_unsupported() {
     for (language, source) in [
-        (LANG::Ccomment, b"/**audit*/".as_slice()),
-        (LANG::Preproc, b"#define X 1\n".as_slice()),
+        (LANG::Ccomment, b"/**audit*/\n// line\nint x;\n".as_slice()),
+        (
+            LANG::Preproc,
+            b"/** doc */\n#define X 1\n#include <a.h>\n#if A\nint y;\n#endif\n".as_slice(),
+        ),
     ] {
         let parser = AnyParser::parse(language, source.to_vec(), None, None).unwrap();
-        let index = parser
-            .documentation(
-                &DocumentationContext::default(),
-                &DocumentationOptions::default(),
-            )
-            .unwrap();
-        assert_eq!(index.capability(), Capability::NoDeclarationModel);
-        assert_eq!(index.documents().len(), 0);
-        assert_eq!(index.associations().len(), 0);
-        assert!(matches!(
-            index.node_associations(crate::Node::from_tree_sitter(parser.ts_tree().root_node())),
-            Err(OwnerError::UnsupportedOwner)
-        ));
+        for options in [
+            DocumentationOptions::default(),
+            DocumentationOptions::default()
+                .with_unbound_evidence(true)
+                .with_directive_evidence(true),
+        ] {
+            let index = parser
+                .documentation(&DocumentationContext::default(), &options)
+                .unwrap();
+            assert_eq!(index.profile(), None);
+            assert_eq!(index.capability(), Capability::NoDeclarationModel);
+            assert_eq!(index.documents().len(), 0);
+            assert_eq!(index.associations().len(), 0);
+            assert_eq!(index.assessments().len(), 0);
+            assert_eq!(index.evidence().len(), 0);
+            assert_eq!(index.facts().owners().len(), 0);
+            assert_eq!(index.facts().fragments().len(), 0);
+            let mut nodes = 0;
+            let mut stack = vec![parser.ts_tree().root_node()];
+            while let Some(raw) = stack.pop() {
+                let node = crate::Node::from_tree_sitter(raw);
+                let kind = raw.kind();
+                assert!(
+                    matches!(
+                        index.node_associations(node),
+                        Err(OwnerError::UnsupportedOwner)
+                    ),
+                    "{kind}"
+                );
+                assert!(
+                    matches!(index.node_owners(node), Err(OwnerError::UnsupportedOwner)),
+                    "{kind}"
+                );
+                assert!(
+                    matches!(
+                        index.node_projection(node),
+                        Err(OwnerError::UnsupportedOwner)
+                    ),
+                    "{kind}"
+                );
+                nodes += 1;
+                stack.extend(raw.children(&mut raw.walk()));
+            }
+            // expected: the trees have 5 (Ccomment) and 12 (Preproc) nodes;
+            // the count proves the loop visited every one of them.
+            assert_eq!(nodes, if language == LANG::Ccomment { 5 } else { 12 });
+        }
     }
 }
 
@@ -1110,30 +1121,34 @@ fn named_profiles_distinguish_deferred_incompatible_and_available() {
         (LANG::Bash, Profile::Shdoc),
         (LANG::Tcl, Profile::Ruff),
         (LANG::Irules, Profile::Irules),
-        (LANG::Ccomment, Profile::Helper),
-        (LANG::Preproc, Profile::Helper),
     ];
-    assert_eq!(defaults.len(), LANG::into_enum_iter().count());
+    let helpers = [LANG::Ccomment, LANG::Preproc];
+    assert_eq!(
+        defaults.len() + helpers.len(),
+        LANG::into_enum_iter().count()
+    );
     assert!(LANG::into_enum_iter().any(|language| language.is_enabled()));
     let context = DocumentationContext::default();
+    let defaults = defaults
+        .map(|(language, profile)| (language, Some(profile)))
+        .into_iter()
+        .chain(helpers.map(|language| (language, None)));
+    let profiles: Vec<_> = defaults
+        .clone()
+        .filter_map(|(_, profile)| profile)
+        .collect();
     for (language, default) in defaults {
         let parser = language
             .is_enabled()
             .then(|| AnyParser::parse(language, Vec::new(), None, None).unwrap());
-        for requested in defaults.iter().map(|(_, profile)| Some(*profile)).chain([
-            None,
-            Some(Profile::Rdoc),
-            Some(Profile::PhpDocumentor),
-        ]) {
-            let profile = requested.unwrap_or(default);
-            let alternate = (language == LANG::Ruby && profile == Profile::Rdoc)
-                || (language == LANG::Php && profile == Profile::PhpDocumentor);
-            let expected = if profile != default && !alternate {
-                Err(CollectionError::UnsupportedProfile { language, profile })
-            } else if alternate {
-                Err(CollectionError::AdapterUnavailable { language, profile })
-            } else {
-                Ok(profile)
+        // Every named convention, then no request: only the language's own
+        // convention, or no request at all, resolves.
+        for requested in profiles.iter().copied().map(Some).chain([None]) {
+            let expected = match requested {
+                Some(profile) if requested != default => {
+                    Err(CollectionError::UnsupportedProfile { language, profile })
+                }
+                _ => Ok(default),
             };
             assert_eq!(Profile::resolve(requested, language), expected);
             if let Some(parser) = &parser {
@@ -1144,7 +1159,7 @@ fn named_profiles_distinguish_deferred_incompatible_and_available() {
                 assert_eq!(
                     parser
                         .documentation(&context, &options)
-                        .map(|index| index.profile().unwrap_or(Profile::Helper)),
+                        .map(|index| index.profile()),
                     expected
                 );
                 assert_eq!(
@@ -1155,7 +1170,7 @@ fn named_profiles_distinguish_deferred_incompatible_and_available() {
                         &context,
                         &options
                     )
-                    .map(|index| index.profile().unwrap_or(Profile::Helper)),
+                    .map(|index| index.profile()),
                     expected
                 );
             }

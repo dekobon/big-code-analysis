@@ -836,7 +836,7 @@ fn check_form_documents(
 #[test]
 #[allow(clippy::too_many_lines)]
 fn promised_form_fixtures_match_their_expected_outcomes() {
-    use big_code_analysis_ast::documentation::{CandidateDisposition, CollectionError};
+    use big_code_analysis_ast::documentation::CandidateDisposition;
     let directory =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/documentation");
     let forms: serde_json::Value =
@@ -876,17 +876,6 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                 let options = DocumentationOptions::default().with_unbound_evidence(true);
                 let result = ast.documentation(DocumentationContext::default(), options);
                 let index = result.unwrap();
-                if path == "php-define.php" {
-                    let alternate =
-                        DocumentationOptions::default().with_profile(Profile::PhpDocumentor);
-                    assert!(
-                        matches!(ast.documentation(DocumentationContext::default(), alternate),
-                        Err(CollectionError::AdapterUnavailable {
-                            language: got, profile: Profile::PhpDocumentor, ..
-                        }) if got == language),
-                        "{path}: promised alternate profile is pending"
-                    );
-                }
                 let promised = row
                     .get("profiles")
                     .map_or(&row["documents"], |v| &v["BcaPhpSource"]);
@@ -1189,7 +1178,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
 #[allow(clippy::too_many_lines)]
 fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics() {
     use big_code_analysis::{Metric, MetricsOptions, analyze, guess_language};
-    use big_code_analysis_ast::documentation::{CollectionError, Origin, OriginView, SourcePiece};
+    use big_code_analysis_ast::documentation::{Origin, OriginView, SourcePiece};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/repositories");
     let mut examined = 0;
     let mut selected_all = Vec::new();
@@ -1302,7 +1291,6 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
             DocumentationOptions::default(),
         ) {
             Ok(index) => index,
-            Err(CollectionError::AdapterUnavailable { .. }) => continue,
             Err(error) => panic!("{}: {error:?}", path.display()),
         };
         assert_eq!(index.source(), ast.source());

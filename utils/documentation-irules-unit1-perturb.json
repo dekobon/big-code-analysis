@@ -45,8 +45,8 @@
     {
       "name": "restore-irules-gate",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "let profile = requested.unwrap_or(default);",
-      "new": "let profile = requested.unwrap_or(default);\n        if profile == Self::Irules { return Err(CollectionError::AdapterUnavailable { language, profile }); }",
+      "old": "            _ => Ok(default),\n",
+      "new": "            _ if default == Some(Self::Irules) => {\n                Err(CollectionError::UnsupportedProfile { language, profile: Self::Irules })\n            }\n            _ => Ok(default),\n",
       "expect": [
         "documentation::collector::irules_tests::irules_leading_handlers_have_separate_node_owners",
         "documentation::collector::irules_tests::irules_leading_proc_and_multirow_text",

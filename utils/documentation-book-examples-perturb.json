@@ -42,8 +42,8 @@
     {
       "name": "accept-foreign-profile",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "if profile != default {",
-      "new": "if false {",
+      "old": "            Some(profile) if Some(profile) != default => {",
+      "new": "            Some(profile) if false => {",
       "expect": [
         "book_documentation_examples::empty_and_errors"
       ]

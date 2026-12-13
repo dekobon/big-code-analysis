@@ -26,7 +26,7 @@ impl DocumentationContext {
     }
 }
 
-/// One named source attachment convention.
+/// One named source attachment convention that an adapter implements.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Profile {
@@ -44,8 +44,6 @@ pub enum Profile {
     CsharpXml,
     /// Declaration-before-file PHP source selection.
     BcaPhpSource,
-    /// File-before-declaration phpDocumentor selection.
-    PhpDocumentor,
     /// JavaScript source documentation.
     Jsdoc,
     /// TypeScript attachment with TypeDoc structural-file precedence.
@@ -56,8 +54,6 @@ pub enum Profile {
     GoDoc,
     /// Ruby YARD documentation.
     Yard,
-    /// Ruby RDoc documentation.
-    Rdoc,
     /// Lua LDoc documentation.
     Ldoc,
     /// Perl POD file documentation.
@@ -70,8 +66,6 @@ pub enum Profile {
     Ruff,
     /// BCA leading/body iRules convention.
     Irules,
-    /// A helper grammar with no declaration model.
-    Helper,
 }
 
 impl Profile {
@@ -88,61 +82,54 @@ impl Profile {
             Self::Groovydoc => "groovydoc",
             Self::CsharpXml => "csharp-xml",
             Self::BcaPhpSource => "bca-php-source",
-            Self::PhpDocumentor => "phpdocumentor",
             Self::Jsdoc => "jsdoc",
             Self::BcaTypescriptSource => "bca-typescript-source",
             Self::Doxygen => "doxygen",
             Self::GoDoc => "godoc",
             Self::Yard => "yard",
-            Self::Rdoc => "rdoc",
             Self::Ldoc => "ldoc",
             Self::Pod => "pod",
             Self::Elixir => "elixir",
             Self::Shdoc => "shdoc",
             Self::Ruff => "ruff",
-            Self::Irules => "irules",
-            Self::Helper => "helper",
+            Self::Irules => "bca-irules",
         }
     }
 
+    /// The language's own convention, or none for a helper grammar, which
+    /// has no declaration model; a request for any other convention fails.
     pub(super) fn resolve(
         requested: Option<Self>,
         language: LANG,
-    ) -> Result<Self, CollectionError> {
+    ) -> Result<Option<Self>, CollectionError> {
         // bca: suppress(cyclomatic, halstead) -- exhaustive language/profile compatibility table.
         let default = match language {
-            LANG::Rust => Self::Rust,
-            LANG::Python => Self::Python,
-            LANG::Java => Self::Javadoc,
-            LANG::Kotlin => Self::Kdoc,
-            LANG::Groovy => Self::Groovydoc,
-            LANG::Csharp => Self::CsharpXml,
-            LANG::Php => Self::BcaPhpSource,
-            LANG::Javascript | LANG::Mozjs => Self::Jsdoc,
-            LANG::Typescript | LANG::Tsx => Self::BcaTypescriptSource,
-            LANG::C | LANG::Cpp | LANG::Mozcpp | LANG::Objc => Self::Doxygen,
-            LANG::Go => Self::GoDoc,
-            LANG::Ruby => Self::Yard,
-            LANG::Lua => Self::Ldoc,
-            LANG::Perl => Self::Pod,
-            LANG::Elixir => Self::Elixir,
-            LANG::Bash => Self::Shdoc,
-            LANG::Tcl => Self::Ruff,
-            LANG::Irules => Self::Irules,
-            LANG::Ccomment | LANG::Preproc => Self::Helper,
+            LANG::Rust => Some(Self::Rust),
+            LANG::Python => Some(Self::Python),
+            LANG::Java => Some(Self::Javadoc),
+            LANG::Kotlin => Some(Self::Kdoc),
+            LANG::Groovy => Some(Self::Groovydoc),
+            LANG::Csharp => Some(Self::CsharpXml),
+            LANG::Php => Some(Self::BcaPhpSource),
+            LANG::Javascript | LANG::Mozjs => Some(Self::Jsdoc),
+            LANG::Typescript | LANG::Tsx => Some(Self::BcaTypescriptSource),
+            LANG::C | LANG::Cpp | LANG::Mozcpp | LANG::Objc => Some(Self::Doxygen),
+            LANG::Go => Some(Self::GoDoc),
+            LANG::Ruby => Some(Self::Yard),
+            LANG::Lua => Some(Self::Ldoc),
+            LANG::Perl => Some(Self::Pod),
+            LANG::Elixir => Some(Self::Elixir),
+            LANG::Bash => Some(Self::Shdoc),
+            LANG::Tcl => Some(Self::Ruff),
+            LANG::Irules => Some(Self::Irules),
+            LANG::Ccomment | LANG::Preproc => None,
         };
-        let profile = requested.unwrap_or(default);
-        let alternate = matches!(
-            (language, profile),
-            (LANG::Php, Self::PhpDocumentor) | (LANG::Ruby, Self::Rdoc)
-        );
-        if alternate {
-            return Err(CollectionError::AdapterUnavailable { language, profile });
+        match requested {
+            Some(profile) if Some(profile) != default => {
+                Err(CollectionError::UnsupportedProfile { language, profile })
+            }
+            _ => Ok(default),
         }
-        if profile != default {
-            return Err(CollectionError::UnsupportedProfile { language, profile });
-        }
-        Ok(profile)
     }
 }
 
@@ -218,14 +205,6 @@ pub enum CollectionError {
         /// Requested profile.
         profile: Profile,
     },
-    /// The recognized adapter/profile has not been implemented.
-    #[non_exhaustive]
-    AdapterUnavailable {
-        /// Requested source language.
-        language: LANG,
-        /// Recognized profile.
-        profile: Profile,
-    },
     /// The supplied tree uses a different pinned grammar.
     GrammarMismatch,
     /// A root or visited node has invalid source-buffer bounds.
@@ -241,14 +220,6 @@ impl CollectionError {
     #[doc(hidden)]
     pub const fn unsupported_profile(language: LANG, profile: Profile) -> Self {
         Self::UnsupportedProfile { language, profile }
-    }
-
-    /// Construct an adapter availability result without depending on the
-    /// fields of this extensible error variant.
-    #[must_use]
-    #[doc(hidden)]
-    pub const fn adapter_unavailable(language: LANG, profile: Profile) -> Self {
-        Self::AdapterUnavailable { language, profile }
     }
 }
 
@@ -272,13 +243,6 @@ impl std::fmt::Display for CollectionError {
                 write!(
                     f,
                     "documentation profile {} is unsupported for {language}",
-                    profile.name()
-                )
-            }
-            Self::AdapterUnavailable { language, profile } => {
-                write!(
-                    f,
-                    "documentation adapter {} is unavailable for {language}",
                     profile.name()
                 )
             }

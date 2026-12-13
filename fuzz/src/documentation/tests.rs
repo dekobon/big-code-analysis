@@ -102,7 +102,7 @@ fn registry_executes_every_dispatch_and_edge_assertion() {
     .unwrap();
     let mut names = BTreeSet::new();
     let mut dispatch = BTreeSet::new();
-    let mut counts = [0; 4];
+    let mut counts = [0; 3];
     for seed in &registry {
         let name = seed["name"].as_str().unwrap();
         assert!(names.insert(name.to_owned()), "duplicate seed {name}");
@@ -178,17 +178,13 @@ fn registry_executes_every_dispatch_and_edge_assertion() {
                         positive(index.unwrap(), row);
                         counts[0] += 1;
                     }
-                    "deferred" => {
-                        assert!(index.is_none());
-                        counts[1] += 1;
-                    }
                     "helper" => {
                         assert_eq!(index.unwrap().capability(), Capability::NoDeclarationModel);
-                        counts[2] += 1;
+                        counts[1] += 1;
                     }
                     "file-document" => {
                         file_document(index.unwrap(), row);
-                        counts[3] += 1;
+                        counts[2] += 1;
                     }
                     _ => panic!("unknown dispatch assertion"),
                 }
@@ -198,14 +194,13 @@ fn registry_executes_every_dispatch_and_edge_assertion() {
             Ok(())
         });
         assert!(result.is_ok(), "{name}: {result:?}");
-        assert!(inspected, "{name}: registry seed skipped execution");
+        // A retired profile tag is rejected by the decoder, before any parse.
+        let retired = seed["class"] == "retired-profile";
+        assert_eq!(inspected, !retired, "{name}: registry seed execution");
         match seed["class"].as_str().unwrap() {
-            "deferred" | "deferred-profile" => assert!(matches!(
-                result,
-                Ok(Outcome::Rejected(
-                    CollectionError::AdapterUnavailable { .. }
-                ))
-            )),
+            "retired-profile" => {
+                assert_eq!(result, Ok(Outcome::Skipped(Skip::RetiredProfile)));
+            }
             "incompatible-profile" => assert!(matches!(
                 result,
                 Ok(Outcome::Rejected(
@@ -216,14 +211,14 @@ fn registry_executes_every_dispatch_and_edge_assertion() {
             _ => assert_eq!(result, Ok(Outcome::Checked)),
         }
     }
-    assert_eq!(counts, [22, 0, 2, 1]);
+    assert_eq!(counts, [22, 2, 1]);
     assert_eq!(dispatch, (0..25).collect());
     let actual: BTreeSet<_> = std::fs::read_dir(root.join("corpus/documentation"))
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
     assert_eq!(actual, names);
-    assert_eq!(registry.len(), 68);
+    assert_eq!(registry.len(), 69);
     assert_eq!(
         registry
             .iter()
@@ -433,6 +428,7 @@ fn unit1_additions_preserve_every_previous_tagged_and_raw_rust_seed() {
                     "rust-literal-value-gap"
                         | "rust-literal-raw-crlf-pieces"
                         | "kotlin-final-newline"
+                        | "ccomment-helper-retired"
                 )
             })
             .collect();
@@ -587,7 +583,7 @@ fn assert_rust_inner_binding(index: &DocumentationIndex<'_>, span: std::ops::Ran
 
 #[allow(clippy::too_many_lines)] // Independent expected outcomes for the finite registered edge families.
 fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter::Tree) {
-    if matches!(class, "incompatible-profile" | "deferred-profile") {
+    if class == "incompatible-profile" {
         assert!(index.is_none());
         return;
     }

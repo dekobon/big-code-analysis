@@ -16,7 +16,7 @@ use big_code_analysis_ast::{
     cancel::ParseCancel,
     documentation::{
         Capability, CollectionError, DocumentationContext, DocumentationIndex,
-        DocumentationOptions, Profile, collect,
+        DocumentationOptions, collect,
     },
 };
 use header::{ExtraChecks, Input, Mode, expected_profile};
@@ -38,6 +38,8 @@ pub enum Skip {
     ReservedBits,
     /// Profile selector outside the version-one table.
     UnknownProfile,
+    /// Profile selector of a convention that is no longer requestable.
+    RetiredProfile,
     /// The exact source exceeds the harness budget.
     Oversize,
     /// Included-range input has no included bytes or too many ranges.
@@ -52,7 +54,7 @@ pub enum Skip {
 pub enum Outcome {
     /// Header or resource rejection before parsing.
     Skipped(Skip),
-    /// A recognized unimplemented adapter or incompatible profile was rejected.
+    /// A profile of another language was rejected.
     Rejected(CollectionError),
     /// A helper grammar explicitly has no source declaration model.
     Helper,
@@ -229,7 +231,7 @@ fn check_parse(
     } = *parsed;
     let result = parsed.collect(options);
     let profile = match expected_profile(language, options.profile()) {
-        Ok(profile) => Some(profile).filter(|&profile| profile != Profile::Helper),
+        Ok(profile) => profile,
         Err(expected) => {
             require(
                 result.err() == Some(expected),

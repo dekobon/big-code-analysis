@@ -147,20 +147,17 @@ fn profile_names_are_lowercase_hyphenated_words() {
         Profile::Groovydoc,
         Profile::CsharpXml,
         Profile::BcaPhpSource,
-        Profile::PhpDocumentor,
         Profile::Jsdoc,
         Profile::BcaTypescriptSource,
         Profile::Doxygen,
         Profile::GoDoc,
         Profile::Yard,
-        Profile::Rdoc,
         Profile::Ldoc,
         Profile::Pod,
         Profile::Elixir,
         Profile::Shdoc,
         Profile::Ruff,
         Profile::Irules,
-        Profile::Helper,
     ];
     let mut names = std::collections::HashSet::new();
     for profile in profiles {
@@ -174,20 +171,17 @@ fn profile_names_are_lowercase_hyphenated_words() {
             | Profile::Groovydoc
             | Profile::CsharpXml
             | Profile::BcaPhpSource
-            | Profile::PhpDocumentor
             | Profile::Jsdoc
             | Profile::BcaTypescriptSource
             | Profile::Doxygen
             | Profile::GoDoc
             | Profile::Yard
-            | Profile::Rdoc
             | Profile::Ldoc
             | Profile::Pod
             | Profile::Elixir
             | Profile::Shdoc
             | Profile::Ruff
-            | Profile::Irules
-            | Profile::Helper => {}
+            | Profile::Irules => {}
         }
         let name = profile.name();
         assert!(
@@ -197,6 +191,41 @@ fn profile_names_are_lowercase_hyphenated_words() {
         );
         assert!(names.insert(name), "{name} repeats");
     }
+}
+
+/// The profile identifiers are stable: each name is pinned exactly. Only BCA's
+/// own conventions carry the `bca-` prefix.
+#[test]
+fn profile_names_are_pinned() {
+    let pinned = [
+        (Profile::Rust, "rust"),
+        (Profile::Python, "python"),
+        (Profile::Javadoc, "javadoc"),
+        (Profile::Kdoc, "kdoc"),
+        (Profile::Groovydoc, "groovydoc"),
+        (Profile::CsharpXml, "csharp-xml"),
+        (Profile::BcaPhpSource, "bca-php-source"),
+        (Profile::Jsdoc, "jsdoc"),
+        (Profile::BcaTypescriptSource, "bca-typescript-source"),
+        (Profile::Doxygen, "doxygen"),
+        (Profile::GoDoc, "godoc"),
+        (Profile::Yard, "yard"),
+        (Profile::Ldoc, "ldoc"),
+        (Profile::Pod, "pod"),
+        (Profile::Elixir, "elixir"),
+        (Profile::Shdoc, "shdoc"),
+        (Profile::Ruff, "ruff"),
+        (Profile::Irules, "bca-irules"),
+    ];
+    for (profile, name) in pinned {
+        assert_eq!(profile.name(), name, "{profile:?}");
+    }
+    // expected: 18 conventions, one per arm of `Profile::name`. The
+    // exhaustive match in `profile_names_are_lowercase_hyphenated_words`
+    // stops compiling on a new variant; its list has the same length.
+    assert_eq!(pinned.len(), 18);
+    let unique: std::collections::HashSet<_> = pinned.iter().map(|(profile, _)| profile).collect();
+    assert_eq!(unique.len(), pinned.len());
 }
 
 #[cfg(feature = "perl")]

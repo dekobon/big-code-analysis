@@ -830,8 +830,8 @@
       14
     ],
     "sha256": "6ddf6cab5c4bc618542a667bfb9c3360b5ac6f4042d7d144b87052da67c4fa77",
-    "class": "deferred-profile",
-    "provenance": "big-code-analysis-ast/src/documentation/collector/tests.rs::named_profiles_distinguish_deferred_incompatible_and_available",
+    "class": "retired-profile",
+    "provenance": "fuzz decoder: retired profile tag rejected before parsing",
     "has_error": false
   },
   {
@@ -842,8 +842,20 @@
       8
     ],
     "sha256": "ee3e5ec42d6ab8bceb5ee3d48fc4c6a0f89fecfe24832bb0ee69270232822030",
-    "class": "deferred-profile",
-    "provenance": "big-code-analysis-ast/src/documentation/collector/tests.rs::named_profiles_distinguish_deferred_incompatible_and_available",
+    "class": "retired-profile",
+    "provenance": "fuzz decoder: retired profile tag rejected before parsing",
+    "has_error": false
+  },
+  {
+    "name": "ccomment-helper-retired",
+    "header": [
+      23,
+      0,
+      21
+    ],
+    "sha256": "f51dc282fa5239841a36c65a37ebcdc36a2359819153465c52c7855a2ae9f5ef",
+    "class": "retired-profile",
+    "provenance": "fuzz decoder: retired profile tag rejected before parsing",
     "has_error": false
   },
   {

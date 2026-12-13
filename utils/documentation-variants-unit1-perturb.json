@@ -24,8 +24,8 @@
     {
       "name": "variants-irules-default-is-rejected",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "            LANG::Irules => Self::Irules,",
-      "new": "            LANG::Irules => Self::Helper,",
+      "old": "            LANG::Irules => Some(Self::Irules),",
+      "new": "            LANG::Irules => None,",
       "expect": [
         "documentation_variants::every_language_variant_meets_its_documentation_policy_through_the_root_ast"
       ]
@@ -42,8 +42,8 @@
     {
       "name": "variants-helpers-routed-to-doxygen",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "            LANG::Ccomment | LANG::Preproc => Self::Helper,",
-      "new": "            LANG::Ccomment | LANG::Preproc => Self::Doxygen,",
+      "old": "            LANG::Ccomment | LANG::Preproc => None,",
+      "new": "            LANG::Ccomment | LANG::Preproc => Some(Self::Doxygen),",
       "expect": [
         "documentation_variants::every_language_variant_meets_its_documentation_policy_through_the_root_ast"
       ]
@@ -51,8 +51,8 @@
     {
       "name": "variants-mozjs-routed-to-the-typescript-profile",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "            LANG::Javascript | LANG::Mozjs => Self::Jsdoc,",
-      "new": "            LANG::Javascript => Self::Jsdoc,\n            LANG::Mozjs => Self::BcaTypescriptSource,",
+      "old": "            LANG::Javascript | LANG::Mozjs => Some(Self::Jsdoc),",
+      "new": "            LANG::Javascript => Some(Self::Jsdoc),\n            LANG::Mozjs => Some(Self::BcaTypescriptSource),",
       "expect": [
         "documentation_variants::every_language_variant_meets_its_documentation_policy_through_the_root_ast"
       ]
@@ -60,8 +60,8 @@
     {
       "name": "variants-tsx-routed-to-the-jsdoc-profile",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "            LANG::Typescript | LANG::Tsx => Self::BcaTypescriptSource,",
-      "new": "            LANG::Typescript => Self::BcaTypescriptSource,\n            LANG::Tsx => Self::Jsdoc,",
+      "old": "            LANG::Typescript | LANG::Tsx => Some(Self::BcaTypescriptSource),",
+      "new": "            LANG::Typescript => Some(Self::BcaTypescriptSource),\n            LANG::Tsx => Some(Self::Jsdoc),",
       "expect": [
         "documentation_variants::every_language_variant_meets_its_documentation_policy_through_the_root_ast"
       ]
@@ -69,8 +69,8 @@
     {
       "name": "variants-mozcpp-routed-to-the-helper-profile",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "            LANG::C | LANG::Cpp | LANG::Mozcpp | LANG::Objc => Self::Doxygen,",
-      "new": "            LANG::C | LANG::Cpp | LANG::Objc => Self::Doxygen,\n            LANG::Mozcpp => Self::Helper,",
+      "old": "            LANG::C | LANG::Cpp | LANG::Mozcpp | LANG::Objc => Some(Self::Doxygen),",
+      "new": "            LANG::C | LANG::Cpp | LANG::Objc => Some(Self::Doxygen),\n            LANG::Mozcpp => None,",
       "expect": [
         "documentation_variants::every_language_variant_meets_its_documentation_policy_through_the_root_ast"
       ]

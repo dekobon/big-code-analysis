@@ -41,8 +41,8 @@
     {
       "name": "perl-pod-profile-is-unavailable",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "        let profile = requested.unwrap_or(default);",
-      "new": "        let profile = requested.unwrap_or(default);\n        if profile == Self::Pod {\n            return Err(CollectionError::AdapterUnavailable { language, profile });\n        }",
+      "old": "            _ => Ok(default),\n",
+      "new": "            _ if default == Some(Self::Pod) => {\n                Err(CollectionError::UnsupportedProfile { language, profile: Self::Pod })\n            }\n            _ => Ok(default),\n",
       "expect": ["metrics::loc::documentation_tests::documentation_perl_source_and_legacy_views_are_independent"]
     },
     {

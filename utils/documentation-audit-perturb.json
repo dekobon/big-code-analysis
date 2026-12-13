@@ -25,20 +25,6 @@
       "expect": ["documentation::collector::form_tests::java_unnamed_field_form_is_pending_in_default_queries", "documentation::collector::js_tests::javascript_declarations_awaiting_an_owner_keep_their_pending_outcome"]
     },
     {
-      "name": "rdoc-alternate-is-empty-success",
-      "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "        if alternate {\n            return Err(CollectionError::AdapterUnavailable { language, profile });",
-      "new": "        if alternate {\n            return Ok(profile);",
-      "expect": ["documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available"]
-    },
-    {
-      "name": "rdoc-alternate-becomes-incompatible",
-      "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "(LANG::Php, Self::PhpDocumentor) | (LANG::Ruby, Self::Rdoc)",
-      "new": "(LANG::Php, Self::PhpDocumentor)",
-      "expect": ["documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available"]
-    },
-    {
       "name": "text-copied-twice",
       "file": "big-code-analysis-ast/src/documentation/text.rs",
       "old": "            self.text.push_str(valid);",

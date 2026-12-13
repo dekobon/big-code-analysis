@@ -32,29 +32,40 @@ pub(super) const LANGUAGES: [LANG; 25] = [
     LANG::Preproc,
 ];
 
-const PROFILES: [Option<Profile>; 22] = [
-    None,
-    Some(Profile::Rust),
-    Some(Profile::Python),
-    Some(Profile::Javadoc),
-    Some(Profile::Kdoc),
-    Some(Profile::Groovydoc),
-    Some(Profile::CsharpXml),
-    Some(Profile::BcaPhpSource),
-    Some(Profile::PhpDocumentor),
-    Some(Profile::Jsdoc),
-    Some(Profile::BcaTypescriptSource),
-    Some(Profile::Doxygen),
-    Some(Profile::GoDoc),
-    Some(Profile::Yard),
-    Some(Profile::Rdoc),
-    Some(Profile::Ldoc),
-    Some(Profile::Pod),
-    Some(Profile::Elixir),
-    Some(Profile::Shdoc),
-    Some(Profile::Ruff),
-    Some(Profile::Irules),
-    Some(Profile::Helper),
+/// A profile selector: no request (the language's default), a named
+/// convention, or a retired tag the decoder rejects. A tag is never reused.
+#[derive(Clone, Copy)]
+enum Selector {
+    Default,
+    Named(Profile),
+    Retired,
+}
+
+// Tags 8, 14 and 21 named phpDocumentor, RDoc and the helper grammars,
+// conventions that no adapter implements; they stay retired.
+const PROFILES: [Selector; 22] = [
+    Selector::Default,
+    Selector::Named(Profile::Rust),
+    Selector::Named(Profile::Python),
+    Selector::Named(Profile::Javadoc),
+    Selector::Named(Profile::Kdoc),
+    Selector::Named(Profile::Groovydoc),
+    Selector::Named(Profile::CsharpXml),
+    Selector::Named(Profile::BcaPhpSource),
+    Selector::Retired,
+    Selector::Named(Profile::Jsdoc),
+    Selector::Named(Profile::BcaTypescriptSource),
+    Selector::Named(Profile::Doxygen),
+    Selector::Named(Profile::GoDoc),
+    Selector::Named(Profile::Yard),
+    Selector::Retired,
+    Selector::Named(Profile::Ldoc),
+    Selector::Named(Profile::Pod),
+    Selector::Named(Profile::Elixir),
+    Selector::Named(Profile::Shdoc),
+    Selector::Named(Profile::Ruff),
+    Selector::Named(Profile::Irules),
+    Selector::Retired,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,12 +104,17 @@ impl<'a> Input<'a> {
         if mode & 0xf0 != 0 || flags & 0x80 != 0 {
             return Err(Skip::ReservedBits);
         }
-        let profile = *PROFILES
+        let selector = *PROFILES
             .get(usize::from(flags & 0x1f))
             .ok_or(Skip::UnknownProfile)?;
         let options = DocumentationOptions::default()
             .with_unbound_evidence(flags & 0x20 != 0)
             .with_directive_evidence(flags & 0x40 != 0);
+        let options = match selector {
+            Selector::Default => options,
+            Selector::Named(profile) => options.with_profile(profile),
+            Selector::Retired => return Err(Skip::RetiredProfile),
+        };
         Ok(Self {
             language,
             mode: match (mode >> 2) & 3 {
@@ -111,10 +127,7 @@ impl<'a> Input<'a> {
                 repeat: mode & 1 != 0,
                 identity: mode & 2 != 0,
             },
-            options: match profile {
-                Some(profile) => options.with_profile(profile),
-                None => options,
-            },
+            options,
             source,
         })
     }
@@ -123,38 +136,32 @@ impl<'a> Input<'a> {
 pub(super) fn expected_profile(
     language: LANG,
     requested: Option<Profile>,
-) -> Result<Profile, CollectionError> {
+) -> Result<Option<Profile>, CollectionError> {
     let default = match language {
-        LANG::Rust => Profile::Rust,
-        LANG::Python => Profile::Python,
-        LANG::Java => Profile::Javadoc,
-        LANG::Kotlin => Profile::Kdoc,
-        LANG::Groovy => Profile::Groovydoc,
-        LANG::Csharp => Profile::CsharpXml,
-        LANG::Php => Profile::BcaPhpSource,
-        LANG::Javascript | LANG::Mozjs => Profile::Jsdoc,
-        LANG::Typescript | LANG::Tsx => Profile::BcaTypescriptSource,
-        LANG::C | LANG::Cpp | LANG::Mozcpp | LANG::Objc => Profile::Doxygen,
-        LANG::Go => Profile::GoDoc,
-        LANG::Ruby => Profile::Yard,
-        LANG::Lua => Profile::Ldoc,
-        LANG::Perl => Profile::Pod,
-        LANG::Elixir => Profile::Elixir,
-        LANG::Bash => Profile::Shdoc,
-        LANG::Tcl => Profile::Ruff,
-        LANG::Irules => Profile::Irules,
-        LANG::Ccomment | LANG::Preproc => Profile::Helper,
+        LANG::Rust => Some(Profile::Rust),
+        LANG::Python => Some(Profile::Python),
+        LANG::Java => Some(Profile::Javadoc),
+        LANG::Kotlin => Some(Profile::Kdoc),
+        LANG::Groovy => Some(Profile::Groovydoc),
+        LANG::Csharp => Some(Profile::CsharpXml),
+        LANG::Php => Some(Profile::BcaPhpSource),
+        LANG::Javascript | LANG::Mozjs => Some(Profile::Jsdoc),
+        LANG::Typescript | LANG::Tsx => Some(Profile::BcaTypescriptSource),
+        LANG::C | LANG::Cpp | LANG::Mozcpp | LANG::Objc => Some(Profile::Doxygen),
+        LANG::Go => Some(Profile::GoDoc),
+        LANG::Ruby => Some(Profile::Yard),
+        LANG::Lua => Some(Profile::Ldoc),
+        LANG::Perl => Some(Profile::Pod),
+        LANG::Elixir => Some(Profile::Elixir),
+        LANG::Bash => Some(Profile::Shdoc),
+        LANG::Tcl => Some(Profile::Ruff),
+        LANG::Irules => Some(Profile::Irules),
+        LANG::Ccomment | LANG::Preproc => None,
     };
-    let profile = requested.unwrap_or(default);
-    let alternate = matches!(
-        (language, profile),
-        (LANG::Php, Profile::PhpDocumentor) | (LANG::Ruby, Profile::Rdoc)
-    );
-    if alternate {
-        Err(CollectionError::adapter_unavailable(language, profile))
-    } else if profile != default {
-        Err(CollectionError::unsupported_profile(language, profile))
-    } else {
-        Ok(profile)
+    match requested {
+        Some(profile) if Some(profile) != default => {
+            Err(CollectionError::unsupported_profile(language, profile))
+        }
+        _ => Ok(default),
     }
 }
