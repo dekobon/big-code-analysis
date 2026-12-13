@@ -209,6 +209,7 @@ LANGUAGE_FILES: dict[str, tuple[str, ...]] = {
     # `ruff_enter`, `ruff_procedure` and `ruff_pending_forms` run only
     # under `Profile::Ruff`; `preamble` serves `tcl.rs` alone.
     "documentation/collector/tcl.rs": ("Tcl",),
+    "documentation/collector/tcl/nested.rs": ("Tcl",),
     "documentation/collector/tcl/preamble.rs": ("Tcl",),
     # `declarations` answers only for `Profile::Ruff` and
     # `Profile::Irules`; `tcl_rows` is read by `tcl.rs`, `tcl/preamble.rs`

@@ -141,8 +141,8 @@
     {
       "name": "ignore-body-row-boundary",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
-      "old": "Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => {",
-      "new": "Some(end) if true => {",
+      "old": "Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => Some(end),",
+      "new": "Some(end) if true => Some(end),",
       "expect": [
         "documentation::collector::irules_tests::irules_body_blank_same_row_and_multirow_assessment"
       ]
