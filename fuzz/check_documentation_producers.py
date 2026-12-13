@@ -56,7 +56,7 @@ def cases():
     changes = {
         "repeat-slot": "for owner in &mut builder.index.facts.owners { if let Owner::Slot(slot) = owner { slot.role = SlotRole::Binding; } }",
         "repeat-binding": "for association in &mut builder.index.facts.associations { association.binding = Some(builder.index.canonical.nodes[0].evidence); }",
-        "repeat-scope": "for association in &mut builder.index.facts.associations { let mut node = association.lexical_scope.node(); node.edit(&tree_sitter::InputEdit { start_byte: 0, old_end_byte: 0, new_end_byte: 1, start_position: tree_sitter::Point::new(0, 0), old_end_position: tree_sitter::Point::new(0, 0), new_end_position: tree_sitter::Point::new(0, 1) }); association.lexical_scope = builder.index.source.node(node)?; }",
+        "repeat-scope": "for association in &mut builder.index.facts.associations { let mut node = association.lexical_scope.node().as_tree_sitter(); node.edit(&tree_sitter::InputEdit { start_byte: 0, old_end_byte: 0, new_end_byte: 1, start_position: tree_sitter::Point::new(0, 0), old_end_position: tree_sitter::Point::new(0, 0), new_end_position: tree_sitter::Point::new(0, 1) }); association.lexical_scope = builder.index.source.node(node)?; }",
     }
     for name, change in changes.items():
         replacement = (
