@@ -34,44 +34,6 @@ fn runs<T: Checker + crate::traits::LanguageInfo>(
     result
 }
 
-// B-streams: under the `PublicRules` the deleted public entry ran, for the Ruby
-// tests whose expectations differ under the collector's `NativeRules` (YARD's
-// trailing-comment and directive readings, and its row-prefix rule). Whether those
-// expectations should follow `NativeRules` is a decision for the user.
-// test-lang-gates: hand-written(ruby) — only the Ruby tests call it, some through
-//     a generic helper that picks it when `T::lang()` is Ruby
-#[cfg(feature = "ruby")]
-fn public_runs<T: Checker>(
-    parser: &AnyParser,
-    retain: bool,
-    directives: bool,
-    chainless: bool,
-) -> Vec<SourceRun<'_>> {
-    let context = SourceContext::new(parser.ts_tree(), parser.code());
-    let mut result = Vec::new();
-    parser.root_node().act_on_node(&mut |node, ancestors| {
-        if T::is_comment(node) {
-            source_comment_with_budget::<crate::documentation::recognition::PublicRules<T>, _>(
-                node,
-                if chainless {
-                    Ancestors::unknown()
-                } else {
-                    ancestors
-                },
-                &mut SourceRequest {
-                    context: &context,
-                    retain_unbound: retain,
-                    retain_directives: directives,
-                    sink: &mut |run| result.push(run),
-                },
-                &NoBudget,
-            )
-            .unwrap();
-        }
-    });
-    result
-}
-
 /// The runs of `XX# a\n# b\ndef f; end` with `XX` excluded. YARD joins a row
 /// to the block above only at the same column, so `# a` (2..5, column 2) and
 /// `# b` (6..9, column 0) are two blocks and only the first borders the gap.

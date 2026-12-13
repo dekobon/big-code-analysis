@@ -339,25 +339,47 @@ fn yard_later_directive_cleanup_is_bounded() {
         let result = runs::<crate::RubyCode>(&parser, false, false);
         assert_eq!(result.len(), usize::from(selected), "{line}");
     }
-    // B-streams: the trailing-comment source keeps the rules the deleted public
-    // entry ran; under `NativeRules` YARD gives the trailing `@!method` comment to
-    // `X = 1` and the run is selected.
-    for source in [
-        b"X = 1 # @!method ghost\n# prose".as_slice(),
-        b"foo do\n# prose\n# @!method ghost\nend",
-    ] {
-        let parser = parse(LANG::Ruby, source);
-        assert!(public_runs::<crate::RubyCode>(&parser, false, false, false).is_empty());
-    }
-    // B-streams: so does the restricted source; under `NativeRules` the
-    // unknown first row is a run of its own beside the clean row below it, so
-    // with retention there are two unattached runs, not one.
+    // YARD gives a lone comment trailing a statement with no block above it to
+    // that statement, and `@!method` opens it; `# prose` starts in another
+    // column and is not part of it. expected: `X = 1` is the assignment 0..5
+    // and the comment 6..22.
+    let parser = parse(LANG::Ruby, b"X = 1 # @!method ghost\n# prose");
+    let result = runs::<crate::RubyCode>(&parser, false, false);
+    let [run] = &result[..] else {
+        panic!("one run, found {result:?}")
+    };
+    assert_eq!(run.selection, RunSelection::Opener(OpenerReason::Explicit));
+    identity(run.target.unwrap(), "assignment", 0..5);
+    members(run, &[(6..22, b"# @!method ghost", false)]);
+    assert!(!run.prefix_gap);
+    assert!(!run.suffix_gap);
+    assert_eq!(run.uncertainty, None);
+    let parser = parse(LANG::Ruby, b"foo do\n# prose\n# @!method ghost\nend");
+    assert!(runs::<crate::RubyCode>(&parser, false, false).is_empty());
+    // The excluded `XX` leaves the first row's column unknown, so it is a run of
+    // its own beside `# prose` at column 0, and neither is attached. expected:
+    // the directive row is 2..18 and `# prose` 19..26.
     let source = b"XX# @!method ghost\n# prose";
     let parser = restricted(LANG::Ruby, source, &[2..source.len()]);
-    assert!(public_runs::<crate::RubyCode>(&parser, false, false, false).is_empty());
-    let result = public_runs::<crate::RubyCode>(&parser, true, false, false);
-    assert_eq!(result.len(), 1);
-    assert!(result[0].members.iter().all(|member| !member.selected));
+    assert!(runs::<crate::RubyCode>(&parser, false, false).is_empty());
+    let result = runs::<crate::RubyCode>(&parser, true, false);
+    let [first, second] = &result[..] else {
+        panic!("two runs, found {result:?}")
+    };
+    for (run, member, gap) in [
+        (first, (2..18, b"# @!method ghost".as_slice()), true),
+        (second, (19..26, b"# prose".as_slice()), false),
+    ] {
+        assert_eq!(run.selection, RunSelection::Unattached);
+        assert!(run.target.is_none());
+        assert_eq!(run.prefix_gap, gap);
+        assert!(!run.suffix_gap);
+        assert_eq!(
+            run.uncertainty,
+            gap.then_some(UnresolvedReason::ExcludedGap)
+        );
+        members(run, &[(member.0, member.1, false)]);
+    }
 }
 
 #[cfg(feature = "ruby")]
