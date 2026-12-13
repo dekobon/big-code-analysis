@@ -461,7 +461,7 @@ value = 13.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::record_children"
 metric = "halstead.effort"
-value = 119730.61675383757
+value = 117451.1190526698
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -515,7 +515,7 @@ value = 65165.9360578577
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::walk"
 metric = "abc"
-value = 76.8570100901668
+value = 75.90783885739337
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -533,7 +533,7 @@ value = 19.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::walk"
 metric = "halstead.effort"
-value = 303232.1709873926
+value = 300027.69029503537
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -749,7 +749,7 @@ value = 49871.55796616661
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 962.0
+value = 963.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
@@ -833,7 +833,7 @@ value = 7.0
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "Builder<'_>::ruby_call_owners"
 metric = "abc"
-value = 45.93473631142341
+value = 46.76537180435969
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
@@ -851,7 +851,7 @@ value = 24.0
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "Builder<'_>::ruby_call_owners"
 metric = "halstead.effort"
-value = 104773.9052389127
+value = 104894.633436484
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
@@ -1775,13 +1775,13 @@ value = 52.78257288158659
 path = "big-code-analysis-ast/src/node.rs"
 qualified = "Node<'a>"
 metric = "nom"
-value = 45.0
+value = 46.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/node.rs"
 qualified = "Node<'a>"
 metric = "wmc"
-value = 58.0
+value = 59.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/node/ancestors/folds.rs"
