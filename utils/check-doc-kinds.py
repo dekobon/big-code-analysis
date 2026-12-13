@@ -539,11 +539,6 @@ class Source:
     def line(self, idx: int) -> int:
         return bisect.bisect_right(self.line_starts, idx)
 
-    def code_line(self, idx: int) -> str:
-        n = self.line(idx)
-        lines = self.text.split("\n")
-        return lines[n - 1].strip() if n - 1 < len(lines) else ""
-
     def literals_in(self, a: int, b: int) -> list[int]:
         lo = bisect.bisect_left(self.order, a)
         hi = bisect.bisect_left(self.order, b)
@@ -1123,19 +1118,15 @@ def check(root: pathlib.Path, config: Config, texts: dict[str, str] | None = Non
         report.errors.append(str(exc))
         return report
 
-    defining = {e.file for e in config.parameters} | {e.file for e in config.functions}
-    defining |= {e.file for e in config.tuples}
-    for rel in scanned:
-        if rel not in config.language_files and rel not in config.shared_files:
-            report.findings.append(
-                f"{SRC / rel}: unclassified: in neither LANGUAGE_FILES nor SHARED_FILES"
-            )
-    for rel in sorted(defining - set(scanned)):
-        if rel not in config.language_files and rel not in config.shared_files:
-            report.findings.append(
-                f"{SRC / rel}: unclassified: in neither LANGUAGE_FILES nor SHARED_FILES"
-            )
+    # A table entry's file is read even outside the scope, so it is
+    # classified too.
+    defining = {e.file for e in (*config.parameters, *config.functions, *config.tuples)}
     listed = set(config.language_files) | set(config.shared_files)
+    for rel in scanned + sorted(defining - set(scanned)):
+        if rel not in listed:
+            report.findings.append(
+                f"{SRC / rel}: unclassified: in neither LANGUAGE_FILES nor SHARED_FILES"
+            )
     for rel in sorted(listed - set(scanned) - defining):
         report.findings.append(
             f"{SRC / rel}: stale: listed, but no scanned file and no table entry's file"
