@@ -608,7 +608,7 @@ struct Shape {
     /// Each association's resolution and owner count, in index order.
     associations: Vec<(Resolution, usize)>,
     /// Each assessment's reason, in index order.
-    assessments: Vec<&'static str>,
+    assessments: Vec<String>,
 }
 
 /// Collects `source` with default options and again with unbound evidence
@@ -686,7 +686,7 @@ fn recovered_shape(language: LANG, source: &str) -> RecoveredShape {
             .collect(),
         assessments: index
             .assessments()
-            .map(|assessment| assessment.get().reason())
+            .map(|assessment| assessment.get().reason().to_owned())
             .collect(),
     };
     RecoveredShape { shape, recovered }
@@ -1482,7 +1482,7 @@ fn documented_declarator_answers_for_itself(language: LANG) {
     let source = "/**audit*/\nconst a = 1;\nconst b = 2;\n";
     let shape = shape(language, source);
     assert_eq!(shape.associations, [(Resolution::Resolved, 1)]);
-    assert_eq!(shape.assessments, Vec::<&str>::new());
+    assert_eq!(shape.assessments, Vec::<String>::new());
     assert_eq!(shape.unreached, 0);
     // expected: `a = 1` at 17..22 is the owner of the one association; the
     // undocumented `b = 2` at 30..35 is an owner of its own with none.

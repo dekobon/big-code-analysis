@@ -287,9 +287,9 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
         let record = assessment.get();
         lines.push(format!(
             "assessment {:?} {:?} {:?} {:?}",
-            record.axis,
+            record.axis(),
             record.reason(),
-            record.node.map(|assessed| spelled(assessed.node())),
+            record.node().map(|assessed| spelled(assessed.node())),
             index
                 .assessed_document(assessment)
                 .unwrap()
@@ -300,7 +300,7 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
         let fragment = index.evidence_fragment(candidate).unwrap();
         lines.push(format!(
             "evidence {:?} {:?} gap {}",
-            candidate.get().disposition,
+            candidate.get().disposition(),
             spans(fragment.get().source()),
             fragment.get().source().has_excluded_gap()
         ));
@@ -417,7 +417,10 @@ fn candidates(index: &DocumentationIndex<'_>) -> Vec<(CandidateDisposition, Vec<
         .evidence()
         .map(|candidate| {
             let fragment = index.evidence_fragment(candidate).unwrap();
-            (candidate.get().disposition, spans(fragment.get().source()))
+            (
+                candidate.get().disposition(),
+                spans(fragment.get().source()),
+            )
         })
         .collect()
 }

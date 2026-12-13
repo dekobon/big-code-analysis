@@ -572,14 +572,14 @@ fn evidence(
         require(
             index
                 .evidence()
-                .all(|e| e.get().disposition == CandidateDisposition::Directive),
+                .all(|e| e.get().disposition() == CandidateDisposition::Directive),
             "directive disposition",
         )?;
     } else {
         require(
             index
                 .evidence()
-                .all(|e| e.get().disposition == CandidateDisposition::Superseded),
+                .all(|e| e.get().disposition() == CandidateDisposition::Superseded),
             "rejected disposition",
         )?;
         documents(&control, 1, 1, 1, "audit")?;
@@ -732,7 +732,7 @@ fn original_fixture(
             require(
                 query
                     .assessments()
-                    .map(|assessment| assessment.get().axis)
+                    .map(|assessment| assessment.get().axis())
                     .collect::<Vec<_>>()
                     == [AssessmentAxis::Occurrence, AssessmentAxis::Publication],
                 "pending assessment axes",

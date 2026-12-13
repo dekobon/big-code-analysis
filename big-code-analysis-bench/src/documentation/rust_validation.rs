@@ -454,12 +454,12 @@ fn publication<'s>(
     for (assessment, (range, _)) in index.assessments().zip(attributes) {
         let node = node_at(nodes, "attribute_item", range.clone())?;
         require(
-            assessment.get().axis == AssessmentAxis::Publication
+            assessment.get().axis() == AssessmentAxis::Publication
                 && assessment.get().reason()
                     == "Rust documentation/publication metadata awaits interpretation"
                 && assessment
                     .get()
-                    .node
+                    .node()
                     .is_some_and(|e| evidence.matches(EvidenceRole::Publication, e, node))
                 && index
                     .assessed_document(assessment)

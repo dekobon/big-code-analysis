@@ -709,7 +709,7 @@ fn candidate_reference_overlap_and_unknown_signature_controls_are_distinct() {
     assert!(
         index
             .assessments()
-            .any(|a| a.get().axis == AssessmentAxis::Owner)
+            .any(|a| a.get().axis() == AssessmentAxis::Owner)
     );
 }
 

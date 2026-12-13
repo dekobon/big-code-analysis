@@ -36,22 +36,32 @@ pub enum AssessmentAxis {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Assessment<'s> {
-    /// The unfinished decision, independent of other dimensions.
-    pub axis: AssessmentAxis,
+    pub(super) axis: AssessmentAxis,
     pub(super) reason: &'static str,
-    /// Canonical evidence when a specific occurrence is known.
-    pub node: Option<NodeEvidence<'s>>,
+    pub(super) node: Option<NodeEvidence<'s>>,
     pub(super) document: Option<DocumentId>,
 }
 
-impl Assessment<'_> {
+impl<'s> Assessment<'s> {
+    /// The unfinished decision, independent of other dimensions.
+    #[must_use]
+    pub fn axis(&self) -> AssessmentAxis {
+        self.axis
+    }
+
     /// The source form or implementation limitation, in English.
     ///
     /// The wording is diagnostic and may change in any release: branch on
-    /// [`Assessment::axis`], never on this text.
+    /// [`Assessment::axis()`], never on this text.
     #[must_use]
-    pub fn reason(&self) -> &'static str {
+    pub fn reason(&self) -> &str {
         self.reason
+    }
+
+    /// Canonical evidence when a specific occurrence is known.
+    #[must_use]
+    pub fn node(&self) -> Option<NodeEvidence<'s>> {
+        self.node
     }
 }
 
@@ -60,8 +70,15 @@ impl Assessment<'_> {
 #[non_exhaustive]
 pub struct CandidateEvidence {
     pub(super) fragment: FragmentId,
+    pub(super) disposition: CandidateDisposition,
+}
+
+impl CandidateEvidence {
     /// Why this occurrence does not contribute to selected prose.
-    pub disposition: CandidateDisposition,
+    #[must_use]
+    pub fn disposition(&self) -> CandidateDisposition {
+        self.disposition
+    }
 }
 
 /// Source-selection evidence, not an owner or publication conclusion.

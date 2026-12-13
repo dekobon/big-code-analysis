@@ -902,7 +902,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                             panic!("{path}: one pending attribute-run assessment")
                         };
                         assert_eq!(
-                            assessment.get().axis,
+                            assessment.get().axis(),
                             big_code_analysis_ast::documentation::AssessmentAxis::Owner,
                             "{path}"
                         );
@@ -912,7 +912,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                             "{path}"
                         );
                         assert_eq!(
-                            assessment.get().node.map(|node| node.node().byte_range()),
+                            assessment.get().node().map(|node| node.node().byte_range()),
                             Some(10..17),
                             "{path}"
                         );
@@ -926,12 +926,12 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         let pending: Vec<_> = index.assessments().collect();
                         assert_eq!(pending.len(), 1, "{path}");
                         assert_eq!(
-                            pending[0].get().axis,
+                            pending[0].get().axis(),
                             big_code_analysis_ast::documentation::AssessmentAxis::Owner,
                             "{path}"
                         );
                         assert_eq!(
-                            pending[0].get().node.map(|node| node.node().byte_range()),
+                            pending[0].get().node().map(|node| node.node().byte_range()),
                             Some(0..8),
                             "{path}"
                         );
@@ -965,12 +965,12 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                                 .map(|assessment| {
                                     let assessment = assessment.get();
                                     assert_eq!(
-                                        assessment.axis,
+                                        assessment.axis(),
                                         big_code_analysis_ast::documentation::AssessmentAxis::Owner,
                                         "{path}"
                                     );
                                     (
-                                        assessment.node.map(|node| node.node().byte_range()),
+                                        assessment.node().map(|node| node.node().byte_range()),
                                         assessment.reason(),
                                     )
                                 })
@@ -1018,13 +1018,13 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         let assessments: Vec<_> = index.assessments().collect();
                         assert_eq!(assessments.len(), 2, "{path}");
                         assert!(assessments.iter().any(|assessment| {
-                            assessment.get().axis == big_code_analysis_ast::documentation::AssessmentAxis::Composition
-                                && assessment.get().node.is_some_and(|node| node.node().byte_range() == (0..62))
+                            assessment.get().axis() == big_code_analysis_ast::documentation::AssessmentAxis::Composition
+                                && assessment.get().node().is_some_and(|node| node.node().byte_range() == (0..62))
                                 && index.assessed_document(*assessment).unwrap() == Some(*document)
                         }), "{path}: mixed POD composition is pending");
                         assert!(assessments.iter().any(|assessment| {
-                            assessment.get().axis == big_code_analysis_ast::documentation::AssessmentAxis::Occurrence
-                                && assessment.get().node.is_some_and(|node| node.node().byte_range() == (91..121))
+                            assessment.get().axis() == big_code_analysis_ast::documentation::AssessmentAxis::Occurrence
+                                && assessment.get().node().is_some_and(|node| node.node().byte_range() == (91..121))
                                 && index.assessed_document(*assessment).unwrap().is_none()
                         }), "{path}: data section occurrence is pending");
                     }
@@ -1053,11 +1053,11 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                                 panic!("{path}: one pending owner for {call}")
                             };
                             assert_eq!(
-                                assessment.get().axis,
+                                assessment.get().axis(),
                                 big_code_analysis_ast::documentation::AssessmentAxis::Owner,
                                 "{path}"
                             );
-                            let statement = assessment.get().node.unwrap().node().byte_range();
+                            let statement = assessment.get().node().unwrap().node().byte_range();
                             assert_eq!(&bytes[statement], call.as_bytes(), "{path}");
                         }
                     }
@@ -1072,7 +1072,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         let document = index.documents().next().unwrap();
                         assert!(
                             index.assessments().any(|assessment| {
-                                assessment.get().axis
+                                assessment.get().axis()
                                     == big_code_analysis_ast::documentation::AssessmentAxis::Composition
                                     && index.assessed_document(assessment).unwrap()
                                         == Some(document)
@@ -1104,7 +1104,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                 let selected: Vec<_> = index
                     .evidence()
                     .filter(|candidate| {
-                        candidate.get().disposition == CandidateDisposition::Superseded
+                        candidate.get().disposition() == CandidateDisposition::Superseded
                     })
                     .map(|candidate| {
                         let fragment = index.evidence_fragment(candidate).unwrap();
@@ -1131,7 +1131,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                     let unattached: Vec<_> = candidates
                         .into_iter()
                         .filter(|candidate| {
-                            candidate.get().disposition == CandidateDisposition::Unattached
+                            candidate.get().disposition() == CandidateDisposition::Unattached
                         })
                         .collect();
                     assert_eq!(unattached.len(), evidence.map_or(0, Vec::len), "{path}");
@@ -1139,7 +1139,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         unattached.into_iter().zip(evidence.into_iter().flatten())
                     {
                         assert_eq!(
-                            candidate.get().disposition,
+                            candidate.get().disposition(),
                             CandidateDisposition::Unattached,
                             "{path}"
                         );

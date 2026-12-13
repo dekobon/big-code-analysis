@@ -764,10 +764,10 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
         let a = left.get();
         let b = right.get();
         require(
-            a.axis == b.axis && a.reason() == b.reason(),
+            a.axis() == b.axis() && a.reason() == b.reason(),
             "nondeterministic assessments",
         )?;
-        identity::evidence(a.node, b.node)?;
+        identity::evidence(a.node(), b.node())?;
         let a = first
             .assessed_document(left)
             .map_err(|_| "first assessed document")?
@@ -784,7 +784,7 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
     }
     for (left, right) in first.evidence().zip(second.evidence()) {
         require(
-            left.get().disposition == right.get().disposition,
+            left.get().disposition() == right.get().disposition(),
             "nondeterministic evidence disposition",
         )?;
         let a = first

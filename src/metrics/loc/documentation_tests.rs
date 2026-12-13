@@ -8906,7 +8906,7 @@ fn documentation_python_docstring_source_and_legacy_views_are_independent() {
         assert!(
             index
                 .assessments()
-                .all(|assessment| assessment.get().axis == AssessmentAxis::Owner),
+                .all(|assessment| assessment.get().axis() == AssessmentAxis::Owner),
             "{name}"
         );
 

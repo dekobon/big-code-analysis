@@ -339,12 +339,12 @@ fn rust_included_literal_seed(
     node.validate(tree.root_node()).unwrap();
     let mut publications = index
         .assessments()
-        .filter(|assessment| assessment.get().axis == AssessmentAxis::Publication);
+        .filter(|assessment| assessment.get().axis() == AssessmentAxis::Publication);
     let publication = publications.next().unwrap();
     assert!(publications.next().is_none());
     publication
         .get()
-        .node
+        .node()
         .unwrap()
         .validate(*attribute)
         .unwrap();
@@ -564,7 +564,7 @@ fn rust_literal_seed(class: &str, index: &DocumentationIndex<'_>) {
         assert_rust_inner_binding(index, 17..37);
     }
     assert!(!index.assessments().any(|a| matches!(
-        a.get().axis,
+        a.get().axis(),
         AssessmentAxis::Occurrence | AssessmentAxis::Composition
     )));
 }
@@ -618,17 +618,17 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert!(
                 index
                     .assessments()
-                    .any(|a| a.get().axis == AssessmentAxis::Composition)
+                    .any(|a| a.get().axis() == AssessmentAxis::Composition)
             );
             if class == "rust-pending-inner-binding" {
                 assert_rust_inner_binding(index, 15..35);
                 let assessments: Vec<_> = index
                     .assessments()
-                    .filter(|a| a.get().axis == AssessmentAxis::Composition)
+                    .filter(|a| a.get().axis() == AssessmentAxis::Composition)
                     .collect();
                 assert_eq!(assessments.len(), 1);
                 assert_eq!(
-                    assessments[0].get().node.map(|n| n.node().byte_range()),
+                    assessments[0].get().node().map(|n| n.node().byte_range()),
                     Some(15..35)
                 );
                 assert_eq!(
@@ -763,7 +763,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             let [assessment] = index.assessments().collect::<Vec<_>>()[..] else {
                 panic!("one pending-name assessment")
             };
-            assert_eq!(assessment.get().axis, AssessmentAxis::Owner);
+            assert_eq!(assessment.get().axis(), AssessmentAxis::Owner);
             assert_eq!(
                 assessment.get().reason(),
                 "Exact named matching awaits supported signature grammar"
@@ -794,7 +794,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert!(
                 query
                     .assessments()
-                    .any(|a| a.get().axis == AssessmentAxis::Owner
+                    .any(|a| a.get().axis() == AssessmentAxis::Owner
                         && index.assessed_document(a).unwrap() == Some(local))
             );
             assert_eq!(text(index).text(), "first");
@@ -855,12 +855,12 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(index.documents().len(), 0);
             assert_eq!(index.assessments().len(), 1);
             let assessment = index.assessments().next().unwrap();
-            assert_eq!(assessment.get().axis, AssessmentAxis::Selection);
+            assert_eq!(assessment.get().axis(), AssessmentAxis::Selection);
             assert_eq!(
                 assessment.get().reason(),
                 "Excluded bytes prevent complete native-carrier assessment"
             );
-            let node = assessment.get().node.unwrap().node();
+            let node = assessment.get().node().unwrap().node();
             assert_eq!(node.byte_range(), 0..8);
             let pieces = SourceContext::new(tree, index.source())
                 .pieces(node.byte_range())
@@ -883,7 +883,10 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(index.documents().len(), 0);
             assert_eq!(index.evidence().len(), usize::from(class == "directive-on"));
             for evidence in index.evidence() {
-                assert_eq!(evidence.get().disposition, CandidateDisposition::Directive);
+                assert_eq!(
+                    evidence.get().disposition(),
+                    CandidateDisposition::Directive
+                );
             }
         }
         "cancelled-scope" | "active-scope" => assert_eq!(text(index).text(), "audit"),
