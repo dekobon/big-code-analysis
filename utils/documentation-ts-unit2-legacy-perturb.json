@@ -14,8 +14,8 @@
     {
       "name": "legacy-event-removed",
       "file": "src/metrics/loc/shared.rs",
-      "old": "        LegacyEvent::BoundComment(member) => {",
-      "new": "        LegacyEvent::BoundComment(member) if false => {",
+      "old": "        LegacyEvent::BoundComment(member) => {\n            stats\n                .dloc\n                .lines\n                .insert_range(member.start_row(), member.end_row());\n        }\n        LegacyEvent::Coverage {",
+      "new": "        LegacyEvent::BoundComment(_) => {}\n        LegacyEvent::Coverage {",
       "expect": [
         "metrics::loc::documentation_tests::documentation_ts_unit2_owners_do_not_change_legacy_rows"
       ]

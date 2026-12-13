@@ -212,7 +212,7 @@
       "name": "gather-offset-search-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
       "old": "work::position(stretch, |node| Ok(node.id() == end_gathered.id()), budget)?",
-      "new": "infallible(work::position(stretch, |node| Ok(node.id() == end_gathered.id()), &NoBudget))",
+      "new": "crate::documentation::budget::infallible(work::position(stretch, |node| Ok(node.id() == end_gathered.id()), &crate::documentation::budget::NoBudget))",
       "expect": [
         "documentation::collector::c_family_tests::c_unit2_selection_budget_has_two_sides_and_cancels_each_step"
       ]
