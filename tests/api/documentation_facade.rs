@@ -606,6 +606,124 @@ fn an_undocumented_function_is_a_supported_owner_and_its_keyword_is_not() {
     }
 }
 
+// The node queries take the root crate's own `Node`: one from `Ast::find`, or from
+// `Ast::root_node` and its traversal, is passed as it is, with no tree-sitter type in
+// sight. The record's node comes back as the same `Node` type and names the found node.
+#[cfg(feature = "rust")]
+#[test]
+fn node_queries_take_the_nodes_ast_find_returns() {
+    let ast = parsed(b"///a\nfn f() {}\n///b\nfn g() {}\n");
+    let index = collected(&ast);
+    let functions = ast.find(&["function_item".to_owned()]).unwrap();
+    // expected: `f` spans 5..14 and `g` 20..29, each with one document.
+    assert_eq!(
+        functions.iter().map(Node::byte_range).collect::<Vec<_>>(),
+        [5..14, 20..29]
+    );
+    let owners: Vec<_> = index.facts().owners().collect();
+    for (function, document) in functions.iter().zip(index.documents()) {
+        let query = index.node_associations(*function).unwrap();
+        let associations: Vec<_> = query.associations().collect();
+        let [association] = associations[..] else {
+            panic!("one association, found {associations:?}")
+        };
+        assert_eq!(index.associated_document(association), Ok(document));
+        let projection = index.node_projection(*function).unwrap();
+        assert!(!projection.pending());
+        let projected: Vec<_> = projection.owners().collect();
+        assert_eq!(
+            index.node_owners(*function).unwrap().collect::<Vec<_>>(),
+            projected
+        );
+        let [owner] = projected[..] else {
+            panic!("one owner, found {projected:?}")
+        };
+        assert!(owners.contains(&owner));
+        let Owner::Node(evidence) = owner.get() else {
+            panic!("a node owner, found {:?}", owner.get())
+        };
+        let node: Node<'_> = evidence.node();
+        assert_eq!(node.id(), function.id());
+        assert_eq!(node.byte_range(), function.byte_range());
+        assert_eq!(evidence.validate(*function), Ok(()));
+    }
+    // The file owner is the root, reached through `Ast::root_node`, and a node the
+    // declaration model does not cover is reported as such.
+    let root = ast.root_node();
+    assert!(
+        index
+            .node_owners(root)
+            .unwrap()
+            .any(|owner| matches!(owner.get(), Owner::File(_)))
+    );
+    let keyword = functions[0].children().next().unwrap();
+    assert_eq!(keyword.kind(), "fn");
+    assert_eq!(
+        index.node_projection(keyword).err(),
+        Some(OwnerError::UnsupportedOwner)
+    );
+}
+
+// Evidence is equal when it names the same node of the same tree: the same
+// declaration reached through two records of one index, or through two indexes
+// over one `Ast`. The same declaration in another parse of the same bytes is
+// another node, and so is the item that shares its bytes with the file root.
+#[cfg(feature = "rust")]
+#[test]
+fn node_evidence_is_equal_for_the_same_node_of_the_same_tree() {
+    fn owner_node<'s>(index: &DocumentationIndex<'s>) -> (NodeEvidence<'s>, NodeEvidence<'s>) {
+        let association = index.associations().next().unwrap();
+        let owner = index.associated_owner(association, 0).unwrap();
+        let Owner::Node(evidence) = owner.get() else {
+            panic!("a node owner, found {:?}", owner.get())
+        };
+        (*evidence, association.get().binding().unwrap())
+    }
+    let ast = parsed(ROSTER);
+    let index = collected(&ast);
+    let again = collected(&ast);
+    let other = parsed(ROSTER);
+    let elsewhere = collected(&other);
+    let (owner, binding) = owner_node(&index);
+    // expected: the owner and the binding of `///audit\nfn f() {}` are both the
+    // function item at 9..18.
+    assert_eq!(owner.node().byte_range(), 9..18);
+    assert_eq!(owner, binding);
+    assert_eq!(binding, owner);
+    assert_eq!(owner_node(&again).0, owner);
+    let (foreign, _) = owner_node(&elsewhere);
+    assert_eq!(foreign.node().byte_range(), owner.node().byte_range());
+    assert_eq!(foreign.node().kind(), owner.node().kind());
+    assert_ne!(foreign, owner);
+    // A clone of the tree shares every node below its root, so the item there has the
+    // same id, kind and bytes; it is still a node of another tree.
+    let cloned = Ast::from_tree_sitter(
+        LANG::Rust,
+        ast.as_tree_sitter().clone(),
+        ROSTER.to_vec(),
+        None,
+    )
+    .unwrap();
+    let (shared, _) = owner_node(&collected(&cloned));
+    assert_eq!(shared.node().id(), owner.node().id());
+    assert_eq!(shared.node().byte_range(), owner.node().byte_range());
+    assert_ne!(shared, owner);
+
+    // `fn f() {}` alone: the file root and its one item share bytes 0..9.
+    let ast = parsed(b"fn f() {}");
+    let index = collected(&ast);
+    let mut owners = index.facts().owners();
+    let (Some(file), Some(item), None) = (owners.next(), owners.next(), owners.next()) else {
+        panic!("a file owner and a node owner")
+    };
+    let (Owner::File(file), Owner::Node(item)) = (file.get(), item.get()) else {
+        panic!("a file owner then a node owner")
+    };
+    assert_eq!(file.node().byte_range(), item.node().byte_range());
+    assert_ne!(file, item);
+    assert_eq!(*file, *file);
+}
+
 // test-lang-gates: hand-written(rust) — `from_path` picks the grammar from the
 //     `.rs` extension of each path, and nothing in the body names it
 #[cfg(feature = "rust")]
