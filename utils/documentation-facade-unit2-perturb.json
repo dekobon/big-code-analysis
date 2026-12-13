@@ -50,8 +50,8 @@
     {
       "name": "profile-builder-ignores-selection",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "        self.profile = profile;",
-      "new": "        self.profile = Profile::Default;",
+      "old": "        self.profile = Some(profile);",
+      "new": "        self.profile = None;",
       "expect": [
         "documentation::facade_type_tests::builders_are_chainable_and_preserve_independent_choices"
       ]

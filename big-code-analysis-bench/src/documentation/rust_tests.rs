@@ -259,7 +259,7 @@ fn infrastructure_registry_preserves_every_original_cell_and_policy() {
             let options = p.options();
             writeln!(
                 manifest,
-                "{}\t{}\t{:?}\t{:?}\t{:?}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:?}\t{}\t{:?}",
+                "{}\t{}\t{:?}\t{:?}\t{:?}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:?}",
                 p.id,
                 n,
                 p.language,
@@ -272,7 +272,11 @@ fn infrastructure_registry_preserves_every_original_cell_and_policy() {
                 p.timing,
                 p.key(),
                 p.policy,
-                options.profile(),
+                // The digest was frozen when a missing request was spelled
+                // `Profile::Default`; keep that text so the digest stays valid.
+                options
+                    .profile()
+                    .map_or_else(|| "Default".to_owned(), |profile| format!("{profile:?}")),
                 // The former evidence flag, which only these two options set.
                 options.unbound_evidence() || options.directive_evidence(),
                 source

@@ -6,8 +6,8 @@
     {
       "name": "elixir-profile-is-unavailable",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "        let profile = if self == Self::Default { default } else { self };\n",
-      "new": "        let profile = if self == Self::Default { default } else { self };\n        if profile == Self::Elixir {\n            return Err(CollectionError::AdapterUnavailable { language, profile });\n        }\n",
+      "old": "        let profile = requested.unwrap_or(default);\n",
+      "new": "        let profile = requested.unwrap_or(default);\n        if profile == Self::Elixir {\n            return Err(CollectionError::AdapterUnavailable { language, profile });\n        }\n",
       "expect": ["documentation::collector::elixir_tests::elixir_primary_fixture_documents_its_definition_group", "documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module", "documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget", "documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available"]
     },
     {

@@ -595,7 +595,7 @@ fn raw_input_checks_and_cancellation_have_distinct_outcomes() {
         Err(CollectionError::SourceBounds)
     ));
     let incompatible = DocumentationOptions {
-        profile: Profile::Python,
+        profile: Some(Profile::Python),
         ..options
     };
     assert!(matches!(
@@ -683,7 +683,7 @@ fn unavailable_adapter_is_not_an_empty_success() {
         1
     );
     let options = DocumentationOptions {
-        profile: Profile::Rdoc,
+        profile: Some(Profile::Rdoc),
         ..DocumentationOptions::default()
     };
     assert!(matches!(
@@ -1120,16 +1120,12 @@ fn named_profiles_distinguish_deferred_incompatible_and_available() {
         let parser = language
             .is_enabled()
             .then(|| AnyParser::parse(language, Vec::new(), None, None).unwrap());
-        for requested in defaults.iter().map(|(_, profile)| *profile).chain([
-            Profile::Default,
-            Profile::Rdoc,
-            Profile::PhpDocumentor,
+        for requested in defaults.iter().map(|(_, profile)| Some(*profile)).chain([
+            None,
+            Some(Profile::Rdoc),
+            Some(Profile::PhpDocumentor),
         ]) {
-            let profile = if requested == Profile::Default {
-                default
-            } else {
-                requested
-            };
+            let profile = requested.unwrap_or(default);
             let alternate = (language == LANG::Ruby && profile == Profile::Rdoc)
                 || (language == LANG::Php && profile == Profile::PhpDocumentor);
             let expected = if profile != default && !alternate {
@@ -1139,7 +1135,7 @@ fn named_profiles_distinguish_deferred_incompatible_and_available() {
             } else {
                 Ok(profile)
             };
-            assert_eq!(requested.resolve(language), expected);
+            assert_eq!(Profile::resolve(requested, language), expected);
             if let Some(parser) = &parser {
                 let options = DocumentationOptions {
                     profile: requested,

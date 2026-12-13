@@ -140,7 +140,6 @@ fn fact_refs_key_hash_sets_by_record_identity() {
 #[test]
 fn profile_names_are_lowercase_hyphenated_words() {
     let profiles = [
-        Profile::Default,
         Profile::Rust,
         Profile::Python,
         Profile::Javadoc,
@@ -168,8 +167,7 @@ fn profile_names_are_lowercase_hyphenated_words() {
         // Exhaustive in this crate despite `#[non_exhaustive]`: a new variant
         // stops this compiling until it is added to `profiles` above too.
         match profile {
-            Profile::Default
-            | Profile::Rust
+            Profile::Rust
             | Profile::Python
             | Profile::Javadoc
             | Profile::Kdoc

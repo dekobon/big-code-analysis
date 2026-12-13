@@ -500,7 +500,7 @@ fn irules_profile_gate_and_empty_source() {
     assert_eq!(index.documents().len(), 0);
     assert_eq!(index.facts().owners().len(), 1);
     let incompatible = DocumentationOptions {
-        profile: Profile::Ruff,
+        profile: Some(Profile::Ruff),
         ..options
     };
     assert!(matches!(

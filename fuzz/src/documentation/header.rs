@@ -32,29 +32,29 @@ pub(super) const LANGUAGES: [LANG; 25] = [
     LANG::Preproc,
 ];
 
-const PROFILES: [Profile; 22] = [
-    Profile::Default,
-    Profile::Rust,
-    Profile::Python,
-    Profile::Javadoc,
-    Profile::Kdoc,
-    Profile::Groovydoc,
-    Profile::CsharpXml,
-    Profile::BcaPhpSource,
-    Profile::PhpDocumentor,
-    Profile::Jsdoc,
-    Profile::BcaTypescriptSource,
-    Profile::Doxygen,
-    Profile::GoDoc,
-    Profile::Yard,
-    Profile::Rdoc,
-    Profile::Ldoc,
-    Profile::Pod,
-    Profile::Elixir,
-    Profile::Shdoc,
-    Profile::Ruff,
-    Profile::Irules,
-    Profile::Helper,
+const PROFILES: [Option<Profile>; 22] = [
+    None,
+    Some(Profile::Rust),
+    Some(Profile::Python),
+    Some(Profile::Javadoc),
+    Some(Profile::Kdoc),
+    Some(Profile::Groovydoc),
+    Some(Profile::CsharpXml),
+    Some(Profile::BcaPhpSource),
+    Some(Profile::PhpDocumentor),
+    Some(Profile::Jsdoc),
+    Some(Profile::BcaTypescriptSource),
+    Some(Profile::Doxygen),
+    Some(Profile::GoDoc),
+    Some(Profile::Yard),
+    Some(Profile::Rdoc),
+    Some(Profile::Ldoc),
+    Some(Profile::Pod),
+    Some(Profile::Elixir),
+    Some(Profile::Shdoc),
+    Some(Profile::Ruff),
+    Some(Profile::Irules),
+    Some(Profile::Helper),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +96,9 @@ impl<'a> Input<'a> {
         let profile = *PROFILES
             .get(usize::from(flags & 0x1f))
             .ok_or(Skip::UnknownProfile)?;
+        let options = DocumentationOptions::default()
+            .with_unbound_evidence(flags & 0x20 != 0)
+            .with_directive_evidence(flags & 0x40 != 0);
         Ok(Self {
             language,
             mode: match (mode >> 2) & 3 {
@@ -108,10 +111,10 @@ impl<'a> Input<'a> {
                 repeat: mode & 1 != 0,
                 identity: mode & 2 != 0,
             },
-            options: DocumentationOptions::default()
-                .with_profile(profile)
-                .with_unbound_evidence(flags & 0x20 != 0)
-                .with_directive_evidence(flags & 0x40 != 0),
+            options: match profile {
+                Some(profile) => options.with_profile(profile),
+                None => options,
+            },
             source,
         })
     }
@@ -119,7 +122,7 @@ impl<'a> Input<'a> {
 
 pub(super) fn expected_profile(
     language: LANG,
-    requested: Profile,
+    requested: Option<Profile>,
 ) -> Result<Profile, CollectionError> {
     let default = match language {
         LANG::Rust => Profile::Rust,
@@ -142,11 +145,7 @@ pub(super) fn expected_profile(
         LANG::Irules => Profile::Irules,
         LANG::Ccomment | LANG::Preproc => Profile::Helper,
     };
-    let profile = if requested == Profile::Default {
-        default
-    } else {
-        requested
-    };
+    let profile = requested.unwrap_or(default);
     let alternate = matches!(
         (language, profile),
         (LANG::Php, Profile::PhpDocumentor) | (LANG::Ruby, Profile::Rdoc)

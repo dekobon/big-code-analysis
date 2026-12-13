@@ -33,7 +33,7 @@ fn decoder_mode_table_is_independent() {
             (input.mode, input.extra.repeat, input.extra.identity),
             (mode, repeat, identity)
         );
-        assert_eq!(input.options.profile(), Profile::Rust);
+        assert_eq!(input.options.profile(), Some(Profile::Rust));
         assert!(input.options.unbound_evidence() && input.options.directive_evidence());
         assert_eq!(input.source, &[0xff, b'\r']);
     }
@@ -490,7 +490,9 @@ fn repeat_checks_nondefault_context_and_options() {
         (DocumentationContext::default(), options.clone()),
         (
             context.clone(),
-            options.clone().with_profile(Profile::Default),
+            DocumentationOptions::default()
+                .with_unbound_evidence(true)
+                .with_directive_evidence(true),
         ),
         (
             context.clone(),

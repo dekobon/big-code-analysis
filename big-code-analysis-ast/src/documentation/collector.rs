@@ -48,7 +48,7 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
     let grammar = language
         .tree_sitter_language()
         .map_err(|_| CollectionError::LanguageDisabled(language))?;
-    let profile = options.profile.resolve(language)?;
+    let profile = Profile::resolve(options.profile, language)?;
     if *tree.language() != grammar {
         return Err(CollectionError::GrammarMismatch);
     }

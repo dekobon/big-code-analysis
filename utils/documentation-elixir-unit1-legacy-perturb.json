@@ -6,8 +6,8 @@
     {
       "name": "elixir-profile-is-unavailable",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
-      "old": "        let profile = if self == Self::Default { default } else { self };\n",
-      "new": "        let profile = if self == Self::Default { default } else { self };\n        if profile == Self::Elixir {\n            return Err(CollectionError::AdapterUnavailable { language, profile });\n        }\n",
+      "old": "        let profile = requested.unwrap_or(default);\n",
+      "new": "        let profile = requested.unwrap_or(default);\n        if profile == Self::Elixir {\n            return Err(CollectionError::AdapterUnavailable { language, profile });\n        }\n",
       "expect": ["metrics::loc::documentation_tests::documentation_elixir_source_and_legacy_views_are_independent"]
     },
     {

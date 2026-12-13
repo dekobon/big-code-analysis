@@ -671,7 +671,7 @@ mod facade_type_tests {
             .with_profile(Profile::Rust)
             .with_unbound_evidence(true)
             .with_directive_evidence(true);
-        assert_eq!(options.profile, Profile::Rust);
+        assert_eq!(options.profile, Some(Profile::Rust));
         assert!(options.retain_unbound);
         assert!(options.retain_directives);
         let options = options.with_unbound_evidence(false);

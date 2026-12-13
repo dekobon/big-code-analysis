@@ -112,7 +112,7 @@ fn original_registry_ids_sizes_and_options_are_preserved() {
             }
         );
         let options = probe.options();
-        assert_eq!(options.profile(), Profile::Default);
+        assert_eq!(options.profile(), None);
         assert!(!options.unbound_evidence() && !options.directive_evidence());
     }
     // expected: 27 added probes, then `qualifications/pair-document`, then

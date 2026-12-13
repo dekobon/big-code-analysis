@@ -1297,10 +1297,8 @@ fn collection_errors_come_back_unchanged() {
             })
         ));
         // The language's own profile, named or by default, resolves to itself.
-        for profile in [Profile::Rust, Profile::Default] {
-            let index = ast
-                .documentation(context.clone(), profiled(profile))
-                .unwrap();
+        for options in [profiled(Profile::Rust), DocumentationOptions::default()] {
+            let index = ast.documentation(context.clone(), options).unwrap();
             assert_eq!(index.profile(), Profile::Rust);
         }
     }
@@ -1363,7 +1361,7 @@ fn public_documentation_builders_and_error_traits_are_usable() {
         .with_directive_evidence(true);
     let index = ast.documentation(context, options).unwrap();
     assert_eq!(index.context().logical_filename(), Some("explicit.rs"));
-    assert_eq!(index.options().profile(), Profile::Rust);
+    assert_eq!(index.options().profile(), Some(Profile::Rust));
     assert!(index.options().unbound_evidence());
     assert!(index.options().directive_evidence());
     assert_eq!(index.documents().len(), 1);

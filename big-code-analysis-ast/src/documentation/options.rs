@@ -27,12 +27,9 @@ impl DocumentationContext {
 }
 
 /// One named source attachment convention.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Profile {
-    /// The language's documented default convention.
-    #[default]
-    Default,
     /// Compiler documentation attributes and comments.
     Rust,
     /// PEP 257/258 and Sphinx source documentation.
@@ -84,7 +81,6 @@ impl Profile {
     pub const fn name(self) -> &'static str {
         // bca: suppress(cyclomatic) -- exhaustive profile identifier table.
         match self {
-            Self::Default => "default",
             Self::Rust => "rust",
             Self::Python => "python",
             Self::Javadoc => "javadoc",
@@ -109,7 +105,10 @@ impl Profile {
         }
     }
 
-    pub(super) fn resolve(self, language: LANG) -> Result<Self, CollectionError> {
+    pub(super) fn resolve(
+        requested: Option<Self>,
+        language: LANG,
+    ) -> Result<Self, CollectionError> {
         // bca: suppress(cyclomatic, halstead) -- exhaustive language/profile compatibility table.
         let default = match language {
             LANG::Rust => Self::Rust,
@@ -132,7 +131,7 @@ impl Profile {
             LANG::Irules => Self::Irules,
             LANG::Ccomment | LANG::Preproc => Self::Helper,
         };
-        let profile = if self == Self::Default { default } else { self };
+        let profile = requested.unwrap_or(default);
         let alternate = matches!(
             (language, profile),
             (LANG::Php, Self::PhpDocumentor) | (LANG::Ruby, Self::Rdoc)
@@ -153,7 +152,7 @@ impl Profile {
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
 pub struct DocumentationOptions {
-    pub(super) profile: Profile,
+    pub(super) profile: Option<Profile>,
     pub(super) retain_unbound: bool,
     pub(super) retain_directives: bool,
 }
@@ -162,7 +161,7 @@ impl DocumentationOptions {
     /// Select a named source attachment convention.
     #[must_use]
     pub fn with_profile(mut self, profile: Profile) -> Self {
-        self.profile = profile;
+        self.profile = Some(profile);
         self
     }
 
@@ -180,9 +179,10 @@ impl DocumentationOptions {
         self
     }
 
-    /// The selected attachment convention.
+    /// The requested attachment convention; `None` requests the language's
+    /// default.
     #[must_use]
-    pub fn profile(&self) -> Profile {
+    pub fn profile(&self) -> Option<Profile> {
         self.profile
     }
 

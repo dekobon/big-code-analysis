@@ -1236,7 +1236,7 @@ fn python_strings_outside_documenting_positions_produce_nothing() {
 fn python_profiles_resolve_and_an_empty_file_is_an_empty_index() {
     let context = DocumentationContext::default();
     let parser = AnyParser::parse(LANG::Python, P1.to_vec(), None, None).unwrap();
-    for profile in [Profile::Default, Profile::Python] {
+    for profile in [None, Some(Profile::Python)] {
         let options = DocumentationOptions {
             profile,
             ..DocumentationOptions::default()
@@ -1258,7 +1258,7 @@ fn python_profiles_resolve_and_an_empty_file_is_an_empty_index() {
         }
     }
     let options = DocumentationOptions {
-        profile: Profile::Rust,
+        profile: Some(Profile::Rust),
         ..DocumentationOptions::default()
     };
     let unsupported = CollectionError::UnsupportedProfile {
