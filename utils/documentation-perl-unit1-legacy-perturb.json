@@ -6,7 +6,7 @@
     {
       "name": "perl-whitespace-line-does-not-end-a-comment-paragraph",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs",
-      "old": "            if scan::position(line, |byte| !byte.is_ascii_whitespace(), budget)?.is_none() {",
+      "old": "            if scan::position(line, |byte| !space(byte), budget)?.is_none() {",
       "new": "            if scan::position(line, |_| true, budget)?.is_none() {",
       "expect": ["metrics::loc::documentation_tests::documentation_perl_pod_legacy_rows", "metrics::loc::documentation_tests::documentation_perl_source_and_legacy_views_are_independent"]
     },

@@ -2073,6 +2073,83 @@ fn perl_pod_with_a_comment_region_has_pending_text() {
     }
 }
 
+/// `Pod::Simple` reads white space as Perl's `\s`, which takes the vertical tab. What
+/// `Pod::Simple` 3.42 shows of each source is in the provenance record.
+#[cfg(feature = "perl")]
+#[test]
+fn perl_pod_reads_a_vertical_tab_as_white_space() {
+    assert_views([
+        // A line of one vertical tab is blank: it ends the `=for comment` paragraph, and
+        // the heading after it documents.
+        (
+            b"print 1;\n\n=for comment x\n\x0b\n=head1 Real\n\n=cut\n\nprint 2;\n",
+            View {
+                documents: vec![pending_text(10..44)],
+                assessments: vec![mixed(10..44, 0)],
+                ..View::default()
+            },
+        ),
+        // The blank line makes the `=end comment` behind it a command, which ends the region.
+        (
+            b"=begin comment\n\nx\n\x0b\n=end comment\n\n=head1 Real\n\n=cut\n",
+            View {
+                documents: vec![pending_text(0..51)],
+                assessments: vec![mixed(0..51, 0)],
+                ..View::default()
+            },
+        ),
+        // A vertical tab after `=end` ends the region too.
+        (
+            b"=begin comment\n\nhidden\n\n=end\x0bcomment\n\n=head1 Real\n\n=cut\n",
+            View {
+                documents: vec![pending_text(0..55)],
+                assessments: vec![mixed(0..55, 0)],
+                ..View::default()
+            },
+        ),
+        // A `=for` paragraph with a vertical tab after the command is a comment region,
+        // so the text of the block waits.
+        (
+            b"=head1 A\n\na\n\n=for\x0bcomment x\n\n=cut\n",
+            View {
+                documents: vec![pending_text(0..33)],
+                assessments: vec![mixed(0..33, 0)],
+                ..View::default()
+            },
+        ),
+    ]);
+    // Nothing but comment regions, with a vertical tab after the command, before or
+    // after the format name, or after a `=pod` or `=encoding` command: no document.
+    let comment_only: [(&[u8], Range<usize>); 7] = [
+        (b"=for\x0bcomment hidden\n\n=cut\n", 0..25),
+        (b"=for comment\x0bhidden\n\n=cut\n", 0..25),
+        (b"=for \x0bcomment hidden\n\n=cut\n", 0..26),
+        (
+            b"=begin\x0bcomment\n\nhidden\n\n=end\x0bcomment\n\n=cut\n",
+            0..42,
+        ),
+        (
+            b"=begin comment\x0b\n\nhidden\n\n=end comment\x0b\n\n=cut\n",
+            0..44,
+        ),
+        (b"=pod\x0b\n\n=for comment x\n\n=cut\n", 0..27),
+        (b"=encoding\x0butf8\n\n=for comment x\n\n=cut\n", 0..36),
+    ];
+    for (source, block) in comment_only {
+        assert_eq!(view(source), View::default(), "{}", source.escape_ascii());
+        let expected = View {
+            evidence: vec![(CandidateDisposition::Directive, block)],
+            ..View::default()
+        };
+        assert_eq!(
+            retained(source, Retain::Directives),
+            expected,
+            "{}",
+            source.escape_ascii()
+        );
+    }
+}
+
 #[cfg(feature = "perl")]
 #[test]
 fn perl_pod_block_with_a_foreign_opener_is_withheld() {
@@ -4773,6 +4850,41 @@ fn pod_classifiers_charge_what_they_read_and_answer_as_before() {
     assert_eq!(opens(b"=head-x"), (false, (0, 5)));
     assert_eq!(opens(b"=pod\x0bx"), (true, (0, 4)));
     assert_eq!(opens(b"text"), (false, (0, 0)));
+}
+
+// test-lang-gates: hand-written(perl) — the legacy classifier reads POD bytes and names no
+//     grammar; it is tested with the Perl tests
+#[cfg(feature = "perl")]
+#[test]
+fn pod_comment_region_reads_no_vertical_tab_as_white_space() {
+    // expected: the answers at 6a8fadf3, where the legacy rule took `u8::is_ascii_whitespace`
+    // for white space. The documentation reads Perl's `\s` instead; the row count does not
+    // move. `true` is a block of comment regions only, with no documentation row.
+    for (block, region) in [
+        (&b"=for comment x\n\x0b\n=head1 Real\n\n=cut"[..], true),
+        (b"=for\x0bcomment hidden\n\n=cut", false),
+        (b"=for comment\x0bhidden\n\n=cut", false),
+        (b"=for \x0bcomment hidden\n\n=cut", false),
+        (
+            b"=begin\x0bcomment\n\nhidden\n\n=end\x0bcomment\n\n=cut",
+            false,
+        ),
+        (
+            b"=begin comment\x0b\n\nhidden\n\n=end comment\x0b\n\n=cut",
+            false,
+        ),
+        (
+            b"=begin comment\n\nhidden\n\n=end\x0bcomment\n\n=head1 Real\n\n=cut",
+            true,
+        ),
+    ] {
+        assert_eq!(
+            pod_comment_region(block),
+            region,
+            "{}",
+            block.escape_ascii()
+        );
+    }
 }
 
 #[cfg(feature = "perl")]

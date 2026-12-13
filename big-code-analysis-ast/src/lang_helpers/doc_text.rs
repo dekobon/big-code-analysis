@@ -442,6 +442,8 @@ pub(crate) fn pod_comment_region(s: &[u8]) -> bool {
 /// perlpod scopes it: a `=for comment` paragraph ends at the next blank
 /// line and a `=begin comment` region at its `=end comment`, so a block
 /// that goes on to document something (`=head1 NAME` …) is documentation.
+/// White space is ASCII white space, without the vertical tab, as the
+/// legacy rule has always read it.
 pub(crate) fn pod_comment_region_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -455,7 +457,7 @@ pub(crate) fn pod_comment_region_with_budget<B: WorkBudget>(
     let mut regions = 0_usize;
     for line in scan::lines(s, budget) {
         let line = line?;
-        match (&region, PodLine::read(line, budget)?) {
+        match (&region, PodLine::read(line, ascii_space, budget)?) {
             (Region::Paragraph, PodLine::Blank) | (Region::Begin, PodLine::EndComment) => {
                 region = Region::Outside;
             }
@@ -478,14 +480,20 @@ pub(crate) fn pod_comment_region_with_budget<B: WorkBudget>(
     Ok(regions > 0)
 }
 
+/// White space as the legacy row count reads it, without the vertical tab
+/// that Perl's `\s` takes.
+fn ascii_space(byte: u8) -> bool {
+    byte.is_ascii_whitespace()
+}
+
 /// Whether a POD block holds `comment` regions and nothing a POD processor
 /// shows, read as `Pod::Simple` reads it: the question of the documentation,
 /// where [`pod_comment_region`] keeps the legacy rule of the documentation
-/// row count. A command counts only where it opens a paragraph. The
-/// paragraph of a `=pod` or `=encoding` command says nothing, nor does the
-/// rest of the paragraph of the `=end comment` that ends a region. A
-/// `=begin comment` region holds nested ones: only its matching
-/// `=end comment` ends it.
+/// row count. White space is Perl's `\s`, as in `Pod::Simple`'s patterns. A
+/// command counts only where it opens a paragraph. The paragraph of a `=pod`
+/// or `=encoding` command says nothing, nor does the rest of the paragraph of
+/// the `=end comment` that ends a region. A `=begin comment` region holds
+/// nested ones: only its matching `=end comment` ends it.
 pub(crate) fn pod_comment_only_with_budget<B: WorkBudget>(
     block: &[u8],
     budget: &B,
@@ -496,7 +504,7 @@ pub(crate) fn pod_comment_only_with_budget<B: WorkBudget>(
     let (mut depth, mut silent, mut opens, mut regions) = (0_usize, false, true, false);
     for line in scan::lines(block, budget) {
         let line = line?;
-        let read = PodLine::read(line, budget)?;
+        let read = PodLine::read(line, scan::regex_space, budget)?;
         let command = opens;
         opens = matches!(read, PodLine::Blank);
         if depth > 0 {
@@ -535,7 +543,7 @@ fn nested(depth: usize, read: &PodLine, command: bool) -> usize {
 fn says_nothing(line: &[u8]) -> bool {
     [&b"=pod"[..], b"=encoding"].iter().any(|command| {
         line.strip_prefix(*command)
-            .is_some_and(|rest| rest.first().is_none_or(u8::is_ascii_whitespace))
+            .is_some_and(|rest| rest.first().copied().is_none_or(scan::regex_space))
     })
 }
 
@@ -549,15 +557,20 @@ enum PodLine {
 }
 
 impl PodLine {
-    fn read<B: WorkBudget>(line: &[u8], budget: &B) -> Result<Self, B::Error> {
+    /// The line read with `space` as white space.
+    fn read<B: WorkBudget>(
+        line: &[u8],
+        space: fn(u8) -> bool,
+        budget: &B,
+    ) -> Result<Self, B::Error> {
         Ok(
-            if scan::position(line, |byte| !byte.is_ascii_whitespace(), budget)?.is_none() {
+            if scan::position(line, |byte| !space(byte), budget)?.is_none() {
                 Self::Blank
-            } else if pod_comment_command(line, b"=for", budget)? {
+            } else if pod_comment_command(line, b"=for", space, budget)? {
                 Self::ForComment
-            } else if pod_comment_command(line, b"=begin", budget)? {
+            } else if pod_comment_command(line, b"=begin", space, budget)? {
                 Self::BeginComment
-            } else if pod_comment_command(line, b"=end", budget)? {
+            } else if pod_comment_command(line, b"=end", space, budget)? {
                 Self::EndComment
             } else {
                 Self::Other
@@ -567,27 +580,31 @@ impl PodLine {
 }
 
 /// Whether `line` is the POD command `command` (`=begin`, `=end` or
-/// `=for`) with the format name `comment`: the command, whitespace, then
-/// the name.
+/// `=for`) with the format name `comment`: the command, white space, then
+/// the name. `space` is the white space of the reading: Perl's `\s`
+/// ([`scan::regex_space`]) for the documentation, ASCII white space for the
+/// legacy row count.
 pub(crate) fn pod_comment_command<B: WorkBudget>(
     line: &[u8],
     command: &[u8],
+    space: fn(u8) -> bool,
     budget: &B,
 ) -> Result<bool, B::Error> {
     let Some(rest) = line.strip_prefix(command) else {
         return Ok(false);
     };
-    if !rest.first().is_some_and(u8::is_ascii_whitespace) {
+    if !rest.first().copied().is_some_and(space) {
         return Ok(false);
     }
-    Ok(is_comment_format(scan::trim_start(rest, budget)?))
+    let format = scan::position(rest, |byte| !space(byte), budget)?.unwrap_or(rest.len());
+    Ok(is_comment_format(&rest[format..], space))
 }
 
 /// Whether a POD command's format name is `comment`.
-fn is_comment_format(format: &[u8]) -> bool {
+fn is_comment_format(format: &[u8], space: fn(u8) -> bool) -> bool {
     format
         .strip_prefix(b"comment")
-        .is_some_and(|after| after.first().is_none_or(u8::is_ascii_whitespace))
+        .is_some_and(|after| after.first().copied().is_none_or(space))
 }
 
 /// An LDoc block opener, per `lang.lua`: a line comment starting with

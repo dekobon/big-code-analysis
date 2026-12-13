@@ -451,11 +451,12 @@ fn comment_region_opens<B: WorkBudget>(
     lines: &[Line],
     budget: &B,
 ) -> Result<bool, TextError> {
+    let space = crate::documentation::byte_scan::regex_space;
     for line in lines {
         budget.step().map_err(Into::into)?;
         let line = &bytes[line.content.clone()];
-        if pod_comment_command(line, b"=for", budget).map_err(Into::into)?
-            || pod_comment_command(line, b"=begin", budget).map_err(Into::into)?
+        if pod_comment_command(line, b"=for", space, budget).map_err(Into::into)?
+            || pod_comment_command(line, b"=begin", space, budget).map_err(Into::into)?
         {
             return Ok(true);
         }
