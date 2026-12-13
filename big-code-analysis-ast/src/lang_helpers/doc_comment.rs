@@ -744,7 +744,7 @@ pub(crate) struct Gathered<'a> {
     pub(crate) gatherer: Option<Node<'a>>,
 }
 
-crate::observation::counter!(gatherer_probes);
+crate::observation::counter!(gatherer_probes, cfg(test));
 
 /// [`bind_gathered_with_budget`] without a budget.
 fn bind_gathered<'a>(

@@ -11,51 +11,65 @@
 //!
 //! # The invariant
 //!
-//! The counter and the function that bumps it are **unconditional**;
-//! only the accessor is gated. Gating the counter itself would leave the
-//! test observing a build production never ships — the counted branch
-//! compiled under `cfg(test)` and the shipped one under nothing — which
-//! is the exact failure these counters exist to catch. Four sites grew
-//! that rule independently and each stated it in prose; `counter!`
-//! makes it structural instead, emitting the three items together so the
-//! wrong one cannot be gated.
+//! The call that bumps a counter is **unconditional**: the counted path
+//! calls `record()` in every build, so a test observes the branch
+//! production ships. Gating the call would leave the test observing a
+//! build production never ships — the counted branch compiled under
+//! `cfg(test)` and the shipped one under nothing — which is the exact
+//! failure these counters exist to catch. Four sites grew that rule
+//! independently and each stated it in prose; `counter!` makes it
+//! structural instead, emitting the recorder and the accessor together
+//! so the wrong one cannot be gated.
 //!
-//! The cost is one `Cell` increment on a path that already does far more
-//! (building a parser, classifying a node, projecting a whole tree),
-//! which is why it is affordable to leave in the shipped build.
+//! Without a gate argument, `record()` adds one to a `Cell` in every
+//! build: one increment on a path that already does far more (building
+//! a parser, classifying a node, projecting a whole tree). With a gate
+//! argument, the count and the accessor exist only under the gate, and
+//! elsewhere `record()` and `record_n()` compile to nothing; such a
+//! build has no accessor, so it has nothing to count for.
+//!
+//! **A counter on a per-unit path, one that records once per byte, per
+//! comparison or per search probe, is declared with a gate**, as one
+//! increment there is as large as the work it counts.
 //!
 //! # Two crates, one macro
 //!
 //! `big-code-analysis` declares counters of its own (in its `ops`,
 //! `wire` and `spaces` walks) with the same macro, which is why it is
-//! `#[macro_export]`ed. The accessor's gate is a parameter because the
-//! two crates need different ones: a counter declared *here* must also be
-//! readable by the root crate's tests, which see this crate as an
-//! ordinary dependency (no `cfg(test)`), so it opens under the
-//! `test-support` feature as well.
+//! `#[macro_export]`ed. The gate is a parameter because the two crates
+//! need different ones: a counter declared *here* must also be readable
+//! by the root crate's tests, which see this crate as an ordinary
+//! dependency (no `cfg(test)`), so it opens under the `test-support`
+//! feature as well.
 
 /// Declares a thread-local observation counter as a module: a private
-/// `Cell`, an unconditional `record()`, and a gated `observed()`.
+/// `Cell`, `record()` and `record_n()`, and a gated `observed()`.
 ///
-/// Takes the module's name and, optionally, the `cfg` predicate that
-/// gates the accessor (`cfg(test)` when omitted). It deliberately
+/// Takes the module's name and, optionally, a `cfg(…)` gate. Without
+/// one, `record()` counts in every build and `observed()` exists under
+/// `cfg(test)`. With one, both the count and `observed()` exist only
+/// under the gate (see the `observation` module docs). It deliberately
 /// carries no narrative — *which* optimization a counter observes, and
 /// why no assertion on the output can distinguish it, belongs in a
 /// comment above each invocation.
 ///
-/// A module rather than three free items so a call site names the
-/// counter once (`parsers_built::record()`), which keeps the invocation
-/// to one line and leaves no room for the recorder and the accessor to
-/// drift apart.
+/// A module rather than free items so a call site names the counter
+/// once (`parsers_built::record()`), which keeps the invocation to one
+/// line and leaves no room for the recorder and the accessor to drift
+/// apart.
 #[macro_export]
 #[doc(hidden)]
 macro_rules! observation_counter {
     ($name:ident) => {
-        $crate::observation_counter!($name, cfg(test));
+        $crate::observation_counter!(@module $name, all(), test);
     };
-    ($name:ident, $gate:meta) => {
+    ($name:ident, cfg($gate:meta)) => {
+        $crate::observation_counter!(@module $name, $gate, $gate);
+    };
+    (@module $name:ident, $counts:meta, $reads:meta) => {
         #[doc(hidden)]
         pub mod $name {
+            #[cfg($counts)]
             thread_local! {
                 static COUNT: ::std::cell::Cell<usize> = const { ::std::cell::Cell::new(0) };
             }
@@ -68,6 +82,7 @@ macro_rules! observation_counter {
             #[inline]
             #[allow(dead_code)] // A counter may record only runs.
             pub(super) fn record() {
+                #[cfg($counts)]
                 COUNT.with(|count| count.set(count.get() + 1));
             }
 
@@ -77,11 +92,14 @@ macro_rules! observation_counter {
             #[inline]
             #[allow(dead_code)] // A counter may record only single occurrences.
             pub(super) fn record_n(count: usize) {
+                #[cfg($counts)]
                 COUNT.with(|total| total.set(total.get() + count));
+                #[cfg(not($counts))]
+                let _ = count;
             }
 
-            /// Occurrences recorded on this thread. Only this accessor
-            /// is gated; see the `observation` module docs.
+            /// Occurrences recorded on this thread, in a build under the
+            /// gate; see the `observation` module docs.
             ///
             /// Wider than `record` because the guarded path and the test
             /// that guards it need not share a module: `child_scan_cursors`
@@ -89,7 +107,7 @@ macro_rules! observation_counter {
             /// `big-code-analysis` is one of the walks that has to hold
             /// one, and a counter only reachable from its own module
             /// silently leaves such a caller unguarded.
-            #[$gate]
+            #[cfg($reads)]
             pub fn observed() -> usize {
                 COUNT.with(::std::cell::Cell::get)
             }
