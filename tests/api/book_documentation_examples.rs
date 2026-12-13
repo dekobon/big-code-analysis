@@ -88,7 +88,7 @@ fn owners_and_origins() {
     };
     assert_eq!(node.node().kind(), "function_item");
     let matches = index
-        .node_associations(node.node())
+        .node_associations(node.node().as_tree_sitter())
         .expect("canonical node");
     assert_eq!(matches.associations().count(), 1);
 }

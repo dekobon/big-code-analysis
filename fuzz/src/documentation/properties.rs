@@ -36,7 +36,7 @@ pub(super) fn check(
         coverage.pieces(fragment.get().source().pieces())?;
         if let Some(node) = fragment.get().node() {
             require(
-                node.node().into_raw().tree == tree.root_node().into_raw().tree,
+                node.node().as_tree_sitter().into_raw().tree == tree.root_node().into_raw().tree,
                 "fragment evidence is foreign",
             )?;
             require(
@@ -379,7 +379,10 @@ fn node_owner_answers_for_itself<'i, 's>(
     let Owner::Node(node) = owner.get() else {
         return Ok(());
     };
-    match observed(Event::NodeOwners, index.node_owners(node.node())) {
+    match observed(
+        Event::NodeOwners,
+        index.node_owners(node.node().as_tree_sitter()),
+    ) {
         Ok(mut owners) => require(
             owners.any(|projected| projected == owner),
             "owner node does not project its owner",

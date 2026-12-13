@@ -20,7 +20,7 @@ fn prefix<T: Checker + crate::traits::LanguageInfo>(
             assert_eq!(run.members[0].selection, MarkerSelection::Selected);
             assert_eq!(run.members[0].node.node().kind(), kind);
             assert_eq!(run.members[0].source.pieces()[0].range(), span);
-            let candidate = run.target.unwrap().node();
+            let candidate = run.target.unwrap().node().as_tree_sitter();
             assert_eq!(candidate.kind(), target.0);
             assert_eq!(candidate.byte_range(), target.1);
         }

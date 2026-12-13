@@ -342,7 +342,7 @@ fn fragment_pieces(fragment: &Fragment<'_>, source: &[u8]) -> Vec<Range<usize>> 
         .map(SourcePiece::range)
         .collect();
     assert_eq!(fragment.form(), FragmentForm::Pod);
-    let block = fragment.node().unwrap().node();
+    let block = fragment.node().unwrap().node().as_tree_sitter();
     assert_eq!(
         (block.kind(), block.start_byte()),
         ("pod_statement", pieces[0].start)
@@ -364,7 +364,7 @@ fn assessed<'i, 's>(
     Pending {
         axis: assessment.get().axis,
         reason: assessment.get().reason,
-        node: site(assessment.get().node.unwrap().node()),
+        node: site(assessment.get().node.unwrap().node().as_tree_sitter()),
         document: index
             .assessed_document(assessment)
             .unwrap()
@@ -411,7 +411,9 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
     let [file] = facts.owners().collect::<Vec<_>>()[..] else {
         panic!("the file owner alone")
     };
-    assert!(matches!(file.get(), Owner::File(evidence) if evidence.node() == root));
+    assert!(
+        matches!(file.get(), Owner::File(evidence) if evidence.node().as_tree_sitter() == root)
+    );
     assert_eq!(index.associations().len(), ordered.len());
     for (at, association) in index.associations().enumerate() {
         let attachment = association.get();
@@ -424,8 +426,11 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         assert_eq!(attachment.publication, Publication::Unknown);
         assert!(attachment.binding.is_none());
         let block = facts.document_fragment(document, 0).unwrap();
-        let block = block.get().node().unwrap().node();
-        assert_eq!(Some(attachment.lexical_scope.node()), block.parent());
+        let block = block.get().node().unwrap().node().as_tree_sitter();
+        assert_eq!(
+            Some(attachment.lexical_scope.node().as_tree_sitter()),
+            block.parent()
+        );
     }
     let evidence = index
         .evidence()
@@ -1843,7 +1848,7 @@ fn perl_pod_block_in_a_body_is_scoped_to_the_body() {
             let association = index.associations().next().unwrap();
             // expected: the body that holds the block, not the file and not the sub.
             assert_eq!(
-                site(association.get().lexical_scope.node()),
+                site(association.get().lexical_scope.node().as_tree_sitter()),
                 ("block", body.clone())
             );
         }

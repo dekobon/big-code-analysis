@@ -224,11 +224,12 @@ fn selections<T: Checker + crate::traits::LanguageInfo>(
                     context: &context,
                     retain_unbound: true,
                     sink: &mut |run| {
-                        selected.extend(
-                            run.members
-                                .iter()
-                                .map(|m| (m.node.node().start_position().row, m.selection)),
-                        );
+                        selected.extend(run.members.iter().map(|m| {
+                            (
+                                m.node.node().as_tree_sitter().start_position().row,
+                                m.selection,
+                            )
+                        }));
                     },
                 },
             )
@@ -656,17 +657,17 @@ fn source_run_retains_containing_and_preceding_nodes() {
     });
     assert_eq!(runs.len(), 1);
     let run = &runs[0];
-    let containing = run.containing.unwrap().node();
+    let containing = run.containing.unwrap().node().as_tree_sitter();
     assert_eq!(
         (containing.kind(), containing.byte_range()),
         ("block", 11..46)
     );
-    let before = run.code_before.unwrap().node();
+    let before = run.code_before.unwrap().node().as_tree_sitter();
     assert_eq!(
         (before.kind(), before.byte_range()),
         ("let_declaration", 13..23)
     );
-    let target = run.target.unwrap().node();
+    let target = run.target.unwrap().node().as_tree_sitter();
     assert_eq!(
         (target.kind(), target.byte_range()),
         ("function_item", 31..44)

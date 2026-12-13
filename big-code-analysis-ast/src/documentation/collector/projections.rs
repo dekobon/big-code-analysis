@@ -288,7 +288,7 @@ impl Builder<'_> {
         budget: &B,
     ) -> Result<(), CollectionError> {
         let record = &self.index.canonical.nodes[id.0];
-        let call = record.evidence.node();
+        let call = record.evidence.node().as_tree_sitter();
         let Some(method) = call.child_by_field_name("method") else {
             return Ok(());
         };
@@ -826,6 +826,7 @@ pub(super) fn ts_binding_declarator<B: WorkBudget>(
         return Ok(record
             .evidence
             .node()
+            .as_tree_sitter()
             .child(0)
             .filter(|name| name.kind() == "identifier")
             .map(|_| child));
@@ -944,7 +945,7 @@ pub(super) fn go_ends_member_early<B: WorkBudget>(
         budget.step()?;
         member_reads::record();
         let record = &canonical.nodes[canonical.children[at].0];
-        let node = record.evidence.node();
+        let node = record.evidence.node().as_tree_sitter();
         let kind = node.kind();
         if kind == "comment" {
             continue;

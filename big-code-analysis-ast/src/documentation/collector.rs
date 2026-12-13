@@ -278,7 +278,7 @@ impl<'s> Builder<'s> {
         let mut chain = Vec::new();
         let folds = FoldCache::default();
         let mut siblings = SiblingCache::default();
-        let root = Node::from_tree_sitter(self.index.canonical.nodes[0].evidence.node());
+        let root = self.index.canonical.nodes[0].evidence.node();
         let mut cursor = root.as_tree_sitter().walk();
         let mut children = Vec::new();
         let mut fields = Vec::new();
@@ -421,7 +421,7 @@ impl<'s> Builder<'s> {
         {
             budget.step()?;
             let record = &mut self.index.canonical.nodes[child.0];
-            let child_node = Node::from_tree_sitter(record.evidence.node());
+            let child_node = record.evidence.node();
             let attribute = child_node.kind() == "attribute_item";
             let trivia = T::is_comment(&child_node) || attribute;
             if self.index.profile == Profile::Rust
@@ -707,8 +707,13 @@ impl<'s> Builder<'s> {
         &self,
         node: Option<NodeEvidence<'s>>,
     ) -> Result<Option<NodeId>, CollectionError> {
-        node.map(|node| self.index.canonical.lookup(node.node()).map_err(Into::into))
-            .transpose()
+        node.map(|node| {
+            self.index
+                .canonical
+                .lookup(node.node().as_tree_sitter())
+                .map_err(Into::into)
+        })
+        .transpose()
     }
 
     fn fragment(
@@ -775,7 +780,11 @@ impl<'s> Builder<'s> {
                     member.placement,
                     markers::MarkerPlacement::Gatherer | markers::MarkerPlacement::Gathered(_)
                 ) {
-                    Some(self.index.canonical.lookup(local_node.node())?)
+                    Some(
+                        self.index
+                            .canonical
+                            .lookup(local_node.node().as_tree_sitter())?,
+                    )
                 } else {
                     None
                 };

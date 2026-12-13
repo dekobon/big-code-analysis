@@ -119,7 +119,7 @@ fn owner_text(owner: &Owner<'_>) -> String {
                 .pieces
                 .iter()
                 .map(|piece| {
-                    let clause = piece.node.unwrap().node();
+                    let clause = piece.node.unwrap().node().as_tree_sitter();
                     assert_eq!(clause.kind(), "call");
                     // expected: a clause is fully included, so its pieces touch.
                     spelled(&piece.source, clause);
@@ -146,7 +146,7 @@ fn document_text<'s>(
     for position in 0..fact.fragment_count() {
         let fragment = index.facts().document_fragment(document, position).unwrap();
         assert_eq!(fragment.get().form(), FragmentForm::Attribute);
-        let attribute = fragment.get().node().unwrap().node();
+        let attribute = fragment.get().node().unwrap().node().as_tree_sitter();
         assert_eq!(attribute.kind(), "unary_operator");
         fragments.push(spelled(fragment.get().source(), attribute));
     }
@@ -208,9 +208,16 @@ fn published(index: &DocumentationIndex<'_>) -> View {
         let document = index.facts().associated_document(association).unwrap();
         let first = index.facts().document_fragment(document, 0).unwrap();
         // expected: the lexical scope is the body that holds the first attribute.
-        let body = first.get().node().unwrap().node().parent().unwrap();
+        let body = first
+            .get()
+            .node()
+            .unwrap()
+            .node()
+            .as_tree_sitter()
+            .parent()
+            .unwrap();
         assert_eq!(body.kind(), "do_block");
-        assert_eq!(fact.lexical_scope.node(), body);
+        assert_eq!(fact.lexical_scope.node().as_tree_sitter(), body);
         let owner = index.facts().associated_owner(association, 0).unwrap();
         let binding = fact.binding.map_or("-".to_owned(), |clause| {
             assert_eq!(clause.node().kind(), "call");
@@ -231,7 +238,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             .iter()
             .find(|(_, reason)| *reason == fact.reason)
             .map_or(fact.reason, |(label, _)| label);
-        let node = fact.node.unwrap().node();
+        let node = fact.node.unwrap().node().as_tree_sitter();
         let document = index
             .assessed_document(assessment)
             .unwrap()
@@ -415,7 +422,7 @@ fn elixir_primary_fixture_documents_its_definition_group() {
     let Owner::Group(group) = owner.get() else {
         panic!("a definition is a group of its clauses");
     };
-    let clause = group.pieces[0].node.unwrap().node();
+    let clause = group.pieces[0].node.unwrap().node().as_tree_sitter();
     let document = index.documents().next().unwrap();
     let fragment = index.facts().document_fragment(document, 0).unwrap();
     let fragment = fragment.get().source().pieces()[0].range();

@@ -208,8 +208,8 @@ fn spans(pieces: &SourcePieces<'_>) -> Vec<Range<usize>> {
 #[cfg(feature = "rust")]
 fn owner_text<'s>(index: &DocumentationIndex<'s>, owner: FactRef<'_, Owner<'s>>) -> String {
     match owner.get() {
-        Owner::Node(declared) => format!("Node({})", spelled(declared.node())),
-        Owner::File(root) => format!("File({})", spelled(root.node())),
+        Owner::Node(declared) => format!("Node({})", spelled(declared.node().as_tree_sitter())),
+        Owner::File(root) => format!("File({})", spelled(root.node().as_tree_sitter())),
         Owner::Slot(slot) => format!(
             "Slot({:?} #{} {:?} in {})",
             slot.role(),
@@ -255,7 +255,9 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
                 spans(fragment.source()),
                 fragment.source().has_excluded_gap(),
                 fragment.form(),
-                fragment.node().map(|carrier| spelled(carrier.node()))
+                fragment
+                    .node()
+                    .map(|carrier| spelled(carrier.node().as_tree_sitter()))
             ));
         }
         match index.complete_text(*document).unwrap() {
@@ -283,8 +285,10 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
             record.resolution(),
             record.convention().name(),
             record.publication(),
-            record.binding().map(|wrapper| spelled(wrapper.node())),
-            spelled(record.lexical_scope().node())
+            record
+                .binding()
+                .map(|wrapper| spelled(wrapper.node().as_tree_sitter())),
+            spelled(record.lexical_scope().node().as_tree_sitter())
         ));
     }
     for assessment in index.assessments() {
@@ -293,7 +297,9 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
             "assessment {:?} {:?} {:?} {:?}",
             record.axis(),
             record.reason(),
-            record.node().map(|assessed| spelled(assessed.node())),
+            record
+                .node()
+                .map(|assessed| spelled(assessed.node().as_tree_sitter())),
             index
                 .assessed_document(assessment)
                 .unwrap()
@@ -323,7 +329,7 @@ fn comment_span<'s>(fragment: &Fragment<'s>) -> (Range<usize>, tree_sitter::Node
     let [piece] = fragment.source().pieces() else {
         panic!("one piece, found {:?}", fragment.source().pieces())
     };
-    let carrier = fragment.node().unwrap().node();
+    let carrier = fragment.node().unwrap().node().as_tree_sitter();
     assert_eq!(fragment.form(), FragmentForm::Comment);
     assert_eq!(
         (carrier.kind(), carrier.start_byte()),
@@ -375,17 +381,20 @@ fn documented_functions(index: &DocumentationIndex<'_>) -> Vec<Doc> {
         let Owner::Node(declared) = owner.get() else {
             panic!("a node owner, found {:?}", owner.get())
         };
-        let function = declared.node();
+        let function = declared.node().as_tree_sitter();
         assert_eq!(function.kind(), "function_item");
         assert_eq!(
-            association.get().binding().map(NodeEvidence::node),
+            association
+                .get()
+                .binding()
+                .map(|node| node.node().as_tree_sitter()),
             Some(function)
         );
         let fragments: Vec<_> = (0..document.get().fragment_count())
             .map(|at| comment_span(index.document_fragment(document, at).unwrap().get()))
             .collect();
         assert_eq!(
-            Some(association.get().lexical_scope().node()),
+            Some(association.get().lexical_scope().node().as_tree_sitter()),
             fragments[0].1.parent()
         );
         let complete = index.complete_text(document).unwrap().unwrap();
@@ -559,7 +568,7 @@ fn contract_rows_reach_the_index_through_the_root_ast() {
         assert_eq!(documented_functions(&index), expected, "{shown}");
         let root = ast.as_tree_sitter().root_node();
         for association in index.associations() {
-            let lexical = association.get().lexical_scope().node();
+            let lexical = association.get().lexical_scope().node().as_tree_sitter();
             assert_eq!(lexical.kind(), scope, "{shown}");
             assert_eq!(lexical == root, scope == "source_file", "{shown}");
         }

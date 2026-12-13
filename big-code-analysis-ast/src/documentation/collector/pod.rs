@@ -214,7 +214,7 @@ impl<'s> Builder<'s> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let block = self.index.canonical.nodes[id.0].evidence;
-        let read = match pod_block(&self.index.source, block.node(), budget)? {
+        let read = match pod_block(&self.index.source, block.node().as_tree_sitter(), budget)? {
             PodBlock::Withheld(reason) => PodBlock::Withheld(reason),
             read => self
                 .pod_doubt

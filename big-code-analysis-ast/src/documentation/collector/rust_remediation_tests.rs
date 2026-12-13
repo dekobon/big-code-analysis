@@ -104,7 +104,7 @@ fn assert_bound_document(index: &DocumentationIndex<'_>, kind: &str, span: Range
     assert_eq!(node.node().byte_range(), span);
     assert_eq!(
         index
-            .node_associations(node.node())
+            .node_associations(node.node().as_tree_sitter())
             .unwrap()
             .associations()
             .collect::<Vec<_>>(),

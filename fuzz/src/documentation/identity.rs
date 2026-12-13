@@ -11,7 +11,7 @@ pub(super) fn address<T>(fact: FactRef<'_, T>) -> *const T {
 pub(super) fn evidence(left: Option<NodeEvidence<'_>>, right: Option<NodeEvidence<'_>>) -> Check {
     match (left, right) {
         (Some(left), Some(right)) => left
-            .validate(right.node())
+            .validate(right.node().as_tree_sitter())
             .map_err(|_| "nondeterministic node evidence"),
         (None, None) => Ok(()),
         _ => Err("nondeterministic optional evidence"),
@@ -38,7 +38,7 @@ impl<'s> References<'s> {
                 .is_some_and(|candidates| {
                     candidates
                         .iter()
-                        .any(|candidate| candidate.validate(node.node()).is_ok())
+                        .any(|candidate| candidate.validate(node.node().as_tree_sitter()).is_ok())
                 }),
             "qualification reference evidence is not a document fragment",
         )
@@ -48,7 +48,7 @@ impl<'s> References<'s> {
 pub(super) fn candidate(owner: &Owner<'_>, node: NodeEvidence<'_>) -> Check {
     match owner {
         Owner::Node(owner) | Owner::File(owner) => owner
-            .validate(node.node())
+            .validate(node.node().as_tree_sitter())
             .map_err(|_| "qualification candidate evidence differs from owner"),
         Owner::Slot(_) | Owner::Group(_) => Ok(()),
         _ => Err("unhandled candidate owner variant"),

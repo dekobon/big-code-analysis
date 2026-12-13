@@ -168,7 +168,7 @@ fn assessed<'i, 's: 'i>(
                 (
                     record.axis,
                     record.reason,
-                    record.node.map(|node| site(node.node())),
+                    record.node.map(|node| site(node.node().as_tree_sitter())),
                     document,
                 )
             })
@@ -226,7 +226,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                 owners: (0..record.owner_count())
                     .map(|at| owned(facts.associated_owner(association, at).unwrap().get()))
                     .collect(),
-                scope: site(record.lexical_scope.node()),
+                scope: site(record.lexical_scope.node().as_tree_sitter()),
             }
         })
         .collect();
@@ -244,7 +244,7 @@ fn owned(owner: &Owner<'_>) -> Owned {
             assert_eq!(file.node().kind(), "module");
             Owned::File(file.node().byte_range())
         }
-        Owner::Node(node) => Owned::Node(site(node.node())),
+        Owner::Node(node) => Owned::Node(site(node.node().as_tree_sitter())),
         other => panic!("the file or a node, found {other:?}"),
     }
 }
@@ -261,7 +261,7 @@ fn pieces(fragment: &Fragment<'_>) -> Vec<Range<usize>> {
         .map(SourcePiece::range)
         .collect();
     assert_eq!(fragment.form(), FragmentForm::Literal);
-    let node = fragment.node().unwrap().node();
+    let node = fragment.node().unwrap().node().as_tree_sitter();
     assert_eq!(
         node.byte_range(),
         pieces[0].start..pieces[pieces.len() - 1].end

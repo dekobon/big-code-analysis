@@ -191,7 +191,9 @@ fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
     assert_eq!(
-        fragment.node().map(|node| site(node.node())),
+        fragment
+            .node()
+            .map(|node| site(node.node().as_tree_sitter())),
         Some(("comment", range.clone()))
     );
     range
@@ -247,9 +249,13 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
                 .get()
                 .node()
                 .unwrap()
-                .node();
-            assert_eq!(Some(attachment.lexical_scope.node()), comment.parent());
-            let binding = attachment.binding.map(NodeEvidence::node);
+                .node()
+                .as_tree_sitter();
+            assert_eq!(
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
+                comment.parent()
+            );
+            let binding = attachment.binding.map(|n| n.node().as_tree_sitter());
             let expected_binding = if document.get().role() == DocumentRole::FilePackage {
                 None
             } else {
@@ -262,9 +268,9 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
             assert_eq!(binding, expected_binding);
             let owner = facts.associated_owner(association, 0).unwrap();
             let holder = match owner.get() {
-                Owner::Node(node) => Holder::Node(site(node.node())),
+                Owner::Node(node) => Holder::Node(site(node.node().as_tree_sitter())),
                 Owner::File(file) => {
-                    assert_eq!(file.node(), root);
+                    assert_eq!(file.node().as_tree_sitter(), root);
                     Holder::File(file.node().byte_range())
                 }
                 other => panic!("node or file owner, found {other:?}"),
@@ -283,11 +289,16 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
             (candidate.get().disposition, fragment_span(fragment.get()))
         })
         .collect();
-    let assessments = unordered(index.assessments().map(|assessment| Pending {
-        axis: assessment.get().axis,
-        reason: assessment.get().reason,
-        node: assessment.get().node.map(|node| site(node.node())),
-        document: index.assessed_document(assessment).unwrap().map(position),
+    let assessments = unordered(index.assessments().map(|assessment| {
+        Pending {
+            axis: assessment.get().axis,
+            reason: assessment.get().reason,
+            node: assessment
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
+            document: index.assessed_document(assessment).unwrap().map(position),
+        }
     }));
     // This source adapter is partial for both variants.
     assert_eq!(index.capability(), Capability::Partial);

@@ -282,7 +282,7 @@ fn evidence_validation_rejects_same_id_changed_context_and_wrong_document() {
         references.validate(documents[1], node),
         Err("qualification reference evidence is not a document fragment")
     );
-    let mut edited = node.node();
+    let mut edited = node.node().as_tree_sitter();
     edited.edit(&tree_sitter::InputEdit {
         start_byte: 0,
         old_end_byte: 0,

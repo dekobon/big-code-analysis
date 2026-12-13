@@ -79,7 +79,7 @@ fn parse(lang: LANG, source: &[u8]) -> AnyParser {
 fn identity(node: NodeEvidence<'_>, kind: &str, range: Range<usize>) {
     assert_eq!(node.node().kind(), kind);
     assert_eq!(node.node().byte_range(), range);
-    node.validate(node.node()).unwrap();
+    node.validate(node.node().as_tree_sitter()).unwrap();
 }
 
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]

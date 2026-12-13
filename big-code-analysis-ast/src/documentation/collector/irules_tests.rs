@@ -219,12 +219,14 @@ fn associations(index: &DocumentationIndex<'_>) -> Vec<AssociationView> {
             AssociationView {
                 document: position(facts.associated_document(association).unwrap()).unwrap(),
                 resolution: edge.resolution,
-                binding: edge.binding.map(|node| spelled(node.node())),
-                scope: spelled(edge.lexical_scope.node()),
+                binding: edge
+                    .binding
+                    .map(|node| spelled(node.node().as_tree_sitter())),
+                scope: spelled(edge.lexical_scope.node().as_tree_sitter()),
                 owners: (0..edge.owner_count())
                     .map(
                         |at| match facts.associated_owner(association, at).unwrap().get() {
-                            Owner::Node(node) => spelled(node.node()),
+                            Owner::Node(node) => spelled(node.node().as_tree_sitter()),
                             other => panic!("unexpected association owner: {other:?}"),
                         },
                     )
@@ -240,7 +242,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
     let owners = facts
         .owners()
         .map(|owner| match owner.get() {
-            Owner::File(node) | Owner::Node(node) => spelled(node.node()),
+            Owner::File(node) | Owner::Node(node) => spelled(node.node().as_tree_sitter()),
             other => panic!("unexpected iRules owner: {other:?}"),
         })
         .collect();
@@ -252,7 +254,10 @@ fn published(index: &DocumentationIndex<'_>) -> View {
         .map(|assessment| AssessmentView {
             axis: assessment.get().axis,
             reason: assessment.get().reason,
-            node: assessment.get().node.map(|node| spelled(node.node())),
+            node: assessment
+                .get()
+                .node
+                .map(|node| spelled(node.node().as_tree_sitter())),
             document: index
                 .assessed_document(assessment)
                 .unwrap()

@@ -355,8 +355,8 @@
     {
       "name": "perl-block-reading-ignores-the-collection-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        let read = match pod_block(&self.index.source, block.node(), budget)? {",
-      "new": "        let read = match crate::documentation::budget::infallible(pod_block(\n            &self.index.source,\n            block.node(),\n            &crate::documentation::budget::NoBudget,\n        )) {",
+      "old": "        let read = match pod_block(&self.index.source, block.node().as_tree_sitter(), budget)? {",
+      "new": "        let read = match crate::documentation::budget::infallible(pod_block(\n            &self.index.source,\n            block.node().as_tree_sitter(),\n            &crate::documentation::budget::NoBudget,\n        )) {",
       "expect": ["documentation::collector::perl_tests::perl_block_classification_is_charged_to_the_collection"]
     },
     {

@@ -236,7 +236,7 @@ fn site(node: tree_sitter::Node<'_>) -> Site {
 fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
-    let node = fragment.node().unwrap().node();
+    let node = fragment.node().unwrap().node().as_tree_sitter();
     assert_eq!((node.kind(), node.start_byte()), ("comment", range.start));
     range
 }
@@ -279,12 +279,15 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             // decides what a file document is.
             assert_eq!(document.get().role(), DocumentRole::Primary);
             let first = facts.document_fragment(document, 0).unwrap();
-            let comment = first.get().node().unwrap().node();
-            assert_eq!(Some(attachment.lexical_scope.node()), comment.parent());
+            let comment = first.get().node().unwrap().node().as_tree_sitter();
+            assert_eq!(
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
+                comment.parent()
+            );
             let owners = (0..attachment.owner_count())
                 .map(
                     |at| match facts.associated_owner(association, at).unwrap().get() {
-                        Owner::Node(declared) => site(declared.node()),
+                        Owner::Node(declared) => site(declared.node().as_tree_sitter()),
                         other => panic!("a node owner, found {other:?}"),
                     },
                 )
@@ -293,8 +296,10 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                 document: ordered.iter().position(|known| *known == document).unwrap(),
                 resolution: attachment.resolution,
                 owners,
-                binding: attachment.binding.map(|node| site(node.node())),
-                scope: site(attachment.lexical_scope.node()),
+                binding: attachment
+                    .binding
+                    .map(|node| site(node.node().as_tree_sitter())),
+                scope: site(attachment.lexical_scope.node().as_tree_sitter()),
             }
         })
         .collect();
@@ -309,7 +314,10 @@ fn published(index: &DocumentationIndex<'_>) -> View {
         Pending {
             axis: assessment.get().axis,
             reason: assessment.get().reason,
-            node: assessment.get().node.map(|node| site(node.node())),
+            node: assessment
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
             document: index
                 .assessed_document(assessment)
                 .unwrap()
@@ -419,7 +427,7 @@ fn check(case: &Case) {
             panic!("{name} {range:?}: one owner, found {owners:?}")
         };
         assert!(
-            matches!(owner.get(), Owner::Node(declared) if declared.node() == node),
+            matches!(owner.get(), Owner::Node(declared) if declared.node().as_tree_sitter() == node),
             "{name} {range:?}"
         );
         let query = index.node_associations(node).unwrap();

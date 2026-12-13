@@ -37,7 +37,7 @@ impl<'s> AttributeFields<'s> {
             budget.step()?;
             attribute_children::record();
             let record = &canonical.nodes[child.0];
-            let node = record.evidence.node();
+            let node = record.evidence.node().as_tree_sitter();
             match record.field {
                 Some("value") => fields.value = Some(node),
                 Some("arguments") => fields.arguments = true,

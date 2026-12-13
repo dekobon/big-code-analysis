@@ -152,13 +152,16 @@ fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
     assert_eq!(
-        fragment.node().map(|node| site(node.node())),
+        fragment
+            .node()
+            .map(|node| site(node.node().as_tree_sitter())),
         Some(("comment", range.clone()))
     );
     range
 }
 
 #[cfg(feature = "lua")]
+#[allow(clippy::too_many_lines)]
 fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> View {
     // bca: suppress(halstead) -- one reading of the four published lists and the rules they share.
     let facts = index.facts();
@@ -193,23 +196,26 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
             let document = facts.associated_document(association).unwrap();
             assert_eq!(ordered.get(at), Some(&document));
             let first = facts.document_fragment(document, 0).unwrap();
-            let comment = first.get().node().unwrap().node();
-            assert_eq!(Some(attachment.lexical_scope.node()), comment.parent());
+            let comment = first.get().node().unwrap().node().as_tree_sitter();
+            assert_eq!(
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
+                comment.parent()
+            );
             let owner = facts.associated_owner(association, 0).unwrap();
             let holder = match owner.get() {
                 Owner::Node(declared) => {
                     assert_eq!(
                         attachment
                             .binding
-                            .map(NodeEvidence::node)
+                            .map(|n| n.node().as_tree_sitter())
                             .map(|node| node.byte_range()),
                         Some(declared.node().byte_range())
                     );
-                    let (kind, range) = site(declared.node());
+                    let (kind, range) = site(declared.node().as_tree_sitter());
                     Holder::Node(kind, range)
                 }
                 Owner::File(file) => {
-                    assert_eq!(file.node(), root);
+                    assert_eq!(file.node().as_tree_sitter(), root);
                     assert!(attachment.binding.is_none());
                     Holder::File(file.node().byte_range())
                 }
@@ -222,8 +228,8 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
                     };
                     assert_eq!(parent.node().kind(), "field");
                     assert_eq!(
-                        attachment.binding.map(NodeEvidence::node),
-                        Some(parent.node())
+                        attachment.binding.map(|n| n.node().as_tree_sitter()),
+                        Some(parent.node().as_tree_sitter())
                     );
                     Holder::Slot(span(&slot.source), parent.node().byte_range())
                 }
@@ -243,7 +249,10 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         Pending {
             axis: assessment.get().axis,
             reason: assessment.get().reason,
-            node: assessment.get().node.map(|node| site(node.node())),
+            node: assessment
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
             document: index
                 .assessed_document(assessment)
                 .unwrap()
@@ -1334,11 +1343,15 @@ fn lua_unit2_nonroot_wrapper_binds_the_block_and_owns_the_first_statement() {
     );
     let association = indexes[0].associations().next().unwrap();
     assert_eq!(
-        association.get().binding.map(NodeEvidence::node).map(site),
+        association
+            .get()
+            .binding
+            .map(|n| n.node().as_tree_sitter())
+            .map(site),
         Some(("block", 25..30))
     );
     assert_eq!(
-        site(association.get().lexical_scope.node()),
+        site(association.get().lexical_scope.node().as_tree_sitter()),
         ("do_statement", 12..34)
     );
 }
@@ -1474,7 +1487,12 @@ fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        site(index.canonical.nodes[list.0].evidence.node()),
+        site(
+            index.canonical.nodes[list.0]
+                .evidence
+                .node()
+                .as_tree_sitter()
+        ),
         ("variable_list", 28..29)
     );
     // expected: `local`, the assignment and its `variable_list` child.
@@ -1483,7 +1501,12 @@ fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        site(index.canonical.nodes[name.0].evidence.node()),
+        site(
+            index.canonical.nodes[name.0]
+                .evidence
+                .node()
+                .as_tree_sitter()
+        ),
         ("identifier", 28..29)
     );
     // expected: the list's identifier adds one read to the preceding three.
@@ -1519,7 +1542,12 @@ fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        site(index.canonical.nodes[name.0].evidence.node()),
+        site(
+            index.canonical.nodes[name.0]
+                .evidence
+                .node()
+                .as_tree_sitter()
+        ),
         ("identifier", 36..37)
     );
     // expected: local, comment, assignment, variable list and name are five children read.
@@ -1722,7 +1750,12 @@ fn lua_unit2_field_name_scan_charges_and_skips_comment() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        site(indexes[0].canonical.nodes[name.0].evidence.node()),
+        site(
+            indexes[0].canonical.nodes[name.0]
+                .evidence
+                .node()
+                .as_tree_sitter()
+        ),
         ("identifier", 35..40)
     );
     // expected: the first field child is the name, so no comment after it is read.

@@ -306,8 +306,12 @@ fn record_type_owner_does_not_become_the_synthetic_header_space() {
     };
     assert_eq!(node.node().kind(), "record_declaration");
     assert_eq!(
-        node.node(),
-        context.node(record.as_tree_sitter()).unwrap().node()
+        node.node().as_tree_sitter(),
+        context
+            .node(record.as_tree_sitter())
+            .unwrap()
+            .node()
+            .as_tree_sitter()
     );
     assert_eq!(node.node().byte_range(), 11..29);
     assert!(matches!(

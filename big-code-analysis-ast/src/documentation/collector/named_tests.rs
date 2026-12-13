@@ -413,10 +413,13 @@ fn ambiguous_candidates_keep_structured_qualification_and_reference_identity() {
                     let Owner::Node(node) = owner.get() else {
                         panic!("candidate")
                     };
-                    assert_eq!(node.node(), qualification.get().node.node());
+                    assert_eq!(
+                        node.node().as_tree_sitter(),
+                        qualification.get().node.node().as_tree_sitter()
+                    );
                     assert!(
                         index
-                            .node_associations(node.node())
+                            .node_associations(node.node().as_tree_sitter())
                             .unwrap()
                             .qualifications()
                             .any(|q| q == qualification)

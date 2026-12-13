@@ -140,7 +140,9 @@ fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
     assert_eq!(
-        fragment.node().map(|node| site(node.node())),
+        fragment
+            .node()
+            .map(|node| site(node.node().as_tree_sitter())),
         Some(("comment", range.clone()))
     );
     range
@@ -157,6 +159,7 @@ fn origin_run(origin: &Origin<'_>) -> Run {
 }
 
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
+#[allow(clippy::too_many_lines)]
 fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> View {
     // bca: suppress(halstead) -- one reading of the four published lists and their shared rules.
     let facts = index.facts();
@@ -192,12 +195,15 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
             let document = facts.associated_document(association).unwrap();
             assert_eq!(ordered.get(at), Some(&document));
             let first = facts.document_fragment(document, 0).unwrap();
-            let comment_node = first.get().node().unwrap().node();
-            assert_eq!(Some(attachment.lexical_scope.node()), comment_node.parent());
+            let comment_node = first.get().node().unwrap().node().as_tree_sitter();
+            assert_eq!(
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
+                comment_node.parent()
+            );
             let owner = facts.associated_owner(association, 0).unwrap();
             match owner.get() {
                 Owner::Node(declared) => {
-                    let node = declared.node();
+                    let node = declared.node().as_tree_sitter();
                     let binding = if node.kind() == "variable_declarator" {
                         let declaration = node.parent();
                         if declaration.is_some_and(|parent| {
@@ -217,13 +223,16 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
                     } else {
                         Some(node)
                     };
-                    assert_eq!(attachment.binding.map(NodeEvidence::node), binding);
+                    assert_eq!(
+                        attachment.binding.map(|n| n.node().as_tree_sitter()),
+                        binding
+                    );
                     let (kind, range) = site(node);
                     Holder::Node(kind, range)
                 }
                 Owner::File(file) => {
-                    assert_eq!(file.node(), root);
-                    assert!(file.node().parent().is_none());
+                    assert_eq!(file.node().as_tree_sitter(), root);
+                    assert!(file.node().as_tree_sitter().parent().is_none());
                     assert!(attachment.binding.is_none());
                     Holder::File(file.node().byte_range())
                 }
@@ -242,7 +251,10 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         Pending {
             axis: assessment.get().axis,
             reason: assessment.get().reason,
-            node: assessment.get().node.map(|node| site(node.node())),
+            node: assessment
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
             document: index
                 .assessed_document(assessment)
                 .unwrap()
@@ -428,7 +440,9 @@ fn variable_binding_owns_first_declarator(language: LANG) {
             assert_eq!(index.associations().len(), 1);
             let association = index.associations().next().unwrap();
             let owner = index.facts().associated_owner(association, 0).unwrap();
-            assert!(matches!(owner.get(), Owner::Node(node) if node.node() == first));
+            assert!(
+                matches!(owner.get(), Owner::Node(node) if node.node().as_tree_sitter() == first)
+            );
             let query = index.node_projection(declaration).unwrap();
             assert!(!query.pending());
             assert_eq!(query.owners().len(), 1);
@@ -709,7 +723,9 @@ fn typescript_variable_binding_is_owned_by_its_declarator_node() {
     assert!(!projection.pending());
     assert_eq!(projection.owners().len(), 1);
     let owner = projection.owners().next().unwrap();
-    assert!(matches!(owner.get(), Owner::Node(node) if node.node() == declarator.as_tree_sitter()));
+    assert!(
+        matches!(owner.get(), Owner::Node(node) if node.node().as_tree_sitter() == declarator.as_tree_sitter())
+    );
     assert!(
         !index
             .node_projection(declarator.as_tree_sitter())
@@ -1035,7 +1051,10 @@ fn exported_declaration_owns_the_block_and_the_export_is_the_binding(language: L
             let Owner::Node(declared) = found.get() else {
                 panic!("node owner: {found:?}")
             };
-            assert_eq!(site(declared.node()), (kind, owner.clone()));
+            assert_eq!(
+                site(declared.node().as_tree_sitter()),
+                (kind, owner.clone())
+            );
             let query = index.node_associations(wrapper).unwrap();
             assert_eq!(query.associations().len(), 1);
             assert!(!query.projection_pending());

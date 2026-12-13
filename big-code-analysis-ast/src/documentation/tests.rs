@@ -232,8 +232,8 @@ fn disjoint_pod_occurrences_can_share_one_opaque_node() {
         b"=head1 B\n\nb\n\n=cut"
     );
     assert_eq!(
-        fragments[0].get().node().unwrap().node(),
-        fragments[1].get().node().unwrap().node()
+        fragments[0].get().node().unwrap().node().as_tree_sitter(),
+        fragments[1].get().node().unwrap().node().as_tree_sitter()
     );
 }
 

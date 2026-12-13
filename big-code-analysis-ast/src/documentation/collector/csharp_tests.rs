@@ -151,13 +151,14 @@ fn run_of(origin: &Origin<'_>) -> Run {
 fn fragment_span(item: &Fragment<'_>) -> Range<usize> {
     assert_eq!(item.form(), FragmentForm::Comment);
     let range = span(item.source());
-    let node = item.node().unwrap().node();
+    let node = item.node().unwrap().node().as_tree_sitter();
     assert_eq!(node.kind(), "comment");
     assert_eq!(node.byte_range(), range);
     range
 }
 
 #[cfg(feature = "csharp")]
+#[allow(clippy::too_many_lines)]
 fn published(index: &DocumentationIndex<'_>) -> View {
     // bca: suppress(halstead) -- one reading of the published documents, associations, and retained evidence.
     let facts = index.facts();
@@ -196,7 +197,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             let (declaration, slots) = match listed[0].get() {
                 Owner::Node(declared) => {
                     assert_eq!(listed.len(), 1);
-                    (declared.node(), Vec::new())
+                    (declared.node().as_tree_sitter(), Vec::new())
                 }
                 Owner::Slot(_) => {
                     let mut found = Vec::new();
@@ -209,8 +210,11 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                         let Owner::Node(node) = parent.get() else {
                             panic!("a declaration, found {:?}", parent.get())
                         };
-                        assert!(enclosing.is_none_or(|previous| previous == node.node()));
-                        enclosing = Some(node.node());
+                        assert!(
+                            enclosing
+                                .is_none_or(|previous| previous == node.node().as_tree_sitter())
+                        );
+                        enclosing = Some(node.node().as_tree_sitter());
                         assert_eq!(slot.ordinal, ordinal);
                         found.push((slot.role, slot.ordinal, span(&slot.source)));
                     }
@@ -221,7 +225,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             // Both follow from the tree: the binding is the owner itself, and the lexical
             // scope is the parent of the first comment of the document.
             assert_eq!(
-                attachment.binding.map(NodeEvidence::node),
+                attachment.binding.map(|n| n.node().as_tree_sitter()),
                 Some(declaration)
             );
             let document = facts.associated_document(association).unwrap();
@@ -229,9 +233,9 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             assert_eq!(attachment.convention.name(), "csharp-xml");
             assert_eq!(attachment.publication, Publication::Unknown);
             let first = facts.document_fragment(document, 0).unwrap();
-            let first_comment = first.get().node().unwrap().node();
+            let first_comment = first.get().node().unwrap().node().as_tree_sitter();
             assert_eq!(
-                Some(attachment.lexical_scope.node()),
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
                 first_comment.parent()
             );
             (

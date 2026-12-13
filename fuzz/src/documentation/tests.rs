@@ -52,7 +52,7 @@ fn positive(index: &DocumentationIndex<'_>, row: &Value) {
     );
     assert_eq!(
         index
-            .node_associations(node.node())
+            .node_associations(node.node().as_tree_sitter())
             .unwrap()
             .associations()
             .len(),

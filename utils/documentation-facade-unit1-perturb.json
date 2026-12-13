@@ -221,8 +221,8 @@
     {
       "name": "nodes-of-another-tree-not-told-apart",
       "file": "big-code-analysis-ast/src/documentation/canonical.rs",
-      "old": "        if node.into_raw().tree != self.root.node().into_raw().tree {",
-      "new": "        if false && node.into_raw().tree != self.root.node().into_raw().tree {",
+      "old": "        if node.into_raw().tree != self.root.node().as_tree_sitter().into_raw().tree {",
+      "new": "        if false && node.into_raw().tree != self.root.node().as_tree_sitter().into_raw().tree {",
       "expect": [
         "documentation_facade::two_indexes_over_one_ast_are_independent"
       ]

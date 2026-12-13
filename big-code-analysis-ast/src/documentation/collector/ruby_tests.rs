@@ -195,7 +195,7 @@ fn site(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
 fn fragment_span(fragment: &Fragment<'_>, source: &[u8]) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
-    let node = fragment.node().unwrap().node();
+    let node = fragment.node().unwrap().node().as_tree_sitter();
     assert_eq!((node.kind(), node.start_byte()), ("comment", range.start));
     // LF comments end with the spelling; on CRLF the tree node alone includes the CR.
     assert!(matches!(&source[range.end..node.end_byte()], b"" | b"\r"));
@@ -238,21 +238,21 @@ fn published(index: &DocumentationIndex<'_>, source: &[u8]) -> View {
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             let first = facts.document_fragment(document, 0).unwrap();
-            let first_comment = first.get().node().unwrap().node();
+            let first_comment = first.get().node().unwrap().node().as_tree_sitter();
             let last = facts
                 .document_fragment(document, document.get().fragment_count() - 1)
                 .unwrap();
-            let last_comment = last.get().node().unwrap().node();
+            let last_comment = last.get().node().unwrap().node().as_tree_sitter();
             // Both the binding and scope follow from the comment nodes in the parse tree.
             assert_eq!(
-                attachment.binding.map(NodeEvidence::node),
+                attachment.binding.map(|n| n.node().as_tree_sitter()),
                 last_comment.next_sibling()
             );
             assert_eq!(
-                Some(attachment.lexical_scope.node()),
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
                 first_comment.parent()
             );
-            let binding = attachment.binding.unwrap().node();
+            let binding = attachment.binding.unwrap().node().as_tree_sitter();
             let expected_owner = if binding.kind() == "body_statement" {
                 binding.child(0).unwrap()
             } else {
@@ -262,11 +262,11 @@ fn published(index: &DocumentationIndex<'_>, source: &[u8]) -> View {
             let Owner::Node(declared) = owner.get() else {
                 panic!("a node owner, found {:?}", owner.get())
             };
-            assert_eq!(declared.node(), expected_owner);
+            assert_eq!(declared.node().as_tree_sitter(), expected_owner);
             Link {
                 document: position(document),
                 resolution: attachment.resolution,
-                owner: site(declared.node()),
+                owner: site(declared.node().as_tree_sitter()),
             }
         })
         .collect();
@@ -280,11 +280,16 @@ fn published(index: &DocumentationIndex<'_>, source: &[u8]) -> View {
             )
         })
         .collect();
-    let assessments = unordered(index.assessments().map(|assessment| Pending {
-        axis: assessment.get().axis,
-        reason: assessment.get().reason,
-        node: assessment.get().node.map(|node| site(node.node())),
-        document: index.assessed_document(assessment).unwrap().map(position),
+    let assessments = unordered(index.assessments().map(|assessment| {
+        Pending {
+            axis: assessment.get().axis,
+            reason: assessment.get().reason,
+            node: assessment
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
+            document: index.assessed_document(assessment).unwrap().map(position),
+        }
     }));
     assert_eq!(index.capability(), Capability::Partial);
     // Qualifications belong to named-reference commands, which none of these YARD cases has.
@@ -298,6 +303,7 @@ fn published(index: &DocumentationIndex<'_>, source: &[u8]) -> View {
 }
 
 #[cfg(feature = "ruby")]
+#[allow(clippy::too_many_lines)]
 fn complete(index: &DocumentationIndex<'_>, source: &[u8]) -> CompleteView {
     // bca: suppress(halstead) -- one complete view of the published facts for Ruby Unit 2.
     let facts = index.facts();
@@ -355,7 +361,7 @@ fn complete(index: &DocumentationIndex<'_>, source: &[u8]) -> CompleteView {
                                 0
                             );
                             Owned::Property {
-                                enclosing: site(node.node()),
+                                enclosing: site(node.node().as_tree_sitter()),
                                 ordinal: at,
                                 source: span(&slot.source),
                             }
@@ -367,8 +373,10 @@ fn complete(index: &DocumentationIndex<'_>, source: &[u8]) -> CompleteView {
             Edge {
                 document: position(facts.associated_document(association).unwrap()),
                 resolution: attachment.resolution,
-                binding: attachment.binding.map(|node| site(node.node())),
-                scope: site(attachment.lexical_scope.node()),
+                binding: attachment
+                    .binding
+                    .map(|node| site(node.node().as_tree_sitter())),
+                scope: site(attachment.lexical_scope.node().as_tree_sitter()),
                 owners,
             }
         })
@@ -383,11 +391,16 @@ fn complete(index: &DocumentationIndex<'_>, source: &[u8]) -> CompleteView {
             )
         })
         .collect();
-    let assessments = unordered(index.assessments().map(|assessment| Pending {
-        axis: assessment.get().axis,
-        reason: assessment.get().reason,
-        node: assessment.get().node.map(|node| site(node.node())),
-        document: index.assessed_document(assessment).unwrap().map(position),
+    let assessments = unordered(index.assessments().map(|assessment| {
+        Pending {
+            axis: assessment.get().axis,
+            reason: assessment.get().reason,
+            node: assessment
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
+            document: index.assessed_document(assessment).unwrap().map(position),
+        }
     }));
     assert_eq!(index.capability(), Capability::Partial);
     assert_eq!(index.qualifications().len(), 0);
@@ -497,7 +510,7 @@ fn ruby_visibility_wrapped_methods_resolve_to_the_inner_method() {
         let Owner::Node(method) = owner.get() else {
             panic!("method owner")
         };
-        assert_eq!(site(method.node()), ("method", 24..34));
+        assert_eq!(site(method.node().as_tree_sitter()), ("method", 24..34));
         for kind in ["call", "method"] {
             let node = parser
                 .root_node()
@@ -734,7 +747,7 @@ fn ruby_attribute_forms_and_visibility_variants_keep_their_owners() {
             let Owner::Node(node) = owner.get() else {
                 panic!("method owner")
             };
-            assert_eq!(site(node.node()), expected);
+            assert_eq!(site(node.node().as_tree_sitter()), expected);
         }
     }
 }
@@ -898,7 +911,7 @@ fn ruby_visibility_comment_is_not_a_method() {
         else {
             panic!("method owner")
         };
-        assert_eq!(site(owner.node()), ("method", 25..35));
+        assert_eq!(site(owner.node().as_tree_sitter()), ("method", 25..35));
     }
 }
 

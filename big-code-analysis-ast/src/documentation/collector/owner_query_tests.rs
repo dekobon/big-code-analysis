@@ -1523,7 +1523,7 @@ fn documented_declarator_answers_for_itself(language: LANG) {
     };
     let association = index.associations().next().unwrap();
     let owner = index.associated_owner(association, 0).unwrap();
-    assert!(matches!(owner.get(), Owner::Node(node) if node.node() == first));
+    assert!(matches!(owner.get(), Owner::Node(node) if node.node().as_tree_sitter() == first));
     for node in [documented, first] {
         assert_eq!(owners_of(&index, node), [owner], "{}", node.kind());
         assert_eq!(

@@ -63,7 +63,9 @@ fn assert_positive(
             panic!("expected node owner")
         };
         assert_eq!(node.node().byte_range(), owner, "{language:?}");
-        let query = index.node_associations(node.node()).unwrap();
+        let query = index
+            .node_associations(node.node().as_tree_sitter())
+            .unwrap();
         assert_eq!(query.associations().count(), 1);
         let origins: Vec<_> = complete.origins(0..text.len()).unwrap().collect();
         assert_eq!(origins.len(), 1);
@@ -576,10 +578,13 @@ fn typescript_wrappers_resolve_to_explicit_declarations() {
             node.node().kind(),
             "function_declaration" | "function_signature"
         ));
-        assert_ne!(node.node(), association.get().binding.unwrap().node());
+        assert_ne!(
+            node.node().as_tree_sitter(),
+            association.get().binding.unwrap().node().as_tree_sitter()
+        );
         assert_eq!(
             index
-                .node_associations(node.node())
+                .node_associations(node.node().as_tree_sitter())
                 .unwrap()
                 .associations()
                 .len(),
@@ -963,7 +968,7 @@ fn go_group_and_spec_have_separate_documents_and_owners() {
         assert_eq!(node.node().kind(), kind);
         assert_eq!(
             index
-                .node_associations(node.node())
+                .node_associations(node.node().as_tree_sitter())
                 .unwrap()
                 .associations()
                 .len(),
@@ -996,7 +1001,7 @@ fn ruby_modifier_and_body_wrappers_project_the_semantic_method() {
         assert_eq!(node.node().kind(), "method");
         assert_eq!(
             index
-                .node_associations(node.node())
+                .node_associations(node.node().as_tree_sitter())
                 .unwrap()
                 .associations()
                 .len(),

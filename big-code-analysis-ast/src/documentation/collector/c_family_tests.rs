@@ -205,7 +205,7 @@ fn holder<'s>(
     root: tree_sitter::Node<'_>,
 ) -> Holder {
     match owner.get() {
-        Owner::Node(declared) => Holder::Node(site(declared.node())),
+        Owner::Node(declared) => Holder::Node(site(declared.node().as_tree_sitter())),
         Owner::Slot(slot) => {
             let enclosing = facts.slot_enclosing(owner).unwrap();
             let Owner::Node(declared) = enclosing.get() else {
@@ -215,11 +215,11 @@ fn holder<'s>(
                 role: slot.role,
                 ordinal: slot.ordinal,
                 source: span(&slot.source),
-                enclosing: site(declared.node()),
+                enclosing: site(declared.node().as_tree_sitter()),
             }
         }
         Owner::File(file) => {
-            assert_eq!(file.node(), root);
+            assert_eq!(file.node().as_tree_sitter(), root);
             Holder::File(file.node().byte_range())
         }
         other => panic!("a node, slot or file owner, found {other:?}"),
@@ -248,7 +248,9 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
                         // the spelling is one whole comment node.
                         assert_eq!(fragment.form(), FragmentForm::Comment);
                         assert_eq!(
-                            fragment.node().map(|carrier| site(carrier.node())),
+                            fragment
+                                .node()
+                                .map(|carrier| site(carrier.node().as_tree_sitter())),
                             Some(("comment", range.clone()))
                         );
                         range
@@ -274,9 +276,9 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
             // comment of the document.
             let document = facts.associated_document(association).unwrap();
             let first = facts.document_fragment(document, 0).unwrap();
-            let first_comment = first.get().node().unwrap().node();
+            let first_comment = first.get().node().unwrap().node().as_tree_sitter();
             assert_eq!(
-                Some(attachment.lexical_scope.node()),
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
                 first_comment.parent()
             );
             Link {
@@ -288,7 +290,9 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
                         holder(facts, owner, root)
                     })
                     .collect(),
-                binding: attachment.binding.map(|wrapper| site(wrapper.node())),
+                binding: attachment
+                    .binding
+                    .map(|wrapper| site(wrapper.node().as_tree_sitter())),
             }
         })
         .collect();
@@ -299,17 +303,25 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
             let range = span(fragment.get().source());
             assert_eq!(fragment.get().form(), FragmentForm::Comment);
             assert_eq!(
-                fragment.get().node().map(|carrier| site(carrier.node())),
+                fragment
+                    .get()
+                    .node()
+                    .map(|carrier| site(carrier.node().as_tree_sitter())),
                 Some(("comment", range.clone()))
             );
             (candidate.get().disposition, range)
         })
         .collect();
-    let assessments = unordered(index.assessments().map(|assessment| Pending {
-        axis: assessment.get().axis,
-        reason: assessment.get().reason,
-        node: assessment.get().node.map(|about| site(about.node())),
-        document: index.assessed_document(assessment).unwrap().map(position),
+    let assessments = unordered(index.assessments().map(|assessment| {
+        Pending {
+            axis: assessment.get().axis,
+            reason: assessment.get().reason,
+            node: assessment
+                .get()
+                .node
+                .map(|about| site(about.node().as_tree_sitter())),
+            document: index.assessed_document(assessment).unwrap().map(position),
+        }
     }));
     // The same for every source here: the Doxygen adapter is partial. A qualification
     // record states that a command which names its declaration, or the declaration it
@@ -1526,7 +1538,10 @@ fn unit2_comma(language: LANG) {
     assert_eq!(span(fragment.get().source()), 15..25);
     assert_eq!(fragment.get().form(), FragmentForm::Comment);
     assert_eq!(
-        fragment.get().node().map(|node| site(node.node())),
+        fragment
+            .get()
+            .node()
+            .map(|node| site(node.node().as_tree_sitter())),
         Some(("comment", 15..25))
     );
     assert_eq!(
@@ -1642,7 +1657,10 @@ fn unit2_comma(language: LANG) {
     assert_eq!(awaiting.len(), 1);
     if language == LANG::C {
         assert_eq!(
-            awaiting[0].get().node.map(|node| site(node.node())),
+            awaiting[0]
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
             Some((",", 24..25))
         );
     }

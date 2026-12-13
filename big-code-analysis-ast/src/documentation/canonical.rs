@@ -100,7 +100,7 @@ impl<'s> CanonicalNodes<'s> {
     }
 
     pub(super) fn node(&self, id: NodeId) -> tree_sitter::Node<'s> {
-        self.nodes[id.0].evidence.node()
+        self.nodes[id.0].evidence.node().as_tree_sitter()
     }
 
     pub(super) fn children_of(&self, id: NodeId) -> &[NodeId] {
@@ -112,7 +112,7 @@ impl<'s> CanonicalNodes<'s> {
     }
 
     pub(super) fn lookup(&self, node: tree_sitter::Node<'_>) -> Result<NodeId, SourceError> {
-        if node.into_raw().tree != self.root.node().into_raw().tree {
+        if node.into_raw().tree != self.root.node().as_tree_sitter().into_raw().tree {
             return Err(SourceError::ForeignTree);
         }
         let first = self.by_id.get(&node.id()).copied();

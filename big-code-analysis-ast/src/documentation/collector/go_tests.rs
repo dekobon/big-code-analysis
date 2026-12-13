@@ -175,7 +175,7 @@ fn run_of(origin: &Origin<'_>) -> Run {
 fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
-    let carrier = fragment.node().unwrap().node();
+    let carrier = fragment.node().unwrap().node().as_tree_sitter();
     assert_eq!(
         (carrier.kind(), carrier.start_byte()),
         ("comment", range.start)
@@ -202,7 +202,7 @@ fn owner_node<'s>(
     let Owner::Node(declared) = around.get() else {
         panic!("a node around the slot, found {:?}", around.get())
     };
-    declared.node()
+    declared.node().as_tree_sitter()
 }
 
 /// The byte range of the name of each field slot that owns the association, in its
@@ -286,13 +286,13 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             // around the owning slots, and the lexical scope is the parent of the first
             // comment of the document.
             assert_eq!(
-                attachment.binding.map(NodeEvidence::node),
+                attachment.binding.map(|n| n.node().as_tree_sitter()),
                 Some(declaration)
             );
             let first = facts.document_fragment(document, 0).unwrap();
-            let first_comment = first.get().node().unwrap().node();
+            let first_comment = first.get().node().unwrap().node().as_tree_sitter();
             assert_eq!(
-                Some(attachment.lexical_scope.node()),
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
                 first_comment.parent()
             );
             (
@@ -514,7 +514,7 @@ fn go_declaration_kinds_own_the_comment_above_them() {
             let Owner::Node(itself) = owner.get() else {
                 panic!("a node owner, found {:?}", owner.get())
             };
-            assert_eq!(itself.node(), declared);
+            assert_eq!(itself.node().as_tree_sitter(), declared);
         }
         let query = index.node_associations(declaration).unwrap();
         assert_eq!(query.associations().len(), 1);
@@ -1370,7 +1370,7 @@ fn texts(index: &DocumentationIndex<'_>) -> Vec<(Vec<Range<usize>>, String)> {
 fn owner_text<'s>(index: &DocumentationIndex<'s>, owner: FactRef<'_, Owner<'s>>) -> String {
     match owner.get() {
         Owner::Node(declared) => {
-            let (kind, range) = site(declared.node());
+            let (kind, range) = site(declared.node().as_tree_sitter());
             format!("{kind} {}..{}", range.start, range.end)
         }
         Owner::Slot(slot) => {
@@ -1391,7 +1391,7 @@ fn owner_text<'s>(index: &DocumentationIndex<'s>, owner: FactRef<'_, Owner<'s>>)
             )
         }
         Owner::File(file) => {
-            let (kind, range) = site(file.node());
+            let (kind, range) = site(file.node().as_tree_sitter());
             format!("file {kind} {}..{}", range.start, range.end)
         }
         other => panic!("a node, a field slot or the file, found {other:?}"),
@@ -1429,8 +1429,8 @@ fn edges(index: &DocumentationIndex<'_>) -> Vec<Edge> {
                     .unwrap(),
                 attachment.resolution,
                 owners,
-                site(attachment.binding.unwrap().node()),
-                site(attachment.lexical_scope.node()),
+                site(attachment.binding.unwrap().node().as_tree_sitter()),
+                site(attachment.lexical_scope.node().as_tree_sitter()),
             )
         })
         .collect()
@@ -1453,7 +1453,7 @@ fn pending<'i, 's: 'i>(
             let document = index.assessed_document(assessment).unwrap();
             (
                 assessment.get().reason,
-                site(assessment.get().node.unwrap().node()),
+                site(assessment.get().node.unwrap().node().as_tree_sitter()),
                 document.map(|document| {
                     index
                         .documents()

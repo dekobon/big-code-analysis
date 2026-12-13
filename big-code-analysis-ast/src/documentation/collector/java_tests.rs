@@ -29,8 +29,8 @@ fn spelled(node: tree_sitter::Node<'_>) -> String {
 #[cfg(feature = "java")]
 fn owner_text<'s>(index: &DocumentationIndex<'s>, owner: FactRef<'_, Owner<'s>>) -> String {
     match owner.get() {
-        Owner::Node(node) => format!("Node({})", spelled(node.node())),
-        Owner::File(node) => format!("File({})", spelled(node.node())),
+        Owner::Node(node) => format!("Node({})", spelled(node.node().as_tree_sitter())),
+        Owner::File(node) => format!("File({})", spelled(node.node().as_tree_sitter())),
         Owner::Slot(slot) => {
             let pieces: Vec<_> = slot
                 .source
@@ -117,8 +117,8 @@ fn associations(index: &DocumentationIndex<'_>) -> Vec<Edge> {
                     .unwrap(),
                 association.get().resolution,
                 owners,
-                association.get().binding.map(|node| spelled(node.node())),
-                spelled(association.get().lexical_scope.node()),
+                association.get().binding.map(|node| spelled(node.node().as_tree_sitter())),
+                spelled(association.get().lexical_scope.node().as_tree_sitter()),
             )
         })
         .collect()
@@ -137,7 +137,10 @@ fn assessments<'i, 's: 'i>(
             (
                 assessment.get().axis,
                 assessment.get().reason,
-                assessment.get().node.map(|node| spelled(node.node())),
+                assessment
+                    .get()
+                    .node
+                    .map(|node| spelled(node.node().as_tree_sitter())),
                 index
                     .assessed_document(assessment)
                     .unwrap()

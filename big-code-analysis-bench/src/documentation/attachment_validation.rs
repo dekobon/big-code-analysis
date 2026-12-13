@@ -143,8 +143,9 @@ pub(super) fn validate(
         )?;
         let fact = association.get();
         require(
-            fact.binding().is_some_and(|n| n.node() == declaration)
-                && fact.lexical_scope().node() == scope,
+            fact.binding()
+                .is_some_and(|n| n.node().as_tree_sitter() == declaration)
+                && fact.lexical_scope().node().as_tree_sitter() == scope,
             "combined fixture binding/scope identity",
         )?;
         let owner = index.associated_owner(association, 0).map_err(failure)?;
@@ -159,12 +160,12 @@ pub(super) fn validate(
             exact_piece(slot.source(), start + 15..start + 16, b"x")?;
             let enclosing = index.slot_enclosing(owner).map_err(failure)?;
             require(
-                matches!(enclosing.get(), Owner::Node(n) if n.node() == declaration),
+                matches!(enclosing.get(), Owner::Node(n) if n.node().as_tree_sitter() == declaration),
                 "recovery slot enclosure identity",
             )?;
         } else {
             require(
-                matches!(owner.get(), Owner::Node(n) if n.node() == declaration),
+                matches!(owner.get(), Owner::Node(n) if n.node().as_tree_sitter() == declaration),
                 "conditional leaf owner identity",
             )?;
         }

@@ -620,7 +620,7 @@ mod tests {
                     if at != role {
                         return original;
                     }
-                    let mut edited = original.node();
+                    let mut edited = original.node().as_tree_sitter();
                     edited.edit(&InputEdit {
                         start_byte: 0,
                         old_end_byte: 0,
@@ -632,13 +632,13 @@ mod tests {
                     assert_eq!(edited.id(), original.node().id());
                     assert_eq!(
                         edited,
-                        original.node(),
+                        original.node().as_tree_sitter(),
                         "dependency equality ignores context"
                     );
-                    assert_ne!(edited.range(), original.node().range());
+                    assert_ne!(edited.range(), original.node().as_tree_sitter().range());
                     let malformed = context.node(edited).unwrap();
                     assert_eq!(
-                        malformed.validate(original.node()),
+                        malformed.validate(original.node().as_tree_sitter()),
                         Err(SourceError::NoncanonicalNode)
                     );
                     if key == "rust-mixed" && role == EvidenceRole::Binding {

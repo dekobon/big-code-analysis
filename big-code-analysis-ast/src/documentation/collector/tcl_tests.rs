@@ -366,7 +366,7 @@ fn run_of(origin: &Origin<'_>) -> Run {
 fn carried(fragment: &Fragment<'_>) -> (Range<usize>, Carrier) {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
-    let node = fragment.node().unwrap().node();
+    let node = fragment.node().unwrap().node().as_tree_sitter();
     let carrier = match node.kind() {
         "comment" => {
             assert_eq!(node.start_byte(), range.start);
@@ -384,7 +384,7 @@ fn carried(fragment: &Fragment<'_>) -> (Range<usize>, Carrier) {
 /// The body word that holds a row: the parent of its `comment` node, or its carrier.
 #[cfg(feature = "tcl")]
 fn body_of<'s>(fragment: &Fragment<'s>) -> tree_sitter::Node<'s> {
-    let node = fragment.node().unwrap().node();
+    let node = fragment.node().unwrap().node().as_tree_sitter();
     match carried(fragment).1 {
         Carrier::Rows => node.parent().unwrap(),
         Carrier::Body => node,
@@ -456,7 +456,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             assert_eq!(attachment.publication, Publication::Unknown);
             assert!(attachment.binding.is_none());
             let body = body_of(facts.document_fragment(document, 0).unwrap().get());
-            assert_eq!(attachment.lexical_scope.node(), body);
+            assert_eq!(attachment.lexical_scope.node().as_tree_sitter(), body);
             assert_eq!(body.kind(), "braced_word");
             Edge {
                 document: position(document).unwrap(),
@@ -486,7 +486,10 @@ fn published(index: &DocumentationIndex<'_>) -> View {
         .map(|assessment| Pending {
             axis: assessment.get().axis,
             reason: assessment.get().reason,
-            node: assessment.get().node.map(|node| spelled(node.node())),
+            node: assessment
+                .get()
+                .node
+                .map(|node| spelled(node.node().as_tree_sitter())),
             document: index
                 .assessed_document(assessment)
                 .unwrap()
@@ -1551,7 +1554,7 @@ fn tcl_ruff_row_in_the_words_of_an_inner_procedure_leaves_the_outer_incomplete()
                 .unwrap()
                 .assessments()
                 .filter(|assessment| assessment.get().reason == NESTED)
-                .map(|assessment| spelled(assessment.get().node.unwrap().node()))
+                .map(|assessment| spelled(assessment.get().node.unwrap().node().as_tree_sitter()))
                 .collect()
         };
         let outer = node_at(parser.ts_tree(), "procedure", 0..81);
@@ -1640,7 +1643,7 @@ fn tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete() {
                 .unwrap()
                 .assessments()
                 .filter(|assessment| assessment.get().reason == NESTED)
-                .map(|assessment| spelled(assessment.get().node.unwrap().node()))
+                .map(|assessment| spelled(assessment.get().node.unwrap().node().as_tree_sitter()))
                 .collect()
         };
         assert_eq!(nested(outer), [("comment", 39..46)]);
@@ -3037,7 +3040,7 @@ fn tcl_procedure_whose_braced_word_tcl_ends_elsewhere_has_no_owner_and_no_text()
         let candidate = index.evidence().next().unwrap();
         let fragment = index.evidence_fragment(candidate).unwrap();
         assert_eq!(
-            spelled(fragment.get().node().unwrap().node()),
+            spelled(fragment.get().node().unwrap().node().as_tree_sitter()),
             ("braced_word", 10..34)
         );
     }

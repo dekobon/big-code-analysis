@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use crate::node::Node;
 pub use crate::work::SourceError;
 use crate::work::budget::{NoBudget, WorkBudget, WorkPhase, in_phase, infallible};
 
@@ -319,8 +320,8 @@ pub struct NodeEvidence<'s> {
 impl<'s> NodeEvidence<'s> {
     /// Exact node recorded during canonical traversal.
     #[must_use]
-    pub fn node(self) -> tree_sitter::Node<'s> {
-        self.canonical
+    pub fn node(self) -> Node<'s> {
+        Node::from_tree_sitter(self.canonical)
     }
 
     /// Validate tree and full node context rather than only ID or byte range.

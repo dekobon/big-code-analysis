@@ -2,7 +2,6 @@
 
 use super::literals::{LiteralPolicy, decode};
 use super::{TextBuilder, TextError, cleanup};
-use crate::Node;
 use crate::documentation::budget::WorkBudget;
 use crate::documentation::byte_scan;
 use crate::documentation::{Content, Fragment, SourceContext, SourceError, UnavailableReason};
@@ -23,12 +22,8 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
     for fragment in fragments {
         budget.step().map_err(Into::into)?;
         let literal = match fragment.node() {
-            Some(evidence) => python_string_literal(
-                &Node::from_tree_sitter(evidence.node()),
-                context.bytes(),
-                budget,
-            )
-            .map_err(Into::into)?,
+            Some(evidence) => python_string_literal(&evidence.node(), context.bytes(), budget)
+                .map_err(Into::into)?,
             None => None,
         };
         if let Some(literal) = &literal
@@ -88,7 +83,7 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
 mod tests {
     use super::*;
     use crate::documentation::{CompleteContent, FragmentForm};
-    use crate::{AnyParser, LANG};
+    use crate::{AnyParser, LANG, Node};
     use std::cell::Cell;
 
     /// Counts `step` calls and sums `bytes` charges.

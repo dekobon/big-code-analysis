@@ -167,7 +167,9 @@ fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
     assert_eq!(
-        fragment.node().map(|node| site(node.node())),
+        fragment
+            .node()
+            .map(|node| site(node.node().as_tree_sitter())),
         Some(("comment", range.clone()))
     );
     range
@@ -184,6 +186,7 @@ fn origin_run(origin: &Origin<'_>) -> Run {
 }
 
 #[cfg(feature = "php")]
+#[allow(clippy::too_many_lines)]
 fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> View {
     // bca: suppress(halstead) -- one reading of the four published lists and the rules they share.
     let facts = index.facts();
@@ -217,20 +220,23 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
             assert_eq!(attachment.resolution, Resolution::Resolved);
             let document = facts.associated_document(association).unwrap();
             let first = facts.document_fragment(document, 0).unwrap();
-            let comment = first.get().node().unwrap().node();
-            assert_eq!(Some(attachment.lexical_scope.node()), comment.parent());
+            let comment = first.get().node().unwrap().node().as_tree_sitter();
+            assert_eq!(
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
+                comment.parent()
+            );
             let owner = facts.associated_owner(association, 0).unwrap();
             let holder = match owner.get() {
                 Owner::Node(declared) => {
                     assert_eq!(
-                        attachment.binding.map(NodeEvidence::node),
-                        Some(declared.node())
+                        attachment.binding.map(|n| n.node().as_tree_sitter()),
+                        Some(declared.node().as_tree_sitter())
                     );
-                    let (kind, range) = site(declared.node());
+                    let (kind, range) = site(declared.node().as_tree_sitter());
                     Holder::Node(kind, range)
                 }
                 Owner::File(file) => {
-                    assert_eq!(file.node(), root);
+                    assert_eq!(file.node().as_tree_sitter(), root);
                     assert!(attachment.binding.is_none());
                     Holder::File(file.node().byte_range())
                 }
@@ -240,8 +246,8 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
                         panic!("node enclosure")
                     };
                     assert_eq!(
-                        attachment.binding.map(NodeEvidence::node),
-                        Some(declaration.node())
+                        attachment.binding.map(|n| n.node().as_tree_sitter()),
+                        Some(declaration.node().as_tree_sitter())
                     );
                     Holder::Slot(
                         slot.role,
@@ -269,7 +275,10 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         Pending {
             axis: assessment.get().axis,
             reason: assessment.get().reason,
-            node: assessment.get().node.map(|node| site(node.node())),
+            node: assessment
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
             document: index
                 .assessed_document(assessment)
                 .unwrap()
@@ -1410,7 +1419,10 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
     let Owner::Node(node) = enclosing.get() else {
         panic!("slot is enclosed by a declaration");
     };
-    assert_eq!(site(node.node()), ("property_declaration", 16..30));
+    assert_eq!(
+        site(node.node().as_tree_sitter()),
+        ("property_declaration", 16..30)
+    );
     assert_eq!(
         index
             .node_associations(property)
@@ -1494,7 +1506,12 @@ fn php_unit2_name_scan_charges_and_ignores_comments() {
         .unwrap()
         .unwrap();
     assert_eq!(
-        site(index.canonical.nodes[name.0].evidence.node()),
+        site(
+            index.canonical.nodes[name.0]
+                .evidence
+                .node()
+                .as_tree_sitter()
+        ),
         ("name", 44..45)
     );
     // expected: the four declaration children (`const`, `/* middle */`, the element,

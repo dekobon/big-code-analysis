@@ -170,7 +170,9 @@ fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
     assert_eq!(
-        fragment.node().map(|node| site(node.node())),
+        fragment
+            .node()
+            .map(|node| site(node.node().as_tree_sitter())),
         Some(("block_comment", range.clone()))
     );
     range
@@ -220,13 +222,16 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             let first = facts.document_fragment(document, 0).unwrap();
-            let comment = first.get().node().unwrap().node();
-            assert_eq!(Some(attachment.lexical_scope.node()), comment.parent());
+            let comment = first.get().node().unwrap().node().as_tree_sitter();
+            assert_eq!(
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
+                comment.parent()
+            );
             let owner = facts.associated_owner(association, 0).unwrap();
             let (holder, binding) = match owner.get() {
                 Owner::Node(declared) => (
                     Holder::Node(declared.node().kind(), declared.node().byte_range()),
-                    declared.node(),
+                    declared.node().as_tree_sitter(),
                 ),
                 Owner::Slot(slot) => {
                     assert_eq!(slot.role, SlotRole::Property);
@@ -241,12 +246,15 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                             span(&slot.source),
                             slot.ordinal,
                         ),
-                        declared.node(),
+                        declared.node().as_tree_sitter(),
                     )
                 }
                 other => panic!("a node or property owner, found {other:?}"),
             };
-            assert_eq!(attachment.binding.map(NodeEvidence::node), Some(binding));
+            assert_eq!(
+                attachment.binding.map(|n| n.node().as_tree_sitter()),
+                Some(binding)
+            );
             Link {
                 document: position(document),
                 resolution: attachment.resolution,
@@ -261,11 +269,16 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             (candidate.get().disposition, fragment_span(fragment.get()))
         })
         .collect();
-    let assessments = unordered(index.assessments().map(|assessment| Pending {
-        axis: assessment.get().axis,
-        reason: assessment.get().reason,
-        node: assessment.get().node.map(|node| site(node.node())),
-        document: index.assessed_document(assessment).unwrap().map(position),
+    let assessments = unordered(index.assessments().map(|assessment| {
+        Pending {
+            axis: assessment.get().axis,
+            reason: assessment.get().reason,
+            node: assessment
+                .get()
+                .node
+                .map(|node| site(node.node().as_tree_sitter())),
+            document: index.assessed_document(assessment).unwrap().map(position),
+        }
     }));
     assert_eq!(index.capability(), Capability::Partial);
     // Qualifications belong to named-reference commands, absent from all these KDoc sources.
@@ -779,7 +792,7 @@ fn check_query(
             let Owner::Node(declared) = owner.get() else {
                 panic!("a node owner, found {:?}", owner.get())
             };
-            assert_eq!(declared.node(), node);
+            assert_eq!(declared.node().as_tree_sitter(), node);
         }
         let query = index.node_associations(node).unwrap();
         assert_eq!(query.associations().count(), 0);
@@ -1100,7 +1113,10 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
         let Owner::Node(declaration) = enclosing.get() else {
             panic!("property declaration expected");
         };
-        assert_eq!(site(declaration.node()), ("property_declaration", 12..21));
+        assert_eq!(
+            site(declaration.node().as_tree_sitter()),
+            ("property_declaration", 12..21)
+        );
         let query = index.node_associations(node).unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().count(), 0);
@@ -1270,7 +1286,10 @@ fn kotlin_property_with_excluded_name_or_gap_has_no_slot() {
     let Owner::Node(declared) = enclosing.get() else {
         panic!("property node")
     };
-    assert_eq!(site(declared.node()), ("property_declaration", 9..19));
+    assert_eq!(
+        site(declared.node().as_tree_sitter()),
+        ("property_declaration", 9..19)
+    );
 }
 
 #[cfg(feature = "kotlin")]

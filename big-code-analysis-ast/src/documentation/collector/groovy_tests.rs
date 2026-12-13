@@ -121,7 +121,9 @@ fn fragment_span(fragment: &Fragment<'_>) -> Range<usize> {
     let range = span(fragment.source());
     assert_eq!(fragment.form(), FragmentForm::Comment);
     assert_eq!(
-        fragment.node().map(|node| site(node.node())),
+        fragment
+            .node()
+            .map(|node| site(node.node().as_tree_sitter())),
         Some(("groovydoc_comment", range.clone()))
     );
     range
@@ -170,18 +172,21 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
             let first = facts.document_fragment(document, 0).unwrap();
-            let comment = first.get().node().unwrap().node();
-            assert_eq!(Some(attachment.lexical_scope.node()), comment.parent());
+            let comment = first.get().node().unwrap().node().as_tree_sitter();
+            assert_eq!(
+                Some(attachment.lexical_scope.node().as_tree_sitter()),
+                comment.parent()
+            );
             let owners = (0..attachment.owner_count())
                 .map(|at| {
                     let owner = facts.associated_owner(association, at).unwrap();
                     match owner.get() {
                         Owner::Node(declared) => {
                             assert_eq!(
-                                attachment.binding.map(NodeEvidence::node),
-                                Some(declared.node())
+                                attachment.binding.map(|n| n.node().as_tree_sitter()),
+                                Some(declared.node().as_tree_sitter())
                             );
-                            let (kind, range) = site(declared.node());
+                            let (kind, range) = site(declared.node().as_tree_sitter());
                             ExpectedOwner::Node(kind, range)
                         }
                         Owner::Slot(slot) => {
@@ -192,8 +197,8 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                             };
                             assert_eq!(declared.node().kind(), "field_declaration");
                             assert_eq!(
-                                attachment.binding.map(NodeEvidence::node),
-                                Some(declared.node())
+                                attachment.binding.map(|n| n.node().as_tree_sitter()),
+                                Some(declared.node().as_tree_sitter())
                             );
                             ExpectedOwner::Field(
                                 slot.ordinal,
@@ -218,7 +223,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
     let pending = unordered(index.assessments().map(|assessment| Pending {
         axis: assessment.get().axis,
         reason: assessment.get().reason,
-        node: site(assessment.get().node.unwrap().node()),
+        node: site(assessment.get().node.unwrap().node().as_tree_sitter()),
         document: index.assessed_document(assessment).unwrap().map(position),
     }));
     assert_eq!(index.capability(), Capability::Partial);
@@ -989,7 +994,7 @@ fn groovy_literal_and_comment_lines_do_not_make_field_documents() {
                     panic!("enclosing declaration expected")
                 };
                 assert_eq!(
-                    site(declaration.node()),
+                    site(declaration.node().as_tree_sitter()),
                     ("field_declaration", field_range.clone())
                 );
             }
