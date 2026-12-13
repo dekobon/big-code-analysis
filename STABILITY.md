@@ -107,9 +107,23 @@ section.
     `directive_evidence()`). `DocumentationOptions` is deliberately not
     `Copy`, so a later option may own data. The index cannot outlive its `Ast`
     and keeps no documentation cache in the `Ast`. The re-exported names,
-    method signatures, public fields and currently named enum variants are
-    protected by the `2.x` shape contract; `#[non_exhaustive]` permits
-    additive variants and fields.
+    method signatures and currently named enum variants are protected by the
+    `2.x` shape contract; `#[non_exhaustive]` permits additive variants and
+    fields. Every record of the result model (`Document`, `Fragment`,
+    `CompleteContent`, `Mapping`, `MappingPortion`, `Slot`, `OwnerGroup`,
+    `OwnerPiece`, `Association`, `Assessment`, `CandidateEvidence`,
+    `Qualification`) keeps its fields private and is read through one
+    accessor per field, as `Source` and `MetricsOptions` are: the accessor's
+    signature is the contract, not the storage behind it. An accessor returns
+    a `Copy` value (an enum, a count, `NodeEvidence`) by value and anything
+    else by reference (`&TextRange`, `&Origin`, `&OriginView`,
+    `&SourcePieces`, `&str`, a slice). `Content::Complete` holds an opaque
+    `CompleteContent`, read through `text()`, `mappings()` and `view()`, the
+    last returning the `CompleteText` that `complete_text` returns.
+    `Assessment::reason()` borrows from the assessment. The result enums name
+    only states, roles, forms, owner kinds and reasons that an adapter
+    produces; a later adapter adds a variant, in the shape its data needs,
+    as an additive change.
     Navigation between records (`document_fragment`, `associated_document`,
     `associated_owner`, `slot_enclosing`, `document_order`) is on
     `DocumentationIndex`; `Facts` iterates the raw records in collection

@@ -448,6 +448,73 @@ const _: fn() = || {
     assert_send_sync::<DocumentationIndex<'static>>();
 };
 
+// Every record of the result model is read through a method, with the type each
+// accessor returns spelled out: the shape the 2.x contract freezes is the method,
+// not a field's storage type. This compiles only while each accessor exists with
+// this signature.
+#[cfg(feature = "rust")]
+const _: fn() = || {
+    // bca: suppress(halstead) -- compile-only: one line per accessor signature.
+    use big_code_analysis::documentation::{
+        Assessment, AssessmentAxis, Association, CandidateEvidence, CompleteContent, Composition,
+        Content, Convention, Document, DocumentRole, Mapping, MappingPortion, OwnerGroup,
+        OwnerPiece, Publication, Qualification, QualificationSubject, Slot, SlotRole,
+        UnresolvedReason,
+    };
+
+    #[allow(clippy::too_many_arguments)] // One parameter per record type.
+    fn read_through_methods<'r, 'i, 's>(
+        document: &'r Document<'s>,
+        fragment: &'r Fragment<'s>,
+        complete: &'r CompleteContent<'s>,
+        mapping: &'r Mapping<'s>,
+        portion: &'r MappingPortion<'i, 's>,
+        slot: &'r Slot<'s>,
+        group: &'r OwnerGroup<'s>,
+        association: &'r Association<'s>,
+        assessment: &'r Assessment<'s>,
+        evidence: &'r CandidateEvidence,
+        qualification: &'r Qualification<'s>,
+    ) {
+        // bca: suppress(nargs, abc, halstead) -- compile-only: one parameter per record type, one line per accessor signature.
+        let _: usize = document.fragment_count();
+        let _: Composition = document.composition();
+        let _: DocumentRole = document.role();
+        let _: &'r Content<'s> = document.content();
+        let _: &'r SourcePieces<'s> = fragment.source();
+        let _: Option<NodeEvidence<'s>> = fragment.node();
+        let _: FragmentForm = fragment.form();
+        let _: &'r str = complete.text();
+        let _: &'r [Mapping<'s>] = complete.mappings();
+        let _: CompleteText<'r, 's> = complete.view();
+        let _: &'r TextRange = mapping.output();
+        let _: &'r Origin<'s> = mapping.origin();
+        let _: &'r TextRange = portion.output();
+        let _: &'r OriginView<'i, 's> = portion.origin();
+        let _: SlotRole = slot.role();
+        let _: usize = slot.ordinal();
+        let _: &'r SourcePieces<'s> = slot.source();
+        let _: NodeEvidence<'s> = group.scope();
+        let pieces: &'r [OwnerPiece<'s>] = group.pieces();
+        let _: &'r SourcePieces<'s> = pieces[0].source();
+        let _: Option<NodeEvidence<'s>> = pieces[0].node();
+        let _: usize = association.owner_count();
+        let _: Resolution = association.resolution();
+        let _: Convention = association.convention();
+        let _: Option<NodeEvidence<'s>> = association.binding();
+        let _: NodeEvidence<'s> = association.lexical_scope();
+        let _: Publication = association.publication();
+        let _: AssessmentAxis = assessment.axis();
+        let _: &'r str = assessment.reason();
+        let _: Option<NodeEvidence<'s>> = assessment.node();
+        let _: CandidateDisposition = evidence.disposition();
+        let _: QualificationSubject = qualification.subject();
+        let _: UnresolvedReason = qualification.reason();
+        let _: NodeEvidence<'s> = qualification.node();
+    }
+    let _ = read_through_methods;
+};
+
 #[cfg(feature = "rust")]
 #[test]
 fn contract_rows_reach_the_index_through_the_root_ast() {

@@ -37,10 +37,15 @@ assert_eq!(complete.text(), "audit");
 A fragment holds raw included source spelling, including markers. A document combines one or
 more fragments and records its role and content state. `complete_text` gives cleaned local text,
 not rendered markup or generator-expanded output. `None` does **not** mean no document: inspect
-`document.get().content()` to tell unavailable content from content pending an adapter. The
-`Disabled`, `ExplicitAbsence` and `MetadataOnly` states are reserved: no adapter produces them
-yet. No entry in `documents()` means that collection produced no selected document. Pending
+`document.get().content()` to tell unavailable content from content pending an adapter. A
+`Content::Complete` holds a `CompleteContent`, read through `text()`, `mappings()` and `view()`.
+No entry in `documents()` means that collection produced no selected document. Pending
 assessments remain visible in `index.assessments()`.
+
+Every record is read through methods, not fields: `association.get().resolution()`,
+`portion.origin()`, `slot.role()`. The result enums are `#[non_exhaustive]`, so a match
+needs a wildcard arm; a state or role that no adapter produces yet, such as Elixir's
+`@doc false`, is reported as a pending assessment rather than as a variant.
 
 ## Find an owner and map text to source {#owners-and-origins}
 
@@ -84,10 +89,9 @@ assert_eq!(matches.associations().count(), 1);
 An association identifies a document, its attachment convention, its resolution and its
 publication status. A `Resolved` association names actual owners; an unresolved association
 retains candidates, not owner claims. Owners can be `Owner::Node` for a declaration,
-`Owner::Slot` for a field or binding, `Owner::File` for a file, or `Owner::Group` for a
-multi-piece declaration. `Owner::Virtual` is reserved for explicitly documented virtual
-targets; no adapter produces it yet. A slot can be inspected through `index.slot_enclosing(owner)`; a group has
-ordered source pieces. Neither a semantic owner nor a lexical scope is necessarily a metric
+`Owner::Slot` for a field, property or binding, `Owner::File` for a file, or `Owner::Group`
+for a multi-piece declaration. A slot's enclosing owner is `index.slot_enclosing(owner)`; a
+group's `pieces()` are its ordered source pieces. Neither a semantic owner nor a lexical scope is necessarily a metric
 `FuncSpace`. Use `index.node_associations(node)` for a node from this exact tree; for wrappers
 with multiple owners, use `index.node_owners(node)` instead. Do not reuse a fact handle from
 another index, even over the same tree.

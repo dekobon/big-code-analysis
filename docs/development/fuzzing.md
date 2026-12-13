@@ -355,11 +355,11 @@ Candidate qualifications linked to Node/File owners validate the owner's full
 fragment evidence, then validate the full node context. The checker never hashes a
 tree-sitter node or scans every fragment for each qualification. Building this index
 costs expected linear work in document-fragment memberships and qualifications, plus
-the actual comparisons within buckets whose node IDs coincide. Slot, Group, and Virtual
+the actual comparisons within buckets whose node IDs coincide. Slot and Group
 owners retain link/source checks; their exact candidate-node relationship is not yet
 established by the supported adapters.
 
-Repeat checking compares borrowed public fields and linked record identities, including
+Repeat checking compares the values the public accessors return and linked record identities, including
 optional node evidence, slot roles and enclosure, association binding/scope, source-cleaned
 maps, context, and options. These are API-consistency checks. The registered seeds separately
 assert independent semantic outcomes, including ambiguous/conditional resolutions and field slots.

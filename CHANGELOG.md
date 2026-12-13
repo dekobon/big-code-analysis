@@ -34,11 +34,14 @@ for historical reference.
   the declaration, field slot, clause group or file it documents, under one
   named convention (`Profile`) per language. Forms an adapter recognizes but
   cannot resolve yet stay visible as pending assessments, and superseded or
-  unattached candidates and directive comments are kept on request. It is a
-  Rust library API only: `bca`, `bca-web` and the Python bindings do not
-  expose it. `STABILITY.md` covers its shape; extracted values may change
-  with grammar and adapter fixes. Released metrics, DLOC included, are
-  unchanged. Coverage is partial in every language (#1654):
+  unattached candidates and directive comments are kept on request. Every
+  record is read through accessor methods, complete text through the opaque
+  `CompleteContent`, and the result enums name only what an adapter
+  produces, so each can grow in a minor release. It is a Rust library API
+  only: `bca`, `bca-web` and the Python bindings do not expose it.
+  `STABILITY.md` covers its shape; extracted values may change with grammar
+  and adapter fixes. Released metrics, DLOC included, are unchanged.
+  Coverage is partial in every language (#1654):
   - Rust: outer and inner doc comments and `#[doc = "..."]` strings,
     composed per target with rustdoc's cleanup. Metadata, computed and
     `cfg_attr` carriers stay pending.

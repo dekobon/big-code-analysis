@@ -4997,7 +4997,7 @@ fn documentation_perl_source_and_legacy_views_are_independent() {
         let collected = counters();
         let complete = index
             .documents()
-            .filter(|document| matches!(document.get().content(), Content::Complete { .. }))
+            .filter(|document| matches!(document.get().content(), Content::Complete(_)))
             .count();
         let [visits, renders, owners, polls] = std::array::from_fn(|at| collected[at] - idle[at]);
         // expected: the walk enters every node once.
@@ -8136,7 +8136,7 @@ fn documentation_elixir_source_and_legacy_views_are_independent() {
         let collected = observations();
         let texts = index
             .documents()
-            .filter(|document| matches!(document.get().content(), Content::Complete { .. }))
+            .filter(|document| matches!(document.get().content(), Content::Complete(_)))
             .count();
         // The collection moves each counter on this thread, so a zero across `analyze`
         // is a reading.
