@@ -126,34 +126,15 @@ fn go_chainless_prefix_keeps_unknown_first_row() {
 #[cfg(feature = "ruby")]
 #[test]
 fn ruby_chainless_prefix_keeps_unknown_first_row() {
-    // YARD joins a row to the block above only at the same column: `# a` (2..5,
-    // column 2) and `# b` (6..9, column 0) are two blocks, and only the first
-    // borders the excluded `XX`. expected: `def f; end` is 10..20.
     let source = b"XX# a\n# b\ndef f; end";
     let parser = restricted(LANG::Ruby, source, &[2..source.len()]);
     assert!(!parser.ts_tree().root_node().has_error());
     for chainless in [false, true] {
         for retain in [false, true] {
-            let result = collect::<crate::RubyCode>(&parser, retain, chainless);
-            assert_eq!(result.len(), 1 + usize::from(retain), "{result:?}");
-            if retain {
-                let first = &result[0];
-                assert_eq!(first.selection, RunSelection::Unattached);
-                assert!(first.target.is_none());
-                assert!(first.prefix_gap);
-                assert!(!first.suffix_gap);
-                assert!(first.code_before.is_none());
-                assert_eq!(first.uncertainty, Some(UnresolvedReason::ExcludedGap));
-                members(first, &[(2..5, b"# a", false)]);
-            }
-            let run = result.last().unwrap();
-            assert_eq!(run.selection, RunSelection::FollowingTarget);
-            identity(run.target.unwrap(), "method", 10..20);
-            identity(run.code_before.unwrap(), "comment", 2..5);
-            assert!(!run.prefix_gap);
-            assert!(!run.suffix_gap);
-            assert_eq!(run.uncertainty, None);
-            members(run, &[(6..9, b"# b", false)]);
+            ruby_split_prefix(
+                &collect::<crate::RubyCode>(&parser, retain, chainless),
+                retain,
+            );
         }
     }
 }

@@ -72,6 +72,36 @@ fn public_runs<T: Checker>(
     result
 }
 
+/// The runs of `XX# a\n# b\ndef f; end` with `XX` excluded. YARD joins a row
+/// to the block above only at the same column, so `# a` (2..5, column 2) and
+/// `# b` (6..9, column 0) are two blocks and only the first borders the gap.
+/// expected: `def f; end` is 10..20; `# a` is a run of its own, kept only with
+/// `retain`, and `# b` documents the method without a gap.
+// test-lang-gates: hand-written(ruby) — its only callers are Ruby tests in the
+//     `cycle2` and `remediation` submodules
+#[cfg(feature = "ruby")]
+fn ruby_split_prefix(result: &[SourceRun<'_>], retain: bool) {
+    assert_eq!(result.len(), 1 + usize::from(retain), "{result:?}");
+    if retain {
+        let first = &result[0];
+        assert_eq!(first.selection, RunSelection::Unattached);
+        assert!(first.target.is_none());
+        assert!(first.prefix_gap);
+        assert!(!first.suffix_gap);
+        assert!(first.code_before.is_none());
+        assert_eq!(first.uncertainty, Some(UnresolvedReason::ExcludedGap));
+        members(first, &[(2..5, b"# a", false)]);
+    }
+    let run = result.last().unwrap();
+    assert_eq!(run.selection, RunSelection::FollowingTarget);
+    identity(run.target.unwrap(), "method", 10..20);
+    identity(run.code_before.unwrap(), "comment", 2..5);
+    assert!(!run.prefix_gap);
+    assert!(!run.suffix_gap);
+    assert_eq!(run.uncertainty, None);
+    members(run, &[(6..9, b"# b", false)]);
+}
+
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
 fn parse(lang: LANG, source: &[u8]) -> AnyParser {
     let parser = AnyParser::parse(lang, source.to_vec(), None, None).unwrap();

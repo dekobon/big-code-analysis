@@ -142,8 +142,24 @@ fn lua_exhaustion_preserves_known_file_and_tagged_selection() {
     );
 }
 
-#[cfg(any(feature = "go", feature = "ruby"))]
+#[cfg(feature = "go")]
 fn partial_prefix<T: Checker + crate::traits::LanguageInfo>(
+    source: &[u8],
+    expected_members: &[Range<usize>],
+    target: &(&str, Range<usize>),
+) {
+    uncertain_prefix::<T>(source, expected_members, target);
+    complete_prefix::<T>(
+        &source[2..],
+        expected_members.len(),
+        &(target.0, target.1.start - 2..target.1.end - 2),
+    );
+}
+
+/// `source` with its first two bytes excluded: one run whose row-connected
+/// first members are uncertain and unselected, and whose last is selected.
+#[cfg(any(feature = "go", feature = "ruby"))]
+fn uncertain_prefix<T: Checker + crate::traits::LanguageInfo>(
     source: &[u8],
     expected_members: &[Range<usize>],
     target: &(&str, Range<usize>),
@@ -151,20 +167,12 @@ fn partial_prefix<T: Checker + crate::traits::LanguageInfo>(
     let parser = restricted(T::lang(), source, &[2..source.len()]);
     assert!(!parser.ts_tree().root_node().has_error());
     for retain in [false, true] {
-        // B-streams: the Ruby instance keeps the rules the deleted public entry
-        // ran; its expectation differs under `NativeRules`.
-        #[cfg(feature = "ruby")]
-        let result = if T::lang() == LANG::Ruby {
-            public_runs::<T>(&parser, retain, true, false)
-        } else {
-            runs::<T>(&parser, retain, true)
-        };
-        #[cfg(not(feature = "ruby"))]
         let result = runs::<T>(&parser, retain, true);
         assert_eq!(result.len(), 1);
         let run = &result[0];
         assert_eq!(run.selection, RunSelection::FollowingTarget);
         assert!(run.prefix_gap);
+        assert!(!run.suffix_gap);
         assert!(run.code_before.is_none());
         assert_eq!(run.uncertainty, Some(UnresolvedReason::ExcludedGap));
         identity(run.target.unwrap(), target.0, target.1.clone());
@@ -180,10 +188,22 @@ fn partial_prefix<T: Checker + crate::traits::LanguageInfo>(
             assert_eq!(member.source.pieces()[0].bytes(), &source[range.clone()]);
         }
     }
-    let twin = parse(T::lang(), &source[2..]);
+}
+
+/// The control of [`uncertain_prefix`]: a complete source gives one certain
+/// run of `count` selected members.
+#[cfg(any(feature = "go", feature = "ruby"))]
+fn complete_prefix<T: Checker + crate::traits::LanguageInfo>(
+    source: &[u8],
+    count: usize,
+    target: &(&str, Range<usize>),
+) {
+    let twin = parse(T::lang(), source);
     let result = runs::<T>(&twin, false, true);
     assert_eq!(result.len(), 1);
-    assert_eq!(result[0].members.len(), expected_members.len());
+    assert_eq!(result[0].selection, RunSelection::FollowingTarget);
+    identity(result[0].target.unwrap(), target.0, target.1.clone());
+    assert_eq!(result[0].members.len(), count);
     assert!(result[0].members.iter().all(|member| member.selected));
     assert_eq!(result[0].uncertainty, None);
 }
@@ -205,11 +225,26 @@ fn go_unknown_first_row_keeps_clean_suffix() {
 #[cfg(feature = "ruby")]
 #[test]
 fn ruby_unknown_first_row_keeps_clean_suffix() {
-    partial_prefix::<crate::RubyCode>(
-        b"XX# a\n# b\ndef f; end",
-        &[2..5, 6..9],
-        &("method", 10..20),
+    // The rows start in columns 2 and 0, so YARD splits them into two blocks
+    // and the uncertain first row is a run of its own.
+    let source = b"XX# a\n# b\ndef f; end";
+    let parser = restricted(LANG::Ruby, source, &[2..source.len()]);
+    for retain in [false, true] {
+        ruby_split_prefix(&runs::<crate::RubyCode>(&parser, retain, true), retain);
+    }
+    // expected: in the truncated buffer `# a` 0..3 and `# b` 4..7 share column 0
+    // and document `def f; end` 8..18.
+    complete_prefix::<crate::RubyCode>(&source[2..], 2, &("method", 8..18));
+    // Both rows in column 2 are one block: the uncertain first row must not
+    // discard the clean row below it. expected: `# a` 2..5, `# b` 8..11 and
+    // `def f; end` 12..22; the control keeps every column by spelling the
+    // excluded bytes as blanks.
+    uncertain_prefix::<crate::RubyCode>(
+        b"XX# a\n  # b\ndef f; end",
+        &[2..5, 8..11],
+        &("method", 12..22),
     );
+    complete_prefix::<crate::RubyCode>(b"  # a\n  # b\ndef f; end", 2, &("method", 12..22));
 }
 
 #[cfg(feature = "ruby")]
