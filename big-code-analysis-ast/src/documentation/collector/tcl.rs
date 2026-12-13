@@ -270,17 +270,7 @@ impl Builder<'_> {
         if self.index.canonical.node(id).kind_id() != Tcl::Procedure as u16 {
             return self.ruff_search_leave(id, budget);
         }
-        let opened = self.ruff_open.pop();
-        debug_assert_eq!(opened.as_ref().map(|open| open.id), Some(id));
-        if let Some(open) = opened {
-            if let Some(nested) = open.nested {
-                self.pend(id, AssessmentAxis::Composition, NESTED, nested);
-            }
-            if let Some(outer) = self.ruff_open.last_mut() {
-                open.hand_over(outer, self.index.canonical.node(id).end_byte());
-            }
-        }
-        self.ruff_search_leave(id, budget)?;
+        self.ruff_close(id, budget)?;
         // Pending until the procedure proves to be an owner.
         self.index.canonical.nodes[id.0].projection = Projection::Pending;
         let Some((slots, standing)) = read_procedure(&self.index, id, &mut self.commands, budget)?
@@ -514,6 +504,23 @@ impl Builder<'_> {
             node.start_byte()
         };
         self.ruff_search_to(to, budget)
+    }
+
+    // At the exit of procedure `id`: its first nested row is pending, its
+    // first row passes to the enclosing procedure, and the search of the
+    // enclosing body goes on behind it.
+    fn ruff_close(&mut self, id: NodeId, budget: &CollectionBudget) -> Result<(), CollectionError> {
+        let opened = self.ruff_open.pop();
+        debug_assert_eq!(opened.as_ref().map(|open| open.id), Some(id));
+        if let Some(open) = opened {
+            if let Some(nested) = open.nested {
+                self.pend(id, AssessmentAxis::Composition, NESTED, nested);
+            }
+            if let Some(outer) = self.ruff_open.last_mut() {
+                open.hand_over(outer, self.index.canonical.node(id).end_byte());
+            }
+        }
+        self.ruff_search_leave(id, budget)
     }
 
     // At a node's exit: the search of a command ends with the command.

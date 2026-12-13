@@ -78,33 +78,38 @@ impl Builder<'_> {
             {
                 continue;
             }
-            // Only the first accepted row can share the brace's row: a comment
-            // runs to its row's end, so every later one starts below it.
-            let accepted = match self.irules_brace_row(open, child, false, budget)? {
-                Some(end) => Some(end),
-                None => match row(&self.index, child, budget)? {
-                    Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => {
-                        Some(end)
-                    }
-                    Some(_) if above.is_none() => {
-                        match self.irules_brace_row(open, child, true, budget)? {
-                            Some(end) => Some(end),
-                            None => break,
-                        }
-                    }
-                    Some(_) => break,
-                    None => None,
-                },
-            };
-            if let Some(end) = accepted {
+            if let Some(end) = self.irules_lead_row(body, open, above, child, budget)? {
                 first.get_or_insert(child);
                 self.irules_body_initial.insert(child);
                 above = Some((child, end));
-            } else if self.index.canonical.node(child).kind_id() != Irules::LBRACE as u16 {
+            } else if node.kind_id() != Irules::LBRACE as u16 {
                 break;
             }
         }
         Ok(first)
+    }
+
+    // The spelling end of `child` when it is the next row of the lead block:
+    // the first row, on the brace's row or below blank rows, or a row right
+    // below the row `above`.
+    fn irules_lead_row(
+        &self,
+        body: NodeId,
+        open: NodeId,
+        above: Option<(NodeId, usize)>,
+        child: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<Option<usize>, CollectionError> {
+        // Only the first accepted row can share the brace's row: a comment
+        // runs to its row's end, so every later one starts below it.
+        if let Some(end) = self.irules_brace_row(open, child, false, budget)? {
+            return Ok(Some(end));
+        }
+        Ok(match row(&self.index, child, budget)? {
+            Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => Some(end),
+            Some(_) if above.is_none() => self.irules_brace_row(open, child, true, budget)?,
+            _ => None,
+        })
     }
 
     fn irules_next_body_row(
