@@ -538,8 +538,7 @@ fn opens_ruff_block(
     if ruff_row(&code[comment.start_byte()..end], budget)? != RowMark::Opens {
         return Ok(false);
     }
-    let row = tcl_rows::row_beginning(code, comment.start_byte(), budget)?;
-    tcl_rows::blank_span(index, row..comment.start_byte(), budget).map_err(Into::into)
+    tcl_rows::starts_row(index, comment.start_byte(), budget)
 }
 
 // The first comment row of a TclOO `method`, `constructor` or `destructor`

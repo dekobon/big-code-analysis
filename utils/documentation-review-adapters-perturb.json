@@ -199,10 +199,19 @@
     {
       "name": "nested-ruff-behind-code",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "    tcl_rows::blank_span(index, row..comment.start_byte(), budget).map_err(Into::into)",
-      "new": "    tcl_rows::blank_span(index, row..comment.start_byte(), budget).map(|_| true).map_err(Into::into)",
+      "old": "    tcl_rows::starts_row(index, comment.start_byte(), budget)\n",
+      "new": "    tcl_rows::starts_row(index, comment.start_byte(), budget).map(|_| true)\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_nested_ruff_row_leaves_its_lead_text_incomplete"
+      ]
+    },
+    {
+      "name": "nested-ruff-row-start-scans-the-whole-row",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "    tcl_rows::starts_row(index, comment.start_byte(), budget)\n",
+      "new": "    let row = tcl_rows::row_beginning(code, comment.start_byte(), budget)?;\n    tcl_rows::blank_span(index, row..comment.start_byte(), budget).map_err(Into::into)\n",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_nested_markers_behind_code_on_one_row_cost_linear_work"
       ]
     },
     {

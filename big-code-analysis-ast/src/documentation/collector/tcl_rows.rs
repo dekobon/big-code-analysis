@@ -22,6 +22,29 @@ pub(super) fn row_beginning(
     .map_or(0, |at| at + 1))
 }
 
+/// Whether only Tcl blanks ([`tcl_blank`]) stand between the last line end
+/// before `start`, or the start of the source, and `start`, and the source
+/// includes them. The scan back stops at the first byte that is no blank, so
+/// a byte behind code on its row costs one byte read.
+pub(super) fn starts_row(
+    index: &DocumentationIndex<'_>,
+    start: usize,
+    budget: &CollectionBudget,
+) -> Result<bool, CollectionError> {
+    let code = index.source.bytes();
+    let line_end = |byte: u8| byte == b'\n' || byte == b'\r';
+    let row = match crate::documentation::byte_scan::rposition(
+        &code[..start],
+        |byte| line_end(byte) || !tcl_blank(byte),
+        budget,
+    )? {
+        Some(at) if line_end(code[at]) => at + 1,
+        Some(_) => return Ok(false),
+        None => 0,
+    };
+    Ok(index.source.covers_with_budget(row..start, budget)?)
+}
+
 /// The end of the spelling of a comment `node`: without the CR of a CR LF
 /// after it, when the source includes the byte after the node.
 pub(super) fn spelling_end(

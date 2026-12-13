@@ -4735,6 +4735,63 @@ fn tcl_procedures_and_rows_cost_linear_work() {
     }
 }
 
+/// A procedure in a procedure, with `count` `#ruff a` markers behind a command on one
+/// row of an `if` body, each cut short by a NUL byte.
+#[cfg(feature = "tcl")]
+fn cut(count: usize) -> Vec<u8> {
+    let mut source = b"proc o {} {\nproc f {} {\nif 1 {\nset x 1".to_vec();
+    for _ in 0..count {
+        source.extend_from_slice(b";#ruff a\0");
+    }
+    source.extend_from_slice(b"\n}\n}\n}\n");
+    source
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_nested_markers_behind_code_on_one_row_cost_linear_work() {
+    let charged = |count: usize| {
+        let parser = parsed(&cut(count));
+        // The grammar gives each marker a `comment` of the `if` body, which the NUL byte
+        // ends, and a recovery node for the NUL byte.
+        let comments = parser
+            .root_node()
+            .preorder()
+            .map(|node| node.as_tree_sitter())
+            .filter(|node| {
+                node.kind() == "comment"
+                    && node
+                        .parent()
+                        .is_some_and(|body| body.kind() == "braced_word")
+            })
+            .count();
+        assert_eq!(comments, count);
+        let before = crate::documentation::budget::charges();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        // expected: no marker starts its row, so no nested row is pending.
+        assert!(
+            index
+                .assessments()
+                .all(|assessment| assessment.get().reason != NESTED),
+            "{count}"
+        );
+        crate::documentation::budget::charges().bytes - before.bytes
+    };
+    // expected: each marker adds the 9 bytes of `;#ruff a` and the NUL byte, which the
+    // owner test of `o` reads twice: once in its body for rule B25 and once in the scan
+    // of the file. The marker test reads the 7 bytes of `#ruff a` and the `;` before
+    // them, which is no blank, so the marker starts no row: 26 bytes per marker. A scan
+    // back to the start of the row would read the row up to each marker once more.
+    let [quarter, half, whole] = [64, 512, 2048].map(charged);
+    assert_eq!(half - quarter, 26 * (512 - 64));
+    assert_eq!(whole - half, 26 * (2048 - 512));
+}
+
 #[cfg(feature = "tcl")]
 #[test]
 fn tcl_words_nested_in_a_searched_word_are_not_searched_again() {
