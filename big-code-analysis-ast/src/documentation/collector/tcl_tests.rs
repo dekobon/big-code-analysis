@@ -1364,6 +1364,238 @@ fn tcl_ruff_row_in_the_text_of_a_word_leaves_the_text_incomplete() {
 
 #[cfg(feature = "tcl")]
 #[test]
+#[allow(clippy::too_many_lines)]
+fn tcl_ruff_row_that_no_comment_or_word_holds_leaves_the_text_incomplete() {
+    // Ruff! 3.0.4's `distill_body`, run under tclsh 8.6.12 on `info body` of each
+    // procedure below, appends the `#ruff` row to `Lead.`. The grammar gives the row no
+    // comment and no searched word: it reads a recovery node in a braced condition,
+    // words of a bracket, or the parameter list of a `try` handler. The command of the
+    // body that holds the row is the evidence of the composition assessment.
+    let nested = |node: (&'static str, Range<usize>)| {
+        vec![pending(
+            AssessmentAxis::Composition,
+            NESTED,
+            Some(node),
+            None,
+        )]
+    };
+    // expected: `# Lead.` starts at `at`, and its text after `# `.
+    let lead = |at: usize| rows([at..at + 7], "Lead.", [(0..5, Copied(at + 2..at + 7))]);
+    assert_views([
+        // expected: `proc f {a b} {\n` is 0..14, `# Lead.\n` 15..23, and `if` runs from 23
+        // to its body's `}` at 59.
+        (
+            b"proc f {a b} {\n# Lead.\nif {$a ||\n#ruff cond\n$b} { return 1 }\n}\n",
+            View {
+                assessments: nested(("if", 23..60)),
+                ..owned(lead(15), 0..62)
+            },
+        ),
+        // expected: `proc f {a} {\n` is 0..12, so `while` is 21..55.
+        (
+            b"proc f {a} {\n# Lead.\nwhile {$a <\n#ruff wh\n3} { incr a }\n}\n",
+            View {
+                assessments: nested(("while", 21..55)),
+                ..owned(lead(13), 0..57)
+            },
+        ),
+        // expected: `set` holds the bracket and runs from 20 to the `]` at 48.
+        (
+            b"proc f {} {\n# Lead.\nset x [expr {1 +\n#ruff ex\n2}]\n}\n",
+            View {
+                assessments: nested(("set", 20..49)),
+                ..owned(lead(12), 0..51)
+            },
+        ),
+        (
+            b"proc f {a b} {\n# Lead.\nif {$a} {} elseif {$a ||\n#ruff e\n$b} { return 1 }\n}\n",
+            View {
+                assessments: nested(("if", 23..72)),
+                ..owned(lead(15), 0..74)
+            },
+        ),
+        // Tcl ends a command of a bracket at a line end, so the row starts a comment.
+        (
+            b"proc f {} {\n# Lead.\nset x [list a\n#ruff cs\nb]\n}\n",
+            View {
+                assessments: nested(("set", 20..45)),
+                ..owned(lead(12), 0..47)
+            },
+        ),
+        // expected: `try` runs from 20 to the `}` of its handler body at 60.
+        (
+            b"proc f {} {\n# Lead.\ntry {\nset x 1\n} on error {e\n#ruff tr\n} {}\n}\n",
+            View {
+                assessments: nested(("try", 20..61)),
+                ..owned(lead(12), 0..63)
+            },
+        ),
+        // expected: with CR LF, `# Lead.` is 16..23 and `if` 25..64.
+        (
+            b"proc f {a b} {\r\n# Lead.\r\nif {$a ||\r\n#ruff cond\r\n$b} { return 1 }\r\n}\r\n",
+            View {
+                assessments: nested(("if", 25..64)),
+                ..owned(lead(16), 0..67)
+            },
+        ),
+        // expected: blanks before the marker, among them a vertical tab; `if` is 23..63.
+        (
+            b"proc f {a b} {\n# Lead.\nif {$a ||\n  \x0b#ruff cond\n$b} { return 1 }\n}\n",
+            View {
+                assessments: nested(("if", 23..63)),
+                ..owned(lead(15), 0..65)
+            },
+        ),
+        // expected: the first of two such rows is the evidence: the first `if`, 20..41.
+        (
+            b"proc f {} {\n# Lead.\nif {1 <\n#ruff a\n2} {}\nif {1 <\n#ruff b\n2} {}\n}\n",
+            View {
+                assessments: nested(("if", 20..41)),
+                ..owned(lead(12), 0..65)
+            },
+        ),
+        // Ruff! appends nothing here: the marker follows code on its row, or a backslash
+        // joins its line end to the row above, in a braced condition, a quoted word in
+        // one and a bracket.
+        (
+            b"proc f {a b} {\n# Lead.\nif {$a || #ruff cond\n$b} { return 1 }\n}\n",
+            owned(lead(15), 0..62),
+        ),
+        (
+            b"proc f {a b} {\n# Lead.\nif {$a ||\\\n#ruff cond\n$b} { return 1 }\n}\n",
+            owned(lead(15), 0..63),
+        ),
+        (
+            b"proc f {a b} {\n# Lead.\nif {\"a \\\n#ruff q\" eq $b} { return 1 }\n}\n",
+            owned(lead(15), 0..62),
+        ),
+        (
+            b"proc f {} {\n# Lead.\nset x [list a \\\n#ruff cs\nb]\n}\n",
+            owned(lead(12), 0..49),
+        ),
+    ]);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+#[allow(clippy::too_many_lines)]
+fn tcl_ruff_row_in_the_words_of_an_inner_procedure_leaves_the_outer_incomplete() {
+    // The parameter list of an inner procedure is text of the outer body, not of the
+    // inner one: Ruff! appends its row to the outer procedure's text only. A row in the
+    // inner body is appended to both. Each result is Ruff! 3.0.4's `distill_body` on
+    // `info body` of each procedure, the inner one defined by calling the outer one.
+    let nested = |node: (&'static str, Range<usize>)| {
+        pending(AssessmentAxis::Composition, NESTED, Some(node), None)
+    };
+    let inner = |node: Range<usize>| {
+        pending(
+            AssessmentAxis::Owner,
+            PENDING_OWNER,
+            Some(("procedure", node)),
+            None,
+        )
+    };
+    let lead = |at: usize| rows([at..at + 7], "Lead.", [(0..5, Copied(at + 2..at + 7))]);
+    assert_views([
+        // expected: `proc outer {} {\n` is 0..15 and `# Lead doc.` 16..27; `inner` is
+        // 28..70 and holds the row in its parameters. Ruff! reads `{Lead doc.} hidden`.
+        (
+            b"proc outer {} {\n# Lead doc.\nproc inner {a\n#ruff hidden\n} { return $a }\nreturn 1\n}\n",
+            View {
+                assessments: vec![nested(("procedure", 28..70)), inner(28..70)],
+                ..owned(
+                    rows([16..27], "Lead doc.", [(0..9, Copied(18..27))]),
+                    0..81,
+                )
+            },
+        ),
+        // expected: a parameter default over two rows; `g` is 20..60.
+        (
+            b"proc f {} {\n# Lead.\nproc g {a {b\n#ruff dflt\n}} { return $a }\n}\n",
+            View {
+                assessments: vec![nested(("procedure", 20..60)), inner(20..60)],
+                ..owned(lead(12), 0..62)
+            },
+        ),
+        // expected: a quoted default; `inner` is 24..58.
+        (
+            b"proc outer {} {\n# Lead.\nproc inner {a {b \"x\n#ruff q\n\"}} {}\n}\n",
+            View {
+                assessments: vec![nested(("procedure", 24..58)), inner(24..58)],
+                ..owned(lead(16), 0..60)
+            },
+        ),
+        // Ruff! appends nothing to `outer`: the marker follows a parameter on its row.
+        (
+            b"proc outer {} {\n# Lead doc.\nproc inner {a #ruff hidden\n} { return $a }\nreturn 1\n}\n",
+            View {
+                assessments: vec![inner(28..70)],
+                ..owned(
+                    rows([16..27], "Lead doc.", [(0..9, Copied(18..27))]),
+                    0..81,
+                )
+            },
+        ),
+    ]);
+    // The view lists assessments without the procedure they hold back. expected: the
+    // assessment is `outer`'s, so a query of `outer` reaches it and one of the file does
+    // not.
+    let parser = parsed(
+        b"proc outer {} {\n# Lead doc.\nproc inner {a\n#ruff hidden\n} { return $a }\nreturn 1\n}\n",
+    );
+    let root = parser.ts_tree().root_node();
+    for index in indexes(&parser, Retain::Nothing) {
+        let nested = |node| -> Vec<_> {
+            index
+                .node_associations(node)
+                .unwrap()
+                .assessments()
+                .filter(|assessment| assessment.get().reason == NESTED)
+                .map(|assessment| spelled(assessment.get().node.unwrap().node()))
+                .collect()
+        };
+        let outer = node_at(parser.ts_tree(), "procedure", 0..81);
+        assert_eq!(nested(outer), [("procedure", 28..70)]);
+        assert_eq!(nested(root), []);
+    }
+    // A row in a condition of the inner body. Ruff! reads `Inner. deep` for `inner` and
+    // `Lead. deep` for `outer`. expected: `inner` is 24..75, its `# Inner.` 40..48 and its
+    // `if` 49..73, the evidence for both procedures.
+    let mut expected = joined([
+        owned(lead(16), 0..77),
+        unowned(
+            rows([40..48], "Inner.", [(0..6, Copied(42..48))]),
+            24..75,
+            None,
+        ),
+    ]);
+    expected
+        .assessments
+        .extend([nested(("if", 49..73)), nested(("if", 49..73))]);
+    expected.assessments = in_order(expected.assessments);
+    assert_views([(
+        b"proc outer {} {\n# Lead.\nproc inner {} {\n# Inner.\nif {1 <\n#ruff deep\n2} {}\n}\n}\n",
+        expected,
+    )]);
+    // A procedure defined in a bracket of a quoted word. Ruff! reads `G. x` for `g` and
+    // `Lead. x` for `f`. The word search reads the quoted word for `f` first, and no byte
+    // is read twice, so the row is assessed on `f` only: a known difference of the
+    // provenance record. expected: the quoted word is 26..74; `g` is 30..70 and its
+    // `# G.` 42..46.
+    let mut expected = joined([
+        owned(lead(12), 0..76),
+        unowned(rows([42..46], "G.", [(0..2, Copied(44..46))]), 30..70, None),
+    ]);
+    expected.assessments.push(nested(("quoted_word", 26..74)));
+    expected.assessments = in_order(expected.assessments);
+    assert_views([(
+        b"proc f {} {\n# Lead.\nset s \"a [proc g {} {\n# G.\nif {1 <\n#ruff x\n2} {}\n}] b\"\n}\n",
+        expected,
+    )]);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
 fn tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete() {
     // Ruff! reads `outer`'s body text, inner procedures included, so it finds `#ruff x`
     // for `outer` too. expected: `outer` is 0..50 and owns `# lead` (16..22, copied from
@@ -4782,14 +5014,79 @@ fn tcl_nested_markers_behind_code_on_one_row_cost_linear_work() {
         );
         crate::documentation::budget::charges().bytes - before.bytes
     };
-    // expected: each marker adds the 9 bytes of `;#ruff a` and the NUL byte, which the
-    // owner test of `o` reads twice: once in its body for rule B25 and once in the scan
-    // of the file. The marker test reads the 7 bytes of `#ruff a` and the `;` before
-    // them, which is no blank, so the marker starts no row: 26 bytes per marker. A scan
-    // back to the start of the row would read the row up to each marker once more.
+    // expected: each marker adds 9 bytes, `;#ruff a` and the NUL byte, which the owner
+    // test of `o` reads twice: once in its body for rule B25 and once in the scan of the
+    // file: 18. The search of `f`'s body reads the text of the `if` once: 9. The marker
+    // test reads the 7 bytes of `#ruff a` and the `;` before them, which is no blank, so
+    // the marker starts no row: 8. 35 bytes per marker. A scan back to the start of the
+    // row would read the row up to each marker once more.
     let [quarter, half, whole] = [64, 512, 2048].map(charged);
-    assert_eq!(half - quarter, 26 * (512 - 64));
-    assert_eq!(whole - half, 26 * (2048 - 512));
+    assert_eq!(half - quarter, 35 * (512 - 64));
+    assert_eq!(whole - half, 35 * (2048 - 512));
+}
+
+/// One procedure whose body holds `count` conditions, each over three rows with a
+/// comment row in the middle that opens no block.
+#[cfg(feature = "tcl")]
+fn conditions(count: usize) -> Vec<u8> {
+    let mut source = b"proc f {} {\n# Lead.\n".to_vec();
+    for _ in 0..count {
+        source.extend_from_slice(b"if {1 <\n# a\n2} {}\n");
+    }
+    source.extend_from_slice(b"}\n");
+    source
+}
+
+/// `depth` procedures, each the only command of the body of the one before it, each
+/// with a parameter list over three rows with a comment row in the middle that opens
+/// no block.
+#[cfg(feature = "tcl")]
+fn nested_parameters(depth: usize) -> Vec<u8> {
+    let mut source = Vec::new();
+    for _ in 0..depth {
+        source.extend_from_slice(b"proc p {a\n# a\n} {\n");
+    }
+    source.extend_from_slice(&b"}\n".repeat(depth));
+    source
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_rows_in_the_text_of_body_commands_cost_linear_work() {
+    let charged = |source: &[u8]| {
+        let parser = parsed(source);
+        let before = crate::documentation::budget::charges();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        // expected: no row opens a block, so nothing is pending for composition.
+        assert!(
+            index
+                .assessments()
+                .all(|assessment| assessment.get().reason != NESTED)
+        );
+        crate::documentation::budget::charges().bytes - before.bytes
+    };
+    // expected: each condition adds the 18 bytes of `if {1 <\n# a\n2} {}\n`, which the
+    // owner test of `f` reads twice: rule B25 in its body and the scan of the file. The
+    // body reader reads the last byte of the `if`: 1. The search reads the 17 bytes of
+    // the `if` once, and the marker test the 3 bytes of `# a`: 57 bytes per condition.
+    let [quarter, half, whole] = [256, 512, 1024].map(|count| charged(&conditions(count)));
+    assert_eq!(half - quarter, 57 * (512 - 256));
+    assert_eq!(whole - half, 57 * (1024 - 512));
+    // expected: each level adds the 18 bytes of `proc p {a\n# a\n} {\n` and the 2 of
+    // `}\n`, all in the body of the outermost procedure, which the owner test reads twice:
+    // 40. The body reader reads the last byte of the inner procedure: 1. The search of
+    // each body reads its inner procedure up to that procedure's body, the 16 bytes of
+    // `proc p {a\n# a\n} `, and the marker test reads `# a`: 19. 60 bytes per level. A
+    // search that read the body of an inner procedure again for each procedure around
+    // it would grow with the square of the depth.
+    let [quarter, half, whole] = [64, 128, 256].map(|depth| charged(&nested_parameters(depth)));
+    assert_eq!(half - quarter, 60 * (128 - 64));
+    assert_eq!(whole - half, 60 * (256 - 128));
 }
 
 #[cfg(feature = "tcl")]

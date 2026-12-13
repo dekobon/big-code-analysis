@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::Tcl;
-use crate::lang_helpers::tcl::{BODY_ROW_KINDS, opens_nested_row, ruff_row};
+use crate::lang_helpers::tcl::{BODY_ROW_KINDS, NestedRows, opens_nested_row, ruff_row};
 use crate::lang_helpers::tcl_family::{BodyRow, BodyRows, RowMark, braced_word_end};
 use crate::lang_helpers::tcl_scan::{Command, Listed, PROC_WORDS};
 
@@ -30,9 +30,27 @@ pub(super) struct OpenProcedure<'s> {
     /// The first `#ruff` row anywhere in the body: one more row the body of
     /// an enclosing procedure holds deeper than its own.
     held: Option<NodeEvidence<'s>>,
-    /// Where the words searched for rows end. A word inside one is not
-    /// searched again, so each byte is read once however deep words nest.
+    /// Where the text searched for rows ends. Text before it is not searched
+    /// again, so each byte is read once however deep words and procedures
+    /// nest.
     searched: usize,
+    /// The search of the command of the body that the walk is in.
+    search: Option<RowSearch>,
+}
+
+/// The text of a command of a body that spans a line end, searched for a row
+/// that neither a comment nor a word of the word search holds: in an
+/// expression, in the words of a bracket, or in the parameter list of an
+/// inner `proc`. The text is read in order, up to each node the walk enters,
+/// and shares the procedure's `searched`: it goes on behind each word that
+/// the word search reads and behind the body of each inner procedure, which
+/// that procedure searches.
+struct RowSearch {
+    command: NodeId,
+    end: usize,
+    rows: NestedRows,
+    /// Where the text that `rows` has read ends.
+    read: usize,
 }
 
 impl<'s> OpenProcedure<'s> {
@@ -44,10 +62,11 @@ impl<'s> OpenProcedure<'s> {
         }
     }
 
-    /// At the close of the procedure: its first row is a row the enclosing
-    /// body holds deeper than its own, and its words have been searched.
-    fn hand_over(&self, outer: &mut Self) {
-        outer.searched = outer.searched.max(self.searched);
+    /// At the close of the procedure, which ends at `end`: its first row is a
+    /// row the enclosing body holds deeper than its own, and its text has
+    /// been searched.
+    fn hand_over(&self, outer: &mut Self, end: usize) {
+        outer.searched = outer.searched.max(self.searched).max(end);
         if let Some(held) = self.held {
             outer.note(held, false);
         }
@@ -249,7 +268,7 @@ impl Builder<'_> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         if self.index.canonical.node(id).kind_id() != Tcl::Procedure as u16 {
-            return Ok(());
+            return self.ruff_search_leave(id, budget);
         }
         let opened = self.ruff_open.pop();
         debug_assert_eq!(opened.as_ref().map(|open| open.id), Some(id));
@@ -258,9 +277,10 @@ impl Builder<'_> {
                 self.pend(id, AssessmentAxis::Composition, NESTED, nested);
             }
             if let Some(outer) = self.ruff_open.last_mut() {
-                open.hand_over(outer);
+                open.hand_over(outer, self.index.canonical.node(id).end_byte());
             }
         }
+        self.ruff_search_leave(id, budget)?;
         // Pending until the procedure proves to be an owner.
         self.index.canonical.nodes[id.0].projection = Projection::Pending;
         let Some((slots, standing)) = read_procedure(&self.index, id, &mut self.commands, budget)?
@@ -364,6 +384,7 @@ impl Builder<'_> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let kind = Tcl::from(self.index.canonical.node(id).kind_id());
+        self.ruff_search_enter(id, budget)?;
         if kind == Tcl::Procedure {
             let searched = self.ruff_open.last().map_or(0, |open| open.searched);
             self.ruff_open.push(OpenProcedure {
@@ -371,6 +392,7 @@ impl Builder<'_> {
                 nested: None,
                 held: None,
                 searched,
+                search: None,
             });
             return Ok(());
         }
@@ -440,6 +462,110 @@ impl Builder<'_> {
             && opens_nested_row(&source.bytes()[node.byte_range()], budget)?
         {
             self.ruff_note(id, false);
+        }
+        Ok(())
+    }
+
+    // At a node's entry: starts the search of a command of the innermost open
+    // body, and reads the text of the command up to the node. The words of an
+    // inner procedure up to its body are text of this body: they are read
+    // here, and the procedure searches its body.
+    fn ruff_search_enter(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let canonical = &self.index.canonical;
+        let node = canonical.node(id);
+        let Some(open) = self.ruff_open.last_mut() else {
+            return Ok(());
+        };
+        // A line-end token can cover a blank row; it holds no text.
+        let unread = open.search.is_none()
+            && open.nested.is_none()
+            && node.start_byte() >= open.searched
+            && canonical.nodes[id.0].parent == canonical.children_of(open.id).last().copied()
+            && node.kind_id() != BODY_ROW_KINDS.line_feed
+            && !node.is_error()
+            && node.start_position().row < node.end_position().row;
+        if unread
+            && self
+                .index
+                .source
+                .covers_with_budget(node.byte_range(), budget)?
+        {
+            open.search = Some(RowSearch {
+                command: id,
+                end: node.end_byte(),
+                rows: NestedRows::default(),
+                read: node.start_byte(),
+            });
+        }
+        // The walk records the children of a node after its entry, so the
+        // body is read from the tree. A procedure without a braced body has
+        // no body to search: all of its text is this body's.
+        let to = if node.kind_id() == Tcl::Procedure as u16 {
+            u32::try_from(node.child_count())
+                .ok()
+                .and_then(|count| node.child(count.checked_sub(1)?))
+                .filter(|body| body.kind_id() == Tcl::BracedWord as u16)
+                .map_or(node.end_byte(), |body| body.start_byte())
+        } else {
+            node.start_byte()
+        };
+        self.ruff_search_to(to, budget)
+    }
+
+    // At a node's exit: the search of a command ends with the command.
+    fn ruff_search_leave(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let end = match self.ruff_open.last().and_then(|open| open.search.as_ref()) {
+            Some(search) if search.command == id => search.end,
+            _ => return Ok(()),
+        };
+        self.ruff_search_to(end, budget)?;
+        if let Some(open) = self.ruff_open.last_mut() {
+            open.search = None;
+        }
+        Ok(())
+    }
+
+    // Reads the text of the command searched up to `to`, past the text that
+    // another search has read, and notes the command if a row in it opens a
+    // block. Text that another search has read ends in a `}` or a `"`, after
+    // which no row starts.
+    fn ruff_search_to(
+        &mut self,
+        to: usize,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        let Some(open) = self.ruff_open.last_mut() else {
+            return Ok(());
+        };
+        if open.nested.is_some() {
+            return Ok(());
+        }
+        let Some(search) = &mut open.search else {
+            return Ok(());
+        };
+        if open.searched > search.read {
+            search.read = open.searched;
+            search.rows = NestedRows::default();
+        }
+        let to = to.min(search.end);
+        if to <= search.read {
+            return Ok(());
+        }
+        let text = &self.index.source.bytes()[..search.end];
+        let opens = search.rows.opens(text, search.read..to, budget)?;
+        search.read = to;
+        let command = search.command;
+        open.searched = to;
+        if opens {
+            open.note(self.index.canonical.nodes[command.0].evidence, false);
         }
         Ok(())
     }

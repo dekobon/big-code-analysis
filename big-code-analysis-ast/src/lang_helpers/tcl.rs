@@ -88,22 +88,42 @@ pub(crate) fn ruff_row<B: WorkBudget>(spelling: &[u8], budget: &B) -> Result<Row
 /// the two one blank of the body text, so what follows starts no row. The
 /// first byte of `text` starts no row.
 pub(crate) fn opens_nested_row<B: WorkBudget>(text: &[u8], budget: &B) -> Result<bool, B::Error> {
-    let mut rows = RowStarts::default();
-    let mut from = 0;
-    while let Some(at) = byte_scan::position(&text[from..], |byte| rows.hash(byte), budget)? {
-        let hash = from + at;
-        // The longer directive and the byte after it decide, up to the line end.
-        let window = &text[hash..text.len().min(hash + RUFF_OPTIONS.len() + 1)];
-        let end = window
-            .iter()
-            .position(|&byte| byte == b'\n')
-            .unwrap_or(window.len());
-        if ruff_row(&window[..end], budget)? == RowMark::Opens {
-            return Ok(true);
+    NestedRows::default().opens(text, 0..text.len(), budget)
+}
+
+/// [`opens_nested_row`] over a text that is read in pieces, in order: where
+/// a row starts carries over from one piece to the next. A reader that skips
+/// bytes between two pieces starts anew.
+#[derive(Default)]
+pub(crate) struct NestedRows(RowStarts);
+
+impl NestedRows {
+    /// Whether a row that starts in `range` of `text` opens a block. The
+    /// marker test may read past the end of `range`, up to the end of `text`.
+    pub(crate) fn opens<B: WorkBudget>(
+        &mut self,
+        text: &[u8],
+        range: std::ops::Range<usize>,
+        budget: &B,
+    ) -> Result<bool, B::Error> {
+        let mut from = range.start;
+        while let Some(at) =
+            byte_scan::position(&text[from..range.end], |byte| self.0.hash(byte), budget)?
+        {
+            let hash = from + at;
+            // The longer directive and the byte after it decide, up to the line end.
+            let window = &text[hash..text.len().min(hash + RUFF_OPTIONS.len() + 1)];
+            let end = window
+                .iter()
+                .position(|&byte| byte == b'\n')
+                .unwrap_or(window.len());
+            if ruff_row(&window[..end], budget)? == RowMark::Opens {
+                return Ok(true);
+            }
+            from = hash + 1;
         }
-        from = hash + 1;
+        Ok(false)
     }
-    Ok(false)
 }
 
 // Where the rows of body text start, read one byte after another: past the
