@@ -1163,7 +1163,7 @@ value = 9.0
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 653.0
+value = 654.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
@@ -1271,7 +1271,7 @@ value = 24.0
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
 qualified = "prepare"
 metric = "halstead.effort"
-value = 137868.98862848603
+value = 138502.8690359733
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
@@ -1614,6 +1614,12 @@ path = "big-code-analysis-ast/src/lang_helpers/doc_comment.rs"
 qualified = "suffix_gap_with_budget"
 metric = "nargs"
 value = 6.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"
+qualified = "<file>"
+metric = "loc.ploc"
+value = 527.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"
