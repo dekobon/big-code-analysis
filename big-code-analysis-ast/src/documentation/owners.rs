@@ -15,9 +15,6 @@ pub enum Owner<'s> {
     File(NodeEvidence<'s>),
     /// One logical declaration with ordered recovered pieces or explicit clauses.
     Group(OwnerGroup<'s>),
-    /// An explicitly documented virtual target, never a fabricated syntax node.
-    /// Reserved: no adapter produces it yet.
-    Virtual(VirtualOwner<'s>),
 }
 
 /// A source slot that need not have its own syntax node.
@@ -39,8 +36,6 @@ pub struct Slot<'s> {
 pub enum SlotRole {
     /// Named or positional field.
     Field,
-    /// Function/type parameter.
-    Parameter,
     /// Property, including promoted constructor parameters.
     Property,
     /// Binding or declared constant.
@@ -67,16 +62,6 @@ pub struct OwnerGroup<'s> {
     pub pieces: Vec<OwnerPiece<'s>>,
 }
 
-/// An explicit virtual declaration described by local markup.
-#[derive(Debug)]
-#[non_exhaustive]
-pub struct VirtualOwner<'s> {
-    /// Included name spelling; byte-backed even when not UTF-8.
-    pub name: SourcePieces<'s>,
-    /// The directive spelling that establishes this virtual owner.
-    pub declaration: SourcePieces<'s>,
-}
-
 /// Attachment disposition. A resolved set asserts every retained owner;
 /// alternatives preserve uncertainty and assert none of them individually.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,8 +71,6 @@ pub enum Resolution {
     Resolved,
     /// Available candidates with an explicit reason resolution failed.
     Unresolved(UnresolvedReason),
-    /// Source evidence without a selected owner.
-    Unattached,
 }
 
 pub use crate::recognition::UnresolvedReason;

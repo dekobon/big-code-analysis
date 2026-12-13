@@ -207,7 +207,7 @@
       "name": "qualification-unresolved-expansion-resolution-changes",
       "file": "tests/api/documentation_variants.rs",
       "old": "Resolution::Unresolved(UnresolvedReason::Expansion)",
-      "new": "Resolution::Unattached",
+      "new": "Resolution::Resolved",
       "expect": [
         "documentation_variants::promised_form_fixtures_match_their_expected_outcomes"
       ]

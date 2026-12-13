@@ -80,10 +80,6 @@ pub(super) fn owners<'s>(
                     evidence(a.node, b.node)?;
                 }
             }
-            (Owner::Virtual(a), Owner::Virtual(b)) => require(
-                a.name == b.name && a.declaration == b.declaration,
-                "nondeterministic virtual spelling",
-            )?,
             _ => return Err("nondeterministic owner variant"),
         }
     }

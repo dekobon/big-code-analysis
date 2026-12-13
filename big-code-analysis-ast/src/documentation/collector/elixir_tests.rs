@@ -172,7 +172,6 @@ fn document_text<'s>(
             "pending".to_owned()
         }
         Content::Unavailable(reason) => format!("unavailable {reason:?}"),
-        other => panic!("unexpected content {other:?}"),
     };
     format!(
         "{:?} {:?} [{}] {content}",

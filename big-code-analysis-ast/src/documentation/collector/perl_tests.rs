@@ -402,7 +402,6 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
                     }
                     Content::PendingAdapter => Text::Pending,
                     Content::Unavailable(reason) => Text::Unavailable(*reason),
-                    other => panic!("a POD text state, found {other:?}"),
                 },
             }
         })

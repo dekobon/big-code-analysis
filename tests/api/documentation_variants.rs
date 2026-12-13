@@ -752,7 +752,7 @@ fn check_form_documents(
                 Resolution::Resolved
             }
             Some(other) => panic!("{path}: unknown promised association {other}"),
-            None => Resolution::Unattached,
+            None => panic!("{path}: a promised document names no association and no owner"),
         };
         assert_eq!(association.get().resolution, resolution, "{path}");
         if let Some(owner) = expected.get("owner") {

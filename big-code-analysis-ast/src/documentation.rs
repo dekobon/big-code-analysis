@@ -248,8 +248,6 @@ pub enum FragmentForm {
     Attribute,
     /// POD spelling inside an opaque syntax node.
     Pod,
-    /// A literal Tcl namespace preamble word.
-    Preamble,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -346,37 +344,26 @@ pub enum DocumentRole {
     Primary,
     /// A separate additional Python string expression.
     Additional,
-    /// A PEP 258 string describing a binding. Reserved: no adapter produces it yet.
-    AttributeBinding,
-    /// A Sphinx attribute comment. Reserved: no adapter produces it yet.
-    Sphinx,
     /// Documentation preceding a declaration.
     LeadingComment,
     /// Documentation in a declaration's body.
     BodyComment,
     /// File or package documentation.
     FilePackage,
-    /// Documentation declaring a virtual target. Reserved: no adapter produces it yet.
-    Virtual,
-    /// Documentation the collector inferred rather than read from a
-    /// convention. Reserved: no adapter produces it yet. No option enables inference.
-    Inferred,
 }
 
 impl DocumentRole {
     /// Stable role rank within a source-order key, not an enum discriminant.
     #[must_use]
     const fn source_rank(self) -> u8 {
+        // Ranks 2 and 3 stay unassigned: they keep the place of the
+        // attribute-binding and Sphinx roles for when an adapter produces them.
         match self {
             Self::Primary => 0,
             Self::Additional => 1,
-            Self::AttributeBinding => 2,
-            Self::Sphinx => 3,
             Self::LeadingComment => 4,
             Self::BodyComment => 5,
             Self::FilePackage => 6,
-            Self::Virtual => 7,
-            Self::Inferred => 8,
         }
     }
 }

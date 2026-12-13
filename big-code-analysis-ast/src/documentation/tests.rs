@@ -356,26 +356,19 @@ fn primary_additional_documents_differ_from_literal_concatenation() {
 
 #[cfg(feature = "elixir")]
 #[test]
-fn absent_disabled_metadata_empty_and_unavailable_have_physical_evidence() {
+fn empty_and_unavailable_states_have_physical_evidence() {
     let source = b"@doc false\n@doc nil\n@doc since: \"1\"\n@doc \"\"\n@doc \"a#{x}b\"";
     let parser = AnyParser::parse(LANG::Elixir, source.to_vec(), None, None).unwrap();
     let context = SourceContext::new(parser.ts_tree(), source);
     let mut facts = Facts::empty();
     let states = [
-        Content::Disabled,
-        Content::ExplicitAbsence,
-        Content::MetadataOnly,
         Content::Complete {
             text: String::new(),
             mappings: vec![],
         },
         Content::Unavailable(UnavailableReason::Dynamic),
     ];
-    for (ordinal, (range, content)) in [0..10, 11..19, 20..35, 36..43, 44..57]
-        .into_iter()
-        .zip(states)
-        .enumerate()
-    {
+    for (ordinal, (range, content)) in [36..43, 44..57].into_iter().zip(states).enumerate() {
         facts.fragments.push(Fragment {
             source: context.pieces(range).unwrap(),
             node: None,
@@ -389,20 +382,17 @@ fn absent_disabled_metadata_empty_and_unavailable_have_physical_evidence() {
         });
     }
     let docs: Vec<_> = facts.documents().collect();
-    assert_eq!(docs.len(), 5);
-    assert!(matches!(docs[0].get().content(), Content::Disabled));
-    assert!(matches!(docs[1].get().content(), Content::ExplicitAbsence));
-    assert!(matches!(docs[2].get().content(), Content::MetadataOnly));
+    assert_eq!(docs.len(), 2);
     assert!(
-        matches!(docs[3].get().content(), Content::Complete { text, mappings } if text.is_empty() && mappings.is_empty())
+        matches!(docs[0].get().content(), Content::Complete { text, mappings } if text.is_empty() && mappings.is_empty())
     );
     assert!(matches!(
-        docs[4].get().content(),
+        docs[1].get().content(),
         Content::Unavailable(UnavailableReason::Dynamic)
     ));
     assert_eq!(
         facts
-            .document_fragment(docs[4], 0)
+            .document_fragment(docs[1], 0)
             .unwrap()
             .get()
             .source()

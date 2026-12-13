@@ -203,7 +203,6 @@ fn published(index: &DocumentationIndex<'_>) -> View {
                     }
                     Content::PendingAdapter => Pending,
                     Content::Unavailable(reason) => Unavailable(*reason),
-                    other => panic!("a Python text state, found {other:?}"),
                 },
             }
         })

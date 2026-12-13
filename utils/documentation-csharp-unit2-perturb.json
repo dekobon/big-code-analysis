@@ -89,7 +89,7 @@
       "name": "wrong-slot-role",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "return self.slots(id, SlotRole::Field, names, budget);",
-      "new": "return self.slots(id, SlotRole::Parameter, names, budget);",
+      "new": "return self.slots(id, SlotRole::Property, names, budget);",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]

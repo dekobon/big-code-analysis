@@ -96,12 +96,6 @@ pub enum Content<'s> {
         /// Ordered forward origins; empty for empty text.
         mappings: Vec<Mapping<'s>>,
     },
-    /// Explicit `false` or equivalent source suppression. Reserved: no adapter produces it yet.
-    Disabled,
-    /// Explicit nil/absence value, retained as a source occurrence. Reserved: no adapter produces it yet.
-    ExplicitAbsence,
-    /// Documentation metadata with no prose value. Reserved: no adapter produces it yet.
-    MetadataOnly,
     /// A complete value cannot be provided; raw fragments are retained.
     Unavailable(UnavailableReason),
     /// An adapter has not assessed every contributing occurrence or composition
@@ -238,8 +232,6 @@ impl std::iter::FusedIterator for MappingPortions<'_, '_> {}
 pub enum UnavailableReason {
     /// Dynamic interpolation, substitution or computed expression.
     Dynamic,
-    /// External or macro-expanded content would require evaluation.
-    External,
     /// An escape, or a literal form that must be decoded before its text is
     /// known, which the adapter does not decode.
     UnsupportedDecoding,

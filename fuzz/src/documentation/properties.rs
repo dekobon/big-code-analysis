@@ -127,10 +127,6 @@ pub(super) fn check(
                     coverage.pieces(piece.source.pieces())?;
                 }
             }
-            Owner::Virtual(owner) => {
-                coverage.pieces(owner.name.pieces())?;
-                coverage.pieces(owner.declaration.pieces())?;
-            }
             Owner::Node(_) | Owner::File(_) => {}
             _ => return Err("unhandled owner variant"),
         }
@@ -160,7 +156,6 @@ fn owner_anchor(owner: &Owner<'_>) -> (usize, usize) {
         Owner::Node(node) | Owner::File(node) => (node.node().start_byte(), 0),
         Owner::Slot(slot) => (slot.source.pieces()[0].range().start, slot.ordinal),
         Owner::Group(group) => (group.scope.node().start_byte(), 0),
-        Owner::Virtual(owner) => (owner.declaration.pieces()[0].range().start, 0),
         _ => (0, 0),
     }
 }

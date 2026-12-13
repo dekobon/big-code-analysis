@@ -50,7 +50,7 @@ pub(super) fn candidate(owner: &Owner<'_>, node: NodeEvidence<'_>) -> Check {
         Owner::Node(owner) | Owner::File(owner) => owner
             .validate(node.node())
             .map_err(|_| "qualification candidate evidence differs from owner"),
-        Owner::Slot(_) | Owner::Group(_) | Owner::Virtual(_) => Ok(()),
+        Owner::Slot(_) | Owner::Group(_) => Ok(()),
         _ => Err("unhandled candidate owner variant"),
     }
 }

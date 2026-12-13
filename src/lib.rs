@@ -232,7 +232,7 @@ pub mod documentation {
         MappingPortion, MappingPortions, NodeEvidence, NodeProjection, Origin, OriginView, Owner,
         OwnerAssociations, OwnerError, OwnerGroup, OwnerPiece, Profile, Publication, Qualification,
         QualificationSubject, Resolution, Slot, SlotRole, SourceError, SourcePiece, SourcePieces,
-        TextRange, TextRangeError, UnavailableReason, UnresolvedReason, VirtualOwner,
+        TextRange, TextRangeError, UnavailableReason, UnresolvedReason,
     };
 }
 

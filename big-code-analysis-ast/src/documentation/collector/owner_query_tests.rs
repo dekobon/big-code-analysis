@@ -453,7 +453,6 @@ fn describe(owner: &Owner<'_>) -> String {
             format!("{:?} {} {pieces:?}", slot.role, slot.ordinal)
         }
         Owner::Group(group) => format!("group of {}", group.pieces.len()),
-        _ => "other".to_owned(),
     }
 }
 

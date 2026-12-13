@@ -2,35 +2,22 @@ use super::*;
 
 #[cfg(feature = "ruby")]
 #[test]
-fn file_and_virtual_owners_retain_distinct_source_evidence() {
+fn file_owner_retains_the_root_as_source_evidence() {
     let source = b"# @!method ghost\n#   audit\n";
     let parser = AnyParser::parse(LANG::Ruby, source.to_vec(), None, None).unwrap();
     let context = SourceContext::new(parser.ts_tree(), source);
     let facts = Facts {
-        owners: vec![
-            Owner::File(context.node(parser.ts_tree().root_node()).unwrap()),
-            Owner::Virtual(VirtualOwner {
-                name: context.pieces(11..16).unwrap(),
-                declaration: context.pieces(2..16).unwrap(),
-            }),
-        ],
+        owners: vec![Owner::File(
+            context.node(parser.ts_tree().root_node()).unwrap(),
+        )],
         ..Facts::empty()
     };
     let owners: Vec<_> = facts.owners().collect();
-    assert_eq!(owners.len(), 2);
+    assert_eq!(owners.len(), 1);
     let Owner::File(file) = owners[0].get() else {
         panic!("file owner");
     };
     assert_eq!(file.node().byte_range(), 0..27);
-    let Owner::Virtual(virtual_owner) = owners[1].get() else {
-        panic!("virtual owner");
-    };
-    assert_eq!(virtual_owner.name.pieces()[0].range(), 11..16);
-    assert_eq!(virtual_owner.name.pieces()[0].bytes(), b"ghost");
-    assert_eq!(
-        virtual_owner.declaration.pieces()[0].bytes(),
-        b"@!method ghost"
-    );
 }
 
 #[cfg(feature = "php")]
@@ -213,13 +200,9 @@ fn independent_stores_have_distinct_handles_and_explicit_role_order() {
     let roles = [
         DocumentRole::Primary,
         DocumentRole::Additional,
-        DocumentRole::AttributeBinding,
-        DocumentRole::Sphinx,
         DocumentRole::LeadingComment,
         DocumentRole::BodyComment,
         DocumentRole::FilePackage,
-        DocumentRole::Virtual,
-        DocumentRole::Inferred,
     ];
     let build = || {
         let mut facts = Facts::empty();
@@ -233,7 +216,7 @@ fn independent_stores_have_distinct_handles_and_explicit_role_order() {
                 fragments: vec![FragmentId(0)],
                 composition: Composition::Single,
                 role,
-                content: Content::MetadataOnly,
+                content: Content::PendingAdapter,
             });
         }
         facts
@@ -252,18 +235,16 @@ fn independent_stores_have_distinct_handles_and_explicit_role_order() {
         .documents()
         .map(|doc| first.document_order(doc).unwrap())
         .collect();
+    // expected: each role keeps its rank (ranks 2 and 3 are unassigned), and
+    // the fourth argument is the creation ordinal, the position in `roles`.
     assert_eq!(
         keys,
         [
             DocumentOrder::new(0, 4, 0, 0),
             DocumentOrder::new(0, 4, 1, 1),
-            DocumentOrder::new(0, 4, 2, 2),
-            DocumentOrder::new(0, 4, 3, 3),
-            DocumentOrder::new(0, 4, 4, 4),
-            DocumentOrder::new(0, 4, 5, 5),
-            DocumentOrder::new(0, 4, 6, 6),
-            DocumentOrder::new(0, 4, 7, 7),
-            DocumentOrder::new(0, 4, 8, 8),
+            DocumentOrder::new(0, 4, 4, 2),
+            DocumentOrder::new(0, 4, 5, 3),
+            DocumentOrder::new(0, 4, 6, 4),
         ]
     );
 }
