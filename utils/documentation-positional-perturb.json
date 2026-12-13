@@ -83,8 +83,8 @@
     {
       "name": "source-directive-retention-is-lazy",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "if directive && !request.retain_directives {",
-      "new": "if false && directive && !request.retain_directives {",
+      "old": "let retained = if directive {\n            request.retain_directives\n        } else {",
+      "new": "let retained = if directive {\n            true\n        } else {",
       "expect": ["documentation::streaming::positional::tests::go_order_directives_and_candidate_are_independent", "documentation::streaming::positional::tests::go_directive_only_evidence_is_lazy_and_not_prose"]
     },
     {
@@ -139,9 +139,16 @@
     {
       "name": "unattached-run-keeps-every-member-for-directives",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "if !directive && selection == RunSelection::Unattached && !request.retain_unbound {",
-      "new": "if false && !directive && selection == RunSelection::Unattached && !request.retain_unbound {",
+      "old": "} else {\n            !unbound || request.retain_unbound\n        };",
+      "new": "} else {\n            true\n        };",
       "expect": ["documentation::collector::go_tests::go_detached_directive_and_comment_are_retained_independently", "documentation::collector::ruby_tests::ruby_detached_magic_comment_and_comment_are_retained_independently", "documentation::collector::shdoc_tests::bash_detached_directive_and_comment_are_retained_independently"]
+    },
+    {
+      "name": "ineligible-directive-dropped-without-unbound-retention",
+      "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
+      "old": "let unbound = !eligible || selection == RunSelection::Unattached;\n",
+      "new": "let unbound = !eligible || selection == RunSelection::Unattached;\n        if !eligible && !request.retain_unbound {\n            continue;\n        }\n",
+      "expect": ["documentation::collector::go_tests::go_trailing_directive_is_retained_on_the_directive_option_alone", "documentation::collector::ruby_tests::ruby_trailing_magic_comment_is_retained_on_the_directive_option_alone", "documentation::collector::shdoc_tests::bash_trailing_directive_is_retained_on_the_directive_option_alone"]
     },
     {
       "name": "ruby-source-and-legacy-scope-are-different-questions",

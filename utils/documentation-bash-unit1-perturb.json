@@ -276,11 +276,20 @@
     {
       "name": "withheld-assessment-names-the-last-row",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                        first = run.members.first().map(|member| member.node);",
-      "new": "                        first = run.members.last().map(|member| member.node);",
+      "old": "                        first = run\n                            .members\n                            .iter()\n                            .find(|member| member.eligible)\n                            .map(|member| member.node);",
+      "new": "                        first = run\n                            .members\n                            .iter()\n                            .rfind(|member| member.eligible)\n                            .map(|member| member.node);",
       "expect": [
         "documentation::collector::shdoc_tests::bash_run_behind_the_place_where_the_scan_stops_is_withheld",
         "documentation::collector::shdoc_tests::bash_withheld_run_costs_linear_work_and_keeps_nothing"
+      ]
+    },
+    {
+      "name": "withheld-assessment-names-an-ineligible-row",
+      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "old": "                            .find(|member| member.eligible)\n                            .map(|member| member.node);",
+      "new": "                            .find(|_| true)\n                            .map(|member| member.node);",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_trailing_directive_behind_the_stop_is_not_the_withheld_row"
       ]
     },
     {
@@ -450,8 +459,8 @@
     {
       "name": "withheld-scan-unbudgeted",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "        positional::source_comment_with_budget::<NativeRules<T>, CollectionBudget>(\n            node,\n            ancestors,\n            &mut positional::SourceRequest {\n                context: &self.index.source,\n                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| {\n                    if run.selection != positional::RunSelection::Unattached {\n                        first = run.members.first().map(|member| member.node);\n                    }\n                },\n            },\n            budget,\n        )?;",
-      "new": "        positional::source_comment_with_budget::<NativeRules<T>, _>(\n            node,\n            ancestors,\n            &mut positional::SourceRequest {\n                context: &self.index.source,\n                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| {\n                    if run.selection != positional::RunSelection::Unattached {\n                        first = run.members.first().map(|member| member.node);\n                    }\n                },\n            },\n            &crate::documentation::budget::NoBudget,\n        )?;",
+      "old": "        positional::source_comment_with_budget::<NativeRules<T>, CollectionBudget>(\n            node,\n            ancestors,\n            &mut positional::SourceRequest {\n                context: &self.index.source,\n                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| {\n                    if run.selection != positional::RunSelection::Unattached {\n                        first = run\n                            .members\n                            .iter()\n                            .find(|member| member.eligible)\n                            .map(|member| member.node);\n                    }\n                },\n            },\n            budget,\n        )?;",
+      "new": "        positional::source_comment_with_budget::<NativeRules<T>, _>(\n            node,\n            ancestors,\n            &mut positional::SourceRequest {\n                context: &self.index.source,\n                retain_unbound: false,\n                retain_directives: true,\n                sink: &mut |run| {\n                    if run.selection != positional::RunSelection::Unattached {\n                        first = run\n                            .members\n                            .iter()\n                            .find(|member| member.eligible)\n                            .map(|member| member.node);\n                    }\n                },\n            },\n            &crate::documentation::budget::NoBudget,\n        )?;",
       "expect": [
         "documentation::collector::shdoc_tests::bash_withheld_run_charges_its_scan_to_the_collection_budget"
       ]

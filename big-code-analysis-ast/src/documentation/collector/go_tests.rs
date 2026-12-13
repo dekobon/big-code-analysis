@@ -802,6 +802,52 @@ fn go_detached_directive_and_comment_are_retained_independently() {
 
 #[cfg(feature = "go")]
 #[test]
+fn go_trailing_directive_is_retained_on_the_directive_option_alone() {
+    use CandidateDisposition::Directive;
+    // A comment after code on its row is an ineligible member of its run. expected:
+    // `//go:generate tool` is 20..38 after `var x = 1`. In the first source its run
+    // documents nothing; in the second it is joined by `// doc` (39..45), which still
+    // documents `func F() {}` (46..57) alone. The run holds no other ineligible member,
+    // so the unbound option alone keeps nothing, and only the directive option keeps
+    // the directive.
+    let alone = || View::default();
+    let documented = || {
+        owned(
+            comment(39..45, "doc", [(0..3, Copied(42..45))]),
+            "function_declaration",
+            46..57,
+        )
+    };
+    let sources: [(&[u8], &dyn Fn() -> View); 2] = [
+        (b"package p\nvar x = 1 //go:generate tool\n", &alone),
+        (
+            b"package p\nvar x = 1 //go:generate tool\n// doc\nfunc F() {}",
+            &documented,
+        ),
+    ];
+    for (source, view) in sources {
+        let parser = clean(source);
+        for (unbound, directives, evidence) in [
+            (false, false, vec![]),
+            (true, false, vec![]),
+            (false, true, vec![(Directive, 20..38)]),
+            (true, true, vec![(Directive, 20..38)]),
+        ] {
+            let options = DocumentationOptions::default()
+                .with_unbound_evidence(unbound)
+                .with_directive_evidence(directives);
+            assert_eq!(
+                agreed(&indexes(&parser, &options)),
+                View { evidence, ..view() },
+                "{} unbound={unbound} directives={directives}",
+                source.escape_ascii()
+            );
+        }
+    }
+}
+
+#[cfg(feature = "go")]
+#[test]
 fn go_trailing_comment_documents_nothing() {
     // The comment at 20..24 follows code on its row and is in no document.
     assert_default_then_retained(

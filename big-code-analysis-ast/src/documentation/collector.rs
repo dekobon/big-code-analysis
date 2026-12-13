@@ -606,7 +606,11 @@ impl<'s> Builder<'s> {
                 retain_directives: true,
                 sink: &mut |run| {
                     if run.selection != positional::RunSelection::Unattached {
-                        first = run.members.first().map(|member| member.node);
+                        first = run
+                            .members
+                            .iter()
+                            .find(|member| member.eligible)
+                            .map(|member| member.node);
                     }
                 },
             },

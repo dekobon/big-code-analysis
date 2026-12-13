@@ -3271,6 +3271,102 @@ fn bash_detached_directive_and_comment_are_retained_independently() {
     }
 }
 
+// A comment after code on its row is an ineligible member of its run. A directive
+// there is kept on the directive option alone; no other member is in the run, so the
+// unbound option alone keeps nothing.
+#[cfg(feature = "bash")]
+#[test]
+fn bash_trailing_directive_is_retained_on_the_directive_option_alone() {
+    for case in [
+        // expected: `x=1` is 0..3 and the directive 4..31; `f` is 32..42.
+        Case {
+            name: "s10_trailing_shellcheck",
+            source: b"x=1 # shellcheck disable=SC2034\nf() { :; }\n",
+            directives: vec![(Directive, 4..31)],
+            both: vec![(Directive, 4..31)],
+            owners: vec![32..42],
+            ..Case::default()
+        },
+        // expected: the directive 4..31 is followed by `# @description doc` (32..50),
+        // which documents `f` (51..61) alone.
+        Case {
+            name: "s11_trailing_shellcheck_above_a_tag",
+            source: b"x=1 # shellcheck disable=SC2034\n# @description doc\nf() { :; }\n",
+            view: View {
+                documents: vec![row(32..50, "@description doc")],
+                associations: vec![owned(0, 51..61, top(0..62))],
+                ..View::default()
+            },
+            directives: vec![(Directive, 4..31)],
+            both: vec![(Directive, 4..31)],
+            owners: vec![51..61],
+            ..Case::default()
+        },
+    ] {
+        check(&case);
+        // expected: the stream keeps the directive, which lies before the part of
+        // the run the rules may select, only on the directive option; the tag row
+        // of `s11` is that part.
+        let tag = (case.source.len() > 43).then_some((32..50, false, true, true));
+        for (unbound, directives) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut expected: Vec<_> = directives
+                .then_some((4..31, true, false, false))
+                .into_iter()
+                .collect();
+            expected.extend(tag.clone());
+            assert_eq!(
+                stream_members(case.source, unbound, directives),
+                expected,
+                "{} unbound={unbound} directives={directives}",
+                case.name
+            );
+        }
+    }
+}
+
+/// Every positional run member of `source`, in order: span, and whether it is a
+/// directive, eligible and selected.
+#[cfg(feature = "bash")]
+fn stream_members(
+    source: &[u8],
+    retain_unbound: bool,
+    retain_directives: bool,
+) -> Vec<(Range<usize>, bool, bool, bool)> {
+    use crate::documentation::budget::NoBudget;
+    use crate::documentation::recognition::NativeRules;
+    use crate::documentation::streaming::positional::{SourceRequest, source_comment_with_budget};
+    use crate::traits::Search;
+    let parser = parsed(source);
+    let context = SourceContext::new(parser.ts_tree(), source);
+    let mut members = Vec::new();
+    parser.root_node().act_on_node(&mut |node, ancestors| {
+        if node.kind() == "comment" {
+            source_comment_with_budget::<NativeRules<crate::BashCode>, _>(
+                node,
+                ancestors,
+                &mut SourceRequest {
+                    context: &context,
+                    retain_unbound,
+                    retain_directives,
+                    sink: &mut |run| {
+                        members.extend(run.members.iter().map(|member| {
+                            (
+                                member.node.node().byte_range(),
+                                member.directive,
+                                member.eligible,
+                                member.selected,
+                            )
+                        }));
+                    },
+                },
+                &NoBudget,
+            )
+            .unwrap();
+        }
+    });
+    members
+}
+
 // The rules would select no run here, so nothing is withheld, whichever options are
 // set: the directive row behind the stop is no candidate and has no assessment.
 #[cfg(feature = "bash")]
@@ -3288,6 +3384,50 @@ fn bash_unattached_directive_run_behind_the_stop_is_not_withheld() {
         pending: vec![38..48],
         ..Case::default()
     });
+}
+
+// A comment after code on its row is not a row of the run below it, so a withheld run
+// is named by its own first row, not by a directive that trails the code above it.
+#[cfg(feature = "bash")]
+#[test]
+fn bash_trailing_directive_behind_the_stop_is_not_the_withheld_row() {
+    // expected: the scan stops at `x=$(` (0..4); `y=1` (12..15) carries the directive
+    // 16..43, and the run of `# @description a` (44..60) documents `f` (61..71), which
+    // waits.
+    check(&Case {
+        name: "m62_trailing_directive_above_a_withheld_run",
+        source: b"x=$(\necho\n)\ny=1 # shellcheck disable=SC2034\n# @description a\nf() { :; }\n",
+        view: View {
+            assessments: unordered([recognized(function(61..71)), withheld(44..60)]),
+            ..View::default()
+        },
+        pending: vec![61..71],
+        ..Case::default()
+    });
+    // The other reason a row is not eligible: the excluded `Y` (12..13) leaves the
+    // directive row 13..40 uncertain. expected: the run of that row and
+    // `# @description d` (41..57) is withheld on the tag row, the first eligible
+    // one, whichever options are set; `f` (58..68) waits.
+    let source = b"x=$(\necho\n)\nY# shellcheck disable=SC2034\n# @description d\nf() { :; }\n";
+    let tree = restricted(source, &[0..12, 13..source.len()]);
+    assert!(!tree.root_node().has_error());
+    for (unbound, directives) in [(false, false), (true, false), (false, true), (true, true)] {
+        let index = collect(
+            LANG::Bash,
+            &tree,
+            source,
+            &DocumentationContext::default(),
+            &options(unbound, directives),
+        );
+        assert_eq!(
+            published(&index.unwrap()),
+            View {
+                assessments: unordered([recognized(function(58..68)), withheld(41..57)]),
+                ..View::default()
+            },
+            "unbound={unbound} directives={directives}"
+        );
+    }
 }
 
 // A document without an owner is a pending outcome: a later unit decides whether the

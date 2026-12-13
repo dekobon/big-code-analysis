@@ -2209,6 +2209,64 @@ fn ruby_detached_magic_comment_and_comment_are_retained_independently() {
 
 #[cfg(feature = "ruby")]
 #[test]
+fn ruby_trailing_magic_comment_is_retained_on_the_directive_option_alone() {
+    use CandidateDisposition::Directive;
+    let awaiting = "Selected local or wrapper form awaits owner projection";
+    let projection = "Recognized declaration requires a semantic projection";
+    // expected: in the first source `# lead` (0..6) is the block above `X = 1` (7..12),
+    // so the statement leaves the magic comment (13..42) after it, an ineligible member
+    // of a run of its own; `# lead` stays a pending document. In the second source no
+    // block is above `X = 1` (0..5), so it takes the magic comment (6..35) as an
+    // eligible member, which as a directive is no text. Either way the run holds no
+    // other member, so the unbound option alone keeps nothing, and only the directive
+    // option keeps the directive.
+    let sources: [(&[u8], View, Range<usize>); 2] = [
+        (
+            b"# lead\nX = 1 # frozen_string_literal: true\ndef f; end",
+            View {
+                documents: vec![comment(0..6, "lead", [(0..4, Copied(2..6))])],
+                assessments: unordered([
+                    pending(awaiting, Some(("assignment", 7..12)), Some(0)),
+                    pending(projection, Some(("assignment", 7..12)), None),
+                ]),
+                ..View::default()
+            },
+            13..42,
+        ),
+        (
+            b"X = 1 # frozen_string_literal: true\ndef f; end",
+            View {
+                assessments: unordered([pending(projection, Some(("assignment", 0..5)), None)]),
+                ..View::default()
+            },
+            6..35,
+        ),
+    ];
+    for (source, view, directive) in sources {
+        let parser = clean(source);
+        for (unbound, directives) in [(false, false), (true, false), (false, true), (true, true)] {
+            let options = DocumentationOptions::default()
+                .with_unbound_evidence(unbound)
+                .with_directive_evidence(directives);
+            let mut result = agreed(&indexes(&parser, &options), source);
+            let evidence = std::mem::take(&mut result.evidence);
+            assert_eq!(result, view, "{}", source.escape_ascii());
+            assert_eq!(
+                evidence,
+                if directives {
+                    vec![(Directive, directive.clone())]
+                } else {
+                    vec![]
+                },
+                "{} unbound={unbound} directives={directives}",
+                source.escape_ascii()
+            );
+        }
+    }
+}
+
+#[cfg(feature = "ruby")]
+#[test]
 fn ruby_comment_on_a_code_row_is_no_document() {
     let alone = b"x = 1 # t\ndef f; end\n";
     assert_default_then_retained(

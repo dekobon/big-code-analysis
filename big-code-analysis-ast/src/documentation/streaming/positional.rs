@@ -79,6 +79,11 @@ pub struct RunMember<'s> {
     pub source: SourcePieces<'s>,
     /// Whether the language excludes this member from documentation prose.
     pub directive: bool,
+    /// Whether the member lies in the part of the run that the native rules
+    /// may select: after any leading rows that trail code on their row or that
+    /// excluded source on their row leaves uncertain. An eligible directive is
+    /// still never selected, and neither is a member of an unattached run.
+    pub eligible: bool,
     /// Whether this occurrence contributes prose under the native selection.
     /// Trailing prefixes and directives remain evidence only.
     pub selected: bool,
@@ -322,8 +327,9 @@ fn source_members<'s, R: SourceRules, B: WorkBudget>(
     let mut members = Vec::new();
     for (index, node) in collected.nodes.iter().enumerate() {
         budget.step().map_err(Into::into)?;
-        let ineligible = index < collected.eligible_start;
-        if ineligible && !request.retain_unbound {
+        let eligible = index >= collected.eligible_start;
+        let unbound = !eligible || selection == RunSelection::Unattached;
+        if unbound && !request.retain_unbound && !request.retain_directives {
             continue;
         }
         let directive = request
@@ -331,10 +337,12 @@ fn source_members<'s, R: SourceRules, B: WorkBudget>(
             .covers_with_budget(node.start_byte()..node.end_byte(), budget)
             .map_err(Into::into)?
             && R::directive(node, request.context.bytes(), budget).map_err(Into::into)?;
-        if directive && !request.retain_directives {
-            continue;
-        }
-        if !directive && selection == RunSelection::Unattached && !request.retain_unbound {
+        let retained = if directive {
+            request.retain_directives
+        } else {
+            !unbound || request.retain_unbound
+        };
+        if !retained {
             continue;
         }
         evidence_built::record();
@@ -346,7 +354,8 @@ fn source_members<'s, R: SourceRules, B: WorkBudget>(
                 budget,
             )?,
             directive,
-            selected: !ineligible && !directive && selection != RunSelection::Unattached,
+            eligible,
+            selected: !unbound && !directive,
         });
     }
     Ok(members)

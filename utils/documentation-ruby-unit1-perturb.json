@@ -186,8 +186,8 @@
     {
       "name": "directive-selected-when-retained",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
-      "old": "            selected: !ineligible && !directive && selection != RunSelection::Unattached,",
-      "new": "            selected: !ineligible && selection != RunSelection::Unattached,",
+      "old": "            selected: !unbound && !directive,",
+      "new": "            selected: !unbound,",
       "expect": [
         "documentation::collector::ruby_tests::ruby_shebang_and_magic_comment_are_no_text"
       ]

@@ -131,6 +131,91 @@ fn go_order_directives_and_candidate_are_independent() {
     );
 }
 
+/// Every run's members in order: span, and whether each is a directive, eligible
+/// and selected.
+#[cfg(any(feature = "go", feature = "ruby"))]
+fn member_flags<T: Checker + crate::traits::LanguageInfo>(
+    parser: &AnyParser,
+    retain: bool,
+    directives: bool,
+) -> Vec<(Range<usize>, bool, bool, bool)> {
+    runs::<T>(parser, retain, directives)
+        .iter()
+        .flat_map(|run| &run.members)
+        .map(|m| {
+            (
+                m.node.node().byte_range(),
+                m.directive,
+                m.eligible,
+                m.selected,
+            )
+        })
+        .collect()
+}
+
+#[cfg(feature = "go")]
+#[test]
+fn go_trailing_directive_is_an_ineligible_member_kept_for_directives() {
+    // expected: `//go:generate tool` (20..38) trails `var x = 1`, so it lies before
+    // the part of the run the rules may select; `// doc` (39..45) is that part and
+    // documents `func F() {}`. The directive is kept on the directive option alone.
+    let parser = parse(
+        LANG::Go,
+        b"package p\nvar x = 1 //go:generate tool\n// doc\nfunc F() {}",
+    );
+    for (retain, directives) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut expected = Vec::new();
+        if directives {
+            expected.push((20..38, true, false, false));
+        }
+        expected.push((39..45, false, true, true));
+        assert_eq!(
+            member_flags::<crate::GoCode>(&parser, retain, directives),
+            expected,
+            "retain={retain} directives={directives}"
+        );
+    }
+}
+
+#[cfg(feature = "ruby")]
+#[test]
+fn ruby_trailing_magic_comment_is_eligible_only_when_its_statement_takes_it() {
+    // expected: `# lead` (0..6) is the block above `X = 1`, so the statement leaves
+    // the magic comment (13..42) after it: a run of its own with no eligible member.
+    // With no block above, `X = 1` takes the magic comment (6..35), which is then
+    // eligible and, as a directive, still not selected.
+    for (source, lead, directive) in [
+        (
+            &b"# lead\nX = 1 # frozen_string_literal: true\ndef f; end"[..],
+            Some(0..6),
+            (13..42, false),
+        ),
+        (
+            b"X = 1 # frozen_string_literal: true\ndef f; end",
+            None,
+            (6..35, true),
+        ),
+    ] {
+        let parser = parse(LANG::Ruby, source);
+        for (retain, directives) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut expected: Vec<_> = lead
+                .clone()
+                .map(|lead| (lead, false, true, true))
+                .into_iter()
+                .collect();
+            if directives {
+                expected.push((directive.0.clone(), true, directive.1, false));
+            }
+            assert_eq!(
+                member_flags::<crate::RubyCode>(&parser, retain, directives),
+                expected,
+                "{} retain={retain} directives={directives}",
+                source.escape_ascii()
+            );
+        }
+    }
+}
+
 #[cfg(feature = "ruby")]
 #[test]
 fn ruby_wrappers_magic_and_virtual_opener_keep_distinct_evidence() {
