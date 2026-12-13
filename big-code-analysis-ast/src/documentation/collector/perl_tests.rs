@@ -5288,6 +5288,60 @@ fn perl_many_literals_cost_linear_work() {
 
 #[cfg(feature = "perl")]
 #[test]
+fn perl_nested_literals_cost_linear_work() {
+    let block = "\n=pod\n\nd\n\n=cut\n";
+    // The block's own reading, as in `perl_many_formats_cost_linear_work`.
+    let pod = 14;
+    for depth in [8, 16, 32] {
+        // `depth` literals, each in the interpolation of the one around it:
+        // `qq<$${\ qq<$${\ … qq<x> … }>}>`. perl reads `$${ … }` as the dereference of a
+        // block, and the grammar reads the literal in that block as a literal node.
+        let open = "qq<$${\\ ".repeat(depth - 1);
+        let close = "}>".repeat(depth - 1);
+        let source = format!("{open}qq<x>{close};\n{block}");
+        let parser = parsed(source.as_bytes());
+        let root = parser.ts_tree().root_node();
+        // expected: the innermost literal `qq<x>` is 5 bytes, and each level adds
+        // `qq<$${\ ` (8) before it and `}>` (2) after it.
+        let length = 10 * depth - 5;
+        let shapes = shapes_of(root, source.as_bytes());
+        let literals: Vec<_> = shapes
+            .iter()
+            .filter(|(label, ..)| *label == "string_qq_quoted")
+            .map(|(_, range, _)| range.clone())
+            .collect();
+        let nested: Vec<_> = (0..depth)
+            .map(|level| 8 * level..length - 2 * level)
+            .collect();
+        assert_eq!(literals, nested);
+        assert!(shapes.iter().all(|(label, ..)| *label != "ERROR"));
+        // expected: the rules for literal text read the outermost literal once, from
+        // its first byte to its last. Every other literal lies in its text, which perl
+        // reads before it looks at the code in it, and is not read again.
+        let budget = Counting::default();
+        let walked = doubt_walk(
+            &SourceContext::new(parser.ts_tree(), parser.code()),
+            root,
+            &budget,
+        );
+        assert_eq!(walked.unwrap(), vec![(length + 3, None)]);
+        assert_eq!(budget.bytes.get(), length);
+        let before = observations();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let bytes = observations().classifier_bytes - before.classifier_bytes;
+        // expected: the literal once and the block's own reading. The block is a
+        // document.
+        assert_eq!((index.documents().len(), bytes), (1, length + pod));
+    }
+}
+
+#[cfg(feature = "perl")]
+#[test]
 fn perl_hidden_pod_search_costs_linear_work() {
     let collected = |source: &[u8]| {
         let parser = parsed(source);

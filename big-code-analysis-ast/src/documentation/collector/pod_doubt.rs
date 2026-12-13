@@ -59,6 +59,10 @@ pub(super) struct Doubt {
     body_row: usize,
     /// Where the search for POD that the grammar may hide starts, and why.
     hidden: Option<(usize, &'static str)>,
+    /// The end of the last literal that perl ends where the grammar does. A
+    /// literal node that starts before it lies in that literal's text, whose
+    /// end perl finds before it reads the code in it, so it is not read.
+    literal_end: usize,
 }
 
 /// How perl reads the body that the grammar gives a here-document.
@@ -127,8 +131,12 @@ impl Doubt {
     ) -> Result<Option<&'static str>, B::Error> {
         let spelling = node.start_byte()..node.end_byte();
         match Quote::of(node.kind()) {
+            Some(_) if spelling.start < self.literal_end => Ok(None),
             Some(quote) => Ok(match quote.reading(source, spelling.clone(), budget)? {
-                Reading::Same => None,
+                Reading::Same => {
+                    self.literal_end = spelling.end;
+                    None
+                }
                 Reading::Opener => Some(UNREAD_OPENER),
                 Reading::Early(end) => {
                     self.hidden = Some((spelling.start + end, HIDDEN_LITERAL));
