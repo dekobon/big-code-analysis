@@ -487,6 +487,8 @@ Read it as follows.
 | `loc/cpp-structural-docs` | C++ | width | the `@file` scan and the gathering walk of a stretch ending at no target (#1613) | linear |
 | `loc/c-nested-conditional-docs` | C | depth | Doxygen's "does this conditional hold an entry" test, memoised per conditional for the walk (#1613) | linear |
 | `loc/python-additional-docstrings` | Python | width | additional docstrings classified once per consecutive run | linear |
+| `loc/python-init-commented-params` | Python | width | the receiver of `__init__`, found past the comments before `self` once per function rather than once per docstring run in its body (#1654) | linear |
+| `loc/python-init-commented-params-sphinx` | Python | width | the same receiver asked by each Sphinx `#:` comment in the body (#1654) | linear |
 | `loc/csharp-accessor-docs` | C# | width | the in-body doc test of each comment in a property's accessor list (#1612) | linear |
 | `loc/php-signature-docs` | PHP | width | the in-body doc test of each docblock between a signature and its body (#1612) | linear |
 | `loc/kotlin-signature-docs` | Kotlin | width | the same test for [KDoc](https://kotlinlang.org/docs/kotlin-doc.html) in a Kotlin signature (#1612) | linear |

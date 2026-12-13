@@ -1008,6 +1008,34 @@ pub fn python_additional_docstrings(width: usize) -> String {
     format!("x = 1\n{}", "\"\"\"d\"\"\"\n".repeat(width))
 }
 
+/// Python: a class's `__init__` with `width` comments before `self` and
+/// `width` strings in its body, each followed by `1`, so that each string
+/// ends a docstring run of its own. Every run asks for the receiver, the
+/// first parameter, which is found past the comments (#1654).
+#[must_use]
+pub fn python_init_commented_params(width: usize) -> String {
+    format!(
+        "class C:\n def __init__({}self):\n{}",
+        "#c\n".repeat(width),
+        "  \"\"\"d\"\"\"\n  1\n".repeat(width)
+    )
+}
+
+/// [`python_init_commented_params`] with a Sphinx `#:` comment above an
+/// assignment to `self.aNNNNN` in place of each string and its `1`. Each
+/// comment asks for the receiver to tell whether the assignment binds an
+/// attribute of the instance. The names are fixed-width, so the bytes stay
+/// affine in `width`.
+#[must_use]
+pub fn python_init_commented_params_sphinx(width: usize) -> String {
+    let mut source = format!("class C:\n def __init__({}self):\n", "#c\n".repeat(width));
+    for i in 0..width {
+        // `fmt::Write for String` never fails; see `wide_distinct_fns`.
+        let _ = write!(source, "  #: d\n  self.a{i:05} = 1\n");
+    }
+    source
+}
+
 /// Python: `x = (((…a…)))`, every `(` of which asks whether its
 /// parentheses wrap a bare string statement.
 #[must_use]
@@ -4013,6 +4041,51 @@ pub const PROBES: &[Probe] = &[
                     assignment at every string. Every string is a doc row.",
     },
     Probe {
+        name: "loc/python-init-commented-params",
+        lang: LANG::Python,
+        axis: Axis::Width,
+        workload: Workload::Metrics {
+            exclude_tests: false,
+            selection: &[Metric::Loc],
+            reading: |m| m.loc.cloc(),
+        },
+        render: python_init_commented_params,
+        sizes: LINEAR_WIDTHS,
+        max_exponent: LINEAR_BOUND,
+        rationale: "#1654: every string in the `__init__` body ends a \
+                    docstring run of its own, and each run asks whether it \
+                    documents an attribute of the receiver, the first \
+                    parameter, found past the `width` comments before \
+                    `self`. The walk's `FoldCache` keeps the receiver once \
+                    per function: searching again for each run fits 1.89 \
+                    against 1.04 with the memo. Only the first string is a \
+                    docstring, because no run follows an assignment to \
+                    `self`, so DLOC reads 1 at every size. The reading is \
+                    the comment rows: the `width` comments and the `width` \
+                    strings.",
+    },
+    Probe {
+        name: "loc/python-init-commented-params-sphinx",
+        lang: LANG::Python,
+        axis: Axis::Width,
+        workload: Workload::Metrics {
+            exclude_tests: false,
+            selection: &[Metric::Loc],
+            reading: |m| m.loc.dloc(),
+        },
+        render: python_init_commented_params_sphinx,
+        sizes: LINEAR_WIDTHS,
+        max_exponent: LINEAR_BOUND,
+        rationale: "#1654: `loc/python-init-commented-params` with a Sphinx \
+                    `#:` comment above an assignment to `self` in place of \
+                    each string. Each comment asks for the receiver to tell \
+                    whether the assignment binds an attribute of the \
+                    instance: searching again for each comment fits 1.88 \
+                    against 1.04 with the memo. The reading is the doc \
+                    rows, one per `#:` comment; a receiver that is not \
+                    found makes it 0.",
+    },
+    Probe {
         name: "loc/csharp-accessor-docs",
         lang: LANG::Csharp,
         axis: Axis::Width,
@@ -5514,6 +5587,8 @@ mod tests {
             "abc/perl-commented-pattern-list",
             "abc/perl-commented-split-list",
             "npa/python-nested-self-targets",
+            "loc/python-init-commented-params",
+            "loc/python-init-commented-params-sphinx",
         ] {
             let probe = PROBES
                 .iter()
@@ -5642,6 +5717,54 @@ mod tests {
                     .walk(&ast, probe.workload.options())
                     .expect("metrics walk");
                 assert_eq!(reading, size as u64 + 1, "{name} at {size}");
+            }
+        }
+    }
+
+    /// The two `loc/python-init-commented-params*` probes (#1654) put
+    /// their `size` comments in `__init__`'s parameter list ahead of
+    /// `self`, where the search for the receiver steps over each of them.
+    /// A grammar that hung the comments elsewhere would leave the probes
+    /// timing the walk alone while their readings still grew.
+    #[test]
+    fn python_init_commented_params_probes_put_the_comments_before_self() {
+        for (name, reading_per_unit) in [
+            // expected: the `size` comments and the `size` strings are
+            // comment rows; the `1` rows and the signature's are not.
+            ("loc/python-init-commented-params", 2),
+            // expected: one doc row per `#:` comment, each documenting
+            // `self.aNNNNN` only once the receiver is found.
+            ("loc/python-init-commented-params-sphinx", 1),
+        ] {
+            let probe = PROBES
+                .iter()
+                .find(|p| p.name == name)
+                .unwrap_or_else(|| panic!("{name} is a probe"));
+            for size in [3, probe.sizes[0]] {
+                let ast = parse(probe, size);
+                let root = ast.as_tree_sitter().root_node();
+                assert!(!root.has_error(), "{name} at {size}");
+                let parameters = root
+                    .child(0)
+                    .and_then(|class| class.child_by_field_name("body"))
+                    .and_then(|body| body.child(0))
+                    .and_then(|init| init.child_by_field_name("parameters"))
+                    .expect("the class's first member is `__init__`, with parameters");
+                let mut cursor = parameters.walk();
+                let kinds: Vec<&str> = parameters.children(&mut cursor).map(|c| c.kind()).collect();
+                let mut expected = vec!["("];
+                expected.extend(std::iter::repeat_n("comment", size));
+                expected.extend(["identifier", ")"]);
+                assert_eq!(kinds, expected, "{name} at {size}");
+                let reading = probe
+                    .workload
+                    .walk(&ast, probe.workload.options())
+                    .expect("metrics walk");
+                assert_eq!(
+                    reading,
+                    (reading_per_unit * size) as u64,
+                    "{name} at {size}"
+                );
             }
         }
     }

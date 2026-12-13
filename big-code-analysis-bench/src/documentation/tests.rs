@@ -59,9 +59,11 @@ fn recovery_and_conditional_semantics_reject_shape_preserving_substitutions() {
 
 #[test]
 fn original_registry_ids_sizes_and_options_are_preserved() {
+    // expected: 138 walk probes and 3 `vcs/*` probes, then the two
+    // `loc/python-init-commented-params*` probes (#1654).
     assert_eq!(
         crate::shapes::PROBES.len() + crate::vcs::VCS_PROBES.len(),
-        141
+        143
     );
     let expected = [
         "documentation/cold/depth",
