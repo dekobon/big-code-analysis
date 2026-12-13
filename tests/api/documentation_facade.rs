@@ -196,7 +196,7 @@ fn node_at<'t>(
 }
 
 #[cfg(feature = "rust")]
-fn spelled(node: tree_sitter::Node<'_>) -> String {
+fn spelled(node: Node<'_>) -> String {
     format!("{} {}..{}", node.kind(), node.start_byte(), node.end_byte())
 }
 
@@ -208,8 +208,8 @@ fn spans(pieces: &SourcePieces<'_>) -> Vec<Range<usize>> {
 #[cfg(feature = "rust")]
 fn owner_text<'s>(index: &DocumentationIndex<'s>, owner: FactRef<'_, Owner<'s>>) -> String {
     match owner.get() {
-        Owner::Node(declared) => format!("Node({})", spelled(declared.node().as_tree_sitter())),
-        Owner::File(root) => format!("File({})", spelled(root.node().as_tree_sitter())),
+        Owner::Node(declared) => format!("Node({})", spelled(declared.node())),
+        Owner::File(root) => format!("File({})", spelled(root.node())),
         Owner::Slot(slot) => format!(
             "Slot({:?} #{} {:?} in {})",
             slot.role(),
@@ -255,9 +255,7 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
                 spans(fragment.source()),
                 fragment.source().has_excluded_gap(),
                 fragment.form(),
-                fragment
-                    .node()
-                    .map(|carrier| spelled(carrier.node().as_tree_sitter()))
+                fragment.node().map(|carrier| spelled(carrier.node()))
             ));
         }
         match index.complete_text(*document).unwrap() {
@@ -285,10 +283,8 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
             record.resolution(),
             record.convention().name(),
             record.publication(),
-            record
-                .binding()
-                .map(|wrapper| spelled(wrapper.node().as_tree_sitter())),
-            spelled(record.lexical_scope().node().as_tree_sitter())
+            record.binding().map(|wrapper| spelled(wrapper.node())),
+            spelled(record.lexical_scope().node())
         ));
     }
     for assessment in index.assessments() {
@@ -297,9 +293,7 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
             "assessment {:?} {:?} {:?} {:?}",
             record.axis(),
             record.reason(),
-            record
-                .node()
-                .map(|assessed| spelled(assessed.node().as_tree_sitter())),
+            record.node().map(|assessed| spelled(assessed.node())),
             index
                 .assessed_document(assessment)
                 .unwrap()
@@ -585,7 +579,7 @@ fn an_undocumented_function_is_a_supported_owner_and_its_keyword_is_not() {
     for (source, function, documents) in [(&b"fn f() {}"[..], 0..9, 0), (ROSTER, 9..18, 1)] {
         let ast = parsed(source);
         let index = collected(&ast);
-        // The root crate's own node wrapper reaches a query through its tree-sitter node.
+        // The root crate's own node wrapper reaches a query as it is.
         let item = ast
             .root_node()
             .children()
