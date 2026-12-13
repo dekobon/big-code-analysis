@@ -558,7 +558,9 @@ fn irules_undocumented_owner_has_a_ready_projection() {
         .children(&mut root.walk())
         .find(|child| child.kind() == "when_event")
         .unwrap();
-    let query = index.node_associations(declaration).unwrap();
+    let query = index
+        .node_associations(crate::Node::from_tree_sitter(declaration))
+        .unwrap();
     assert!(!query.projection_pending());
     assert_eq!(query.associations().len(), 0);
     assert_eq!(index.facts().owners().len(), 2);
@@ -581,7 +583,9 @@ fn irules_nonadjacent_command_owner_query_is_not_pending() {
         .children(&mut root.walk())
         .find(|child| child.kind() == "when_event")
         .unwrap();
-    let query = index.node_associations(declaration).unwrap();
+    let query = index
+        .node_associations(crate::Node::from_tree_sitter(declaration))
+        .unwrap();
     assert!(!query.projection_pending());
     assert_eq!(query.associations().len(), 0);
 }

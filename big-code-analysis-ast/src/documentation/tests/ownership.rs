@@ -234,9 +234,7 @@ fn recovered_owner_retains_ordered_pieces_without_an_envelope_claim() {
         .find(|node| node.kind() == "declaration")
         .unwrap();
     assert_eq!(declaration.as_tree_sitter().byte_range(), 11..24);
-    let query = index
-        .node_associations(declaration.as_tree_sitter())
-        .unwrap();
+    let query = index.node_associations(declaration).unwrap();
     assert!(query.projection_pending());
     assert!(query.assessments().any(|assessment| {
         assessment.get().axis == AssessmentAxis::Owner
@@ -315,7 +313,7 @@ fn record_type_owner_does_not_become_the_synthetic_header_space() {
     );
     assert_eq!(node.node().byte_range(), 11..29);
     assert!(matches!(
-        index.node_associations(header.as_tree_sitter()),
+        index.node_associations(header),
         Err(OwnerError::UnsupportedOwner)
     ));
 }

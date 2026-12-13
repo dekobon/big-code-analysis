@@ -505,7 +505,9 @@ fn go_declaration_kinds_own_the_comment_above_them() {
     let spec = node_at(&parser, "var_spec", 23..31);
     for index in &both {
         for declared in [declaration, spec] {
-            let projection = index.node_projection(declared).unwrap();
+            let projection = index
+                .node_projection(crate::Node::from_tree_sitter(declared))
+                .unwrap();
             assert!(!projection.pending());
             let owners: Vec<_> = projection.owners().collect();
             let [owner] = owners[..] else {
@@ -516,13 +518,17 @@ fn go_declaration_kinds_own_the_comment_above_them() {
             };
             assert_eq!(itself.node().as_tree_sitter(), declared);
         }
-        let query = index.node_associations(declaration).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(declaration))
+            .unwrap();
         assert_eq!(query.associations().len(), 1);
         assert!(!query.projection_pending());
         assert_eq!(query.assessments().count(), 0);
         // The spec is an owner as well, and the comment above the declaration is not
         // its document.
-        let query = index.node_associations(spec).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(spec))
+            .unwrap();
         assert_eq!(query.associations().len(), 0);
         assert!(!query.projection_pending());
         assert_eq!(query.assessments().count(), 0);
@@ -883,7 +889,9 @@ fn go_local_declaration_has_no_document_and_no_owner() {
     for index in &both {
         for local in locals {
             assert_eq!(
-                index.node_projection(local).err(),
+                index
+                    .node_projection(crate::Node::from_tree_sitter(local))
+                    .err(),
                 Some(OwnerError::UnsupportedOwner),
                 "{}",
                 local.kind()
@@ -930,7 +938,9 @@ fn go_import_has_no_document_and_no_owner() {
     for index in &both {
         for import in imports {
             assert_eq!(
-                index.node_projection(import).err(),
+                index
+                    .node_projection(crate::Node::from_tree_sitter(import))
+                    .err(),
                 Some(OwnerError::UnsupportedOwner),
                 "{}",
                 import.kind()
@@ -1522,7 +1532,11 @@ fn assert_owns_nothing(source: &[u8], nodes: &[(&str, Range<usize>)], comments: 
         for (kind, range) in nodes {
             assert_eq!(
                 index
-                    .node_projection(node_at(&parser, kind, range.clone()))
+                    .node_projection(crate::Node::from_tree_sitter(node_at(
+                        &parser,
+                        kind,
+                        range.clone()
+                    )))
                     .err(),
                 Some(OwnerError::UnsupportedOwner),
                 "{kind} {range:?} in {name}"
@@ -1727,9 +1741,17 @@ fn go_member_with_a_syntax_error_stays_a_pending_owner() {
                 .map(|range| (CandidateDisposition::Unattached, range.clone()))
                 .collect();
             assert_eq!(kept(index), inside, "{name}");
-            assert!(index.node_projection(member).unwrap().pending(), "{name}");
+            assert!(
+                index
+                    .node_projection(crate::Node::from_tree_sitter(member))
+                    .unwrap()
+                    .pending(),
+                "{name}"
+            );
             assert_eq!(
-                index.node_owners(member).err(),
+                index
+                    .node_owners(crate::Node::from_tree_sitter(member))
+                    .err(),
                 Some(OwnerError::PendingOwner),
                 "{name}"
             );
@@ -2119,7 +2141,7 @@ fn node_in<'t>(
 #[cfg(feature = "go")]
 fn owners_of(index: &DocumentationIndex<'_>, node: tree_sitter::Node<'_>) -> Vec<String> {
     index
-        .node_owners(node)
+        .node_owners(crate::Node::from_tree_sitter(node))
         .unwrap()
         .map(|owner| owner_text(index, owner))
         .collect()
@@ -2258,11 +2280,20 @@ fn go_field_queries_answer_per_slot_and_per_declaration() {
     for index in &indexes(&parser, &DocumentationOptions::default()) {
         let association = index.associations().next().unwrap();
         let owner = index.facts().associated_owner(association, 0).unwrap();
-        let projection = index.node_projection(field).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(field))
+            .unwrap();
         assert!(!projection.pending());
         assert!(projection.owners().eq([owner]));
-        assert!(index.node_owners(field).unwrap().eq([owner]));
-        let query = index.node_associations(field).unwrap();
+        assert!(
+            index
+                .node_owners(crate::Node::from_tree_sitter(field))
+                .unwrap()
+                .eq([owner])
+        );
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(field))
+            .unwrap();
         assert!(!query.projection_pending());
         assert!(query.associations().eq([association]));
         assert_eq!(query.assessments().count(), 0);
@@ -2278,17 +2309,21 @@ fn go_field_queries_answer_per_slot_and_per_declaration() {
         for (kind, range) in [("field_identifier", 35..36), ("type_identifier", 37..40)] {
             let part = node_at(&parser, kind, range);
             assert_eq!(
-                index.node_projection(part).err(),
+                index
+                    .node_projection(crate::Node::from_tree_sitter(part))
+                    .err(),
                 Some(OwnerError::UnsupportedOwner),
                 "{kind}"
             );
             assert_eq!(
-                index.node_associations(part).err(),
+                index
+                    .node_associations(crate::Node::from_tree_sitter(part))
+                    .err(),
                 Some(OwnerError::UnsupportedOwner),
                 "{kind}"
             );
             assert_eq!(
-                index.node_owners(part).err(),
+                index.node_owners(crate::Node::from_tree_sitter(part)).err(),
                 Some(OwnerError::UnsupportedOwner),
                 "{kind}"
             );
@@ -2306,11 +2341,20 @@ fn go_field_queries_answer_per_slot_and_per_declaration() {
         assert_ne!(owners[0], owners[1]);
         // Two names: the declaration has no single owner to answer for.
         assert_eq!(
-            index.node_associations(field).err(),
+            index
+                .node_associations(crate::Node::from_tree_sitter(field))
+                .err(),
             Some(OwnerError::MultipleOwners)
         );
-        assert!(index.node_owners(field).unwrap().eq(owners));
-        let projection = index.node_projection(field).unwrap();
+        assert!(
+            index
+                .node_owners(crate::Node::from_tree_sitter(field))
+                .unwrap()
+                .eq(owners)
+        );
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(field))
+            .unwrap();
         assert!(!projection.pending());
         assert!(projection.owners().eq(owners));
         assert_eq!(projection.assessments().count(), 0);
@@ -2321,7 +2365,9 @@ fn go_field_queries_answer_per_slot_and_per_declaration() {
         }
         for (kind, range) in [("field_identifier", 34..35), (",", 35..36)] {
             assert_eq!(
-                index.node_projection(node_at(&parser, kind, range)).err(),
+                index
+                    .node_projection(crate::Node::from_tree_sitter(node_at(&parser, kind, range)))
+                    .err(),
                 Some(OwnerError::UnsupportedOwner),
                 "{kind}"
             );
@@ -2424,14 +2470,20 @@ fn go_embedded_field_owns_as_its_declaration() {
         assert_eq!(index.facts().owners().len(), 9);
         let field = node_at(&parser, "field_declaration", 46..56);
         assert_eq!(owners_of(index, field), ["field_declaration 46..56"]);
-        let query = index.node_associations(field).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(field))
+            .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().len(), 1);
         assert_eq!(query.assessments().count(), 0);
         // The type argument of the instantiated type is no owner.
         assert_eq!(
             index
-                .node_projection(node_at(&parser, "type_elem", 64..67))
+                .node_projection(crate::Node::from_tree_sitter(node_at(
+                    &parser,
+                    "type_elem",
+                    64..67
+                )))
                 .err(),
             Some(OwnerError::UnsupportedOwner)
         );
@@ -2453,7 +2505,9 @@ fn go_embedded_field_owns_as_its_declaration() {
     for index in &both {
         let second = node_at(&parser, "field_declaration", 33..36);
         assert_eq!(owners_of(index, second), ["field_declaration 33..36"]);
-        let query = index.node_associations(second).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(second))
+            .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().len(), 0);
     }
@@ -2486,21 +2540,31 @@ fn go_interface_elements_own_as_their_nodes() {
                 owners_of(index, element),
                 [format!("{kind} {}..{}", range.start, range.end)]
             );
-            let query = index.node_associations(element).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(element))
+                .unwrap();
             assert!(!query.projection_pending());
             assert_eq!(query.associations().len(), 1);
             assert_eq!(query.assessments().count(), 0);
         }
         assert_eq!(
             index
-                .node_projection(node_at(&parser, "type_elem", 58..62))
+                .node_projection(crate::Node::from_tree_sitter(node_at(
+                    &parser,
+                    "type_elem",
+                    58..62
+                )))
                 .err(),
             Some(OwnerError::UnsupportedOwner)
         );
         // The name of a method is no field slot.
         assert_eq!(
             index
-                .node_projection(node_at(&parser, "field_identifier", 34..35))
+                .node_projection(crate::Node::from_tree_sitter(node_at(
+                    &parser,
+                    "field_identifier",
+                    34..35
+                )))
                 .err(),
             Some(OwnerError::UnsupportedOwner)
         );
@@ -2539,7 +2603,11 @@ fn go_interface_elements_own_as_their_nodes() {
         for range in [54..57, 102..108, 110..113] {
             assert_eq!(
                 index
-                    .node_projection(node_at(&parser, "type_elem", range.clone()))
+                    .node_projection(crate::Node::from_tree_sitter(node_at(
+                        &parser,
+                        "type_elem",
+                        range.clone()
+                    )))
                     .err(),
                 Some(OwnerError::UnsupportedOwner),
                 "{range:?}"
@@ -2682,18 +2750,29 @@ fn go_undocumented_members_have_owners_and_no_assessment() {
         ];
         for (kind, range) in single {
             let member = node_at(&parser, kind, range);
-            let projection = index.node_projection(member).unwrap();
+            let projection = index
+                .node_projection(crate::Node::from_tree_sitter(member))
+                .unwrap();
             assert!(!projection.pending(), "{kind}");
             assert_eq!(projection.assessments().count(), 0, "{kind}");
-            let query = index.node_associations(member).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(member))
+                .unwrap();
             assert!(!query.projection_pending(), "{kind}");
             assert_eq!(query.associations().len(), 0, "{kind}");
             assert_eq!(query.assessments().count(), 0, "{kind}");
         }
         let two = node_at(&parser, "field_declaration", 32..43);
-        assert!(!index.node_projection(two).unwrap().pending());
+        assert!(
+            !index
+                .node_projection(crate::Node::from_tree_sitter(two))
+                .unwrap()
+                .pending()
+        );
         assert_eq!(
-            index.node_associations(two).err(),
+            index
+                .node_associations(crate::Node::from_tree_sitter(two))
+                .err(),
             Some(OwnerError::MultipleOwners)
         );
     }
@@ -2722,7 +2801,9 @@ fn go_comments_that_document_no_member_leave_it_its_owners() {
             owners_of(index, field),
             ["slot 0 26..27 in field_declaration 26..31"]
         );
-        let query = index.node_associations(field).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(field))
+            .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().len(), 0);
         assert_eq!(query.assessments().count(), 0);
@@ -2883,13 +2964,23 @@ fn go_member_with_a_comment_that_ends_a_line_stays_a_pending_owner() {
                 ],
                 "{name}"
             );
-            assert!(index.node_projection(member).unwrap().pending(), "{name}");
+            assert!(
+                index
+                    .node_projection(crate::Node::from_tree_sitter(member))
+                    .unwrap()
+                    .pending(),
+                "{name}"
+            );
             assert_eq!(
-                index.node_owners(member).err(),
+                index
+                    .node_owners(crate::Node::from_tree_sitter(member))
+                    .err(),
                 Some(OwnerError::PendingOwner),
                 "{name}"
             );
-            let query = index.node_associations(member).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(member))
+                .unwrap();
             assert!(query.projection_pending(), "{name}");
             assert_eq!(query.associations().len(), 0, "{name}");
             // expected: the file, the package clause, the type declaration and its
@@ -2935,13 +3026,23 @@ fn assert_stays_pending(
             ],
             "{name}"
         );
-        assert!(index.node_projection(member).unwrap().pending(), "{name}");
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(member))
+                .unwrap()
+                .pending(),
+            "{name}"
+        );
         assert_eq!(
-            index.node_owners(member).err(),
+            index
+                .node_owners(crate::Node::from_tree_sitter(member))
+                .err(),
             Some(OwnerError::PendingOwner),
             "{name}"
         );
-        let query = index.node_associations(member).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(member))
+            .unwrap();
         assert!(query.projection_pending(), "{name}");
         assert_eq!(query.associations().len(), 0, "{name}");
         // expected: the file, the package clause, the type declaration and its spec;
@@ -3343,7 +3444,11 @@ fn go_nested_members_are_read_on_their_own() {
         assert_eq!(kept(index), []);
         assert_eq!(
             index
-                .node_owners(node_at(&parser, "field_declaration", 47..56))
+                .node_owners(crate::Node::from_tree_sitter(node_at(
+                    &parser,
+                    "field_declaration",
+                    47..56
+                )))
                 .err(),
             Some(OwnerError::PendingOwner)
         );
@@ -3459,7 +3564,9 @@ fn go_line_end_and_excluded_ranges() {
         ]
     );
     assert_eq!(
-        index.node_owners(field).err(),
+        index
+            .node_owners(crate::Node::from_tree_sitter(field))
+            .err(),
         Some(OwnerError::PendingOwner)
     );
 
@@ -3609,12 +3716,16 @@ fn go_member_beside_recovery_keeps_its_owners() {
         ]);
         assert_eq!(pending(index, index.assessments()), all);
         assert_eq!(
-            index.node_owners(broken).err(),
+            index
+                .node_owners(crate::Node::from_tree_sitter(broken))
+                .err(),
             Some(OwnerError::PendingOwner)
         );
         // The query of a clean field reaches the pending declarations above it.
         let clean = node_at(&parser, "field_declaration", 31..36);
-        let query = index.node_associations(clean).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(clean))
+            .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().len(), 1);
         assert_eq!(pending(index, query.assessments()), above);
@@ -3732,9 +3843,16 @@ fn go_member_and_excluded_ranges() {
     assert_eq!(texts(&index), []);
     assert_eq!(edges(&index), []);
     assert_eq!(kept(&index), [(CandidateDisposition::Unattached, 26..33)]);
-    assert!(index.node_projection(field).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(field))
+            .unwrap()
+            .pending()
+    );
     assert_eq!(
-        index.node_owners(field).err(),
+        index
+            .node_owners(crate::Node::from_tree_sitter(field))
+            .err(),
         Some(OwnerError::PendingOwner)
     );
     // expected: the file and the package clause.
@@ -3759,7 +3877,10 @@ fn go_member_and_excluded_ranges() {
             "slot 1 38..39 in field_declaration 35..43",
         ]
     );
-    for owner in index.node_owners(field).unwrap() {
+    for owner in index
+        .node_owners(crate::Node::from_tree_sitter(field))
+        .unwrap()
+    {
         let query = index.owner_associations(owner).unwrap();
         assert_eq!(query.associations().len(), 0);
     }
@@ -3809,7 +3930,12 @@ fn go_member_and_excluded_ranges() {
     let method = node_in(&tree, "method_elem", 35..46);
     assert_eq!(texts(&index), []);
     assert_eq!(kept(&index), [(CandidateDisposition::Unattached, 29..33)]);
-    assert!(index.node_projection(method).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(method))
+            .unwrap()
+            .pending()
+    );
     let mut all = above_method.to_vec();
     all.extend([
         (NEEDS_PROJECTION, ("method_elem", 35..46), None),
@@ -3907,7 +4033,7 @@ fn scanned(source: &str, kind: &str, range: Range<usize>, budgets: &[Option<usiz
         .unwrap();
     let id = index
         .canonical
-        .lookup(node_at(&parser, kind, range))
+        .lookup(crate::Node::from_tree_sitter(node_at(&parser, kind, range)))
         .unwrap();
     budgets
         .iter()
@@ -4288,7 +4414,7 @@ fn line_ends(
         .unwrap();
     let id = index
         .canonical
-        .lookup(node_at(&parser, kind, range))
+        .lookup(crate::Node::from_tree_sitter(node_at(&parser, kind, range)))
         .unwrap();
     budgets
         .iter()

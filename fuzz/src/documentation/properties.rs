@@ -1,3 +1,4 @@
+use big_code_analysis_ast::Node;
 use big_code_analysis_ast::documentation::{
     Assessment, Content, DocumentationIndex, FactError, FactRef, Owner, OwnerError,
     QualificationSubject, SourceError, SourcePiece, UnresolvedReason,
@@ -379,10 +380,7 @@ fn node_owner_answers_for_itself<'i, 's>(
     let Owner::Node(node) = owner.get() else {
         return Ok(());
     };
-    match observed(
-        Event::NodeOwners,
-        index.node_owners(node.node().as_tree_sitter()),
-    ) {
+    match observed(Event::NodeOwners, index.node_owners(node.node())) {
         Ok(mut owners) => require(
             owners.any(|projected| projected == owner),
             "owner node does not project its owner",
@@ -419,7 +417,7 @@ fn node_queries(
 ) -> Check {
     let assessments: HashSet<_> = index.assessments().collect();
     for at in selected(nodes.len(), MAX_QUERIES / 2, selector) {
-        let node = nodes[at];
+        let node = Node::from_tree_sitter(nodes[at]);
         let projection = observed(Event::NodeProjection, index.node_projection(node));
         if let Ok(projection) = &projection {
             distinct_assessments(projection.assessments(), &assessments)?;
@@ -541,7 +539,7 @@ pub(super) fn negative_nodes(index: &DocumentationIndex<'_>, tree: &tree_sitter:
     let cloned = tree.clone();
     require(
         matches!(
-            index.node_projection(cloned.root_node()),
+            index.node_projection(Node::from_tree_sitter(cloned.root_node())),
             Err(OwnerError::Source(SourceError::ForeignTree))
         ),
         "cloned tree accepted",
@@ -550,7 +548,7 @@ pub(super) fn negative_nodes(index: &DocumentationIndex<'_>, tree: &tree_sitter:
     let shifted = tree.root_node_with_offset(1, tree_sitter::Point::new(0, 1));
     require(
         matches!(
-            index.node_projection(shifted),
+            index.node_projection(Node::from_tree_sitter(shifted)),
             Err(OwnerError::Source(SourceError::NoncanonicalNode))
         ),
         "shifted node accepted",
@@ -567,7 +565,7 @@ pub(super) fn negative_nodes(index: &DocumentationIndex<'_>, tree: &tree_sitter:
     });
     require(
         matches!(
-            index.node_projection(edited),
+            index.node_projection(Node::from_tree_sitter(edited)),
             Err(OwnerError::Source(SourceError::NoncanonicalNode))
         ),
         "edited node accepted",

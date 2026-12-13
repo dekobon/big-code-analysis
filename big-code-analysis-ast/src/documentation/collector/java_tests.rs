@@ -265,6 +265,7 @@ fn slot(ordinal: usize, name: Range<usize>, declaration: &str) -> String {
 
 #[cfg(feature = "java")]
 #[test]
+#[allow(clippy::too_many_lines)]
 fn java_package_publication_depends_only_on_explicit_logical_filename() {
     let source = "/**pkg*/\npackage p;\nclass C {}";
     let parser = AnyParser::parse(LANG::Java, source.as_bytes().to_vec(), None, None).unwrap();
@@ -311,7 +312,9 @@ fn java_package_publication_depends_only_on_explicit_logical_filename() {
             );
             assert_eq!(assessments(&index, index.assessments()), []);
             let target = node(parser.ts_tree().root_node(), "package_declaration", 9..19);
-            let query = index.node_associations(target).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(target))
+                .unwrap();
             assert!(!query.projection_pending());
             assert_eq!(query.associations().len(), 1);
         }
@@ -354,7 +357,11 @@ fn java_package_publication_depends_only_on_explicit_logical_filename() {
                 );
                 assert_eq!(
                     index
-                        .node_associations(node(root, kind, range.clone()))
+                        .node_associations(crate::Node::from_tree_sitter(node(
+                            root,
+                            kind,
+                            range.clone()
+                        )))
                         .unwrap()
                         .associations()
                         .len(),
@@ -432,14 +439,18 @@ fn java_two_documents_only_package_publication_depends_on_filename() {
                 let class = node(root, "class_declaration", 30..40);
                 assert_eq!(
                     index
-                        .node_associations(package)
+                        .node_associations(crate::Node::from_tree_sitter(package))
                         .unwrap()
                         .associations()
                         .len(),
                     1
                 );
                 assert_eq!(
-                    index.node_associations(class).unwrap().associations().len(),
+                    index
+                        .node_associations(crate::Node::from_tree_sitter(class))
+                        .unwrap()
+                        .associations()
+                        .len(),
                     1
                 );
             },
@@ -476,7 +487,11 @@ fn java_broken_package_has_text_but_no_publication_edge() {
         assert_eq!(documents(index), [(vec![0..8], Some("pkg".to_owned()))]);
         assert_eq!(index.associations().len(), 0);
         let query = index
-            .node_associations(node(root, "package_declaration", 9..18))
+            .node_associations(crate::Node::from_tree_sitter(node(
+                root,
+                "package_declaration",
+                9..18,
+            )))
             .unwrap();
         assert!(query.projection_pending());
         assert_eq!(query.assessments().count(), 2);
@@ -512,7 +527,7 @@ fn java_excluded_gap_before_package_prevents_attachment() {
     let target = node(tree.root_node(), "package_declaration", 9..19);
     assert_eq!(
         index
-            .node_associations(target)
+            .node_associations(crate::Node::from_tree_sitter(target))
             .unwrap()
             .associations()
             .len(),
@@ -710,7 +725,7 @@ fn java_forms_fixtures_and_four_star_document_keep_their_text() {
             let target = node(root, kind, owner.clone());
             assert_eq!(
                 index
-                    .node_associations(target)
+                    .node_associations(crate::Node::from_tree_sitter(target))
                     .unwrap()
                     .associations()
                     .len(),
@@ -926,11 +941,17 @@ fn java_declarations_own_their_leading_documentation() {
             let (kind, range) = owner.split_once(' ').unwrap();
             let (start, end) = range.split_once("..").unwrap();
             let target = node(root, kind, start.parse().unwrap()..end.parse().unwrap());
-            let query = index.node_associations(target).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(target))
+                .unwrap();
             assert!(query.associations().eq(index.associations()), "{source}");
             for (kind, range) in &others {
                 let query = index
-                    .node_associations(node(root, kind, range.clone()))
+                    .node_associations(crate::Node::from_tree_sitter(node(
+                        root,
+                        kind,
+                        range.clone(),
+                    )))
                     .unwrap();
                 assert!(!query.projection_pending(), "{source}");
                 assert_eq!(query.associations().len(), 0, "{source}");
@@ -970,12 +991,20 @@ fn java_record_documentation_belongs_to_the_type() {
                 )]
             );
             assert!(matches!(
-                index.node_associations(node(root, "formal_parameters", 26..33)),
+                index.node_associations(crate::Node::from_tree_sitter(node(
+                    root,
+                    "formal_parameters",
+                    26..33
+                ))),
                 Err(OwnerError::UnsupportedOwner)
             ));
             if let Some(range) = constructor.clone() {
                 let query = index
-                    .node_associations(node(root, "compact_constructor_declaration", range))
+                    .node_associations(crate::Node::from_tree_sitter(node(
+                        root,
+                        "compact_constructor_declaration",
+                        range,
+                    )))
                     .unwrap();
                 assert!(!query.projection_pending());
                 assert_eq!(query.associations().len(), 0);
@@ -1200,6 +1229,7 @@ fn java_field_declarators_each_own_a_field_slot() {
 
 #[cfg(feature = "java")]
 #[test]
+#[allow(clippy::too_many_lines)]
 fn java_field_queries_answer_per_slot_and_per_declaration() {
     both(
         "class C { /**audit*/ int x; }",
@@ -1208,11 +1238,20 @@ fn java_field_queries_answer_per_slot_and_per_declaration() {
             let field = node(root, "field_declaration", 21..27);
             let association = index.associations().next().unwrap();
             let owner = index.facts().associated_owner(association, 0).unwrap();
-            let projection = index.node_projection(field).unwrap();
+            let projection = index
+                .node_projection(crate::Node::from_tree_sitter(field))
+                .unwrap();
             assert!(!projection.pending());
             assert!(projection.owners().eq([owner]));
-            assert!(index.node_owners(field).unwrap().eq([owner]));
-            let query = index.node_associations(field).unwrap();
+            assert!(
+                index
+                    .node_owners(crate::Node::from_tree_sitter(field))
+                    .unwrap()
+                    .eq([owner])
+            );
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(field))
+                .unwrap();
             assert!(!query.projection_pending());
             assert!(query.associations().eq([association]));
             assert_eq!(query.assessments().count(), 0);
@@ -1238,15 +1277,23 @@ fn java_field_queries_answer_per_slot_and_per_declaration() {
                 (";", 26..27),
             ] {
                 assert!(matches!(
-                    index.node_associations(node(root, kind, range.clone())),
+                    index.node_associations(crate::Node::from_tree_sitter(node(
+                        root,
+                        kind,
+                        range.clone()
+                    ))),
                     Err(OwnerError::UnsupportedOwner)
                 ));
                 assert!(matches!(
-                    index.node_projection(node(root, kind, range.clone())),
+                    index.node_projection(crate::Node::from_tree_sitter(node(
+                        root,
+                        kind,
+                        range.clone()
+                    ))),
                     Err(OwnerError::UnsupportedOwner)
                 ));
                 assert!(matches!(
-                    index.node_owners(node(root, kind, range)),
+                    index.node_owners(crate::Node::from_tree_sitter(node(root, kind, range))),
                     Err(OwnerError::UnsupportedOwner)
                 ));
             }
@@ -1263,11 +1310,18 @@ fn java_field_queries_answer_per_slot_and_per_declaration() {
                 index.facts().associated_owner(association, 1).unwrap(),
             ];
             assert!(matches!(
-                index.node_associations(field),
+                index.node_associations(crate::Node::from_tree_sitter(field)),
                 Err(OwnerError::MultipleOwners)
             ));
-            assert!(index.node_owners(field).unwrap().eq(owners));
-            let projection = index.node_projection(field).unwrap();
+            assert!(
+                index
+                    .node_owners(crate::Node::from_tree_sitter(field))
+                    .unwrap()
+                    .eq(owners)
+            );
+            let projection = index
+                .node_projection(crate::Node::from_tree_sitter(field))
+                .unwrap();
             assert!(!projection.pending());
             assert!(projection.owners().eq(owners));
             assert_eq!(projection.assessments().count(), 0);
@@ -1428,7 +1482,11 @@ fn java_fields_of_records_anonymous_and_local_classes_own_field_slots() {
         &DocumentationOptions::default(),
         |root, index| {
             let outer = index
-                .node_owners(node(root, "field_declaration", 10..56))
+                .node_owners(crate::Node::from_tree_sitter(node(
+                    root,
+                    "field_declaration",
+                    10..56,
+                )))
                 .unwrap()
                 .map(|owner| owner_text(index, owner))
                 .collect::<Vec<_>>();
@@ -1493,7 +1551,11 @@ fn java_undocumented_fields_have_slots_and_no_assessment() {
             ]
         );
         let single = index
-            .node_associations(node(root, "field_declaration", 10..16))
+            .node_associations(crate::Node::from_tree_sitter(node(
+                root,
+                "field_declaration",
+                10..16,
+            )))
             .unwrap();
         assert!(!single.projection_pending());
         assert_eq!(single.associations().len(), 0);
@@ -1541,12 +1603,14 @@ fn java_comment_inside_a_field_declaration_does_not_document_it() {
             let (start, end) = range.split_once("..").unwrap();
             let field = node(root, kind, start.parse().unwrap()..end.parse().unwrap());
             let owners: Vec<_> = index
-                .node_owners(field)
+                .node_owners(crate::Node::from_tree_sitter(field))
                 .unwrap()
                 .map(|owner| owner_text(index, owner))
                 .collect();
             assert_eq!(owners, [slot(0, name.clone(), declaration)]);
-            let query = index.node_associations(field).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(field))
+                .unwrap();
             assert_eq!(query.associations().len(), 0);
             assert_eq!(query.assessments().count(), 0);
         });
@@ -1605,13 +1669,22 @@ fn java_field_with_a_syntax_error_stays_pending_and_assessment_order_repeats() {
             [(CandidateDisposition::Unattached, 25..33)]
         );
         let broken = node(root, "field_declaration", 19..33);
-        assert!(index.node_projection(broken).unwrap().pending());
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(broken))
+                .unwrap()
+                .pending()
+        );
         assert!(matches!(
-            index.node_owners(broken),
+            index.node_owners(crate::Node::from_tree_sitter(broken)),
             Err(OwnerError::PendingOwner)
         ));
         let clean = index
-            .node_owners(node(root, "field_declaration", 34..40))
+            .node_owners(crate::Node::from_tree_sitter(node(
+                root,
+                "field_declaration",
+                34..40,
+            )))
             .unwrap()
             .map(|owner| owner_text(index, owner))
             .collect::<Vec<_>>();
@@ -1627,7 +1700,12 @@ fn java_field_with_a_syntax_error_stays_pending_and_assessment_order_repeats() {
         assert_eq!(node(root, "ERROR", 27..28).parent().unwrap(), field);
         assert_eq!(documents(index), [(vec![10..20], Some("audit".to_owned()))]);
         assert_eq!(associations(index), []);
-        assert!(index.node_projection(field).unwrap().pending());
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(field))
+                .unwrap()
+                .pending()
+        );
         // expected: the file only.
         assert_eq!(index.facts().owners().len(), 1);
     });
@@ -1639,7 +1717,12 @@ fn java_field_with_a_syntax_error_stays_pending_and_assessment_order_repeats() {
         assert_eq!(node(root, "ERROR", 31..32).parent().unwrap(), constant);
         assert_eq!(documents(index), [(vec![14..24], Some("audit".to_owned()))]);
         assert_eq!(associations(index), []);
-        assert!(index.node_projection(constant).unwrap().pending());
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(constant))
+                .unwrap()
+                .pending()
+        );
         // expected: the file only; the interface holds the error too.
         assert_eq!(index.facts().owners().len(), 1);
     });
@@ -1676,9 +1759,14 @@ fn java_field_with_an_unnamed_declarator_stays_pending_as_a_whole() {
                     ),
                 ]
             );
-            assert!(index.node_projection(declaration).unwrap().pending());
+            assert!(
+                index
+                    .node_projection(crate::Node::from_tree_sitter(declaration))
+                    .unwrap()
+                    .pending()
+            );
             assert!(matches!(
-                index.node_owners(declaration),
+                index.node_owners(crate::Node::from_tree_sitter(declaration)),
                 Err(OwnerError::PendingOwner)
             ));
             // expected: file and class; no declaration owner and no slot.
@@ -1730,7 +1818,11 @@ fn java_field_beside_recovery_keeps_its_slots() {
         )];
         assert_eq!(assessments(index, index.assessments()), pending);
         let query = index
-            .node_associations(node(root, "field_declaration", 21..27))
+            .node_associations(crate::Node::from_tree_sitter(node(
+                root,
+                "field_declaration",
+                21..27,
+            )))
             .unwrap();
         assert_eq!(assessments(index, query.assessments()), pending);
     });
@@ -1754,9 +1846,14 @@ fn java_field_and_excluded_ranges() {
         evidence(&index),
         [(CandidateDisposition::Unattached, 10..20)]
     );
-    assert!(index.node_projection(field).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(field))
+            .unwrap()
+            .pending()
+    );
     assert!(matches!(
-        index.node_owners(field),
+        index.node_owners(crate::Node::from_tree_sitter(field)),
         Err(OwnerError::PendingOwner)
     ));
     // expected: the file only; class, body and field hold the gap.
@@ -1797,7 +1894,7 @@ fn java_field_and_excluded_ranges() {
         [(CandidateDisposition::Unattached, 10..20)]
     );
     let owners: Vec<_> = index
-        .node_owners(field)
+        .node_owners(crate::Node::from_tree_sitter(field))
         .unwrap()
         .map(|owner| owner_text(&index, owner))
         .collect();
@@ -1808,7 +1905,10 @@ fn java_field_and_excluded_ranges() {
             slot(1, 28..29, "field_declaration 21..30")
         ]
     );
-    for owner in index.node_owners(field).unwrap() {
+    for owner in index
+        .node_owners(crate::Node::from_tree_sitter(field))
+        .unwrap()
+    {
         assert_eq!(
             index
                 .owner_associations(owner)
@@ -1895,7 +1995,9 @@ fn java_field_comment_with_a_raw_unicode_escape_lists_its_slot_unresolved() {
         );
         assert_eq!(assessments(index, index.assessments()), []);
         let field = node(root, "field_declaration", 29..35);
-        let query = index.node_associations(field).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(field))
+            .unwrap();
         assert!(!query.projection_pending());
         assert!(query.associations().eq(index.associations()));
         assert_eq!(query.assessments().count(), 0);
@@ -1946,9 +2048,14 @@ fn java_pending_field_comment_with_a_raw_unicode_escape_keeps_an_ownerless_assoc
             ]
         );
         let field = node(root, "field_declaration", 29..38);
-        assert!(index.node_projection(field).unwrap().pending());
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(field))
+                .unwrap()
+                .pending()
+        );
         assert!(matches!(
-            index.node_owners(field),
+            index.node_owners(crate::Node::from_tree_sitter(field)),
             Err(OwnerError::PendingOwner)
         ));
         // expected: file and class; no declaration owner and no slot.
@@ -2079,10 +2186,7 @@ fn java_declarator_scan_charges_one_step_per_child() {
             .preorder()
             .find(|node| node.kind() == kind)
             .unwrap();
-        let id = index
-            .canonical
-            .lookup(declaration.as_tree_sitter())
-            .unwrap();
+        let id = index.canonical.lookup(declaration).unwrap();
         let budget = Counting::default();
         let found = super::projections::declarator_names(&index.canonical, id, &budget).unwrap();
         assert_eq!(budget.steps.get(), steps, "{source}");

@@ -63,9 +63,7 @@ fn assert_positive(
             panic!("expected node owner")
         };
         assert_eq!(node.node().byte_range(), owner, "{language:?}");
-        let query = index
-            .node_associations(node.node().as_tree_sitter())
-            .unwrap();
+        let query = index.node_associations(node.node()).unwrap();
         assert_eq!(query.associations().count(), 1);
         let origins: Vec<_> = complete.origins(0..text.len()).unwrap().collect();
         assert_eq!(origins.len(), 1);
@@ -358,7 +356,7 @@ fn rust_pending_attributes_never_report_complete_partial_text() {
             .children()
             .find(|node| node.kind() == "function_item")
             .unwrap();
-        let query = index.node_associations(owner.as_tree_sitter()).unwrap();
+        let query = index.node_associations(owner).unwrap();
         assert_eq!(query.associations().count(), 1);
         assert!(
             query
@@ -401,18 +399,15 @@ fn canonical_queries_reject_foreign_nodes_handles_and_edited_values() {
         .unwrap()
         .as_tree_sitter();
     assert_eq!(
-        index.node_associations(node).unwrap().associations().len(),
+        index
+            .node_associations(crate::Node::from_tree_sitter(node))
+            .unwrap()
+            .associations()
+            .len(),
         0
     );
     assert!(matches!(
-        index.node_associations(
-            foreign
-                .root_node()
-                .children()
-                .next()
-                .unwrap()
-                .as_tree_sitter()
-        ),
+        index.node_associations(foreign.root_node().children().next().unwrap()),
         Err(OwnerError::Source(SourceError::ForeignTree))
     ));
     let mut edited = node;
@@ -425,7 +420,7 @@ fn canonical_queries_reject_foreign_nodes_handles_and_edited_values() {
         new_end_position: tree_sitter::Point::new(0, 1),
     });
     assert!(matches!(
-        index.node_associations(edited),
+        index.node_associations(crate::Node::from_tree_sitter(edited)),
         Err(OwnerError::Source(SourceError::NoncanonicalNode))
     ));
     assert!(matches!(
@@ -433,7 +428,7 @@ fn canonical_queries_reject_foreign_nodes_handles_and_edited_values() {
         Err(OwnerError::Fact(FactError::ForeignIndex))
     ));
     assert!(matches!(
-        index.node_associations(node.child(0).unwrap()),
+        index.node_associations(crate::Node::from_tree_sitter(node.child(0).unwrap())),
         Err(OwnerError::UnsupportedOwner)
     ));
 }
@@ -484,11 +479,7 @@ fn collector_structural_counters_and_retained_reads_price_real_work() {
             "audit"
         );
         assert_eq!(
-            index
-                .node_associations(owner.as_tree_sitter())
-                .unwrap()
-                .associations()
-                .len(),
+            index.node_associations(owner).unwrap().associations().len(),
             0
         );
     }
@@ -584,7 +575,7 @@ fn typescript_wrappers_resolve_to_explicit_declarations() {
         );
         assert_eq!(
             index
-                .node_associations(node.node().as_tree_sitter())
+                .node_associations(node.node())
                 .unwrap()
                 .associations()
                 .len(),
@@ -722,7 +713,7 @@ fn helper_capability_is_explicit_and_owner_lookup_is_unsupported() {
         assert_eq!(index.documents().len(), 0);
         assert_eq!(index.associations().len(), 0);
         assert!(matches!(
-            index.node_associations(parser.ts_tree().root_node()),
+            index.node_associations(crate::Node::from_tree_sitter(parser.ts_tree().root_node())),
             Err(OwnerError::UnsupportedOwner)
         ));
     }
@@ -799,7 +790,7 @@ fn deep_missing_collection_and_teardown_fit_a_small_stack() {
         )
         .unwrap();
     assert!(matches!(
-        index.node_associations(missing.as_tree_sitter()),
+        index.node_associations(missing),
         Err(OwnerError::UnsupportedOwner)
     ));
     if cfg!(chain_audit) {
@@ -968,7 +959,7 @@ fn go_group_and_spec_have_separate_documents_and_owners() {
         assert_eq!(node.node().kind(), kind);
         assert_eq!(
             index
-                .node_associations(node.node().as_tree_sitter())
+                .node_associations(node.node())
                 .unwrap()
                 .associations()
                 .len(),
@@ -1001,7 +992,7 @@ fn ruby_modifier_and_body_wrappers_project_the_semantic_method() {
         assert_eq!(node.node().kind(), "method");
         assert_eq!(
             index
-                .node_associations(node.node().as_tree_sitter())
+                .node_associations(node.node())
                 .unwrap()
                 .associations()
                 .len(),

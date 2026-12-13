@@ -198,7 +198,7 @@ fn incomplete_declarators(language: LANG) {
         let declaration = parser.root_node().children().last().unwrap();
         assert!(
             index
-                .node_associations(declaration.as_tree_sitter())
+                .node_associations(declaration)
                 .unwrap()
                 .projection_pending(),
             "{source}"

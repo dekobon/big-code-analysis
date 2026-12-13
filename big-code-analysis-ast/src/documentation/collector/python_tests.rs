@@ -345,7 +345,9 @@ fn queried(
     index: &DocumentationIndex<'_>,
     node: tree_sitter::Node<'_>,
 ) -> (bool, Vec<usize>, Vec<Assessed>) {
-    let query = index.node_associations(node).unwrap();
+    let query = index
+        .node_associations(crate::Node::from_tree_sitter(node))
+        .unwrap();
     let documents = query
         .associations()
         .map(|association| {
@@ -495,7 +497,11 @@ fn python_function_primary_has_exact_owner_fragment_text_and_queries() {
         let fragment = index.facts().document_fragment(document, 0).unwrap();
         assert_eq!(fragment.get().source().pieces()[0].bytes(), b"\"audit\"");
         assert_eq!(queried(index, function), (false, vec![0], vec![]));
-        let owner = index.node_owners(function).unwrap().next().unwrap();
+        let owner = index
+            .node_owners(crate::Node::from_tree_sitter(function))
+            .unwrap()
+            .next()
+            .unwrap();
         assert!(matches!(owner.get(), Owner::Node(_)));
         let by_owner = index.owner_associations(owner).unwrap();
         assert_eq!(by_owner.associations().len(), 1);
@@ -1157,7 +1163,7 @@ fn python_owners_are_definitions_not_wrappers_or_bodies() {
         // The decorator wrapper is no owner.
         let wrapper = node(tree, "decorated_definition", 0..52);
         assert!(matches!(
-            index.node_associations(wrapper),
+            index.node_associations(crate::Node::from_tree_sitter(wrapper)),
             Err(OwnerError::UnsupportedOwner)
         ));
         assert_eq!(queried(index, tree.root_node()), (false, vec![], vec![]));

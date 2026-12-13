@@ -111,8 +111,9 @@ impl<'s> CanonicalNodes<'s> {
         self.nodes[id.0].parent.unwrap_or(NodeId(0))
     }
 
-    pub(super) fn lookup(&self, node: tree_sitter::Node<'_>) -> Result<NodeId, SourceError> {
-        if node.into_raw().tree != self.root.node().as_tree_sitter().into_raw().tree {
+    pub(super) fn lookup(&self, node: Node<'_>) -> Result<NodeId, SourceError> {
+        let raw = node.as_tree_sitter();
+        if raw.into_raw().tree != self.root.node().as_tree_sitter().into_raw().tree {
             return Err(SourceError::ForeignTree);
         }
         let first = self.by_id.get(&node.id()).copied();
@@ -124,7 +125,7 @@ impl<'s> CanonicalNodes<'s> {
             .copied();
         for id in first.into_iter().chain(shared) {
             identity_probes::record();
-            if self.nodes[id.0].evidence.validate(node).is_ok() {
+            if self.nodes[id.0].evidence.validate(raw).is_ok() {
                 return Ok(id);
             }
         }

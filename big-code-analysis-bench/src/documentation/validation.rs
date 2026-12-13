@@ -224,7 +224,9 @@ fn additional_fixture(
         }
         A::PendingAncestry | A::PendingLate => {
             let leaf = last_function(nodes).ok_or("pending query leaf absent")?;
-            let query = index.node_associations(leaf).map_err(failure)?;
+            let query = index
+                .node_associations(big_code_analysis_ast::Node::from_tree_sitter(leaf))
+                .map_err(failure)?;
             require(
                 query.assessments().count() == pending_output(Fixture::Additional(fixture), size),
                 "pending output K",
@@ -441,7 +443,11 @@ fn wrapper_diagonal(
     for node in [wrappers.first(), wrappers.last()] {
         let node = node.ok_or("diagonal wrapper absent")?;
         require(
-            index.node_owners(*node).map_err(failure)?.len() == size,
+            index
+                .node_owners(big_code_analysis_ast::Node::from_tree_sitter(*node))
+                .map_err(failure)?
+                .len()
+                == size,
             "diagonal wrapper owner width",
         )?;
     }
@@ -724,7 +730,9 @@ fn original_fixture(
                 "pending state",
             )?;
             let last = last_function(nodes).ok_or("last function absent")?;
-            let query = index.node_associations(last).map_err(failure)?;
+            let query = index
+                .node_associations(big_code_analysis_ast::Node::from_tree_sitter(last))
+                .map_err(failure)?;
             require(
                 query.associations().len() == 0,
                 "pending owner associations",

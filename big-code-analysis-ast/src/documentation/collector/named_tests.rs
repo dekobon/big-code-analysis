@@ -419,7 +419,7 @@ fn ambiguous_candidates_keep_structured_qualification_and_reference_identity() {
                     );
                     assert!(
                         index
-                            .node_associations(node.node().as_tree_sitter())
+                            .node_associations(node.node())
                             .unwrap()
                             .qualifications()
                             .any(|q| q == qualification)
@@ -863,7 +863,7 @@ fn an_unreferenced_conditional_declaration_has_no_qualification() {
                     && &index.source()[node.start_byte()..][..6] == b"void g"
             })
             .unwrap();
-        let query = index.node_associations(g.as_tree_sitter()).unwrap();
+        let query = index.node_associations(g).unwrap();
         assert_eq!(query.projection_pending(), recovered, "{source}");
         assert_eq!(query.qualifications().len(), 0, "{source}");
         for owner in index.facts().owners() {

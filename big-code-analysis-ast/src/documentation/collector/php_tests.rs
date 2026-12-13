@@ -1364,9 +1364,14 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
     let parser = clean(source);
     let declaration = node_at(&parser, "property_declaration", 25..40);
     let index = &indexes(&parser, &DocumentationOptions::default())[0];
-    let projected = index.node_projection(declaration).unwrap();
+    let projected = index
+        .node_projection(crate::Node::from_tree_sitter(declaration))
+        .unwrap();
     assert!(!projected.pending());
-    let names: Vec<_> = index.node_owners(declaration).unwrap().collect();
+    let names: Vec<_> = index
+        .node_owners(crate::Node::from_tree_sitter(declaration))
+        .unwrap()
+        .collect();
     assert_eq!(names.len(), 1);
     let Owner::Slot(slot) = names[0].get() else {
         panic!("slot")
@@ -1387,7 +1392,7 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
     );
     assert_eq!(
         index
-            .node_associations(declaration)
+            .node_associations(crate::Node::from_tree_sitter(declaration))
             .unwrap()
             .associations()
             .len(),
@@ -1399,8 +1404,16 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
     let index = &indexes(&undocumented, &DocumentationOptions::default())[0];
     assert_eq!(index.documents().len(), 0);
     assert_eq!(index.associations().len(), 0);
-    assert!(!index.node_projection(property).unwrap().pending());
-    let owners: Vec<_> = index.node_owners(property).unwrap().collect();
+    assert!(
+        !index
+            .node_projection(crate::Node::from_tree_sitter(property))
+            .unwrap()
+            .pending()
+    );
+    let owners: Vec<_> = index
+        .node_owners(crate::Node::from_tree_sitter(property))
+        .unwrap()
+        .collect();
     let [slot] = owners.as_slice() else {
         panic!("one projected slot, found {}", owners.len());
     };
@@ -1425,7 +1438,7 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
     );
     assert_eq!(
         index
-            .node_associations(property)
+            .node_associations(crate::Node::from_tree_sitter(property))
             .unwrap()
             .associations()
             .len(),
@@ -1500,7 +1513,10 @@ fn php_unit2_name_scan_charges_and_ignores_comments() {
     let parser = clean(source);
     let declaration = node_at(&parser, "const_declaration", 25..62);
     let index = &indexes(&parser, &DocumentationOptions::default())[0];
-    let id = index.canonical.lookup(declaration).unwrap();
+    let id = index
+        .canonical
+        .lookup(crate::Node::from_tree_sitter(declaration))
+        .unwrap();
     let budget = PhpCounting::default();
     let (name, _) = php_single_name(&index.canonical, id, &budget)
         .unwrap()
@@ -1582,7 +1598,10 @@ fn php_unit2_child_budget_has_both_bounds() {
             .find(|n| n.kind() == kind)
             .unwrap();
         let index = &indexes(&parser, &DocumentationOptions::default())[0];
-        let id = index.canonical.lookup(declaration).unwrap();
+        let id = index
+            .canonical
+            .lookup(crate::Node::from_tree_sitter(declaration))
+            .unwrap();
         let outer = index.canonical.nodes[id.0].children.clone();
         let count_outer = outer.len();
         let element_kind = if property {
@@ -1673,7 +1692,9 @@ fn php_unit2_collection_charges_the_name_scan() {
         cancelled.run(|| parser.documentation(&context, &options)),
         Err(CollectionError::Cancelled)
     ));
-    let projected = index.node_projection(declaration).unwrap();
+    let projected = index
+        .node_projection(crate::Node::from_tree_sitter(declaration))
+        .unwrap();
     assert!(!projected.pending());
 }
 

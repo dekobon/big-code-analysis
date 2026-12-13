@@ -8,7 +8,7 @@ use big_code_analysis_ast::documentation::{
     CompleteText, Content, Document, DocumentationContext, DocumentationIndex,
     DocumentationOptions, FactRef, OriginView, Owner, SourcePiece, collect,
 };
-use big_code_analysis_ast::{LANG, tree_sitter};
+use big_code_analysis_ast::{LANG, Node, tree_sitter};
 
 use super::fixtures::{
     AdditionalFixture, Fixture, Operation, OriginalFixture, RustFixture, WIDTH_DOC, WIDTH_UNIT,
@@ -182,8 +182,8 @@ pub struct Prepared<'i, 's> {
 enum Handle<'i, 's> {
     Collect,
     EvidencePair,
-    Owner(tree_sitter::Node<'s>),
-    Pending(tree_sitter::Node<'s>),
+    Owner(Node<'s>),
+    Pending(Node<'s>),
     OwnerQualifications(FactRef<'i, Owner<'s>>),
     DocumentQualifications(FactRef<'i, Document<'s>>),
     Map(CompleteText<'i, 's>),
@@ -278,6 +278,7 @@ impl<'i, 's> Prepared<'i, 's> {
             .flatten();
         let last_function = |what: &str| {
             super::validation::last_function(&nodes)
+                .map(Node::from_tree_sitter)
                 .ok_or_else(|| HarnessError(format!("{what} node absent")))
         };
         let document_for =

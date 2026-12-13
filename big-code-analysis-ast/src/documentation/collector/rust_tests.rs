@@ -107,9 +107,7 @@ fn rust_literal_complete_has_exact_owner_raw_fragments_and_prepared_queries() {
         };
         assert_eq!(node.node().kind(), "function_item");
         assert_eq!(node.node().byte_range(), 29..38);
-        let query = index
-            .node_associations(node.node().as_tree_sitter())
-            .unwrap();
+        let query = index.node_associations(node.node()).unwrap();
         assert_eq!(query.associations().collect::<Vec<_>>(), vec![association]);
         assert_eq!(
             index
@@ -393,7 +391,7 @@ fn rust_literal_recovery_keeps_a_valid_neighbor_and_owner_uncertainty() {
         assert_eq!(root.byte_range(), 0..15);
         assert!(
             index
-                .node_associations(root)
+                .node_associations(crate::Node::from_tree_sitter(root))
                 .unwrap()
                 .assessments()
                 .any(|a| a == linked[0])
@@ -452,7 +450,7 @@ fn rust_literal_recovery_keeps_a_valid_neighbor_and_owner_uncertainty() {
             );
             assert_eq!(
                 index
-                    .node_associations(node.node().as_tree_sitter())
+                    .node_associations(node.node())
                     .unwrap()
                     .associations()
                     .collect::<Vec<_>>(),
@@ -488,7 +486,9 @@ fn rust_literal_recovery_keeps_a_valid_neighbor_and_owner_uncertainty() {
         let candidate = linked[0].get().node.unwrap().node().as_tree_sitter();
         assert_eq!(candidate.byte_range(), 25..28);
         assert_eq!(candidate.kind(), "primitive_type");
-        let query = index.node_associations(candidate).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(candidate))
+            .unwrap();
         assert!(query.projection_pending());
         assert_eq!(query.associations().len(), 0);
         assert!(query.assessments().any(|a| a == linked[0]));
@@ -739,9 +739,7 @@ fn assert_path_gap_links(
         panic!("documented function")
     };
     assert_eq!(node.node().byte_range(), owner_span);
-    let query = index
-        .node_associations(node.node().as_tree_sitter())
-        .unwrap();
+    let query = index.node_associations(node.node()).unwrap();
     assert_eq!(query.associations().collect::<Vec<_>>(), vec![association]);
     assert!(query.assessments().any(|a| a == occurrence));
     assert_eq!(
@@ -835,7 +833,7 @@ fn rust_literal_inner_root_module_function_and_private_nested_source_owners() {
                 );
                 assert_eq!(
                     index
-                        .node_associations(node.node().as_tree_sitter())
+                        .node_associations(node.node())
                         .unwrap()
                         .associations()
                         .collect::<Vec<_>>(),
@@ -884,7 +882,7 @@ fn rust_literal_same_row_declarations_keep_distinct_source_owners() {
                 assert_eq!(association.get().binding.unwrap().node().byte_range(), span);
                 assert_eq!(
                     index
-                        .node_associations(node.node().as_tree_sitter())
+                        .node_associations(node.node())
                         .unwrap()
                         .associations()
                         .collect::<Vec<_>>(),

@@ -517,15 +517,11 @@ fn ruby_visibility_wrapped_methods_resolve_to_the_inner_method() {
                 .preorder()
                 .find(|n| n.kind() == kind)
                 .unwrap();
-            let projection = index.node_projection(node.as_tree_sitter()).unwrap();
+            let projection = index.node_projection(node).unwrap();
             assert!(!projection.pending());
             assert_eq!(projection.owners().len(), 1);
             assert_eq!(
-                index
-                    .node_associations(node.as_tree_sitter())
-                    .unwrap()
-                    .associations()
-                    .len(),
+                index.node_associations(node).unwrap().associations().len(),
                 1
             );
         }
@@ -564,7 +560,7 @@ fn ruby_attribute_names_have_ordered_property_slots() {
             .preorder()
             .find(|n| n.kind() == "call")
             .unwrap();
-        let projection = index.node_projection(call.as_tree_sitter()).unwrap();
+        let projection = index.node_projection(call).unwrap();
         assert!(!projection.pending());
         assert_eq!(projection.owners().len(), 2);
         for (ordinal, expected) in [22..24, 26..28].into_iter().enumerate() {
@@ -613,12 +609,7 @@ fn ruby_dynamic_attribute_and_alias_stay_pending() {
                 .preorder()
                 .find(|n| n.kind() == "call")
                 .unwrap();
-            assert!(
-                index
-                    .node_projection(call.as_tree_sitter())
-                    .unwrap()
-                    .pending()
-            );
+            assert!(index.node_projection(call).unwrap().pending());
         }
     }
 }
@@ -799,12 +790,7 @@ fn ruby_attribute_comment_is_not_a_name_and_bad_names_stay_pending() {
                 .preorder()
                 .find(|n| n.kind() == "call")
                 .unwrap();
-            assert!(
-                index
-                    .node_projection(call.as_tree_sitter())
-                    .unwrap()
-                    .pending()
-            );
+            assert!(index.node_projection(call).unwrap().pending());
         }
     }
 }
@@ -840,7 +826,7 @@ fn ruby_visibility_receiver_does_not_project() {
             .find(|node| node.kind() == "call")
             .unwrap();
         assert!(matches!(
-            index.node_associations(call.as_tree_sitter()),
+            index.node_associations(call),
             Err(OwnerError::UnsupportedOwner)
         ));
         let method = parser
@@ -848,7 +834,7 @@ fn ruby_visibility_receiver_does_not_project() {
             .preorder()
             .find(|node| node.kind() == "method")
             .unwrap();
-        let query = index.node_associations(method.as_tree_sitter()).unwrap();
+        let query = index.node_associations(method).unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().len(), 0);
     }
@@ -899,7 +885,7 @@ fn ruby_visibility_comment_is_not_a_method() {
             .find(|node| node.kind() == "call")
             .unwrap();
         assert!(matches!(
-            index.node_associations(call.as_tree_sitter()),
+            index.node_associations(call),
             Err(OwnerError::UnsupportedOwner)
         ));
         let association = index.associations().next().unwrap();
@@ -1021,7 +1007,9 @@ fn ruby_visibility_and_attribute_deferred_spellings_are_characterized() {
     );
     for index in indexes(&parser, &DocumentationOptions::default()) {
         let inner = node_at(&parser, "call", 24..44);
-        let projection = index.node_projection(inner).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(inner))
+            .unwrap();
         assert!(!projection.pending());
         assert_eq!(projection.owners().len(), 2);
         for (ordinal, range) in [38..40, 42..44].into_iter().enumerate() {
@@ -1068,6 +1056,7 @@ fn ruby_visibility_and_attribute_deferred_spellings_are_characterized() {
 
 #[cfg(feature = "ruby")]
 #[test]
+#[allow(clippy::too_many_lines)]
 fn ruby_visibility_error_forms_do_not_gain_owners() {
     let source = b"class C\nx = 1\n# audit\nprivate def f(a = ); end\nend";
     let parser = AnyParser::parse(LANG::Ruby, source.to_vec(), None, None).unwrap();
@@ -1109,7 +1098,12 @@ fn ruby_visibility_error_forms_do_not_gain_owners() {
     assert_eq!(complete_agreed(&indexes, source), expected);
     let call = node_at(&parser, "call", 22..46);
     for index in &indexes {
-        assert!(index.node_projection(call).unwrap().pending());
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(call))
+                .unwrap()
+                .pending()
+        );
     }
 
     let source = b"class C\n# audit\nprivate(def f; end, =)\nend\n";
@@ -1164,8 +1158,15 @@ fn ruby_visibility_error_forms_do_not_gain_owners() {
             &DocumentationOptions::default(),
         )
         .unwrap();
-    assert!(index.node_projection(call).unwrap().pending());
-    let method_query = index.node_associations(method).unwrap();
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(call))
+            .unwrap()
+            .pending()
+    );
+    let method_query = index
+        .node_associations(crate::Node::from_tree_sitter(method))
+        .unwrap();
     assert!(!method_query.projection_pending());
     assert_eq!(method_query.associations().len(), 0);
 }
@@ -1235,7 +1236,12 @@ fn ruby_attribute_error_forms_do_not_gain_owners() {
             &DocumentationOptions::default(),
         )
         .unwrap();
-    assert!(index.node_projection(call).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(call))
+            .unwrap()
+            .pending()
+    );
 }
 
 #[cfg(feature = "ruby")]
@@ -1299,7 +1305,12 @@ fn ruby_excluded_visibility_gaps_are_barriers() {
         panic!("one visibility call")
     };
     let index = collect(LANG::Ruby, &tree, source, &context, &options).unwrap();
-    assert!(index.node_projection(call).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(call))
+            .unwrap()
+            .pending()
+    );
 }
 
 #[cfg(feature = "ruby")]
@@ -1381,7 +1392,9 @@ fn ruby_slot_cost<B: WorkBudget<Error = SourceError>>(
     node: tree_sitter::Node<'_>,
     budget: &B,
 ) -> Result<usize, CollectionError> {
-    let id = index.canonical.lookup(node)?;
+    let id = index
+        .canonical
+        .lookup(crate::Node::from_tree_sitter(node))?;
     let mut builder = Builder::new(index);
     builder.index.canonical.nodes[id.0].projection = Projection::Pending;
     builder.ruby_call_owners(id, budget)?;
@@ -1399,8 +1412,12 @@ fn ruby_call_comment_cost<B: WorkBudget<Error = SourceError>>(
     comment: tree_sitter::Node<'_>,
     budget: &B,
 ) -> Result<usize, CollectionError> {
-    let call_id = index.canonical.lookup(call)?;
-    let comment_id = index.canonical.lookup(comment)?;
+    let call_id = index
+        .canonical
+        .lookup(crate::Node::from_tree_sitter(call))?;
+    let comment_id = index
+        .canonical
+        .lookup(crate::Node::from_tree_sitter(comment))?;
     let old = index.canonical.nodes[call_id.0].children.clone();
     let children = index.canonical.children[old].to_vec();
     let start = index.canonical.children.len();

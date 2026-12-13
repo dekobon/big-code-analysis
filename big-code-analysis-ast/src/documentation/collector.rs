@@ -707,13 +707,8 @@ impl<'s> Builder<'s> {
         &self,
         node: Option<NodeEvidence<'s>>,
     ) -> Result<Option<NodeId>, CollectionError> {
-        node.map(|node| {
-            self.index
-                .canonical
-                .lookup(node.node().as_tree_sitter())
-                .map_err(Into::into)
-        })
-        .transpose()
+        node.map(|node| self.index.canonical.lookup(node.node()).map_err(Into::into))
+            .transpose()
     }
 
     fn fragment(
@@ -780,11 +775,7 @@ impl<'s> Builder<'s> {
                     member.placement,
                     markers::MarkerPlacement::Gatherer | markers::MarkerPlacement::Gathered(_)
                 ) {
-                    Some(
-                        self.index
-                            .canonical
-                            .lookup(local_node.node().as_tree_sitter())?,
-                    )
+                    Some(self.index.canonical.lookup(local_node.node())?)
                 } else {
                     None
                 };

@@ -67,7 +67,7 @@ use std::path::Path;
 
 #[cfg(feature = "rust")]
 use big_code_analysis::{
-    Ast, AstCfg, FromPathError, LANG, Metric, MetricsOptions, ParseCancel, Source,
+    Ast, AstCfg, FromPathError, LANG, Metric, MetricsOptions, Node, ParseCancel, Source,
     documentation::{
         CandidateDisposition, CollectionError, CompleteText, DocumentationContext,
         DocumentationIndex, DocumentationOptions, FactError, FactRef, Fragment, FragmentForm,
@@ -592,20 +592,15 @@ fn an_undocumented_function_is_a_supported_owner_and_its_keyword_is_not() {
             .find(|child| child.kind() == "function_item")
             .unwrap();
         assert_eq!(item.as_tree_sitter().byte_range(), function);
-        let query = index.node_associations(item.as_tree_sitter()).unwrap();
+        let query = index.node_associations(item).unwrap();
         assert!(!query.projection_pending());
-        assert!(
-            !index
-                .node_projection(item.as_tree_sitter())
-                .unwrap()
-                .pending()
-        );
+        assert!(!index.node_projection(item).unwrap().pending());
         assert_eq!(query.associations().len(), documents);
         assert_eq!(index.documents().len(), documents);
         let keyword = item.children().next().unwrap();
         assert_eq!(keyword.kind(), "fn");
         assert_eq!(
-            index.node_associations(keyword.as_tree_sitter()).err(),
+            index.node_associations(keyword).err(),
             Some(OwnerError::UnsupportedOwner)
         );
     }
@@ -981,12 +976,18 @@ fn two_indexes_over_one_ast_are_independent() {
     let other = parsed(ROSTER);
     let cloned = ast.as_tree_sitter().clone();
     for index in [&first, &second] {
-        let query = index.node_associations(function).unwrap();
+        let query = index
+            .node_associations(Node::from_tree_sitter(function))
+            .unwrap();
         assert_eq!(query.associations().len(), 1);
         for tree in [other.as_tree_sitter(), &cloned] {
             assert_eq!(
                 index
-                    .node_associations(node_at(tree, "function_item", 9..18))
+                    .node_associations(Node::from_tree_sitter(node_at(
+                        tree,
+                        "function_item",
+                        9..18
+                    )))
                     .err(),
                 Some(OwnerError::Source(SourceError::ForeignTree))
             );
@@ -1267,12 +1268,16 @@ fn public_documentation_builders_and_error_traits_are_usable() {
         text.origins(range.range()).unwrap();
     assert_eq!(portions.count(), 1);
     let node = ast.as_tree_sitter().root_node().named_child(1).unwrap();
-    let projection = index.node_projection(node).unwrap();
+    let projection = index.node_projection(Node::from_tree_sitter(node)).unwrap();
     let debug_projection = format!("{projection:?}");
     assert!(debug_projection.contains("pending: false"));
     assert!(debug_projection.contains("owners: 1"));
     assert!(!debug_projection.contains("DocumentationIndex"));
-    let owner = index.node_owners(node).unwrap().next().unwrap();
+    let owner = index
+        .node_owners(Node::from_tree_sitter(node))
+        .unwrap()
+        .next()
+        .unwrap();
     let associations = index.owner_associations(owner).unwrap();
     let debug_associations = format!("{associations:?}");
     assert!(debug_associations.contains("projection_pending: false"));

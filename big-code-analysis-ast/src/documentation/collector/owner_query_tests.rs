@@ -247,7 +247,10 @@ fn assert_node_queries<'i, 's>(
     let mut reached = HashSet::new();
     for node in preorder(tree) {
         let label = format!("{label}: {} {:?}", node.kind(), node.byte_range());
-        match (index.node_projection(node), index.node_owners(node)) {
+        match (
+            index.node_projection(crate::Node::from_tree_sitter(node)),
+            index.node_owners(crate::Node::from_tree_sitter(node)),
+        ) {
             (Ok(projection), Ok(owners)) => {
                 assert!(!projection.pending(), "{label}: pending");
                 let owners: Vec<_> = owners.collect();
@@ -262,7 +265,9 @@ fn assert_node_queries<'i, 's>(
                 );
                 assert_exact(
                     &format!("{label}: node owners"),
-                    index.node_owners(node).unwrap(),
+                    index
+                        .node_owners(crate::Node::from_tree_sitter(node))
+                        .unwrap(),
                     &owners,
                 );
                 let distinct: HashSet<_> = owners.iter().copied().collect();
@@ -287,7 +292,9 @@ fn assert_node_queries<'i, 's>(
             }
             (Err(OwnerError::UnsupportedOwner), Err(OwnerError::UnsupportedOwner)) => {
                 assert_eq!(
-                    index.node_associations(node).err(),
+                    index
+                        .node_associations(crate::Node::from_tree_sitter(node))
+                        .err(),
                     Some(OwnerError::UnsupportedOwner),
                     "{label}"
                 );
@@ -313,7 +320,7 @@ fn assert_pending_query<'i, 's>(
     scope: &[FactRef<'i, Assessment<'s>>],
 ) {
     let query = index
-        .node_associations(node)
+        .node_associations(crate::Node::from_tree_sitter(node))
         .unwrap_or_else(|error| panic!("{label}: {error}"));
     assert!(query.projection_pending(), "{label}: query not pending");
     assert_exact(
@@ -353,7 +360,7 @@ fn assert_node_associations<'i, 's>(
     node: tree_sitter::Node<'_>,
     owners: &[FactRef<'i, Owner<'s>>],
 ) {
-    let query = index.node_associations(node);
+    let query = index.node_associations(crate::Node::from_tree_sitter(node));
     let owner = match owners {
         [owner] => owner,
         [] => return assert_eq!(query.err(), Some(OwnerError::UnsupportedOwner), "{label}"),
@@ -555,7 +562,7 @@ fn node_dump(index: &DocumentationIndex<'_>, tree: &tree_sitter::Tree) -> String
     };
     let mut dump = String::new();
     for node in preorder(tree) {
-        let Ok(projection) = index.node_projection(node) else {
+        let Ok(projection) = index.node_projection(crate::Node::from_tree_sitter(node)) else {
             continue;
         };
         let projected = if projection.pending() {
@@ -563,16 +570,18 @@ fn node_dump(index: &DocumentationIndex<'_>, tree: &tree_sitter::Tree) -> String
         } else {
             format!("owners [{}]", listed(at(&owners, projection.owners())))
         };
-        let query = index.node_associations(node).map_or_else(
-            |_| "-".to_owned(),
-            |query| {
-                format!(
-                    "assessments [{}] qualifications [{}]",
-                    listed(at(&all.assessments, query.assessments())),
-                    listed(at(&all.qualifications, query.qualifications())),
-                )
-            },
-        );
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(node))
+            .map_or_else(
+                |_| "-".to_owned(),
+                |query| {
+                    format!(
+                        "assessments [{}] qualifications [{}]",
+                        listed(at(&all.assessments, query.assessments())),
+                        listed(at(&all.qualifications, query.qualifications())),
+                    )
+                },
+            );
         writeln!(
             dump,
             "{} {:?}: {projected} scope [{}] query {query}",
@@ -1456,7 +1465,7 @@ fn owners_of<'i, 's>(
     node: tree_sitter::Node<'_>,
 ) -> Vec<FactRef<'i, Owner<'s>>> {
     index
-        .node_owners(node)
+        .node_owners(crate::Node::from_tree_sitter(node))
         .unwrap_or_else(|error| panic!("{} {:?}: {error}", node.kind(), node.byte_range()))
         .collect()
 }
@@ -1468,7 +1477,7 @@ fn associations_of<'i, 's>(
     node: tree_sitter::Node<'_>,
 ) -> Vec<FactRef<'i, Association<'s>>> {
     let query = index
-        .node_associations(node)
+        .node_associations(crate::Node::from_tree_sitter(node))
         .unwrap_or_else(|error| panic!("{} {:?}: {error}", node.kind(), node.byte_range()));
     assert!(!query.projection_pending(), "{}", node.kind());
     query.associations().collect()

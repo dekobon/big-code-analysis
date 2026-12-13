@@ -619,11 +619,15 @@ fn tcl_primary_body_comment_belongs_to_its_procedure() {
     let procedure = node_at(parser.ts_tree(), "procedure", 0..28);
     for index in indexes(&parser, Retain::Nothing) {
         let association = index.associations().next().unwrap();
-        let query = index.node_associations(procedure).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(procedure))
+            .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().collect::<Vec<_>>(), [association]);
         assert_eq!(query.assessments().count(), 0);
-        let file = index.node_associations(root).unwrap();
+        let file = index
+            .node_associations(crate::Node::from_tree_sitter(root))
+            .unwrap();
         assert!(!file.projection_pending());
         assert_eq!(file.associations().count(), 0);
         let document = index.documents().next().unwrap();
@@ -1558,8 +1562,11 @@ fn tcl_ruff_row_in_the_words_of_an_inner_procedure_leaves_the_outer_incomplete()
                 .collect()
         };
         let outer = node_at(parser.ts_tree(), "procedure", 0..81);
-        assert_eq!(nested(outer), [("procedure", 28..70)]);
-        assert_eq!(nested(root), []);
+        assert_eq!(
+            nested(crate::Node::from_tree_sitter(outer)),
+            [("procedure", 28..70)]
+        );
+        assert_eq!(nested(crate::Node::from_tree_sitter(root)), []);
     }
     // A row in a condition of the inner body. Ruff! reads `Inner. deep` for `inner` and
     // `Lead. deep` for `outer`. expected: `inner` is 24..75, its `# Inner.` 40..48 and its
@@ -1646,8 +1653,11 @@ fn tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete() {
                 .map(|assessment| spelled(assessment.get().node.unwrap().node().as_tree_sitter()))
                 .collect()
         };
-        assert_eq!(nested(outer), [("comment", 39..46)]);
-        assert_eq!(nested(root), []);
+        assert_eq!(
+            nested(crate::Node::from_tree_sitter(outer)),
+            [("comment", 39..46)]
+        );
+        assert_eq!(nested(crate::Node::from_tree_sitter(root)), []);
     }
     // expected: `#ruff x` (36..43) is `c`'s own row, inside `b`, inside `a`, so both `b`
     // and `a` get the composition assessment.
@@ -1946,10 +1956,15 @@ fn tcl_recovery_that_may_hold_rows_withholds_the_document() {
         let parser = parsed(source);
         let declared = node_at(parser.ts_tree(), "procedure", procedure);
         for index in indexes(&parser, Retain::Nothing) {
-            let query = index.node_associations(declared).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(declared))
+                .unwrap();
             assert!(!query.projection_pending(), "{name}");
             assert!(
-                !index.node_projection(declared).unwrap().pending(),
+                !index
+                    .node_projection(crate::Node::from_tree_sitter(declared))
+                    .unwrap()
+                    .pending(),
                 "{name}"
             );
             assert_eq!(query.associations().count(), 0, "{name}");
@@ -2412,12 +2427,19 @@ fn tcl_nested_procedure_keeps_its_document_and_stays_pending() {
     let parser = parsed(namespace);
     let nested = node_at(parser.ts_tree(), "procedure", 19..47);
     for index in indexes(&parser, Retain::Nothing) {
-        assert!(index.node_projection(nested).unwrap().pending());
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(nested))
+                .unwrap()
+                .pending()
+        );
         assert!(matches!(
-            index.node_owners(nested),
+            index.node_owners(crate::Node::from_tree_sitter(nested)),
             Err(OwnerError::PendingOwner)
         ));
-        let query = index.node_associations(nested).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(nested))
+            .unwrap();
         assert!(query.projection_pending());
         assert_eq!(
             in_order(
@@ -2489,7 +2511,9 @@ fn tcl_documents_keep_source_order_and_each_procedure_answers_for_itself() {
         let associations: Vec<_> = index.associations().collect();
         for (at, procedure) in [(0, 0..30), (1, 31..64)] {
             let declared = node_at(parser.ts_tree(), "procedure", procedure);
-            let query = index.node_associations(declared).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(declared))
+                .unwrap();
             assert!(!query.projection_pending());
             assert_eq!(query.associations().collect::<Vec<_>>(), [associations[at]]);
         }
@@ -2506,9 +2530,16 @@ fn tcl_documents_keep_source_order_and_each_procedure_answers_for_itself() {
     );
     let silent = node_at(parser.ts_tree(), "procedure", 0..22);
     for index in &both {
-        let query = index.node_associations(silent).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(silent))
+            .unwrap();
         assert!(!query.projection_pending());
-        assert!(!index.node_projection(silent).unwrap().pending());
+        assert!(
+            !index
+                .node_projection(crate::Node::from_tree_sitter(silent))
+                .unwrap()
+                .pending()
+        );
         assert_eq!(query.associations().count(), 0);
         assert_eq!(query.assessments().count(), 0);
     }
@@ -4666,7 +4697,10 @@ fn tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads() {
             .map(|node| node.as_tree_sitter())
             .find(|node| node.kind() == "procedure")
             .unwrap();
-        let id = index.canonical.lookup(procedure).unwrap();
+        let id = index
+            .canonical
+            .lookup(crate::Node::from_tree_sitter(procedure))
+            .unwrap();
         let budget = Counting::default();
         let (slots, standing) = read_procedure(&index, id, &mut CommandScan::default(), &budget)
             .unwrap()
@@ -5557,7 +5591,10 @@ fn tcl_owner_test_reads_the_file_once_however_many_procedures_it_holds() {
                 if !shared {
                     scan = CommandScan::default();
                 }
-                let id = index.canonical.lookup(node).unwrap();
+                let id = index
+                    .canonical
+                    .lookup(crate::Node::from_tree_sitter(node))
+                    .unwrap();
                 read_procedure(&index, id, &mut scan, &budget)
                     .unwrap()
                     .unwrap()

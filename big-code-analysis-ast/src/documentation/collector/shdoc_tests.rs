@@ -420,9 +420,14 @@ fn check(case: &Case) {
     let mut listed = Vec::new();
     for range in &case.owners {
         let node = node_at(&parser, "function_definition", range.clone());
-        let projection = index.node_projection(node).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert!(!projection.pending(), "{name} {range:?}");
-        let owners: Vec<_> = index.node_owners(node).unwrap().collect();
+        let owners: Vec<_> = index
+            .node_owners(crate::Node::from_tree_sitter(node))
+            .unwrap()
+            .collect();
         let [owner] = owners[..] else {
             panic!("{name} {range:?}: one owner, found {owners:?}")
         };
@@ -430,7 +435,9 @@ fn check(case: &Case) {
             matches!(owner.get(), Owner::Node(declared) if declared.node().as_tree_sitter() == node),
             "{name} {range:?}"
         );
-        let query = index.node_associations(node).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert!(!query.projection_pending(), "{name} {range:?}");
         let expected = case
             .view
@@ -443,19 +450,32 @@ fn check(case: &Case) {
     }
     for range in &case.pending {
         let node = node_at(&parser, "function_definition", range.clone());
-        assert!(index.node_projection(node).unwrap().pending(), "{name}");
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(node))
+                .unwrap()
+                .pending(),
+            "{name}"
+        );
         assert!(matches!(
-            index.node_owners(node).map(Iterator::count),
+            index
+                .node_owners(crate::Node::from_tree_sitter(node))
+                .map(Iterator::count),
             Err(OwnerError::PendingOwner)
         ));
-        assert!(index.node_associations(node).unwrap().projection_pending());
+        assert!(
+            index
+                .node_associations(crate::Node::from_tree_sitter(node))
+                .unwrap()
+                .projection_pending()
+        );
         listed.push(range.clone());
     }
     for range in &case.strangers {
         let node = node_at(&parser, "function_definition", range.clone());
         assert!(matches!(
             index
-                .node_projection(node)
+                .node_projection(crate::Node::from_tree_sitter(node))
                 .map(|projection| projection.pending()),
             Err(OwnerError::UnsupportedOwner)
         ));
@@ -1905,7 +1925,9 @@ fn bash_functions_are_owners_without_documentation() {
         assert_eq!(index.facts().owners().len(), 3);
         for range in &case.owners {
             let node = node_at(&parser, "function_definition", range.clone());
-            let query = index.node_associations(node).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(node))
+                .unwrap();
             assert_eq!(query.associations().len(), 0);
             assert_eq!(query.assessments().count(), 0);
         }
@@ -3816,10 +3838,21 @@ fn bash_functions_in_a_substitution_stay_pending() {
     let [index, _] = indexes(&parser, &DocumentationOptions::default());
     let outer = node_at(&parser, "function_definition", 0..35);
     let nested = node_at(&parser, "function_definition", 18..28);
-    assert_eq!(index.node_owners(outer).unwrap().count(), 1);
-    assert!(index.node_projection(nested).unwrap().pending());
+    assert_eq!(
+        index
+            .node_owners(crate::Node::from_tree_sitter(outer))
+            .unwrap()
+            .count(),
+        1
+    );
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(nested))
+            .unwrap()
+            .pending()
+    );
     assert!(matches!(
-        index.node_owners(nested),
+        index.node_owners(crate::Node::from_tree_sitter(nested)),
         Err(OwnerError::PendingOwner)
     ));
 
@@ -3829,7 +3862,10 @@ fn bash_functions_in_a_substitution_stay_pending() {
     let function = node_at(&parser, "function_definition", 0..10);
     for (in_substitution, pending) in [(false, false), (true, true)] {
         let [index, _] = indexes(&parser, &DocumentationOptions::default());
-        let id = index.canonical.lookup(function).unwrap();
+        let id = index
+            .canonical
+            .lookup(crate::Node::from_tree_sitter(function))
+            .unwrap();
         let mut builder = super::Builder::new(index);
         let node = crate::Node::from_tree_sitter(function);
         let budget = crate::documentation::budget::CollectionBudget::default();
@@ -5978,11 +6014,20 @@ fn bash_excluded_ranges_are_barriers() {
         for function in function_nodes(tree.root_node()) {
             let range = function.byte_range();
             if case.owners.contains(&range) {
-                assert_eq!(index.node_owners(function).unwrap().count(), 1, "{name}");
+                assert_eq!(
+                    index
+                        .node_owners(crate::Node::from_tree_sitter(function))
+                        .unwrap()
+                        .count(),
+                    1,
+                    "{name}"
+                );
             } else {
                 assert!(case.pending.contains(&range), "{name} {range:?}");
                 assert!(matches!(
-                    index.node_owners(function).map(Iterator::count),
+                    index
+                        .node_owners(crate::Node::from_tree_sitter(function))
+                        .map(Iterator::count),
                     Err(OwnerError::PendingOwner)
                 ));
             }

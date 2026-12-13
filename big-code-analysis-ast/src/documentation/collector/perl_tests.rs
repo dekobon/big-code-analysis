@@ -1787,7 +1787,9 @@ fn perl_pod_block_documents_the_file() {
     let root = parser.ts_tree().root_node();
     for index in indexes(&parser, Retain::Nothing) {
         let association = index.associations().next().unwrap();
-        let file = index.node_associations(root).unwrap();
+        let file = index
+            .node_associations(crate::Node::from_tree_sitter(root))
+            .unwrap();
         assert!(!file.projection_pending());
         assert_eq!(file.associations().collect::<Vec<_>>(), [association]);
         assert_eq!(file.assessments().count(), 0);
@@ -1795,17 +1797,17 @@ fn perl_pod_block_documents_the_file() {
         // query for one is unsupported and not an empty answer.
         let sub = node_at(root, "function_definition", 23..31);
         assert!(matches!(
-            index.node_associations(sub),
+            index.node_associations(crate::Node::from_tree_sitter(sub)),
             Err(OwnerError::UnsupportedOwner)
         ));
         assert!(matches!(
-            index.node_projection(sub),
+            index.node_projection(crate::Node::from_tree_sitter(sub)),
             Err(OwnerError::UnsupportedOwner)
         ));
         // A block is no owner either.
         let block = node_at(root, "pod_statement", 0..21);
         assert!(matches!(
-            index.node_owners(block),
+            index.node_owners(crate::Node::from_tree_sitter(block)),
             Err(OwnerError::UnsupportedOwner)
         ));
     }
@@ -5459,7 +5461,7 @@ fn perl_empty_source_has_the_file_owner_and_nothing_else() {
             View::default()
         );
         let root = index
-            .node_associations(parser.ts_tree().root_node())
+            .node_associations(crate::Node::from_tree_sitter(parser.ts_tree().root_node()))
             .unwrap();
         assert!(!root.projection_pending());
         assert_eq!(root.associations().len(), 0);
@@ -5582,7 +5584,9 @@ fn perl_pod_after_a_literal_in_a_rejected_file_is_a_known_difference() {
                 panic!("one association: {text}")
             };
             assert_eq!(association.get().resolution, Resolution::Resolved, "{text}");
-            let file = index.node_associations(root).unwrap();
+            let file = index
+                .node_associations(crate::Node::from_tree_sitter(root))
+                .unwrap();
             assert_eq!(
                 file.associations().collect::<Vec<_>>(),
                 [association],

@@ -80,7 +80,7 @@ fn pending_scope_relations_are_shared_instead_of_copied_per_owner() {
         .unwrap();
     assert_eq!(index.assessments().len(), 3);
     let node = parser.root_node().children().last().unwrap();
-    let query = index.node_associations(node.as_tree_sitter()).unwrap();
+    let query = index.node_associations(node).unwrap();
     assert_eq!(query.associations().count(), 0);
     assert_eq!(query.assessments().count(), 2);
 }
@@ -153,7 +153,7 @@ fn late_owner_queries_never_scan_other_owners_or_empty_ancestor_scopes() {
             .unwrap();
         let node = parser.root_node().children().last().unwrap();
         let before = observations();
-        let query = index.node_associations(node.as_tree_sitter()).unwrap();
+        let query = index.node_associations(node).unwrap();
         assert_eq!(query.associations().len(), 1);
         assert_eq!(query.assessments().count(), 2);
         let after = observations();
@@ -240,7 +240,7 @@ fn chain_cost(
         )
         .unwrap();
     let steps = crate::documentation::budget::charges().steps - before;
-    let outermost = index.node_owners(wrappers[0].as_tree_sitter()).unwrap();
+    let outermost = index.node_owners(wrappers[0]).unwrap();
     assert_eq!(outermost.len(), width, "{source}");
     ChainCost {
         steps,

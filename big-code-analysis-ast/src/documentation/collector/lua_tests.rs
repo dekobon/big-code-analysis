@@ -1208,10 +1208,14 @@ fn lua_unit2_field_has_one_named_slot_and_other_forms_remain_pending() {
     let parser = clean(source);
     let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let field = node_at(&parser, "field", 35..44);
-    let projection = index.node_projection(field).unwrap();
+    let projection = index
+        .node_projection(crate::Node::from_tree_sitter(field))
+        .unwrap();
     assert!(!projection.pending());
     assert_eq!(projection.owners().len(), 1);
-    let query = index.node_associations(field).unwrap();
+    let query = index
+        .node_associations(crate::Node::from_tree_sitter(field))
+        .unwrap();
     assert!(!query.projection_pending());
     assert_eq!(query.associations().len(), 1);
     let trailing = b"module(\"m\")\nlocal t = {\nalpha = 1, --- detail\n}\n";
@@ -1381,7 +1385,12 @@ fn lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved() {
         assert_eq!(node.kind(), kind);
         assert!(node.has_error());
         for index in &both {
-            assert!(index.node_projection(node).unwrap().pending());
+            assert!(
+                index
+                    .node_projection(crate::Node::from_tree_sitter(node))
+                    .unwrap()
+                    .pending()
+            );
             assert_eq!(index.documents().len(), 1);
             let association = index.associations().next().unwrap();
             assert_eq!(
@@ -1402,12 +1411,7 @@ fn lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved() {
         .unwrap();
     assert!(field_node.as_tree_sitter().has_error());
     for index in &both {
-        assert!(
-            index
-                .node_projection(field_node.as_tree_sitter())
-                .unwrap()
-                .pending()
-        );
+        assert!(index.node_projection(field_node).unwrap().pending());
         assert_eq!(index.documents().len(), 1);
         let association = index.associations().next().unwrap();
         assert_eq!(
@@ -1423,7 +1427,9 @@ fn lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved() {
     let clean_field = node_at(&parser, "field", 35..44);
     assert!(!clean_field.has_error());
     for index in &both {
-        let projection = index.node_projection(clean_field).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(clean_field))
+            .unwrap();
         assert!(!projection.pending());
         assert_eq!(projection.owners().len(), 1);
         assert_eq!(index.associations().len(), 1);
@@ -1481,7 +1487,10 @@ fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
     let parser = clean(source);
     let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let decl = node_at(&parser, "variable_declaration", 22..33);
-    let id = index.canonical.lookup(decl).unwrap();
+    let id = index
+        .canonical
+        .lookup(crate::Node::from_tree_sitter(decl))
+        .unwrap();
     let budget = LuaCounting::default();
     let list = super::projections::lua_declared_list(&index.canonical, id, &budget)
         .unwrap()
@@ -1536,7 +1545,10 @@ fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
     let parser = clean(source);
     let index = &indexes(&parser, &DocumentationOptions::default())[0];
     let decl = node_at(&parser, "variable_declaration", 22..41);
-    let id = index.canonical.lookup(decl).unwrap();
+    let id = index
+        .canonical
+        .lookup(crate::Node::from_tree_sitter(decl))
+        .unwrap();
     let budget = LuaCounting::default();
     let name = super::projections::lua_single_name(&index.canonical, id, &budget)
         .unwrap()
@@ -1594,7 +1606,12 @@ fn lua_unit2_excluded_name_and_comment_gap_do_not_attach() {
     let index = collect(LANG::Lua, &excluded_name, named, &context, &options).unwrap();
     let assignment = excluded_name.root_node().named_child(2).unwrap();
     assert_eq!(site(assignment), ("assignment_statement", 22..28));
-    assert!(index.node_projection(assignment).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(assignment))
+            .unwrap()
+            .pending()
+    );
     assert_eq!(index.associations().len(), 0);
     // The indent at 22 between the comment and the statement is excluded. Excluding the
     // line feed instead would extend the line comment over the statement.
@@ -1744,7 +1761,10 @@ fn lua_unit2_field_name_scan_charges_and_skips_comment() {
     let parser = clean(source);
     let indexes = indexes(&parser, &DocumentationOptions::default());
     let field = node_at(&parser, "field", 35..54);
-    let id = indexes[0].canonical.lookup(field).unwrap();
+    let id = indexes[0]
+        .canonical
+        .lookup(crate::Node::from_tree_sitter(field))
+        .unwrap();
     let budget = LuaCounting::default();
     let name = super::projections::lua_field_name(&indexes[0].canonical, id, &budget)
         .unwrap()

@@ -71,7 +71,7 @@ fn rejected_target_and_ordinary_doc_kind_remain_raw_evidence() {
     assert_eq!(index.associations().len(), 0);
     assert_eq!(index.evidence().len(), 0);
     assert!(matches!(
-        index.node_associations(statement.as_tree_sitter()),
+        index.node_associations(statement),
         Err(OwnerError::UnsupportedOwner)
     ));
 }

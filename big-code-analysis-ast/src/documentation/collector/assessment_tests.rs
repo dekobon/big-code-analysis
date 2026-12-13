@@ -48,7 +48,7 @@ fn kotlin_local_pending_owner_keeps_complete_text_and_known_leading_association(
                     .preorder()
                     .find(|node| node.kind() == "function_declaration")
                     .unwrap();
-                let query = index.node_associations(function.as_tree_sitter()).unwrap();
+                let query = index.node_associations(function).unwrap();
                 assert_eq!(query.associations().len(), expected_docs - 1);
                 assert!(
                     query
@@ -82,7 +82,7 @@ fn pending_go_field_query_exposes_assessment_instead_of_unusable_error() {
         .preorder()
         .find(|node| node.kind() == "field_declaration")
         .unwrap();
-    let query = index.node_associations(field.as_tree_sitter()).unwrap();
+    let query = index.node_associations(field).unwrap();
     assert!(query.projection_pending());
     assert_eq!(query.associations().len(), 0);
     assert!(
@@ -392,7 +392,9 @@ fn excluded_attribute_name_keeps_pending_occurrence_without_establishing_doc_tex
     assert_eq!(index.documents().len(), 0);
     let function = tree.root_node().named_child(1).unwrap();
     assert_eq!(function.kind(), "function_item");
-    let query = index.node_associations(function).unwrap();
+    let query = index
+        .node_associations(crate::Node::from_tree_sitter(function))
+        .unwrap();
     assert!(
         query
             .assessments()

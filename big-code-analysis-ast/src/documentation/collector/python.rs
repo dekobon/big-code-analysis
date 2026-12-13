@@ -44,7 +44,7 @@ impl<'s> Builder<'s> {
         if members.last().is_none_or(|last| last.id() != node.id()) {
             return Ok(());
         }
-        let owner = self.index.canonical.lookup(run.owner.as_tree_sitter())?;
+        let owner = self.index.canonical.lookup(run.owner)?;
         if run.after.is_some() {
             self.python_attribute_run(owner, &run, budget)
         } else {
@@ -61,7 +61,7 @@ impl<'s> Builder<'s> {
         run: &DocstringRun<'s>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let first = self.index.canonical.lookup(run.first.as_tree_sitter())?;
+        let first = self.index.canonical.lookup(run.first)?;
         let assessment = self.assess(Assessment {
             axis: AssessmentAxis::Owner,
             reason: ATTRIBUTE_RUN,
@@ -89,7 +89,7 @@ impl<'s> Builder<'s> {
         members: &[Node<'s>],
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let first = self.index.canonical.lookup(run.first.as_tree_sitter())?;
+        let first = self.index.canonical.lookup(run.first)?;
         let anchor = if run.owner.kind_id() == Python::Module {
             0
         } else {

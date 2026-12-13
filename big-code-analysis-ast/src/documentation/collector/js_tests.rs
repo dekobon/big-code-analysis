@@ -358,11 +358,15 @@ fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&'static str>, &'static s
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
 fn pending_query(indexes: &[DocumentationIndex<'_>; 2], node: tree_sitter::Node<'_>) {
     for index in indexes {
-        let projection = index.node_projection(node).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert!(projection.pending());
         let owners: Vec<_> = projection.owners().collect();
         assert_eq!(owners.len(), 0, "{owners:?}");
-        let query = index.node_associations(node).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert_eq!(query.associations().len(), 0);
         assert!(query.projection_pending());
     }
@@ -443,7 +447,9 @@ fn variable_binding_owns_first_declarator(language: LANG) {
             assert!(
                 matches!(owner.get(), Owner::Node(node) if node.node().as_tree_sitter() == first)
             );
-            let query = index.node_projection(declaration).unwrap();
+            let query = index
+                .node_projection(crate::Node::from_tree_sitter(declaration))
+                .unwrap();
             assert!(!query.pending());
             assert_eq!(query.owners().len(), 1);
             assert_eq!(index.assessments().len(), 0);
@@ -484,11 +490,17 @@ fn variable_binding_owns_first_declarator(language: LANG) {
     assert_eq!(agreed(&both, parser.ts_tree().root_node()), View::default());
     let declaration = node_at(&parser, "lexical_declaration", 0..12);
     for index in &both {
-        let query = index.node_associations(declaration).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(declaration))
+            .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().len(), 0);
         assert_eq!(
-            index.node_projection(declaration).unwrap().owners().len(),
+            index
+                .node_projection(crate::Node::from_tree_sitter(declaration))
+                .unwrap()
+                .owners()
+                .len(),
             1
         );
     }
@@ -673,11 +685,7 @@ fn wide_variable_binding_cancels_during_owner_projection(language: LANG) {
     assert_eq!(index.documents().len(), 1);
     assert_eq!(index.associations().len(), 1);
     assert_eq!(
-        index
-            .node_projection(declaration.as_tree_sitter())
-            .unwrap()
-            .owners()
-            .len(),
+        index.node_projection(declaration).unwrap().owners().len(),
         1
     );
 }
@@ -719,30 +727,18 @@ fn typescript_variable_binding_is_owned_by_its_declarator_node() {
         .children()
         .find(|node| node.kind() == "variable_declarator")
         .unwrap();
-    let projection = index.node_projection(declaration.as_tree_sitter()).unwrap();
+    let projection = index.node_projection(declaration).unwrap();
     assert!(!projection.pending());
     assert_eq!(projection.owners().len(), 1);
     let owner = projection.owners().next().unwrap();
     assert!(
         matches!(owner.get(), Owner::Node(node) if node.node().as_tree_sitter() == declarator.as_tree_sitter())
     );
+    assert!(!index.node_projection(declarator).unwrap().pending());
+    assert_eq!(index.node_projection(declarator).unwrap().owners().len(), 1);
     assert!(
         !index
-            .node_projection(declarator.as_tree_sitter())
-            .unwrap()
-            .pending()
-    );
-    assert_eq!(
-        index
-            .node_projection(declarator.as_tree_sitter())
-            .unwrap()
-            .owners()
-            .len(),
-        1
-    );
-    assert!(
-        !index
-            .node_associations(declarator.as_tree_sitter())
+            .node_associations(declarator)
             .unwrap()
             .projection_pending()
     );
@@ -794,10 +790,7 @@ fn variable_child_scans_charge_each_child(language: LANG) {
             .preorder()
             .find(|node| node.kind() == "lexical_declaration")
             .unwrap();
-        let id = index[0]
-            .canonical
-            .lookup(declaration.as_tree_sitter())
-            .unwrap();
+        let id = index[0].canonical.lookup(declaration).unwrap();
         let budget = BindingSteps::default();
         assert!(
             js_first_declarator_with_budget(&index[0].canonical, id, &budget)
@@ -1042,7 +1035,9 @@ fn exported_declaration_owns_the_block_and_the_export_is_the_binding(language: L
         );
         let wrapper = node_at(&parser, "export_statement", export);
         for index in &both {
-            let projection = index.node_projection(wrapper).unwrap();
+            let projection = index
+                .node_projection(crate::Node::from_tree_sitter(wrapper))
+                .unwrap();
             assert!(!projection.pending());
             let owners: Vec<_> = projection.owners().collect();
             let [found] = owners[..] else {
@@ -1055,7 +1050,9 @@ fn exported_declaration_owns_the_block_and_the_export_is_the_binding(language: L
                 site(declared.node().as_tree_sitter()),
                 (kind, owner.clone())
             );
-            let query = index.node_associations(wrapper).unwrap();
+            let query = index
+                .node_associations(crate::Node::from_tree_sitter(wrapper))
+                .unwrap();
             assert_eq!(query.associations().len(), 1);
             assert!(!query.projection_pending());
         }
@@ -1451,7 +1448,11 @@ fn declarations_awaiting_an_owner_keep_their_pending_outcome(language: LANG) {
         for index in &both {
             assert_eq!(
                 index
-                    .node_projection(node_at(&parser, "export_statement", range.clone()))
+                    .node_projection(crate::Node::from_tree_sitter(node_at(
+                        &parser,
+                        "export_statement",
+                        range.clone()
+                    )))
                     .err(),
                 Some(OwnerError::UnsupportedOwner)
             );

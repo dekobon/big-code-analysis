@@ -52,7 +52,7 @@ fn positive(index: &DocumentationIndex<'_>, row: &Value) {
     );
     assert_eq!(
         index
-            .node_associations(node.node().as_tree_sitter())
+            .node_associations(node.node())
             .unwrap()
             .associations()
             .len(),
@@ -350,7 +350,7 @@ fn rust_included_literal_seed(
         .unwrap();
     assert_eq!(
         index
-            .node_associations(*function)
+            .node_associations(big_code_analysis_ast::Node::from_tree_sitter(*function))
             .unwrap()
             .associations()
             .collect::<Vec<_>>(),
@@ -777,6 +777,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             let node = properties::preorder(tree)
                 .into_iter()
                 .find(|node| node.kind() == "class_parameter")
+                .map(big_code_analysis_ast::Node::from_tree_sitter)
                 .unwrap();
             assert!(index.node_projection(node).unwrap().pending());
             assert!(index.node_associations(node).unwrap().projection_pending());
@@ -787,6 +788,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             let node = properties::preorder(tree)
                 .into_iter()
                 .find(|node| node.kind() == "function_declaration")
+                .map(big_code_analysis_ast::Node::from_tree_sitter)
                 .unwrap();
             let query = index.node_associations(node).unwrap();
             assert_eq!(query.associations().len(), 1);
@@ -1137,7 +1139,9 @@ fn registry_oracles_reject_actual_wrong_payloads_and_foreign_nodes() {
         )
         .unwrap();
     assert!(matches!(
-        index.node_projection(foreign.ts_tree().root_node()),
+        index.node_projection(big_code_analysis_ast::Node::from_tree_sitter(
+            foreign.ts_tree().root_node()
+        )),
         Err(OwnerError::Source(SourceError::ForeignTree))
     ));
 }

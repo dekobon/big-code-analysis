@@ -795,7 +795,9 @@ fn groovy_field_and_property_slots_cover_positive_forms() {
         assert_eq!(actual.owners, [(0, Resolution::Resolved, expected)]);
         let field_node = node_at(&parser, "field_declaration", declaration);
         let index = &indices[0];
-        let projection = index.node_projection(field_node).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(field_node))
+            .unwrap();
         assert!(!projection.pending());
         assert_eq!(projection.owners().len(), names.len());
         let association = index.associations().next().unwrap();
@@ -811,7 +813,7 @@ fn groovy_field_and_property_slots_cover_positive_forms() {
         }
         if names.len() == 2 {
             assert!(matches!(
-                index.node_associations(field_node),
+                index.node_associations(crate::Node::from_tree_sitter(field_node)),
                 Err(OwnerError::MultipleOwners)
             ));
         }
@@ -889,7 +891,9 @@ fn groovy_undocumented_field_still_gets_both_slots() {
         .find(|node| node.kind() == "field_declaration")
         .unwrap()
         .as_tree_sitter();
-    let owners = indices[0].node_owners(field_node).unwrap();
+    let owners = indices[0]
+        .node_owners(crate::Node::from_tree_sitter(field_node))
+        .unwrap();
     assert_eq!(owners.len(), 2);
     for (ordinal, owner) in owners.enumerate() {
         let Owner::Slot(slot) = owner.get() else {
@@ -972,7 +976,9 @@ fn groovy_literal_and_comment_lines_do_not_make_field_documents() {
         assert_eq!(actual, expected, "{}", source.escape_ascii());
         let field_node = node_at(&parser, "field_declaration", field_range.clone());
         for index in &indices {
-            let projection = index.node_projection(field_node).unwrap();
+            let projection = index
+                .node_projection(crate::Node::from_tree_sitter(field_node))
+                .unwrap();
             assert_eq!(
                 projection.pending(),
                 slot_range.is_none(),
@@ -1176,7 +1182,10 @@ fn groovy_field_declarator_scan_charges_each_child_once() {
             .find(|node| node.kind() == "field_declaration")
             .unwrap()
             .as_tree_sitter();
-        let id = index[0].canonical.lookup(field_node).unwrap();
+        let id = index[0]
+            .canonical
+            .lookup(crate::Node::from_tree_sitter(field_node))
+            .unwrap();
         let budget = Counting::default();
         let found = super::projections::declarator_names(&index[0].canonical, id, &budget)
             .unwrap()
@@ -1342,7 +1351,12 @@ fn groovy_field_excluded_bytes_remain_pending_and_gap_blocks_attachment() {
         .find(|node| node.kind() == "field_declaration")
         .unwrap()
         .as_tree_sitter();
-    assert!(indices[0].node_projection(field_node).unwrap().pending());
+    assert!(
+        indices[0]
+            .node_projection(crate::Node::from_tree_sitter(field_node))
+            .unwrap()
+            .pending()
+    );
     let tree = parse(&[0..20, 21..source.len()]);
     let adopted = AnyParser::from_tree(LANG::Groovy, tree, source.to_vec()).unwrap();
     let indices = indexes(
@@ -1365,7 +1379,13 @@ fn groovy_field_excluded_bytes_remain_pending_and_gap_blocks_attachment() {
         .find(|node| node.kind() == "field_declaration")
         .unwrap()
         .as_tree_sitter();
-    assert_eq!(indices[0].node_owners(field_node).unwrap().len(), 2);
+    assert_eq!(
+        indices[0]
+            .node_owners(crate::Node::from_tree_sitter(field_node))
+            .unwrap()
+            .len(),
+        2
+    );
 }
 
 #[cfg(feature = "groovy")]
@@ -1395,7 +1415,9 @@ fn groovy_same_row_field_block_is_unselected_but_the_field_has_a_slot() {
         .find(|node| node.kind() == "field_declaration")
         .unwrap()
         .as_tree_sitter();
-    let mut owners = indices[0].node_owners(declaration).unwrap();
+    let mut owners = indices[0]
+        .node_owners(crate::Node::from_tree_sitter(declaration))
+        .unwrap();
     assert_eq!(owners.len(), 1);
     let owner = owners.next().unwrap();
     let Owner::Slot(slot) = owner.get() else {
@@ -1448,7 +1470,12 @@ fn groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_s
         .unwrap()
         .as_tree_sitter();
     assert!(field_node.has_error());
-    assert!(indices[0].node_projection(field_node).unwrap().pending());
+    assert!(
+        indices[0]
+            .node_projection(crate::Node::from_tree_sitter(field_node))
+            .unwrap()
+            .pending()
+    );
     // In this recovered parse the invalid initializer is a sibling ERROR, not part of the field.
     let source = b"class C {\n/**audit*/\nint x = ;\n}\n";
     let parser = AnyParser::parse(LANG::Groovy, source.to_vec(), None, None).unwrap();
@@ -1479,7 +1506,13 @@ fn groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_s
         .unwrap()
         .as_tree_sitter();
     assert!(!declaration.has_error());
-    assert_eq!(indices[0].node_owners(declaration).unwrap().len(), 1);
+    assert_eq!(
+        indices[0]
+            .node_owners(crate::Node::from_tree_sitter(declaration))
+            .unwrap()
+            .len(),
+        1
+    );
 }
 
 #[cfg(feature = "groovy")]

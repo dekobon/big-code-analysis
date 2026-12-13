@@ -3,6 +3,7 @@
 use super::canonical::{CanonicalNodes, Projection};
 use super::owner_sets::{ListId, SetReferrers};
 use super::*;
+use crate::Node;
 
 /// Whether the selected grammar has a source declaration model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -664,7 +665,7 @@ impl<'s> DocumentationIndex<'s> {
     /// projecting to several owners.
     pub fn node_associations(
         &self,
-        node: tree_sitter::Node<'_>,
+        node: Node<'_>,
     ) -> Result<OwnerAssociations<'_, 's>, OwnerError> {
         let id = self.canonical.lookup(node).map_err(OwnerError::Source)?;
         match &self.canonical.nodes[id.0].projection {
@@ -694,7 +695,7 @@ impl<'s> DocumentationIndex<'s> {
     /// pending projection as [`OwnerError::PendingOwner`].
     pub fn node_owners(
         &self,
-        node: tree_sitter::Node<'_>,
+        node: Node<'_>,
     ) -> Result<impl ExactSizeIterator<Item = FactRef<'_, Owner<'s>>>, OwnerError> {
         let id = self.canonical.lookup(node).map_err(OwnerError::Source)?;
         let owners = match &self.canonical.nodes[id.0].projection {
@@ -711,10 +712,7 @@ impl<'s> DocumentationIndex<'s> {
     ///
     /// # Errors
     /// Rejects foreign/noncanonical nodes and syntax outside the declaration model.
-    pub fn node_projection(
-        &self,
-        node: tree_sitter::Node<'_>,
-    ) -> Result<NodeProjection<'_, 's>, OwnerError> {
+    pub fn node_projection(&self, node: Node<'_>) -> Result<NodeProjection<'_, 's>, OwnerError> {
         let id = self.canonical.lookup(node).map_err(OwnerError::Source)?;
         let (owners, pending) = match &self.canonical.nodes[id.0].projection {
             Projection::Ready(set) => (self.facts.owner_lists.owners(set), false),

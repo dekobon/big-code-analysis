@@ -211,7 +211,7 @@ fn kotlin_signature_context_exposes_document_linked_owner_assessment() {
         );
         assert!(
             index
-                .node_associations(node.as_tree_sitter())
+                .node_associations(node)
                 .unwrap()
                 .assessments()
                 .any(|a| a.get().axis == AssessmentAxis::Owner
@@ -248,7 +248,7 @@ fn csharp_conditional_docs_remain_pending_only_in_affected_scope() {
         for class in &classes[..3] {
             assert!(
                 index
-                    .node_associations(class.as_tree_sitter())
+                    .node_associations(*class)
                     .unwrap()
                     .assessments()
                     .any(|a| a.get().axis == AssessmentAxis::Selection
@@ -257,7 +257,7 @@ fn csharp_conditional_docs_remain_pending_only_in_affected_scope() {
         }
         assert_eq!(
             index
-                .node_associations(classes[3].as_tree_sitter())
+                .node_associations(classes[3])
                 .unwrap()
                 .assessments()
                 .count(),
@@ -285,21 +285,21 @@ fn helpers_validate_all_canonical_nodes_before_unsupported_owner() {
         assert_eq!(index.facts().owners().len(), 0);
         for node in parser.root_node().preorder() {
             assert!(matches!(
-                index.node_associations(node.as_tree_sitter()),
+                index.node_associations(node),
                 Err(OwnerError::UnsupportedOwner)
             ));
             assert!(matches!(
-                index.node_owners(node.as_tree_sitter()),
+                index.node_owners(node),
                 Err(OwnerError::UnsupportedOwner)
             ));
             assert!(matches!(
-                index.node_projection(node.as_tree_sitter()),
+                index.node_projection(node),
                 Err(OwnerError::UnsupportedOwner)
             ));
         }
         let foreign = parser.ts_tree().clone();
         assert!(matches!(
-            index.node_projection(foreign.root_node()),
+            index.node_projection(crate::Node::from_tree_sitter(foreign.root_node())),
             Err(OwnerError::Source(SourceError::ForeignTree))
         ));
         let mut edited = parser.ts_tree().root_node();
@@ -312,15 +312,15 @@ fn helpers_validate_all_canonical_nodes_before_unsupported_owner() {
             new_end_position: tree_sitter::Point::new(0, 1),
         });
         assert!(matches!(
-            index.node_projection(edited),
+            index.node_projection(crate::Node::from_tree_sitter(edited)),
             Err(OwnerError::Source(SourceError::NoncanonicalNode))
         ));
         assert!(matches!(
-            index.node_owners(edited),
+            index.node_owners(crate::Node::from_tree_sitter(edited)),
             Err(OwnerError::Source(SourceError::NoncanonicalNode))
         ));
         assert!(matches!(
-            index.node_associations(edited),
+            index.node_associations(crate::Node::from_tree_sitter(edited)),
             Err(OwnerError::Source(SourceError::NoncanonicalNode))
         ));
     }
@@ -350,14 +350,7 @@ fn helper_canonical_walk_cancels_and_tears_down_on_small_stack() {
                 .unwrap();
             assert_eq!(index.documents().len(), 0);
             assert!(matches!(
-                index.node_projection(
-                    parser
-                        .root_node()
-                        .children()
-                        .last()
-                        .unwrap()
-                        .as_tree_sitter()
-                ),
+                index.node_projection(parser.root_node().children().last().unwrap()),
                 Err(OwnerError::UnsupportedOwner)
             ));
             drop(index);

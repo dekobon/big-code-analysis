@@ -2138,7 +2138,7 @@ fn c_unit2_comma_budget_has_two_sides_and_cancels_each_step() {
     .unwrap();
     let comma = index
         .canonical
-        .lookup(node_at(&parser, ",", 20..21))
+        .lookup(crate::Node::from_tree_sitter(node_at(&parser, ",", 20..21)))
         .unwrap();
     let predecessor = |budget: &Unit2Counting| {
         super::enum_comma_predecessor(&index.canonical, &index.source, comma, budget)

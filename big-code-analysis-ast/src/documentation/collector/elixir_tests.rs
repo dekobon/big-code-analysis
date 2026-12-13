@@ -2793,11 +2793,20 @@ fn elixir_node_and_owner_queries_answer_for_the_group_and_the_module() {
     let group = index.facts().associated_owner(association, 0).unwrap();
     for clause in ["def f(x)", "def f(0), do: 0", "def f(x), do: x"] {
         let clause = written(tree, source, "call", clause);
-        let projection = index.node_projection(clause).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(clause))
+            .unwrap();
         assert!(!projection.pending());
         assert!(projection.owners().eq([group]));
-        assert!(index.node_owners(clause).unwrap().eq([group]));
-        let query = index.node_associations(clause).unwrap();
+        assert!(
+            index
+                .node_owners(crate::Node::from_tree_sitter(clause))
+                .unwrap()
+                .eq([group])
+        );
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(clause))
+            .unwrap();
         assert!(!query.projection_pending());
         assert!(query.associations().eq([association]));
         assert_eq!(query.assessments().count(), 0);
@@ -2805,7 +2814,9 @@ fn elixir_node_and_owner_queries_answer_for_the_group_and_the_module() {
     let owned = index.owner_associations(group).unwrap();
     assert!(owned.associations().eq([association]));
     assert_eq!(owned.qualifications().len(), 0);
-    let module = index.node_associations(tree.root_node().child(0).unwrap());
+    let module = index.node_associations(crate::Node::from_tree_sitter(
+        tree.root_node().child(0).unwrap(),
+    ));
     let module = module.unwrap();
     assert!(!module.projection_pending());
     assert_eq!(module.associations().len(), 0);
@@ -2820,15 +2831,15 @@ fn elixir_node_and_owner_queries_answer_for_the_group_and_the_module() {
     ] {
         let node = written(tree, source, kind, spelling);
         assert!(matches!(
-            index.node_associations(node),
+            index.node_associations(crate::Node::from_tree_sitter(node)),
             Err(OwnerError::UnsupportedOwner)
         ));
         assert!(matches!(
-            index.node_projection(node),
+            index.node_projection(crate::Node::from_tree_sitter(node)),
             Err(OwnerError::UnsupportedOwner)
         ));
         assert!(matches!(
-            index.node_owners(node),
+            index.node_owners(crate::Node::from_tree_sitter(node)),
             Err(OwnerError::UnsupportedOwner)
         ));
     }
@@ -2841,7 +2852,9 @@ fn elixir_node_and_owner_queries_answer_for_the_group_and_the_module() {
         tree.root_node().child(0).unwrap(),
         written(tree, source, "call", "def f(), do: :ok"),
     ] {
-        let query = index.node_associations(node).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().len(), 0);
         assert_eq!(surfaced(query.assessments()), ["UNOWNED"]);
@@ -2851,12 +2864,19 @@ fn elixir_node_and_owner_queries_answer_for_the_group_and_the_module() {
     let parser = parsed(source.as_bytes());
     let index = parser.documentation(&context, &options).unwrap();
     let definition = written(parser.ts_tree(), source, "call", "def a + b, do: a");
-    assert!(index.node_projection(definition).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(definition))
+            .unwrap()
+            .pending()
+    );
     assert!(matches!(
-        index.node_owners(definition),
+        index.node_owners(crate::Node::from_tree_sitter(definition)),
         Err(OwnerError::PendingOwner)
     ));
-    let query = index.node_associations(definition).unwrap();
+    let query = index
+        .node_associations(crate::Node::from_tree_sitter(definition))
+        .unwrap();
     assert!(query.projection_pending());
     assert_eq!(surfaced(query.assessments()), ["PROJECTION", "UNOWNED"]);
     // A pending value is surfaced by the owner of its document.
@@ -2864,7 +2884,9 @@ fn elixir_node_and_owner_queries_answer_for_the_group_and_the_module() {
     let parser = parsed(source.as_bytes());
     let index = parser.documentation(&context, &options).unwrap();
     let clause = written(parser.ts_tree(), source, "call", "defp f(), do: :ok");
-    let query = index.node_associations(clause).unwrap();
+    let query = index
+        .node_associations(crate::Node::from_tree_sitter(clause))
+        .unwrap();
     assert_eq!(query.associations().len(), 1);
     assert_eq!(surfaced(query.assessments()), ["VALUE"]);
     // A module with a syntax error is a pending owner, and a quoted module is none.
@@ -2873,7 +2895,12 @@ fn elixir_node_and_owner_queries_answer_for_the_group_and_the_module() {
     let index = parser.documentation(&context, &options).unwrap();
     let module = parser.ts_tree().root_node().child(0).unwrap();
     assert!(module.has_error());
-    assert!(index.node_projection(module).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(module))
+            .unwrap()
+            .pending()
+    );
     let source = "quote do\ndefmodule M do\n@moduledoc \"audit\"\nend\nend";
     let parser = parsed(source.as_bytes());
     let index = parser.documentation(&context, &options).unwrap();
@@ -2884,7 +2911,7 @@ fn elixir_node_and_owner_queries_answer_for_the_group_and_the_module() {
         "defmodule M do\n@moduledoc \"audit\"\nend",
     );
     assert!(matches!(
-        index.node_projection(module),
+        index.node_projection(crate::Node::from_tree_sitter(module)),
         Err(OwnerError::UnsupportedOwner)
     ));
 }
@@ -3684,7 +3711,7 @@ fn elixir_pass_runs_for_the_elixir_profile_only() {
         assert_eq!(call.kind(), "call");
         assert_eq!(call.child(0).unwrap().kind(), "identifier");
         assert!(matches!(
-            index.node_projection(call),
+            index.node_projection(crate::Node::from_tree_sitter(call)),
             Err(OwnerError::UnsupportedOwner)
         ));
     }

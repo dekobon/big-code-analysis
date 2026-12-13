@@ -417,7 +417,9 @@ fn graph<'s>(
         owners.next() == Some(owner) && owners.next().is_none(),
         "Rust function owner inventory identity",
     )?;
-    let query = index.node_associations(function).map_err(failure)?;
+    let query = index
+        .node_associations(big_code_analysis_ast::Node::from_tree_sitter(function))
+        .map_err(failure)?;
     require(
         !query.projection_pending()
             && query.associations().collect::<Vec<_>>() == [association]

@@ -538,7 +538,11 @@ fn kotlin_kdoc_before_a_member_documents_the_member_not_the_class() {
     for index in &both {
         for (at, range) in [32..33, 52..53].into_iter().enumerate() {
             let query = index
-                .node_associations(node_at(&parser, "enum_entry", range))
+                .node_associations(crate::Node::from_tree_sitter(node_at(
+                    &parser,
+                    "enum_entry",
+                    range,
+                )))
                 .unwrap();
             let documents: Vec<_> = query
                 .associations()
@@ -780,7 +784,9 @@ fn check_query(
     let mut expected = expected.to_vec();
     expected.sort_by_key(|(_, reason)| *reason);
     for index in indexes {
-        let projection = index.node_projection(node).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert_eq!(projection.pending(), pending_owner);
         if pending_owner {
             assert_eq!(projection.owners().count(), 0);
@@ -794,7 +800,9 @@ fn check_query(
             };
             assert_eq!(declared.node().as_tree_sitter(), node);
         }
-        let query = index.node_associations(node).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert_eq!(query.associations().count(), 0);
         assert_eq!(query.projection_pending(), pending_owner);
         let mut actual: Vec<_> = query
@@ -884,10 +892,14 @@ fn kotlin_property_slots_and_pending_parameters_are_distinct() {
     );
     for index in &both {
         let node = node_at(&parser, "property_declaration", 9..18);
-        let projection = index.node_projection(node).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert!(!projection.pending());
         assert_eq!(projection.owners().count(), 1);
-        let query = index.node_associations(node).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert_eq!(query.associations().count(), 1);
         assert!(!query.projection_pending());
         assert_eq!(query.assessments().count(), 0);
@@ -975,7 +987,11 @@ fn kotlin_two_properties_have_distinct_property_slots() {
     for index in &both {
         for (at, range) in [9..18, 28..42].into_iter().enumerate() {
             let query = index
-                .node_associations(node_at(&parser, "property_declaration", range))
+                .node_associations(crate::Node::from_tree_sitter(node_at(
+                    &parser,
+                    "property_declaration",
+                    range,
+                )))
                 .unwrap();
             assert_eq!(query.associations().count(), 1);
             assert!(!query.projection_pending());
@@ -1027,7 +1043,11 @@ fn kotlin_const_and_trivia_inside_property_keep_the_name_slot() {
         .unwrap();
     let property_id = index
         .canonical
-        .lookup(node_at(&parser, "property_declaration", 9..40))
+        .lookup(crate::Node::from_tree_sitter(node_at(
+            &parser,
+            "property_declaration",
+            9..40,
+        )))
         .unwrap();
     let declaration = index.canonical.children
         [index.canonical.nodes[property_id.0].children.clone()]
@@ -1087,7 +1107,11 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
     let parser = clean(source);
     for index in &indexes(&parser, &DocumentationOptions::default()) {
         let query = index
-            .node_associations(node_at(&parser, "property_declaration", 9..26))
+            .node_associations(crate::Node::from_tree_sitter(node_at(
+                &parser,
+                "property_declaration",
+                9..26,
+            )))
             .unwrap();
         assert!(query.projection_pending());
         assert_eq!(query.associations().count(), 0);
@@ -1098,7 +1122,9 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
     assert_eq!(agreed(&plain_indexes), View::default());
     for index in &plain_indexes {
         let node = node_at(&parser, "property_declaration", 12..21);
-        let projection = index.node_projection(node).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert!(!projection.pending());
         let [owner] = projection.owners().collect::<Vec<_>>()[..] else {
             panic!("one undocumented property slot");
@@ -1117,7 +1143,9 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
             site(declaration.node().as_tree_sitter()),
             ("property_declaration", 12..21)
         );
-        let query = index.node_associations(node).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(node))
+            .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().count(), 0);
         assert_eq!(query.assessments().count(), 0);
@@ -1148,7 +1176,11 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
     );
     for index in &both {
         let query = index
-            .node_associations(node_at(&parser, "property_declaration", 9..23))
+            .node_associations(crate::Node::from_tree_sitter(node_at(
+                &parser,
+                "property_declaration",
+                9..23,
+            )))
             .unwrap();
         assert!(query.projection_pending());
         assert_eq!(query.associations().count(), 0);
@@ -1162,7 +1194,11 @@ fn kotlin_destructuring_stays_pending_and_plain_comment_publishes_nothing() {
         .unwrap();
     let property = index
         .canonical
-        .lookup(node_at(&parser, "property_declaration", 9..18))
+        .lookup(crate::Node::from_tree_sitter(node_at(
+            &parser,
+            "property_declaration",
+            9..18,
+        )))
         .unwrap();
     let children = index.canonical.nodes[property.0].children.clone();
     let declaration = index.canonical.children[children.start + 1];
@@ -1258,11 +1294,13 @@ fn kotlin_property_with_excluded_name_or_gap_has_no_slot() {
     let property = tree.root_node().named_child(1).unwrap();
     assert_eq!(site(property), ("property_declaration", 9..19));
     assert_eq!(index.documents().len(), 1);
-    let query = index.node_associations(property).unwrap();
+    let query = index
+        .node_associations(crate::Node::from_tree_sitter(property))
+        .unwrap();
     assert_eq!(query.associations().count(), 1);
     assert!(!query.projection_pending());
     let owner = index
-        .node_projection(property)
+        .node_projection(crate::Node::from_tree_sitter(property))
         .unwrap()
         .owners()
         .next()
@@ -1357,7 +1395,10 @@ fn kotlin_property_scans_charge_each_structural_child() {
             )
             .unwrap();
         let node = node_at(&parser, "property_declaration", property_range);
-        let id = index.canonical.lookup(node).unwrap();
+        let id = index
+            .canonical
+            .lookup(crate::Node::from_tree_sitter(node))
+            .unwrap();
         let declaration = index.canonical.children[index.canonical.nodes[id.0].children.clone()]
             .iter()
             .copied()
@@ -1510,7 +1551,11 @@ fn kotlin_broken_property_keeps_document_without_an_owner() {
     );
     for index in &both {
         let query = index
-            .node_associations(node_at(&parser, "property_declaration", 9..19))
+            .node_associations(crate::Node::from_tree_sitter(node_at(
+                &parser,
+                "property_declaration",
+                9..19,
+            )))
             .unwrap();
         assert!(query.projection_pending());
         assert_eq!(query.associations().count(), 0);
@@ -1533,7 +1578,11 @@ fn kotlin_property_accessor_kdoc_does_not_document_the_property() {
     );
     for index in &both {
         let query = index
-            .node_associations(node_at(&parser, "property_declaration", 14..59))
+            .node_associations(crate::Node::from_tree_sitter(node_at(
+                &parser,
+                "property_declaration",
+                14..59,
+            )))
             .unwrap();
         assert!(!query.projection_pending());
         assert_eq!(query.associations().count(), 0);

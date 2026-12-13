@@ -714,12 +714,16 @@ fn csharp_type_with_primary_constructor_owns_its_documentation() {
     let class = node_at(&parser, "class_declaration", 28..72);
     let parameters = node_at(&parser, "parameter_list", 35..42);
     for index in &both {
-        let query = index.node_associations(class).unwrap();
+        let query = index
+            .node_associations(crate::Node::from_tree_sitter(class))
+            .unwrap();
         assert_eq!(query.associations().len(), 1);
         assert!(!query.projection_pending());
         assert_eq!(query.assessments().count(), 0);
         assert_eq!(
-            index.node_projection(parameters).err(),
+            index
+                .node_projection(crate::Node::from_tree_sitter(parameters))
+                .err(),
             Some(OwnerError::UnsupportedOwner)
         );
     }
@@ -1180,8 +1184,18 @@ fn csharp_error_field_constant_and_event_declarations_stay_pending() {
             assert_eq!(index.documents().len(), 1);
             assert_eq!(index.associations().len(), 0);
             assert_eq!(index.assessments().len(), 3);
-            assert!(index.node_projection(field).unwrap().pending());
-            assert!(index.node_associations(field).unwrap().projection_pending());
+            assert!(
+                index
+                    .node_projection(crate::Node::from_tree_sitter(field))
+                    .unwrap()
+                    .pending()
+            );
+            assert!(
+                index
+                    .node_associations(crate::Node::from_tree_sitter(field))
+                    .unwrap()
+                    .projection_pending()
+            );
         }
     }
 }
@@ -1198,12 +1212,18 @@ fn csharp_broken_field_does_not_erase_the_next_documented_field() {
         assert_eq!(index.assessments().len(), 3);
         assert!(
             index
-                .node_projection(node_at(&parser, "field_declaration", 15..24))
+                .node_projection(crate::Node::from_tree_sitter(node_at(
+                    &parser,
+                    "field_declaration",
+                    15..24
+                )))
                 .unwrap()
                 .pending()
         );
         let good = node_at(&parser, "field_declaration", 30..36);
-        let projection = index.node_projection(good).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(good))
+            .unwrap();
         assert!(!projection.pending());
         assert_eq!(projection.owners().len(), 1);
         let association = index.associations().next().unwrap();
@@ -1244,10 +1264,17 @@ fn csharp_document_before_a_conditional_wrapper_stays_pending_while_field_has_sl
         assert_eq!(index.associations().len(), 0);
         assert_eq!(index.assessments().len(), 3);
         let field = node_at(&parser, "field_declaration", 27..33);
-        let projection = index.node_projection(field).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(field))
+            .unwrap();
         assert!(!projection.pending());
         assert_eq!(projection.owners().len(), 1);
-        assert!(!index.node_associations(field).unwrap().projection_pending());
+        assert!(
+            !index
+                .node_associations(crate::Node::from_tree_sitter(field))
+                .unwrap()
+                .projection_pending()
+        );
     }
 }
 
@@ -1341,17 +1368,19 @@ fn csharp_field_slot_and_declaration_queries_keep_distinct_owner_identities() {
             .map(|at| index.facts().associated_owner(association, at).unwrap())
             .collect();
         assert_ne!(names[0], names[1]);
-        let projection = index.node_projection(declaration).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(declaration))
+            .unwrap();
         assert!(!projection.pending());
         assert!(projection.owners().eq(names.iter().copied()));
         assert!(
             index
-                .node_owners(declaration)
+                .node_owners(crate::Node::from_tree_sitter(declaration))
                 .unwrap()
                 .eq(names.iter().copied())
         );
         assert!(matches!(
-            index.node_associations(declaration),
+            index.node_associations(crate::Node::from_tree_sitter(declaration)),
             Err(OwnerError::MultipleOwners)
         ));
         for slot in names {
@@ -1380,7 +1409,7 @@ fn csharp_field_slot_and_declaration_queries_keep_distinct_owner_identities() {
         ] {
             let node = node_at(&parser, kind, range);
             assert!(matches!(
-                index.node_projection(node),
+                index.node_projection(crate::Node::from_tree_sitter(node)),
                 Err(OwnerError::UnsupportedOwner)
             ));
         }
@@ -1396,13 +1425,21 @@ fn csharp_undocumented_field_still_has_slots_without_a_document() {
     let both = indexes(&parser, &DocumentationOptions::default());
     assert_eq!(agreed(&both), View::default());
     for index in &both {
-        let projection = index.node_projection(field).unwrap();
+        let projection = index
+            .node_projection(crate::Node::from_tree_sitter(field))
+            .unwrap();
         assert!(!projection.pending());
         assert_eq!(projection.owners().len(), 2);
-        assert_eq!(index.node_owners(field).unwrap().count(), 2);
+        assert_eq!(
+            index
+                .node_owners(crate::Node::from_tree_sitter(field))
+                .unwrap()
+                .count(),
+            2
+        );
         assert_eq!(index.facts().owners().len(), 5);
         assert!(matches!(
-            index.node_associations(field),
+            index.node_associations(crate::Node::from_tree_sitter(field)),
             Err(OwnerError::MultipleOwners)
         ));
         for owner in projection.owners() {
@@ -1467,7 +1504,12 @@ fn csharp_slot_projection_requires_the_whole_declaration_included() {
         .named_descendant_for_byte_range(18, 27)
         .unwrap();
     assert_eq!(field.kind(), "field_declaration");
-    assert!(index.node_projection(field).unwrap().pending());
+    assert!(
+        index
+            .node_projection(crate::Node::from_tree_sitter(field))
+            .unwrap()
+            .pending()
+    );
 }
 
 #[cfg(feature = "csharp")]
@@ -1512,10 +1554,15 @@ fn csharp_tuple_pattern_field_declarator_stays_pending_without_slots() {
         }
     );
     for index in &both {
-        assert!(index.node_projection(declaration).unwrap().pending());
         assert!(
             index
-                .node_associations(declaration)
+                .node_projection(crate::Node::from_tree_sitter(declaration))
+                .unwrap()
+                .pending()
+        );
+        assert!(
+            index
+                .node_associations(crate::Node::from_tree_sitter(declaration))
                 .unwrap()
                 .projection_pending()
         );
@@ -1595,7 +1642,11 @@ fn csharp_declarator_scan_charges_every_structural_child() {
         let index = indexes(&parser, &DocumentationOptions::default());
         let id = index[0]
             .canonical
-            .lookup(node_at(&parser, "field_declaration", declaration))
+            .lookup(crate::Node::from_tree_sitter(node_at(
+                &parser,
+                "field_declaration",
+                declaration,
+            )))
             .unwrap();
         let count = Counting::default();
         let found = super::projections::csharp_declarator_names(&index[0].canonical, id, &count)
@@ -1642,10 +1693,7 @@ fn csharp_field_width_has_linear_owner_and_name_work() {
             .preorder()
             .find(|node| node.kind() == "field_declaration")
             .unwrap();
-        let id = index
-            .canonical
-            .lookup(declaration.as_tree_sitter())
-            .unwrap();
+        let id = index.canonical.lookup(declaration).unwrap();
         let budget = Counting::default();
         let found = super::projections::csharp_declarator_names(&index.canonical, id, &budget)
             .unwrap()

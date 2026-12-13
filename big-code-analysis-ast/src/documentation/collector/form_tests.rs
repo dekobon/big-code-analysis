@@ -21,7 +21,7 @@ fn assert_pending_form(language: LANG, source: &str, owner_kind: &str) {
         .preorder()
         .find(|node| node.kind() == owner_kind)
         .unwrap();
-    let projection = index.node_projection(node.as_tree_sitter()).unwrap();
+    let projection = index.node_projection(node).unwrap();
     assert!(projection.pending(), "{language:?}: {source}");
     assert!(
         projection
@@ -76,7 +76,7 @@ fn groovy_field_form_has_a_slot_in_default_queries() {
         .preorder()
         .find(|node| node.kind() == "field_declaration")
         .unwrap();
-    let projection = index.node_projection(field.as_tree_sitter()).unwrap();
+    let projection = index.node_projection(field).unwrap();
     assert!(!projection.pending());
     assert_eq!(projection.owners().len(), 1);
     let slot = projection.owners().next().unwrap();
@@ -122,7 +122,7 @@ fn groovy_same_row_constructor_retains_pending_scope_assessment() {
         .unwrap();
     assert!(
         index
-            .node_associations(constructor.as_tree_sitter())
+            .node_associations(constructor)
             .unwrap()
             .assessments()
             .any(|assessment| assessment.get().axis == AssessmentAxis::Selection)
@@ -216,12 +216,7 @@ fn ruby_alias_forms_are_pending_in_default_queries() {
             &DocumentationOptions::default(),
         )
         .unwrap();
-    assert!(
-        index
-            .node_projection(node.as_tree_sitter())
-            .unwrap()
-            .pending()
-    );
+    assert!(index.node_projection(node).unwrap().pending());
 }
 #[cfg(feature = "lua")]
 #[test]
@@ -244,7 +239,12 @@ fn lua_assignment_with_missing_value_is_pending_in_default_queries() {
         let assignment = parser.ts_tree().root_node().named_child(2).unwrap();
         assert_eq!(assignment.kind(), "assignment_statement");
         assert!(assignment.has_error());
-        assert!(index.node_projection(assignment).unwrap().pending());
+        assert!(
+            index
+                .node_projection(crate::Node::from_tree_sitter(assignment))
+                .unwrap()
+                .pending()
+        );
         assert_eq!(index.documents().len(), 1);
         assert!(
             index
@@ -271,7 +271,7 @@ fn multi_slot_projection_exposes_each_owner_and_its_shared_document() {
         )
         .unwrap();
     let declaration = parser.root_node().children().last().unwrap();
-    let projection = index.node_projection(declaration.as_tree_sitter()).unwrap();
+    let projection = index.node_projection(declaration).unwrap();
     assert!(!projection.pending());
     assert_eq!(projection.owners().len(), 2);
     for owner in projection.owners() {

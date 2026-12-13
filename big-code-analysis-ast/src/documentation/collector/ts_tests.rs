@@ -1773,10 +1773,14 @@ fn unit2_owner_forms(language: LANG) {
             let owner_node = node_at(&parser, owner.0, owner.1.clone());
             let binding_node = node_at(&parser, binding.0, binding.1.clone());
             for node in [owner_node, binding_node] {
-                let projection = index.node_projection(node).unwrap();
+                let projection = index
+                    .node_projection(crate::Node::from_tree_sitter(node))
+                    .unwrap();
                 assert!(!projection.pending());
                 assert_eq!(projection.owners().len(), 1);
-                let prepared = index.node_associations(node).unwrap();
+                let prepared = index
+                    .node_associations(crate::Node::from_tree_sitter(node))
+                    .unwrap();
                 assert!(!prepared.projection_pending());
                 assert_eq!(prepared.associations().len(), 1);
                 let handle = projection.owners().next().unwrap();
@@ -1809,10 +1813,14 @@ fn unit2_owner_forms(language: LANG) {
             node_at(&parser, "lexical_declaration", 0..12),
             node_at(&parser, "variable_declarator", 6..11),
         ] {
-            let projection = index.node_projection(node).unwrap();
+            let projection = index
+                .node_projection(crate::Node::from_tree_sitter(node))
+                .unwrap();
             assert!(!projection.pending());
             assert_eq!(projection.owners().len(), 1);
-            let prepared = index.node_associations(node).unwrap();
+            let prepared = index
+                .node_associations(crate::Node::from_tree_sitter(node))
+                .unwrap();
             assert!(!prepared.projection_pending());
             assert_eq!(prepared.associations().len(), 0);
             let handle = projection.owners().next().unwrap();
@@ -2063,10 +2071,7 @@ fn unit2_budgeted_binding_scan(language: LANG) {
             .preorder()
             .find(|node| node.kind() == "lexical_declaration")
             .unwrap();
-        let id = index
-            .canonical
-            .lookup(declaration.as_tree_sitter())
-            .unwrap();
+        let id = index.canonical.lookup(declaration).unwrap();
         let budget = TsSteps::default();
         let found = super::projections::ts_binding_declarator(&index.canonical, id, &budget)
             .unwrap()
@@ -2258,7 +2263,7 @@ fn unit2_restricted_keyword_costs(language: LANG) {
             .preorder()
             .find(|node| node.kind() == "ambient_declaration")
             .unwrap();
-        let id = index.canonical.lookup(ambient.as_tree_sitter()).unwrap();
+        let id = index.canonical.lookup(ambient).unwrap();
         let budget = TsSteps::default();
         let builder = super::Builder::new(index);
         let result = builder.ts_ambient_continues(id, &budget).unwrap();
