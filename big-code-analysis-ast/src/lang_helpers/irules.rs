@@ -24,14 +24,16 @@ pub(crate) const BRACED_WORD_KINDS: BracedWordKinds = BracedWordKinds {
 /// line-feed ids the iRules collector's row readers use.
 ///
 /// The iRules initial-body reader does not run `tcl_family::BodyRows` yet.
-/// On every iRules test the two find the same block, but they differ on
-/// three inputs that no test pins. Right after the opening brace, a lone CR
-/// or a backslash before CR LF leaves the iRules reader with no block, while
-/// `BodyRows` takes the next comment as the first row. And a continued
-/// comment row followed by a physically blank row ends the iRules block,
-/// while `BodyRows` counts the blank row as part of the continued row and
-/// reads on. `BodyRows` follows Tcl's line ends in all three, so switching
-/// is a behaviour change that needs regression tests of its own.
+/// On every iRules test the two find the same block, but they differ on two
+/// inputs that no test pins. Right after the opening brace, a lone CR leaves
+/// the iRules reader with no block, while `BodyRows` takes the next comment
+/// as the first row. And a continued comment row followed by a physically
+/// blank row ends the iRules block, while `BodyRows` counts the blank row as
+/// part of the continued row and reads on. `BodyRows` follows Tcl's line
+/// ends in both, so switching is a behaviour change that needs regression
+/// tests of its own. A backslash before LF or CR LF after the brace, with
+/// only blanks around it, is one blank of the brace's row to Tcl and to
+/// both readers: the next comment is the first row.
 pub(crate) const BODY_ROW_KINDS: BodyRowKinds = BodyRowKinds {
     comment: Irules::Comment as u16,
     line_feed: Irules::LF as u16,

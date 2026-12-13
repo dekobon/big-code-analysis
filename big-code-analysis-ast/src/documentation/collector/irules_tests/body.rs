@@ -142,6 +142,51 @@ pub(super) fn expected(source: &[u8], retain: bool) -> Option<View> {
             evidence: vec![],
         }),
 
+        // Tcl joins a backslash and the line end after it into one blank, also inside
+        // braces: `info body` of `proc f {} { \<LF># doc<LF>set x 1<LF>}` is
+        // `  # doc\nset x 1\n` (tclsh 8.6.12, LF and CR LF alike), so `# doc` is the first
+        // row of the body text. expected: `{` at 18, the backslash at 20, `# doc` 22..27.
+        (b"when HTTP_REQUEST { \\\n# doc\nset x 1\n}\n", true) => Some(View {
+            owners: vec![("source_file", 0..38), ("when_event", 0..37)],
+            documents: vec![],
+            associations: vec![],
+            assessments: vec![AssessmentView {
+                axis: AssessmentAxis::Occurrence,
+                reason: "Initial iRules body block awaits source documentation support",
+                node: Some(("comment", 22..27)),
+                document: None,
+            }],
+            evidence: vec![],
+        }),
+
+        // expected: the CR LF twin; `# doc` is 23..28 and its node holds the CR.
+        (b"when HTTP_REQUEST { \\\r\n# doc\r\nset x 1\r\n}\r\n", true) => Some(View {
+            owners: vec![("source_file", 0..42), ("when_event", 0..40)],
+            documents: vec![],
+            associations: vec![],
+            assessments: vec![AssessmentView {
+                axis: AssessmentAxis::Occurrence,
+                reason: "Initial iRules body block awaits source documentation support",
+                node: Some(("comment", 23..29)),
+                document: None,
+            }],
+            evidence: vec![],
+        }),
+
+        // expected: the backslash right after the brace, before CR LF; `# doc` is 22..27.
+        (b"when HTTP_REQUEST {\\\r\n# doc\r\nset x 1\r\n}\r\n", true) => Some(View {
+            owners: vec![("source_file", 0..41), ("when_event", 0..39)],
+            documents: vec![],
+            associations: vec![],
+            assessments: vec![AssessmentView {
+                axis: AssessmentAxis::Occurrence,
+                reason: "Initial iRules body block awaits source documentation support",
+                node: Some(("comment", 22..28)),
+                document: None,
+            }],
+            evidence: vec![],
+        }),
+
         _ => None,
     }
 }

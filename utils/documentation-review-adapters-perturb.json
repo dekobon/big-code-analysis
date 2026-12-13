@@ -206,6 +206,24 @@
       ]
     },
     {
+      "name": "irules-escaped-line-end-after-the-brace-ends-the-row",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "                    Some(_) if above.is_none() => {\n",
+      "new": "                    Some(_) if false && above.is_none() => {\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_body_comment_after_an_escaped_line_end_on_the_brace_row_opens_the_body_block"
+      ]
+    },
+    {
+      "name": "irules-backslash-before-crlf-after-the-brace-is-a-command",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/body.rs",
+      "old": "            if above.is_none()\n                && backslash_before_crlf(self.index.source.bytes(), node.byte_range())\n",
+      "new": "            if false\n                && backslash_before_crlf(self.index.source.bytes(), node.byte_range())\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_body_comment_after_an_escaped_line_end_on_the_brace_row_opens_the_body_block"
+      ]
+    },
+    {
       "name": "ruff-command-text-not-searched",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
       "old": "        self.ruff_search_enter(id, budget)?;\n",

@@ -1,5 +1,33 @@
 use super::*;
 
+// Whether `gap` holds only Tcl blanks and backslash-newlines: a backslash
+// before LF, CR LF or a CR alone, which Tcl reads as one blank.
+fn joined_blanks(gap: &[u8], budget: &CollectionBudget) -> Result<bool, CollectionError> {
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum After {
+        Blank,
+        Backslash,
+        EscapedCr,
+    }
+    let mut after = After::Blank;
+    let stray = crate::documentation::byte_scan::position(
+        gap,
+        |byte| {
+            let (next, joined) = match (after, byte) {
+                (After::Backslash, b'\r') => (After::EscapedCr, true),
+                (After::Backslash | After::EscapedCr, b'\n') => (After::Blank, true),
+                (After::Backslash, _) => (After::Blank, false),
+                (_, b'\\') => (After::Backslash, true),
+                (_, byte) => (After::Blank, tcl_blank(byte)),
+            };
+            after = next;
+            !joined
+        },
+        budget,
+    )?;
+    Ok(stray.is_none() && after != After::Backslash)
+}
+
 impl Builder<'_> {
     pub(in crate::documentation::collector) fn irules_body_assessment(
         &mut self,
@@ -42,13 +70,27 @@ impl Builder<'_> {
             if newline(&self.index, child) {
                 continue;
             }
+            // Before the first row, a backslash before CR LF is bytes of the
+            // gap from the brace, as the grammar's reading before LF alone is.
+            let node = self.index.canonical.node(child);
+            if above.is_none()
+                && backslash_before_crlf(self.index.source.bytes(), node.byte_range())
+            {
+                continue;
+            }
             // Only the first accepted row can share the brace's row: a comment
             // runs to its row's end, so every later one starts below it.
-            let accepted = match self.irules_brace_row(open, child, budget)? {
+            let accepted = match self.irules_brace_row(open, child, false, budget)? {
                 Some(end) => Some(end),
                 None => match row(&self.index, child, budget)? {
                     Some(end) if self.irules_next_body_row(body, open, above, child, budget)? => {
                         Some(end)
+                    }
+                    Some(_) if above.is_none() => {
+                        match self.irules_brace_row(open, child, true, budget)? {
+                            Some(end) => Some(end),
+                            None => break,
+                        }
                     }
                     Some(_) => break,
                     None => None,
@@ -83,16 +125,29 @@ impl Builder<'_> {
     }
 
     // A comment that follows the opening brace on its row, past blanks alone,
-    // is the first row of the body text, as Tcl's lead block reads it.
+    // is the first row of the body text, as Tcl's lead block reads it. With
+    // `joined`, a comment that the grammar puts on a later row is on the
+    // brace's row too when only blanks and backslash-newlines stand between:
+    // Tcl joins a backslash and the line end after it into one blank, also
+    // inside braces, as `tcl_family::BodyRows` reads it.
     fn irules_brace_row(
         &self,
         open: NodeId,
         child: NodeId,
+        joined: bool,
         budget: &CollectionBudget,
     ) -> Result<Option<usize>, CollectionError> {
         let brace = self.index.canonical.node(open);
         if self.index.canonical.node(child).start_position().row != brace.end_position().row {
-            return Ok(None);
+            let gap = brace.end_byte()..self.index.canonical.node(child).start_byte();
+            let continued = joined
+                && self.index.source.covers_with_budget(gap.clone(), budget)?
+                && joined_blanks(&self.index.source.bytes()[gap.clone()], budget)?;
+            return if continued {
+                super::row_after(&self.index, child, gap.end, budget)
+            } else {
+                Ok(None)
+            };
         }
         super::row_after(&self.index, child, brace.end_byte(), budget)
     }

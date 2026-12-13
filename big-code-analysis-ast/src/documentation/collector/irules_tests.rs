@@ -975,6 +975,55 @@ fn irules_body_comment_on_the_brace_row_opens_the_body_block() {
 
 #[cfg(feature = "irules")]
 #[test]
+fn irules_body_comment_after_an_escaped_line_end_on_the_brace_row_opens_the_body_block() {
+    // Tcl's `BodyRows` reads `# doc` as the first row of the body text, as tclsh does: the
+    // backslash and the line end after the brace are one blank of the brace's row.
+    assert_behavior_view(b"when HTTP_REQUEST { \\\n# doc\nset x 1\n}\n", true);
+    assert_behavior_view(b"when HTTP_REQUEST { \\\r\n# doc\r\nset x 1\r\n}\r\n", true);
+    assert_behavior_view(b"when HTTP_REQUEST {\\\r\n# doc\r\nset x 1\r\n}\r\n", true);
+    // An escaped backslash before the line end joins nothing: the grammar reads it as a
+    // command, and Tcl reads `\` as the body's first command, so no block opens.
+    // expected: `# doc` (23..28) is an unattached candidate.
+    let escaped = view(b"when HTTP_REQUEST { \\\\\n# doc\nset x 1\n}\n", true);
+    assert_eq!(escaped.assessments, []);
+    assert_eq!(
+        escaped.evidence,
+        [(CandidateDisposition::Unattached, 23..28)]
+    );
+    // A row that holds only a backslash, below the brace's row, joins the blank row
+    // above `# doc` to it: `info body` is `\n # doc\nset x 1\n` for LF and CR LF alike,
+    // and `# doc` is the first row. With CR LF the grammar reads the backslash as a
+    // command. expected: `# doc` is 22..27, and 23..29 with its CR.
+    let pending = |node: Range<usize>| AssessmentView {
+        axis: AssessmentAxis::Occurrence,
+        reason: "Initial iRules body block awaits source documentation support",
+        node: Some(("comment", node)),
+        document: None,
+    };
+    for (source, comment) in [
+        (
+            b"when HTTP_REQUEST {\n\\\n# doc\nset x 1\n}\n".as_slice(),
+            22..27,
+        ),
+        (
+            b"when HTTP_REQUEST {\n\\\r\n# doc\r\nset x 1\r\n}\r\n".as_slice(),
+            23..29,
+        ),
+    ] {
+        let found = view(source, true);
+        let name = source.escape_ascii();
+        assert_eq!(found.assessments, [pending(comment)], "{name}");
+        assert_eq!(found.evidence, [], "{name}");
+    }
+    // A lone CR after the brace is still read as no line end: no block, as the note on
+    // `lang_helpers::irules::BODY_ROW_KINDS` says. expected: `# doc` is 20..25.
+    let lone = view(b"when HTTP_REQUEST {\r# doc\nset x 1\n}\n", true);
+    assert_eq!(lone.assessments, []);
+    assert_eq!(lone.evidence, [(CandidateDisposition::Unattached, 20..25)]);
+}
+
+#[cfg(feature = "irules")]
+#[test]
 fn irules_dynamic_names_are_unresolved() {
     for source in [
         b"# doc\nproc \"f\" {} {}\n".as_slice(),
