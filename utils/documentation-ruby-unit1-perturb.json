@@ -363,6 +363,13 @@
       "expect": [
         "documentation::collector::ruby_tests::ruby_crlf_line_endings_stay_out_of_fragments_and_text"
       ]
+    },
+    {
+      "name": "yard-blank-strip-reads-past-an-empty-row",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "                bytes[line.content.clone()]\n                    .first()\n                    .is_some_and(|&byte| marker_blank(profile, byte))",
+      "new": "                bytes\n                    .get(line.content.start)\n                    .is_some_and(|&byte| marker_blank(profile, byte))",
+      "expect": ["documentation::text::comments::remediation_tests::yard_marker_only_crlf_row_keeps_an_empty_line"]
     }
   ]
 }

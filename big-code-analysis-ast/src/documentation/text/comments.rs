@@ -265,8 +265,8 @@ pub(super) fn prepare<B: WorkBudget>(
     if profile != Profile::Rust && (profile != Profile::Javadoc || shape != Delimiters::Line) {
         if shape != Delimiters::Block
             && lines.first().is_some_and(|line| {
-                bytes
-                    .get(line.content.start)
+                bytes[line.content.clone()]
+                    .first()
                     .is_some_and(|&byte| marker_blank(profile, byte))
             })
         {
@@ -719,7 +719,7 @@ fn beautify<B: WorkBudget>(block: &mut Block, bytes: &[u8], budget: &B) -> Resul
 mod remediation_tests {
     use super::*;
     use crate::documentation::SourceError;
-    use crate::documentation::budget::{CollectionBudget, WorkPhase, cancel_in_phase};
+    use crate::documentation::budget::{CollectionBudget, NoBudget, WorkPhase, cancel_in_phase};
     use std::cell::Cell;
 
     #[derive(Default)]
@@ -754,6 +754,91 @@ mod remediation_tests {
                 Ok(())
             }
         }
+    }
+
+    /// The content of every line that `prepare` keeps for the documents of
+    /// `source`, each checked to run forward.
+    #[cfg(any(feature = "ruby", feature = "lua", feature = "cpp", feature = "bash"))]
+    fn prepared_lines(language: crate::LANG, source: &[u8]) -> Vec<Range<usize>> {
+        use crate::documentation::{DocumentationContext, DocumentationOptions};
+        let parser = crate::AnyParser::parse(language, source.to_vec(), None, None).unwrap();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let mut contents = Vec::new();
+        for document in index.documents() {
+            for at in 0..document.get().fragment_count() {
+                let fragment = index.facts().document_fragment(document, at).unwrap();
+                let profile = index.profile();
+                let block = prepare(profile, &index.source, fragment.get(), &NoBudget, false);
+                for line in block.unwrap().lines {
+                    let content = line.content;
+                    let text = source.escape_ascii();
+                    assert!(content.start <= content.end, "{text}: {content:?}");
+                    contents.push(content);
+                }
+            }
+        }
+        contents
+    }
+
+    /// A row that is only the marker, in a CR LF file, keeps an empty line: the
+    /// one blank after the marker is not looked for past the end of its content,
+    /// where YARD's blank set would take the carriage return.
+    #[cfg(feature = "ruby")]
+    #[test]
+    fn yard_marker_only_crlf_row_keeps_an_empty_line() {
+        // expected: `# a` 0..3 and `# b` 8..11 lose `# `; the row `#` at 5..6 is empty at 7,
+        // behind its marker. Alone at the start of the run, `#` is empty at 1 and `##` at 2.
+        for (source, contents) in [
+            (
+                &b"# a\r\n#\r\n# b\r\ndef f; end\r\n"[..],
+                vec![2..3, 6..6, 10..11],
+            ),
+            (b"#\r\n# b\r\ndef f; end\r\n", vec![1..1, 5..6]),
+            (b"##\r\n# b\r\ndef f; end\r\n", vec![2..2, 6..7]),
+        ] {
+            assert_eq!(prepared_lines(crate::LANG::Ruby, source), contents);
+        }
+    }
+
+    /// The other line-comment profiles take only a space after the marker, so a
+    /// marker-only CR LF row is empty behind its marker there too.
+    #[cfg(feature = "lua")]
+    #[test]
+    fn ldoc_marker_only_crlf_row_keeps_an_empty_line() {
+        // expected: `--- a` 0..5 and `--- b` 12..17 lose `--- `; `---` at 7..10 is empty at 10.
+        let source = b"--- a\r\n---\r\n--- b\r\nfunction f() end\r\n";
+        assert_eq!(
+            prepared_lines(crate::LANG::Lua, source),
+            [4..5, 10..10, 16..17]
+        );
+    }
+
+    #[cfg(feature = "cpp")]
+    #[test]
+    fn doxygen_marker_only_crlf_row_keeps_an_empty_line() {
+        // expected: `/// a` 0..5 and `/// b` 12..17 lose `/// `; `///` at 7..10 is empty at 10.
+        let source = b"/// a\r\n///\r\n/// b\r\nvoid f();\r\n";
+        assert_eq!(
+            prepared_lines(crate::LANG::Cpp, source),
+            [4..5, 10..10, 16..17]
+        );
+    }
+
+    #[cfg(feature = "bash")]
+    #[test]
+    fn shdoc_marker_only_crlf_row_keeps_an_empty_line() {
+        // expected: `# @description a` 0..16 and `# b` 21..24 lose `# `; `#` at 18..19 is
+        // empty at 19.
+        let source = b"# @description a\r\n#\r\n# b\r\nf() {\r\n:\r\n}\r\n";
+        assert_eq!(
+            prepared_lines(crate::LANG::Bash, source),
+            [2..16, 19..19, 23..24]
+        );
     }
 
     #[test]
