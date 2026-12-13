@@ -54,8 +54,8 @@ pub(super) fn tokens<'s, B: WorkBudget>(
 pub(super) struct Reference<'s> {
     pub(super) name: &'s [u8],
     /// The tokens it is keyed by: the name alone, or the return type's key
-    /// ([`super::grammar::type_key`]), the name and the parameter list's key
-    /// ([`super::grammar::parameter_key`]) in its parentheses.
+    /// ([`super::grammar::return_type`]), the name and the parameter list's
+    /// key ([`super::grammar::parameter_key`]) in its parentheses.
     pub(super) key: Vec<&'s [u8]>,
 }
 
@@ -74,21 +74,21 @@ pub(super) fn reference<'s, B: WorkBudget>(
         return Ok(None);
     };
     let name = tokens[open - 1];
+    let mut key = Vec::new();
     if !super::grammar::identifier(name)
-        || !super::grammar::return_type(&tokens[..open - 1], budget)?
+        || !super::grammar::return_type(&tokens[..open - 1], &mut key, budget)?
     {
         return Ok(None);
     }
     let close = tokens.len() - 1;
-    let Some(parameters) = super::grammar::parameter_key(&tokens[open + 1..close], budget)? else {
-        return Ok(None);
-    };
-    let mut key = Vec::new();
-    super::grammar::type_key(&tokens[..open - 1], open - 1, &mut key, budget)?;
-    key.extend_from_slice(&tokens[open - 1..=open]);
-    key.extend(parameters);
-    key.push(tokens[close]);
-    Ok(Some(Reference { name, key }))
+    Ok(
+        super::grammar::parameter_key(&tokens[open + 1..close], budget)?.map(|parameters| {
+            key.extend([name, tokens[open]]);
+            key.extend(parameters);
+            key.push(tokens[close]);
+            Reference { name, key }
+        }),
+    )
 }
 
 /// Where the `(` of a signature stands: the one `(` of `tokens`, with at

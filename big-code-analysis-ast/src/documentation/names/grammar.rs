@@ -277,8 +277,19 @@ fn type_end<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<Option<TypeEn
     }))
 }
 
-pub(super) fn return_type<B: WorkBudget>(tokens: &[&[u8]], budget: &B) -> Result<bool, B::Error> {
-    Ok(type_end(tokens, budget)?.is_some_and(|parsed| parsed.end == tokens.len()))
+/// Appends the key of `tokens`, a return type the grammar reads whole, or
+/// answers `false`: its [`type_key`], which keeps every const/volatile.
+/// Charged what reading and keying the type charge.
+pub(super) fn return_type<'s, B: WorkBudget>(
+    tokens: &[&'s [u8]],
+    key: &mut Vec<&'s [u8]>,
+    budget: &B,
+) -> Result<bool, B::Error> {
+    if type_end(tokens, budget)?.is_none_or(|parsed| parsed.end != tokens.len()) {
+        return Ok(false);
+    }
+    type_key(tokens, tokens.len(), key, budget)?;
+    Ok(true)
 }
 
 /// The key of a parameter list the grammar accepts, or `None`: each
@@ -337,7 +348,7 @@ fn parameter<'s, B: WorkBudget>(
 /// base type and each `*`, so `const char *` and `char const *` key alike
 /// and a qualifier never moves to another level. Each const/volatile at or
 /// after `own` is left out. Charged one step for each token.
-pub(super) fn type_key<'s, B: WorkBudget>(
+fn type_key<'s, B: WorkBudget>(
     tokens: &[&'s [u8]],
     own: usize,
     key: &mut Vec<&'s [u8]>,
