@@ -857,7 +857,7 @@ pub(super) fn kotlin_property_name<B: WorkBudget>(
         budget.step()?;
         match canonical.node(child).kind() {
             "line_comment" | "block_comment" => {}
-            "identifier" | "simple_identifier" => return Ok(Some(child)),
+            "identifier" => return Ok(Some(child)),
             _ => return Ok(None),
         }
     }
