@@ -173,6 +173,59 @@ fn fn_signatures_match_parameters_by_type(language: LANG) {
         // A qualifier that a `*` follows qualifies what the pointer points to.
         ("void f(const int *x);\n/**@fn void f(int *x)*/", &[None]),
         ("void f(int * const *x);\n/**@fn void f(int **x)*/", &[None]),
+        // expected: Doxygen 1.9.1 puts the `\fn int f1(const char *p)` brief
+        // on `int f1(char const *p);`.
+        (
+            "int f1(char const *p);\n/**@fn int f1(const char *p)*/",
+            &[Some("int f1(char const *p);")],
+        ),
+        // expected: Doxygen 1.9.1 puts the `\fn int g(int const *p)` brief on
+        // `int g(const int *p);`.
+        (
+            "int g(const int *p);\n/**@fn int g(int const *p)*/",
+            &[Some("int g(const int *p);")],
+        ),
+        // expected: Doxygen 1.9.1 puts the `\fn int g(const volatile int *p)`
+        // brief on `int g(volatile const int *p);`, not on `int g(long);`.
+        (
+            "int g(volatile const int *p);\nint g(long);\n/**@fn int g(const volatile int *p)*/",
+            &[Some("int g(volatile const int *p);")],
+        ),
+        // expected: Doxygen 1.9.1 puts the `\fn const int r(void)` brief on
+        // `int const r(void);`.
+        (
+            "int const r(void);\n/**@fn const int r(void)*/",
+            &[Some("int const r(void);")],
+        ),
+        // expected: Doxygen 1.9.1 puts the `\fn void m(int *const *p)` brief
+        // on no member.
+        ("void m(int **p);\n/**@fn void m(int *const *p)*/", &[None]),
+        // expected: Doxygen 1.9.1 puts the `\fn int u(unsigned x)` brief on no
+        // member.
+        (
+            "int u(unsigned int x);\n/**@fn int u(unsigned x)*/",
+            &[None],
+        ),
+        // expected: Doxygen 1.9.1 puts the `\fn int h(char *const p)` brief on
+        // `int h(char *p);`.
+        (
+            "int h(char *p);\n/**@fn int h(char *const p)*/",
+            &[Some("int h(char *p);")],
+        ),
+        // expected: Doxygen 1.9.1 puts the `\fn int k(const char *const *p)`
+        // brief on `int k(char const *const *p);`.
+        (
+            "int k(char const *const *p);\n/**@fn int k(const char *const *p)*/",
+            &[Some("int k(char const *const *p);")],
+        ),
+        // expected: a known difference. Doxygen 1.9.1 puts the
+        // `\fn int k(char *const *p)` brief on `int k(const char **p);`, as its
+        // `stripIrrelevantString` moves each kept qualifier to the front of the
+        // type; the key keeps a qualifier on its pointer level.
+        (
+            "int k(const char **p);\n/**@fn int k(char *const *p)*/",
+            &[None],
+        ),
     ] {
         let parser = AnyParser::parse(language, source.as_bytes().to_vec(), None, None).unwrap();
         assert!(!parser.root_node().has_error(), "{source}");

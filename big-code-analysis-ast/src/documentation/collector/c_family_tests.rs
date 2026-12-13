@@ -744,6 +744,58 @@ fn objc_fn_command_resolves_by_signature() {
     fn_command_resolves_by_signature(LANG::Objc);
 }
 
+#[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
+fn fn_command_matches_qualifiers_written_in_either_order(language: LANG) {
+    // expected: Doxygen 1.9.1 puts the brief of this `@fn` on the declaration
+    // in a .h, .c, .cpp and .m file alike: `const T` and `T const` are one type,
+    // for the return type and for a parameter.
+    assert_eq!(
+        view(
+            language,
+            b"/**@fn const int r(const char *p)\n * audit*/\nint const r(char const *p);\n"
+        ),
+        View {
+            documents: vec![comment(
+                0..44,
+                "@fn const int r(const char *p)\naudit",
+                [
+                    (0..30, Copied(3..33)),
+                    (30..31, Copied(33..34)),
+                    (31..36, Copied(37..42)),
+                ]
+            )],
+            associations: vec![Link {
+                document: 0,
+                resolution: Resolution::Resolved,
+                owners: vec![Holder::Node(("declaration", 45..72))],
+                binding: None,
+            }],
+            ..View::default()
+        }
+    );
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn c_fn_command_matches_qualifiers_written_in_either_order() {
+    fn_command_matches_qualifiers_written_in_either_order(LANG::C);
+}
+#[cfg(feature = "cpp")]
+#[test]
+fn cpp_fn_command_matches_qualifiers_written_in_either_order() {
+    fn_command_matches_qualifiers_written_in_either_order(LANG::Cpp);
+}
+#[cfg(feature = "mozcpp")]
+#[test]
+fn mozcpp_fn_command_matches_qualifiers_written_in_either_order() {
+    fn_command_matches_qualifiers_written_in_either_order(LANG::Mozcpp);
+}
+#[cfg(feature = "objc")]
+#[test]
+fn objc_fn_command_matches_qualifiers_written_in_either_order() {
+    fn_command_matches_qualifiers_written_in_either_order(LANG::Objc);
+}
+
 #[cfg(any(feature = "cpp", feature = "mozcpp"))]
 fn class_member_function_namespace_and_alias_own_their_block(language: LANG) {
     let rows: [(&[u8], Doc, Site); 5] = [

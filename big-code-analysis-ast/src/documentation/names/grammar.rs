@@ -9,7 +9,10 @@
 //! A parameter list is keyed as Doxygen's `matchArguments2` compares it: by each
 //! parameter's type without its name, without the const/volatile that qualifies
 //! the parameter itself (`stripIrrelevantConstVolatile`), and with sole void as
-//! an empty list.
+//! an empty list. A type keys the const/volatile of each level in one order, so
+//! `const char *` and `char const *` are one key. Unlike Doxygen, which moves
+//! each such qualifier to the front of the type, the key keeps it on its level:
+//! `char *const *` and `const char **` stay apart.
 
 use crate::documentation::budget::WorkBudget;
 
@@ -176,6 +179,17 @@ fn keyword(token: &[u8]) -> bool {
     )
 }
 
+/// The cv-qualifiers, in the order a key spells a group of them.
+const QUALIFIERS: [&[u8]; 2] = [b"const", b"volatile"];
+
+/// The bit of `token` in a set of [`QUALIFIERS`], or `None` for another token.
+fn qualifier(token: &[u8]) -> Option<u8> {
+    QUALIFIERS
+        .iter()
+        .position(|qualifier| *qualifier == token)
+        .map(|at| 1 << at)
+}
+
 fn cv<B: WorkBudget>(
     tokens: &[&[u8]],
     at: &mut usize,
@@ -184,10 +198,8 @@ fn cv<B: WorkBudget>(
 ) -> Result<bool, B::Error> {
     while let Some(token) = tokens.get(*at) {
         budget.step()?;
-        let bit = match *token {
-            b"const" => 1,
-            b"volatile" => 2,
-            _ => break,
+        let Some(bit) = qualifier(token) else {
+            break;
         };
         if *seen & bit != 0 {
             return Ok(false);
@@ -299,10 +311,10 @@ pub(super) fn parameter_key<'s, B: WorkBudget>(
 }
 
 /// Appends the key of one parameter the grammar accepts, or answers
-/// `false`: its type without the name after it, and without each
-/// const/volatile that no `*` or `&` follows, which qualifies the
-/// parameter itself. Charged one step for each type token, and what
-/// reading the type charges.
+/// `false`: the key of its type ([`type_key`]) without the name after it,
+/// and without each const/volatile that no `*` or `&` follows, which
+/// qualifies the parameter itself. Charged what [`type_key`] and reading
+/// the type charge.
 fn parameter<'s, B: WorkBudget>(
     tokens: &[&'s [u8]],
     key: &mut Vec<&'s [u8]>,
@@ -315,11 +327,45 @@ fn parameter<'s, B: WorkBudget>(
     if parsed.void || !(at == tokens.len() || (at + 1 == tokens.len() && identifier(tokens[at]))) {
         return Ok(false);
     }
-    for (position, &token) in tokens[..at].iter().enumerate() {
+    type_key(&tokens[..at], parsed.own, key, budget)?;
+    Ok(true)
+}
+
+/// Appends the key of `tokens`, a type that [`type_end`] reads whole: its
+/// tokens in order, except that the const/volatile of each level follow the
+/// level's other tokens, in the order of [`QUALIFIERS`]. The levels are the
+/// base type and each `*`, so `const char *` and `char const *` key alike
+/// and a qualifier never moves to another level. Each const/volatile at or
+/// after `own` is left out. Charged one step for each token.
+pub(super) fn type_key<'s, B: WorkBudget>(
+    tokens: &[&'s [u8]],
+    own: usize,
+    key: &mut Vec<&'s [u8]>,
+    budget: &B,
+) -> Result<(), B::Error> {
+    let mut level = 0;
+    for (position, &token) in tokens.iter().enumerate() {
         budget.step()?;
-        if position < parsed.own || !matches!(token, b"const" | b"volatile") {
-            key.push(token);
+        if let Some(bit) = qualifier(token) {
+            if position < own {
+                level |= bit;
+            }
+            continue;
+        }
+        if matches!(token, b"*" | b"&" | b"&&") {
+            push_qualifiers(key, std::mem::take(&mut level));
+        }
+        key.push(token);
+    }
+    push_qualifiers(key, level);
+    Ok(())
+}
+
+/// Appends the qualifiers of the set `bits` in the order of [`QUALIFIERS`].
+fn push_qualifiers(key: &mut Vec<&[u8]>, bits: u8) {
+    for (at, qualifier) in QUALIFIERS.into_iter().enumerate() {
+        if bits & (1 << at) != 0 {
+            key.push(qualifier);
         }
     }
-    Ok(true)
 }

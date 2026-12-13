@@ -26,5 +26,30 @@
     "ill-formed multi-line quoted literals are not parsed as C strings",
     "conditional branch projections are not inferred"
   ],
-  "evidence": "prototype source tests, tree-dumps, and scratch/reference.py under the run directory"
+  "evidence": "prototype source tests, tree-dumps, and scratch/reference.py under the run directory",
+  "fn_signature_cv_order": {
+    "reference_tool": "Doxygen 1.9.1",
+    "configuration": "One header per row holding the declarations and a detached \\fn comment whose \\brief is a marker; Doxyfile INPUT=<header>, GENERATE_XML=YES, GENERATE_HTML=NO, GENERATE_LATEX=NO, EXTRACT_ALL=YES, QUIET=YES; the declaration whose XML memberdef carries the marker brief is the match. Run as .h, .c and .cpp.",
+    "production_oracles": [
+      "big-code-analysis-ast/src/documentation/collector/named_tests.rs::fn_signatures_match_parameters_by_type",
+      "big-code-analysis-ast/src/documentation/collector/c_family_tests.rs::fn_command_matches_qualifiers_written_in_either_order"
+    ],
+    "rows": [
+      "\\fn int f1(const char *p) | int f1(char const *p); | match",
+      "\\fn int g(int const *p) | int g(const int *p); | match",
+      "\\fn int g(const volatile int *p) | int g(volatile const int *p); int g(long); | match on the first, not g(long)",
+      "\\fn const int r(void) | int const r(void); | match",
+      "\\fn void m(int *const *p) | void m(int **p); | no match",
+      "\\fn int u(unsigned x) | int u(unsigned int x); | no match",
+      "\\fn int h(char *const p) | int h(char *p); | match",
+      "\\fn int k(const char *const *p) | int k(char const *const *p); | match",
+      "\\fn const int r(const char *p) | int const r(char const *p); | match (also in .m)"
+    ],
+    "known_differences": [
+      "\\fn int k(char *const *p) | int k(const char **p); | Doxygen matches, as stripIrrelevantString moves every kept const/volatile to the front of the type; the key keeps a qualifier on its pointer level and does not match",
+      "Doxygen's findGlobalMember compares the argument lists of a non-template function and not its return type (\\fn long r(void) matches int r(void);); the key includes the return type",
+      "Objective-C (.m): Doxygen 1.9.1 attaches no \\fn whose parameter list is (void), even to an identically spelled declaration; the key reads (void) as ()"
+    ],
+    "evidence": "Executed on 2026-12-12 for every row, with the XML read per row. The known differences were read from the Doxygen source at tag Release_1_9_1: src/util.cpp stripIrrelevantString and src/doxygen.cpp findGlobalMember (https://github.com/doxygen/doxygen/blob/Release_1_9_1/src/util.cpp)."
+  }
 }

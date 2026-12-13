@@ -53,9 +53,9 @@ pub(super) fn tokens<'s, B: WorkBudget>(
 /// A name or a signature the narrow grammar reads.
 pub(super) struct Reference<'s> {
     pub(super) name: &'s [u8],
-    /// The tokens it is keyed by: the name alone, or the return type, the
-    /// name and the parameter list's key ([`super::grammar::parameter_key`])
-    /// in its parentheses.
+    /// The tokens it is keyed by: the name alone, or the return type's key
+    /// ([`super::grammar::type_key`]), the name and the parameter list's key
+    /// ([`super::grammar::parameter_key`]) in its parentheses.
     pub(super) key: Vec<&'s [u8]>,
 }
 
@@ -80,14 +80,15 @@ pub(super) fn reference<'s, B: WorkBudget>(
         return Ok(None);
     }
     let close = tokens.len() - 1;
-    Ok(
-        super::grammar::parameter_key(&tokens[open + 1..close], budget)?.map(|parameters| {
-            let mut key = tokens[..=open].to_vec();
-            key.extend(parameters);
-            key.push(tokens[close]);
-            Reference { name, key }
-        }),
-    )
+    let Some(parameters) = super::grammar::parameter_key(&tokens[open + 1..close], budget)? else {
+        return Ok(None);
+    };
+    let mut key = Vec::new();
+    super::grammar::type_key(&tokens[..open - 1], open - 1, &mut key, budget)?;
+    key.extend_from_slice(&tokens[open - 1..=open]);
+    key.extend(parameters);
+    key.push(tokens[close]);
+    Ok(Some(Reference { name, key }))
 }
 
 /// Where the `(` of a signature stands: the one `(` of `tokens`, with at
