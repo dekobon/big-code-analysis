@@ -5541,6 +5541,54 @@ fn perl_literal_forms_that_perl_reads_as_text_are_known_differences() {
     ]);
 }
 
+#[cfg(feature = "perl")]
+#[test]
+fn perl_pod_after_a_literal_in_a_rejected_file_is_a_known_difference() {
+    // Today's outcome, not a decision. In each source a literal that perl cannot end lies
+    // in the `$${ … }` interpolation of a string that perl ends where the grammar does, so
+    // the rules for literal text read the string and not the literal in it, and the block
+    // behind is published.
+    let cases: [(&[u8], Range<usize>); 2] = [
+        // perl rejects this file: `perl -c` (perl 5.34.0) says `Can't find string
+        // terminator "'" anywhere before EOF at name.pl line 1.`, as it reads `f'x` as the
+        // name `f::x` and the `'` behind it as the start of a string. Known difference 1 of
+        // the provenance record covers it. Before the nested-literal skip in `Doubt` the
+        // block was withheld (LITERAL).
+        (b"my $s = \"$${\\ f'x'}\";\n\n=pod\n\nd\n\n=cut\n", 23..36),
+        // perl rejects this file: `perl -c` (perl 5.34.0) says `Can't find string
+        // terminator "^@" anywhere before EOF at comment.pl line 1.`, as the `#` behind the
+        // blank starts a comment and `q` finds no delimiter. Known difference 1 of the
+        // provenance record covers it. Before the nested-literal skip in `Doubt` the block
+        // was withheld (LITERAL).
+        (b"my $s = \"$${\\ q #x#}\";\n\n=pod\n\nd\n\n=cut\n", 24..37),
+    ];
+    for (source, block) in cases {
+        let text = source.escape_ascii();
+        // The document, its fragment and its text. `view` also checks that its one
+        // association is resolved to the file.
+        assert_eq!(
+            view(source),
+            documents([doc(block.clone(), "=pod\n\nd")]),
+            "{text}"
+        );
+        let parser = parsed(source);
+        let root = parser.ts_tree().root_node();
+        for index in indexes(&parser, Retain::Nothing) {
+            let [association] = index.associations().collect::<Vec<_>>()[..] else {
+                panic!("one association: {text}")
+            };
+            assert_eq!(association.get().resolution, Resolution::Resolved, "{text}");
+            let file = index.node_associations(root).unwrap();
+            assert_eq!(
+                file.associations().collect::<Vec<_>>(),
+                [association],
+                "{text}"
+            );
+            assert_eq!(file.assessments().count(), 0, "{text}");
+        }
+    }
+}
+
 // test-lang-gates: hand-written(perl) — the row helper is used only for Perl data leaves.
 #[cfg(feature = "perl")]
 #[test]
