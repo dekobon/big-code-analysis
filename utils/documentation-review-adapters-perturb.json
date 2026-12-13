@@ -206,6 +206,43 @@
       ]
     },
     {
+      "name": "ruff-command-text-not-searched",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "        self.ruff_search_enter(id, budget)?;\n",
+      "new": "",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_ruff_row_that_no_comment_or_word_holds_leaves_the_text_incomplete",
+        "documentation::collector::tcl_tests::tcl_ruff_row_in_the_words_of_an_inner_procedure_leaves_the_outer_incomplete"
+      ]
+    },
+    {
+      "name": "ruff-inner-parameters-not-searched",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "                .map_or(node.end_byte(), |body| body.start_byte())\n",
+      "new": "                .map_or(node.end_byte(), |_| node.start_byte())\n",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_ruff_row_in_the_words_of_an_inner_procedure_leaves_the_outer_incomplete"
+      ]
+    },
+    {
+      "name": "ruff-inner-body-searched-by-the-outer-command",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "                .map_or(node.end_byte(), |body| body.start_byte())\n",
+      "new": "                .map_or(node.end_byte(), |_| node.end_byte())\n",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_ruff_row_in_the_words_of_an_inner_procedure_leaves_the_outer_incomplete"
+      ]
+    },
+    {
+      "name": "ruff-inner-body-searched-again-after-it-closes",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "        outer.searched = outer.searched.max(self.searched).max(end);\n",
+      "new": "        outer.searched = outer.searched.max(self.searched);\n        let _ = end;\n",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_rows_in_the_text_of_body_commands_cost_linear_work"
+      ]
+    },
+    {
       "name": "nested-ruff-row-start-scans-the-whole-row",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
       "old": "    tcl_rows::starts_row(index, comment.start_byte(), budget)\n",
