@@ -499,7 +499,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
     // The same for every source here: the Tcl adapter is partial, and a qualification
     // record belongs to a documentation command that names its declaration, which Ruff
     // does not have.
-    assert_eq!(index.profile(), Profile::Ruff);
+    assert_eq!(index.profile(), Some(Profile::Ruff));
     assert_eq!(index.capability(), Capability::Partial);
     assert_eq!(index.qualifications().len(), 0);
     View {

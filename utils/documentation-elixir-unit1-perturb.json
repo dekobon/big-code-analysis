@@ -13,15 +13,15 @@
     {
       "name": "elixir-pass-is-not-run",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "    if profile == Profile::Elixir {\n        builder.elixir_attributes(&budget)?;\n    }\n",
+      "old": "    if profile == Some(Profile::Elixir) {\n        builder.elixir_attributes(&budget)?;\n    }\n",
       "new": "",
       "expect": ["documentation::collector::elixir_tests::elixir_primary_fixture_documents_its_definition_group", "documentation::collector::elixir_tests::elixir_moduledoc_documents_its_module", "documentation::collector::elixir_tests::elixir_attributes_outside_a_module_body_are_assessed", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget"]
     },
     {
       "name": "elixir-pass-runs-for-every-profile",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "    if profile == Profile::Elixir {\n        builder.elixir_attributes(&budget)?;",
-      "new": "    if profile != Profile::Helper {\n        builder.elixir_attributes(&budget)?;",
+      "old": "    if profile == Some(Profile::Elixir) {\n        builder.elixir_attributes(&budget)?;",
+      "new": "    if profile.is_some() {\n        builder.elixir_attributes(&budget)?;",
       "expect": ["documentation::collector::elixir_tests::elixir_pass_runs_for_the_elixir_profile_only"]
     },
     {
@@ -545,8 +545,8 @@
     {
       "name": "elixir-convention-is-the-inventory-label",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            convention: Convention(self.index.profile),\n",
-      "new": "            convention: Convention(Profile::Helper),\n",
+      "old": "            convention: Convention(Profile::Elixir),\n",
+      "new": "            convention: Convention(Profile::Rust),\n",
       "expect": ["documentation::collector::elixir_tests::elixir_primary_fixture_documents_its_definition_group", "documentation::collector::elixir_tests::elixir_moduledoc_documents_its_module"]
     },
     {

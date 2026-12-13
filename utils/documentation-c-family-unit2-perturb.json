@@ -355,7 +355,7 @@
     {
       "name": "unsupported-doxygen-wrapper-stays-pending",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "                    if self.index.profile != Profile::Doxygen {\n                        self.index.canonical.nodes[id.0].projection = Projection::Unsupported;\n                    }",
+      "old": "                    if self.index.profile != Some(Profile::Doxygen) {\n                        self.index.canonical.nodes[id.0].projection = Projection::Unsupported;\n                    }",
       "new": "                    self.index.canonical.nodes[id.0].projection = Projection::Unsupported;",
       "expect": [
         "documentation::collector::c_family_tests::cpp_unit2_template",

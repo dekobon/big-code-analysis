@@ -15,8 +15,8 @@
     {
       "name": "property-profile-disabled",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "self.index.profile == Profile::Kdoc",
-      "new": "self.index.profile == Profile::Javadoc",
+      "old": "self.index.profile == Some(Profile::Kdoc)",
+      "new": "self.index.profile == Some(Profile::Javadoc)",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_property_slots_and_pending_parameters_are_distinct",
         "documentation::collector::kotlin_tests::kotlin_two_properties_have_distinct_property_slots",
@@ -124,7 +124,7 @@
       "name": "kotlin-error-property-projects",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "        if node.has_error()\n            || node.is_missing()\n            || !self",
-      "new": "        if (node.has_error() && self.index.profile != Profile::Kdoc)\n            || node.is_missing()\n            || !self",
+      "new": "        if (node.has_error() && self.index.profile != Some(Profile::Kdoc))\n            || node.is_missing()\n            || !self",
       "expect": [
         "documentation::collector::kotlin_tests::kotlin_broken_property_keeps_document_without_an_owner"
       ]

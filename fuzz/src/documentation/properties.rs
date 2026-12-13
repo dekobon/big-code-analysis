@@ -198,7 +198,7 @@ fn associations(index: &DocumentationIndex<'_>) -> Check {
             "missing owner accepted",
         )?;
         require(
-            association.get().convention().name() == index.profile().name(),
+            Some(association.get().convention().profile()) == index.profile(),
             "association convention",
         )?;
     }

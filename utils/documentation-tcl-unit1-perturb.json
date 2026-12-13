@@ -14,8 +14,8 @@
     {
       "name": "tcl-reader-runs-for-every-profile",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                    if self.index.profile == Profile::Ruff {\n                        self.ruff_procedure(id, budget)?;",
-      "new": "                    if self.index.profile != Profile::Helper {\n                        self.ruff_procedure(id, budget)?;",
+      "old": "                    if self.index.profile == Some(Profile::Ruff) {\n                        self.ruff_procedure(id, budget)?;",
+      "new": "                    if self.index.profile.is_some() {\n                        self.ruff_procedure(id, budget)?;",
       "expect": [
         "documentation::collector::csharp_tests::csharp_declaration_kinds_own_their_leading_xml_documentation",
         "documentation::collector::csharp_tests::csharp_expression_bodied_property_and_indexer_own_their_documentation"

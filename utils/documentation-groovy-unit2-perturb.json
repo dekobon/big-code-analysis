@@ -14,8 +14,8 @@
     {
       "name": "groovy-projection-disabled",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)",
-      "new": "if self.index.profile == Profile::Javadoc",
+      "old": "            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "new": "            Some(Profile::Javadoc)\n        ) && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
       "expect": [
         "documentation::collector::groovy_tests::groovy_spaces_fixture_resolves_all_five_documents",
         "documentation::collector::groovy_tests::groovy_field_document_owns_its_name_slot",
@@ -178,7 +178,7 @@
       "name": "groovy-error-field-is-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "        if node.has_error()\n            || node.is_missing()",
-      "new": "        if (node.has_error() && self.index.profile != Profile::Groovydoc)\n            || node.is_missing()",
+      "new": "        if (node.has_error() && self.index.profile != Some(Profile::Groovydoc))\n            || node.is_missing()",
       "expect": [
         "documentation::collector::groovy_tests::groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_slots",
         "documentation::collector::groovy_tests::groovy_literal_and_comment_lines_do_not_make_field_documents"
@@ -198,7 +198,7 @@
       "name": "groovy-uncovered-field-is-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "                .covers_with_budget(node.byte_range(), budget)?\n        {\n            return Ok(());",
-      "new": "                .covers_with_budget(node.byte_range(), budget)?\n            && self.index.profile != Profile::Groovydoc\n        {\n            return Ok(());",
+      "new": "                .covers_with_budget(node.byte_range(), budget)?\n            && self.index.profile != Some(Profile::Groovydoc)\n        {\n            return Ok(());",
       "expect": [
         "documentation::collector::groovy_tests::groovy_field_excluded_bytes_remain_pending_and_gap_blocks_attachment"
       ]
@@ -206,8 +206,8 @@
     {
       "name": "groovy-enum-body-field-is-not-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
-      "new": "        if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)\n            && node.parent().is_none_or(|parent| parent.kind() != \"enum_body\")\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "old": "        if matches!(\n            self.index.profile,\n            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "new": "        if matches!(\n            self.index.profile,\n            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && node.parent().is_none_or(|parent| parent.kind() != \"enum_body\")\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
       "expect": [
         "documentation::collector::groovy_tests::groovy_enum_and_trait_fields_have_slots_in_their_own_scope"
       ]
@@ -216,7 +216,7 @@
       "name": "groovy-clean-literal-field-is-not-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "            return self.java_field_slots(id, budget);",
-      "new": "            if self.index.profile == Profile::Groovydoc && node.start_position().row < node.end_position().row { return Ok(()); }\n            return self.java_field_slots(id, budget);",
+      "new": "            if self.index.profile == Some(Profile::Groovydoc) && node.start_position().row < node.end_position().row { return Ok(()); }\n            return self.java_field_slots(id, budget);",
       "expect": [
         "documentation::collector::groovy_tests::groovy_literal_and_comment_lines_do_not_make_field_documents"
       ]

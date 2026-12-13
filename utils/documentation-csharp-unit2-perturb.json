@@ -14,8 +14,8 @@
     {
       "name": "skip-csharp-dispatch",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if self.index.profile == Profile::CsharpXml\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
-      "new": "        if self.index.profile == Profile::Helper\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
+      "old": "        if self.index.profile == Some(Profile::CsharpXml)\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
+      "new": "        if self.index.profile.is_none()\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot",
         "documentation::collector::csharp_tests::csharp_field_modifiers_fixed_buffers_comments_and_unicode_keep_name_slots",
@@ -25,8 +25,8 @@
     {
       "name": "skip-event-field-kind",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if self.index.profile == Profile::CsharpXml\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
-      "new": "        if self.index.profile == Profile::CsharpXml\n            && matches!(node.kind(), \"field_declaration\")",
+      "old": "        if self.index.profile == Some(Profile::CsharpXml)\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
+      "new": "        if self.index.profile == Some(Profile::CsharpXml)\n            && matches!(node.kind(), \"field_declaration\")",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]
@@ -34,8 +34,8 @@
     {
       "name": "skip-field-kind",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if self.index.profile == Profile::CsharpXml\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
-      "new": "        if self.index.profile == Profile::CsharpXml\n            && matches!(node.kind(), \"event_field_declaration\")",
+      "old": "        if self.index.profile == Some(Profile::CsharpXml)\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
+      "new": "        if self.index.profile == Some(Profile::CsharpXml)\n            && matches!(node.kind(), \"event_field_declaration\")",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_const_and_event_names_each_own_one_field_slot"
       ]
@@ -161,7 +161,7 @@
       "name": "error-field-unblocked",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "        if node.has_error()\n            || node.is_missing()\n            || !self",
-      "new": "        if (node.has_error() && self.index.profile != Profile::CsharpXml)\n            || node.is_missing()\n            || !self",
+      "new": "        if (node.has_error() && self.index.profile != Some(Profile::CsharpXml))\n            || node.is_missing()\n            || !self",
       "expect": [
         "documentation::collector::csharp_tests::csharp_error_field_constant_and_event_declarations_stay_pending",
         "documentation::collector::csharp_tests::csharp_broken_field_does_not_erase_the_next_documented_field"
@@ -171,7 +171,7 @@
       "name": "uncovered-field-unblocked",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "                .covers_with_budget(node.byte_range(), budget)?\n        {\n            return Ok(());",
-      "new": "                .covers_with_budget(node.byte_range(), budget)?\n            && self.index.profile != Profile::CsharpXml\n        {\n            return Ok(());",
+      "new": "                .covers_with_budget(node.byte_range(), budget)?\n            && self.index.profile != Some(Profile::CsharpXml)\n        {\n            return Ok(());",
       "expect": [
         "documentation::collector::csharp_tests::csharp_slot_projection_requires_the_whole_declaration_included"
       ]
@@ -215,8 +215,8 @@
     {
       "name": "drop-undocumented-field-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if self.index.profile == Profile::CsharpXml\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
-      "new": "        if self.index.profile == Profile::CsharpXml\n            && matches!(node.kind(), \"event_field_declaration\")",
+      "old": "        if self.index.profile == Some(Profile::CsharpXml)\n            && matches!(node.kind(), \"field_declaration\" | \"event_field_declaration\")",
+      "new": "        if self.index.profile == Some(Profile::CsharpXml)\n            && matches!(node.kind(), \"event_field_declaration\")",
       "expect": [
         "documentation::collector::csharp_tests::csharp_undocumented_field_still_has_slots_without_a_document"
       ]
@@ -261,7 +261,7 @@
       "name": "csharp-conditional-association-resolved",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
       "old": "                    .or(named_resolution)\n                    .unwrap_or(Resolution::Resolved),",
-      "new": "                    .or(named_resolution)\n                    .filter(|_| self.index.profile != Profile::CsharpXml)\n                    .unwrap_or(Resolution::Resolved),",
+      "new": "                    .or(named_resolution)\n                    .filter(|_| self.index.profile != Some(Profile::CsharpXml))\n                    .unwrap_or(Resolution::Resolved),",
       "expect": [
         "documentation::collector::csharp_tests::csharp_field_inside_conditional_keeps_conditional_uncertainty",
         "documentation::collector::csharp_tests::csharp_skipped_nested_class_field_keeps_the_existing_conditional_association"
@@ -271,7 +271,7 @@
       "name": "csharp-attach-wrapper-leading-document",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
       "old": "                Projection::Pending | Projection::Unsupported => pending = true,",
-      "new": "                Projection::Pending | Projection::Unsupported => {\n                    pending = true;\n                    if self.index.profile == Profile::CsharpXml {\n                        draft.unresolved = Some(UnresolvedReason::Conditional);\n                    }\n                },",
+      "new": "                Projection::Pending | Projection::Unsupported => {\n                    pending = true;\n                    if self.index.profile == Some(Profile::CsharpXml) {\n                        draft.unresolved = Some(UnresolvedReason::Conditional);\n                    }\n                },",
       "expect": [
         "documentation::collector::csharp_tests::csharp_document_before_a_conditional_wrapper_stays_pending_while_field_has_slots"
       ]
@@ -280,7 +280,7 @@
       "name": "csharp-error-sibling-spoils-field-projection",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "        if node.has_error()\n            || node.is_missing()",
-      "new": "        if node.has_error()\n            || (self.index.profile == Profile::CsharpXml && node.parent().is_some_and(|parent| parent.has_error()))\n            || node.is_missing()",
+      "new": "        if node.has_error()\n            || (self.index.profile == Some(Profile::CsharpXml) && node.parent().is_some_and(|parent| parent.has_error()))\n            || node.is_missing()",
       "expect": [
         "documentation::collector::csharp_tests::csharp_error_beside_an_intact_field_does_not_erase_its_slot"
       ]

@@ -14,8 +14,8 @@
     {
       "name": "php-dispatch-removed",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "Profile::BcaPhpSource\n            && matches!(node.kind(), \"property_declaration\" | \"const_declaration\")",
-      "new": "Profile::PhpDocumentor\n            && matches!(node.kind(), \"property_declaration\" | \"const_declaration\")",
+      "old": "Some(Profile::BcaPhpSource)\n            && matches!(node.kind(), \"property_declaration\" | \"const_declaration\")",
+      "new": "Some(Profile::Jsdoc)\n            && matches!(node.kind(), \"property_declaration\" | \"const_declaration\")",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
       ]
@@ -143,7 +143,7 @@
       "name": "php-gap-coverage-bypassed",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "        if node.has_error()\n            || node.is_missing()\n            || !self\n                .index\n                .source\n                .covers_with_budget(node.byte_range(), budget)?",
-      "new": "        if node.has_error()\n            || node.is_missing()\n            || (self.index.profile != Profile::BcaPhpSource\n                && !self.index.source.covers_with_budget(node.byte_range(), budget)?)",
+      "new": "        if node.has_error()\n            || node.is_missing()\n            || (self.index.profile != Some(Profile::BcaPhpSource)\n                && !self.index.source.covers_with_budget(node.byte_range(), budget)?)",
       "expect": [
         "documentation::collector::php_tests::php_unit2_single_name_queries_and_excluded_gap"
       ]

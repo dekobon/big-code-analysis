@@ -484,7 +484,7 @@ impl Builder<'_> {
                 None,
             ),
             resolution: unresolved.map_or(Resolution::Resolved, Resolution::Unresolved),
-            convention: Convention(self.index.profile),
+            convention: Convention(Profile::Elixir),
             binding: attachment
                 .binding
                 .map(|id| self.index.canonical.nodes[id.0].evidence),

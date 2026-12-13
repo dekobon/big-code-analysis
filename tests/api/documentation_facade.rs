@@ -1299,7 +1299,7 @@ fn collection_errors_come_back_unchanged() {
         // The language's own profile, named or by default, resolves to itself.
         for options in [profiled(Profile::Rust), DocumentationOptions::default()] {
             let index = ast.documentation(context.clone(), options).unwrap();
-            assert_eq!(index.profile(), Profile::Rust);
+            assert_eq!(index.profile(), Some(Profile::Rust));
         }
     }
     // A tree adopted with a buffer shorter than itself.

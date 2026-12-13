@@ -60,7 +60,7 @@ impl Builder<'_> {
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let Some(declarations) = declarations(self.index.profile) else {
+        let Some(declarations) = self.index.profile.and_then(declarations) else {
             return Ok(());
         };
         let node = self.index.canonical.node(id);
@@ -79,7 +79,12 @@ impl Builder<'_> {
     /// At a node's exit: the walk leaves a body.
     pub(in crate::documentation::collector) fn hidden_leave(&mut self, id: NodeId) {
         let kind = self.index.canonical.node(id).kind_id();
-        if declarations(self.index.profile).is_some_and(|known| known.bodies.contains(&kind)) {
+        if self
+            .index
+            .profile
+            .and_then(declarations)
+            .is_some_and(|known| known.bodies.contains(&kind))
+        {
             self.open_bodies = self.open_bodies.saturating_sub(1);
         }
     }
@@ -90,7 +95,7 @@ impl Builder<'_> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let end = self.index.source.bytes().len();
-        match declarations(self.index.profile) {
+        match self.index.profile.and_then(declarations) {
             Some(declarations) => self.hidden_search(end..end, declarations, budget),
             None => Ok(()),
         }

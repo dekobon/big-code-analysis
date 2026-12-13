@@ -637,8 +637,8 @@
     {
       "name": "function-that-waits-is-an-owner",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                || (self.index.profile == Profile::Shdoc && (self.shdoc.waits() || in_substitution))",
-      "new": "                || (self.index.profile == Profile::Shdoc && in_substitution)",
+      "old": "                || (self.index.profile == Some(Profile::Shdoc)\n                    && (self.shdoc.waits() || in_substitution))",
+      "new": "                || (self.index.profile == Some(Profile::Shdoc)\n                    && in_substitution)",
       "expect": [
         "documentation::collector::shdoc_tests::bash_run_behind_the_place_where_the_scan_stops_is_withheld",
         "documentation::collector::shdoc_tests::bash_rows_that_bash_joins_to_code_open_no_run"
@@ -1393,8 +1393,8 @@
     {
       "name": "scan-runs-for-every-profile",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                    if self.index.profile == Profile::Shdoc {\n                        if matches!(node.kind(),",
-      "new": "                    if self.index.profile != Profile::Helper {\n                        if matches!(node.kind(),",
+      "old": "                    if self.index.profile == Some(Profile::Shdoc) {\n                        if matches!(node.kind(),",
+      "new": "                    if self.index.profile.is_some() {\n                        if matches!(node.kind(),",
       "expect": [
         "documentation::collector::c_family_tests::c_comment_forms_are_cleaned_to_their_text"
       ]
@@ -1920,8 +1920,8 @@
     {
       "name": "b27-c-substitution-ancestor-is-not-pending",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "                || (self.index.profile == Profile::Shdoc && (self.shdoc.waits() || in_substitution))",
-      "new": "                || (self.index.profile == Profile::Shdoc && (self.shdoc.waits() || false && in_substitution))",
+      "old": "                || (self.index.profile == Some(Profile::Shdoc)\n                    && (self.shdoc.waits() || in_substitution))",
+      "new": "                || (self.index.profile == Some(Profile::Shdoc)\n                    && (self.shdoc.waits() || false && in_substitution))",
       "expect": [
         "documentation::collector::shdoc_tests::bash_functions_in_a_substitution_stay_pending"
       ]

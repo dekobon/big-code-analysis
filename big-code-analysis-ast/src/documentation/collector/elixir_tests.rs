@@ -185,7 +185,7 @@ fn document_text<'s>(
 #[cfg(feature = "elixir")]
 fn published(index: &DocumentationIndex<'_>) -> View {
     // bca: suppress(abc, halstead) -- one reading of every record kind of the index.
-    assert_eq!(index.profile(), Profile::Elixir);
+    assert_eq!(index.profile(), Some(Profile::Elixir));
     assert_eq!(index.capability(), Capability::Partial);
     // expected: no documentation command names its declaration.
     assert_eq!(index.qualifications().len(), 0);
@@ -3701,7 +3701,7 @@ fn elixir_pass_runs_for_the_elixir_profile_only() {
             &DocumentationOptions::default(),
         )
         .unwrap();
-    assert_eq!(index.profile(), Profile::Yard);
+    assert_eq!(index.profile(), Some(Profile::Yard));
     let root = parser.ts_tree().root_node();
     assert!(!root.has_error());
     assert_eq!(root.named_child_count(), 2);

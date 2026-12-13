@@ -226,8 +226,8 @@
     {
       "name": "php-root-block-is-not-the-file",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            Profile::BcaPhpSource if draft.scope.0 == 0 => {",
-      "new": "            Profile::BcaPhpSource if draft.scope.0 == usize::MAX => {",
+      "old": "            Some(Profile::BcaPhpSource) if draft.scope.0 == 0 => {",
+      "new": "            Some(Profile::BcaPhpSource) if draft.scope.0 == usize::MAX => {",
       "expect": [
         "documentation::collector::php_tests::php_first_file_rule_before_a_class_a_function_and_a_namespace",
         "documentation::collector::php_tests::php_one_docblock_before_a_first_enum_or_define_goes_to_the_declaration",
@@ -237,8 +237,8 @@
     {
       "name": "php-every-local-block-is-the-files",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "            Profile::BcaPhpSource if draft.scope.0 == 0 => {",
-      "new": "            Profile::BcaPhpSource if draft.scope.0 != usize::MAX => {",
+      "old": "            Some(Profile::BcaPhpSource) if draft.scope.0 == 0 => {",
+      "new": "            Some(Profile::BcaPhpSource) if draft.scope.0 != usize::MAX => {",
       "expect": [
         "documentation::collector::php_tests::php_promoted_parameter_keeps_a_document_without_an_owner"
       ]

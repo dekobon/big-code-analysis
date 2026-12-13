@@ -99,7 +99,7 @@
       "name": "helper-canonical-walk-skipped",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
       "old": "    builder.walk::<T>(&budget)?;",
-      "new": "    if profile != Profile::Helper { builder.walk::<T>(&budget)?; }",
+      "new": "    if profile.is_some() { builder.walk::<T>(&budget)?; }",
       "expect": [
         "documentation::collector::remediation_tests::helpers_validate_all_canonical_nodes_before_unsupported_owner"
       ]

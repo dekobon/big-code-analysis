@@ -93,16 +93,14 @@ impl<'i, 's> PreparedRender<'i, 's> {
     pub fn render(&self) -> Result<Content<'s>, RenderError> {
         let budget = CollectionBudget::default();
         budget.checkpoint().map_err(RenderError::Source)?;
-        super::text::comments::render(
-            self.index.profile,
-            &self.index.source,
-            &self.fragments,
-            &budget,
-        )
-        .map_err(|error| match error {
-            TextError::Source(error) => RenderError::Source(error),
-            TextError::Unavailable(reason) => RenderError::Unavailable(reason),
-        })
+        let Some(profile) = self.index.profile else {
+            return Err(RenderError::Unsupported);
+        };
+        super::text::comments::render(profile, &self.index.source, &self.fragments, &budget)
+            .map_err(|error| match error {
+                TextError::Source(error) => RenderError::Source(error),
+                TextError::Unavailable(reason) => RenderError::Unavailable(reason),
+            })
     }
 }
 

@@ -283,7 +283,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             )
         })
         .collect();
-    assert_eq!(index.profile(), Profile::Irules);
+    assert_eq!(index.profile(), Some(Profile::Irules));
     assert_eq!(index.capability(), Capability::Partial);
     assert_eq!(index.qualifications().len(), 0);
     View {
@@ -496,7 +496,7 @@ fn irules_profile_gate_and_empty_source() {
     let index = parser
         .documentation(&DocumentationContext::default(), &options)
         .unwrap();
-    assert_eq!(index.profile(), Profile::Irules);
+    assert_eq!(index.profile(), Some(Profile::Irules));
     assert_eq!(index.documents().len(), 0);
     assert_eq!(index.facts().owners().len(), 1);
     let incompatible = DocumentationOptions {

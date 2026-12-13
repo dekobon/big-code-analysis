@@ -9,7 +9,7 @@ impl<'s> Builder<'s> {
         &mut self,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        if self.index.profile != Profile::Rust {
+        if self.index.profile != Some(Profile::Rust) {
             return Ok(());
         }
         let mut groups = HashMap::<NodeId, usize>::new();
@@ -95,22 +95,23 @@ impl<'s> Builder<'s> {
         &mut self,
         mut draft: Draft<'s>,
         resolver: &mut NameResolver,
+        profile: Profile,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let literal = self.literal_draft(&draft);
         let (content, attribute) = if literal {
             (self.python_content(&draft, budget)?, false)
         } else {
-            self.render_draft(&mut draft, budget)?
+            self.render_draft(&mut draft, profile, budget)?
         };
-        let prelex = self.index.profile == Profile::Javadoc
+        let prelex = self.index.profile == Some(Profile::Javadoc)
             && matches!(
                 content,
                 Content::Unavailable(UnavailableReason::UnsupportedDecoding)
             );
         let spelling = if prelex {
             draft.unresolved = Some(UnresolvedReason::GrammarBoundary);
-            self.render_spelling(&draft, budget)?
+            self.render_spelling(&draft, profile, budget)?
         } else {
             None
         };
@@ -137,7 +138,7 @@ impl<'s> Builder<'s> {
         let mut stored = AssociationOwners::default();
         let mut pending = draft.pending;
         let mut named_resolution = None;
-        if self.index.profile == Profile::Doxygen
+        if self.index.profile == Some(Profile::Doxygen)
             && draft.target.is_none()
             && !draft.gap
             && let Some(result) = self.named_document(document, draft.scope, resolver, budget)?
@@ -190,7 +191,7 @@ impl<'s> Builder<'s> {
                     .map(Resolution::Unresolved)
                     .or(named_resolution)
                     .unwrap_or(Resolution::Resolved),
-                convention: Convention(self.index.profile),
+                convention: Convention(profile),
                 binding: draft.binding,
                 lexical_scope: self.index.canonical.nodes[draft.scope.0].evidence,
                 publication: self.publication(draft.target, budget)?,
@@ -204,7 +205,7 @@ impl<'s> Builder<'s> {
         target: Option<NodeId>,
         budget: &CollectionBudget,
     ) -> Result<Publication, SourceError> {
-        if self.index.profile == Profile::Javadoc
+        if self.index.profile == Some(Profile::Javadoc)
             && target.is_some_and(|target| {
                 self.index.canonical.node(target).kind() == "package_declaration"
             })
@@ -231,7 +232,7 @@ impl<'s> Builder<'s> {
             },
             reason: if pending_attribute_composition {
                 "Rust doc/cfg_attr carrier awaits adapter composition"
-            } else if self.index.profile == Profile::Doxygen && draft.target.is_none() {
+            } else if self.index.profile == Some(Profile::Doxygen) && draft.target.is_none() {
                 "Exact named matching awaits supported signature grammar"
             } else {
                 "Selected local or wrapper form awaits owner projection"
@@ -268,7 +269,7 @@ impl<'s> Builder<'s> {
     }
 
     fn pending_conditional_selection(&mut self, target: Option<NodeId>, document: DocumentId) {
-        if self.index.profile == Profile::CsharpXml
+        if self.index.profile == Some(Profile::CsharpXml)
             && let Some(target) = target
             && conditional_kind(self.index.canonical.node(target).kind())
         {
@@ -353,6 +354,7 @@ impl<'s> Builder<'s> {
     fn render_draft(
         &self,
         draft: &mut Draft<'s>,
+        profile: Profile,
         budget: &CollectionBudget,
     ) -> Result<(Content<'s>, bool), CollectionError> {
         let mut keys = Vec::new();
@@ -369,7 +371,7 @@ impl<'s> Builder<'s> {
             budget.step()?;
             draft.fragments.push(FragmentId(id));
         }
-        let result = if self.index.profile == Profile::Irules
+        let result = if self.index.profile == Some(Profile::Irules)
             && self.irules_continued_middle(draft, budget)?
         {
             Ok(Content::Unavailable(UnavailableReason::GrammarBoundary))
@@ -380,7 +382,7 @@ impl<'s> Builder<'s> {
         } else {
             let fragments = self.draft_fragments(draft, budget)?;
             crate::documentation::text::comments::render(
-                self.index.profile,
+                profile,
                 &self.index.source,
                 &fragments,
                 budget,
@@ -392,11 +394,12 @@ impl<'s> Builder<'s> {
     fn render_spelling(
         &self,
         draft: &Draft<'s>,
+        profile: Profile,
         budget: &CollectionBudget,
     ) -> Result<Option<Content<'s>>, CollectionError> {
         let fragments = self.draft_fragments(draft, budget)?;
         match crate::documentation::text::comments::render_source_cleaned(
-            self.index.profile,
+            profile,
             &self.index.source,
             &fragments,
             budget,

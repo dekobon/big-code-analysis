@@ -33,8 +33,8 @@
     {
       "name": "variants-helper-capability-is-partial",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "        capability: if profile == Profile::Helper {",
-      "new": "        capability: if false && profile == Profile::Helper {",
+      "old": "        capability: if profile.is_none() {",
+      "new": "        capability: if false && profile.is_none() {",
       "expect": [
         "documentation_variants::every_language_variant_meets_its_documentation_policy_through_the_root_ast"
       ]

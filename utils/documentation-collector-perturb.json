@@ -34,8 +34,8 @@
     {
       "name": "pending-slots-are-not-unsupported",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "if qualifies || super::forms::slot_candidate(self.index.profile, node.kind()) {",
-      "new": "if qualifies && !super::forms::slot_candidate(self.index.profile, node.kind()) {",
+      "old": "if qualifies || super::forms::slot_candidate(profile, node.kind()) {",
+      "new": "if qualifies && !super::forms::slot_candidate(profile, node.kind()) {",
       "expect": ["documentation::collector::form_tests::kotlin_parameter_form_is_pending_in_default_queries", "documentation::collector::form_tests::php_promoted_form_is_pending_in_default_queries"]
     },
     {
@@ -69,8 +69,8 @@
     {
       "name": "definition-name-index-disabled",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "if self.index.profile == Profile::Doxygen && node.kind() == \"function_definition\" {",
-      "new": "if false && self.index.profile == Profile::Doxygen && node.kind() == \"function_definition\" {",
+      "old": "if self.index.profile == Some(Profile::Doxygen) && node.kind() == \"function_definition\" {",
+      "new": "if false && self.index.profile == Some(Profile::Doxygen) && node.kind() == \"function_definition\" {",
       "expect": ["documentation::collector::tests::doxygen_static_names_resolve_unique_missing_and_ambiguous_targets"]
     },
     {

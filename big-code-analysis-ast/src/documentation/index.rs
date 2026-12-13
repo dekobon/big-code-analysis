@@ -101,7 +101,7 @@ pub struct DocumentationIndex<'s> {
     pub(super) canonical: CanonicalNodes<'s>,
     pub(super) context: DocumentationContext,
     pub(super) options: DocumentationOptions,
-    pub(super) profile: Profile,
+    pub(super) profile: Option<Profile>,
     pub(super) capability: Capability,
     pub(super) assessments: Vec<Assessment<'s>>,
     pub(super) evidence: Vec<CandidateEvidence>,
@@ -541,9 +541,10 @@ impl<'s> DocumentationIndex<'s> {
         &self.options
     }
 
-    /// The resolved named profile, never `Default`.
+    /// The convention the index was collected under; `None` for a helper
+    /// grammar, which has no declaration model (see [`Self::capability`]).
     #[must_use]
-    pub fn profile(&self) -> Profile {
+    pub fn profile(&self) -> Option<Profile> {
         self.profile
     }
 

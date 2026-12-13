@@ -14,15 +14,15 @@
     {
       "name": "java-field-projection-disabled",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
-      "new": "        if false && matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "old": "        if matches!(\n            self.index.profile,\n            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "new": "        if false && matches!(\n            self.index.profile,\n            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
       "expect": ["documentation::collector::java_tests::java_field_declarators_each_own_a_field_slot", "documentation::collector::java_tests::java_undocumented_fields_have_slots_and_no_assessment", "documentation::collector::java_tests::java_field_comment_with_a_raw_unicode_escape_lists_its_slot_unresolved"]
     },
     {
       "name": "java-constant-declaration-not-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
-      "new": "            && matches!(node.kind(), \"field_declaration\")",
+      "old": "        ) && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")\n        {\n            return self.java_field_slots(id, budget);",
+      "new": "        ) && matches!(node.kind(), \"field_declaration\")\n        {\n            return self.java_field_slots(id, budget);",
       "expect": [
         "documentation::collector::java_tests::java_constants_own_field_slots"
       ]
@@ -31,7 +31,7 @@
       "name": "java-error-field-is-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "        if node.has_error()\n            || node.is_missing()\n            || !self",
-      "new": "        if (node.has_error() && self.index.profile != Profile::Javadoc)\n            || node.is_missing()\n            || !self",
+      "new": "        if (node.has_error() && self.index.profile != Some(Profile::Javadoc))\n            || node.is_missing()\n            || !self",
       "expect": [
         "documentation::collector::java_tests::java_field_with_a_syntax_error_stays_pending_and_assessment_order_repeats"
       ]
@@ -40,7 +40,7 @@
       "name": "java-uncovered-field-is-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "                .covers_with_budget(node.byte_range(), budget)?\n        {\n            return Ok(());",
-      "new": "                .covers_with_budget(node.byte_range(), budget)?\n            && self.index.profile != Profile::Javadoc\n        {\n            return Ok(());",
+      "new": "                .covers_with_budget(node.byte_range(), budget)?\n            && self.index.profile != Some(Profile::Javadoc)\n        {\n            return Ok(());",
       "expect": [
         "documentation::collector::java_tests::java_field_and_excluded_ranges"
       ]
@@ -224,15 +224,15 @@
     {
       "name": "java-enum-body-fields-are-not-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
-      "new": "        if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)\n            && node\n                .parent()\n                .is_none_or(|parent| parent.kind() != \"enum_body_declarations\")\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "old": "        if matches!(\n            self.index.profile,\n            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "new": "        if matches!(\n            self.index.profile,\n            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && node\n            .parent()\n            .is_none_or(|parent| parent.kind() != \"enum_body_declarations\")\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
       "expect": ["documentation::collector::java_tests::java_enum_constants_and_enum_field_have_their_own_owners"]
     },
     {
       "name": "java-anonymous-class-fields-are-not-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
-      "new": "        if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)\n            && node\n                .parent()\n                .and_then(|body| body.parent())\n                .is_none_or(|outer| outer.kind() != \"object_creation_expression\")\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "old": "        if matches!(\n            self.index.profile,\n            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
+      "new": "        if matches!(\n            self.index.profile,\n            Some(Profile::Javadoc | Profile::Groovydoc)\n        ) && node\n            .parent()\n            .and_then(|body| body.parent())\n            .is_none_or(|outer| outer.kind() != \"object_creation_expression\")\n            && matches!(node.kind(), \"field_declaration\" | \"constant_declaration\")",
       "expect": ["documentation::collector::java_tests::java_fields_of_records_anonymous_and_local_classes_own_field_slots"]
     },
     {
@@ -263,8 +263,8 @@
     {
       "name": "java-package-profile-guard-disabled",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "if self.index.profile == Profile::Javadoc\n            && target.is_some_and(|target| {",
-      "new": "if false && self.index.profile == Profile::Javadoc\n            && target.is_some_and(|target| {",
+      "old": "if self.index.profile == Some(Profile::Javadoc)\n            && target.is_some_and(|target| {",
+      "new": "if false && self.index.profile == Some(Profile::Javadoc)\n            && target.is_some_and(|target| {",
       "expect": [
         "documentation::collector::java_tests::java_package_publication_depends_only_on_explicit_logical_filename"
       ]
@@ -319,7 +319,7 @@
     {
       "name": "java-package-text-not-rendered",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "            self.render_draft(&mut draft, budget)?",
+      "old": "            self.render_draft(&mut draft, profile, budget)?",
       "new": "            (Content::PendingAdapter, false)",
       "expect": [
         "documentation::collector::java_tests::java_forms_fixtures_and_four_star_document_keep_their_text"
@@ -329,7 +329,7 @@
       "name": "java-pending-package-gets-an-edge",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
       "old": "        if (stored.count() != 0 && (!pending || draft.target.is_some()))\n            || draft.unresolved.is_some()\n            || named_resolution.is_some()\n",
-      "new": "        if (stored.count() != 0 && (!pending || draft.target.is_some()))\n            || draft.unresolved.is_some()\n            || named_resolution.is_some()\n            || (self.index.profile == Profile::Javadoc && draft.target.is_some())\n",
+      "new": "        if (stored.count() != 0 && (!pending || draft.target.is_some()))\n            || draft.unresolved.is_some()\n            || named_resolution.is_some()\n            || (self.index.profile == Some(Profile::Javadoc) && draft.target.is_some())\n",
       "expect": [
         "documentation::collector::java_tests::java_broken_package_has_text_but_no_publication_edge"
       ]
@@ -355,7 +355,7 @@
     {
       "name": "java-convention-changed",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "                convention: Convention(self.index.profile),",
+      "old": "                convention: Convention(profile),",
       "new": "                convention: Convention(Profile::Kdoc),",
       "expect": [
         "documentation::collector::java_tests::java_forms_fixtures_and_four_star_document_keep_their_text"

@@ -180,7 +180,7 @@ fn assessed<'i, 's: 'i>(
 fn published(index: &DocumentationIndex<'_>) -> View {
     // bca: suppress(halstead) -- one reading of the documents, associations and assessments.
     let facts = index.facts();
-    assert_eq!(index.profile(), Profile::Python);
+    assert_eq!(index.profile(), Some(Profile::Python));
     assert_eq!(index.capability(), Capability::Partial);
     // Unit 1 retains no candidate, and no Python document has a qualification record.
     assert_eq!(index.evidence().len(), 0);
@@ -1252,7 +1252,7 @@ fn python_profiles_resolve_and_an_empty_file_is_an_empty_index() {
             )
             .unwrap(),
         ] {
-            assert_eq!(index.profile(), Profile::Python);
+            assert_eq!(index.profile(), Some(Profile::Python));
             assert_eq!(index.capability(), Capability::Partial);
             assert_eq!(index.documents().len(), 1);
         }

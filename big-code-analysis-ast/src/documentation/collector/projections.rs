@@ -8,11 +8,12 @@ impl Builder<'_> {
     pub(super) fn finalize_projection(
         &mut self,
         id: NodeId,
+        profile: Profile,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         budget.step()?;
         let node = self.index.canonical.node(id);
-        if self.index.profile == Profile::Doxygen
+        if self.index.profile == Some(Profile::Doxygen)
             && node.has_error()
             && matches!(
                 node.kind(),
@@ -30,10 +31,10 @@ impl Builder<'_> {
         {
             return Ok(());
         }
-        if self.index.profile == Profile::Doxygen && node.kind() == "function_definition" {
+        if self.index.profile == Some(Profile::Doxygen) && node.kind() == "function_definition" {
             self.index_function_definition(id, budget)?;
         }
-        if !is_wrapper(self.index.profile, node.kind()) {
+        if !is_wrapper(profile, node.kind()) {
             return self.declaration_owners(id, budget);
         }
         if !matches!(
@@ -42,7 +43,7 @@ impl Builder<'_> {
         ) {
             return Ok(());
         }
-        if self.index.profile == Profile::BcaTypescriptSource
+        if self.index.profile == Some(Profile::BcaTypescriptSource)
             && node.kind() == "ambient_declaration"
             && !self.ts_ambient_continues(id, budget)?
         {
@@ -52,7 +53,7 @@ impl Builder<'_> {
         for &child in self.index.canonical.children_of(id) {
             budget.step()?;
             let record = &self.index.canonical.nodes[child.0];
-            if self.index.profile == Profile::Doxygen {
+            if self.index.profile == Some(Profile::Doxygen) {
                 let kind = record.evidence.node().kind();
                 if node.kind() == "linkage_specification" && kind == "declaration_list" {
                     return Ok(());
@@ -71,18 +72,18 @@ impl Builder<'_> {
             }
             if matches!(
                 self.index.profile,
-                Profile::Jsdoc | Profile::BcaTypescriptSource
+                Some(Profile::Jsdoc | Profile::BcaTypescriptSource)
             ) && node.kind() == "export_statement"
                 && !matches!(record.field, Some("declaration" | "value"))
             {
                 continue;
             }
-            if self.index.profile == Profile::BcaTypescriptSource
+            if self.index.profile == Some(Profile::BcaTypescriptSource)
                 && matches!(record.evidence.node().kind(), "comment" | "html_comment")
             {
                 continue;
             }
-            if self.index.profile == Profile::BcaTypescriptSource
+            if self.index.profile == Some(Profile::BcaTypescriptSource)
                 && matches!(node.kind(), "expression_statement" | "await_expression")
                 && !matches!(
                     record.evidence.node().kind(),
@@ -91,13 +92,13 @@ impl Builder<'_> {
             {
                 continue;
             }
-            if self.index.profile == Profile::Yard
+            if self.index.profile == Some(Profile::Yard)
                 && matches!(node.kind(), "if_modifier" | "unless_modifier")
                 && record.field != Some("body")
             {
                 continue;
             }
-            if (self.index.profile == Profile::Ldoc
+            if (self.index.profile == Some(Profile::Ldoc)
                 || matches!(node.kind(), "then" | "ambient_declaration"))
                 && !record.evidence.node().is_named()
             {
@@ -110,7 +111,7 @@ impl Builder<'_> {
                     return Ok(());
                 }
                 Projection::Unsupported => {
-                    if self.index.profile != Profile::Doxygen {
+                    if self.index.profile != Some(Profile::Doxygen) {
                         self.index.canonical.nodes[id.0].projection = Projection::Unsupported;
                     }
                     return Ok(());
@@ -168,17 +169,19 @@ impl Builder<'_> {
             return Ok(());
         }
         let node = self.index.canonical.node(id);
-        if self.index.profile == Profile::Doxygen
+        if self.index.profile == Some(Profile::Doxygen)
             && matches!(node.kind(), "declaration" | "field_declaration")
         {
             return self.c_slots(id, budget);
         }
-        if matches!(self.index.profile, Profile::Javadoc | Profile::Groovydoc)
-            && matches!(node.kind(), "field_declaration" | "constant_declaration")
+        if matches!(
+            self.index.profile,
+            Some(Profile::Javadoc | Profile::Groovydoc)
+        ) && matches!(node.kind(), "field_declaration" | "constant_declaration")
         {
             return self.java_field_slots(id, budget);
         }
-        if self.index.profile == Profile::CsharpXml
+        if self.index.profile == Some(Profile::CsharpXml)
             && matches!(node.kind(), "field_declaration" | "event_field_declaration")
         {
             let Some(names) = csharp_declarator_names(&self.index.canonical, id, budget)? else {
@@ -186,10 +189,10 @@ impl Builder<'_> {
             };
             return self.slots(id, SlotRole::Field, names, budget);
         }
-        if self.index.profile == Profile::GoDoc {
+        if self.index.profile == Some(Profile::GoDoc) {
             return self.go_member_owners(id, budget);
         }
-        if self.index.profile == Profile::Jsdoc
+        if self.index.profile == Some(Profile::Jsdoc)
             && matches!(
                 node.kind(),
                 "lexical_declaration" | "variable_declaration" | "using_declaration"
@@ -197,23 +200,23 @@ impl Builder<'_> {
         {
             return self.js_first_declarator_owner(id, budget);
         }
-        if self.index.profile == Profile::BcaTypescriptSource
+        if self.index.profile == Some(Profile::BcaTypescriptSource)
             && matches!(node.kind(), "lexical_declaration" | "variable_declaration")
         {
             return self.ts_binding_owner(id, budget);
         }
-        if self.index.profile == Profile::Kdoc && node.kind() == "property_declaration" {
+        if self.index.profile == Some(Profile::Kdoc) && node.kind() == "property_declaration" {
             return self.kotlin_property_slot(id, budget);
         }
-        if self.index.profile == Profile::Yard && node.kind() == "call" {
+        if self.index.profile == Some(Profile::Yard) && node.kind() == "call" {
             return self.ruby_call_owners(id, budget);
         }
-        if self.index.profile == Profile::BcaPhpSource
+        if self.index.profile == Some(Profile::BcaPhpSource)
             && matches!(node.kind(), "property_declaration" | "const_declaration")
         {
             return self.php_declaration_slot(id, budget);
         }
-        if self.index.profile == Profile::Ldoc
+        if self.index.profile == Some(Profile::Ldoc)
             && matches!(
                 node.kind(),
                 "field" | "assignment_statement" | "variable_declaration" | "return_statement"

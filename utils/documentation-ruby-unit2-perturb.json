@@ -14,8 +14,8 @@
     {
       "name": "visibility-profile-off",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "if self.index.profile == Profile::Yard && node.kind() == \"call\" {",
-      "new": "if false && self.index.profile == Profile::Yard && node.kind() == \"call\" {",
+      "old": "if self.index.profile == Some(Profile::Yard) && node.kind() == \"call\" {",
+      "new": "if false && self.index.profile == Some(Profile::Yard) && node.kind() == \"call\" {",
       "expect": [
         "documentation::collector::ruby_tests::ruby_visibility_wrapped_methods_resolve_to_the_inner_method",
         "documentation::collector::ruby_tests::ruby_attribute_names_have_ordered_property_slots"
@@ -272,7 +272,7 @@
       "name": "ruby-error-call-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "        if node.has_error()\n            || node.is_missing()",
-      "new": "        if node.has_error() && self.index.profile != Profile::Yard\n            || node.is_missing()",
+      "new": "        if node.has_error() && self.index.profile != Some(Profile::Yard)\n            || node.is_missing()",
       "expect": [
         "documentation::collector::ruby_tests::ruby_visibility_error_forms_do_not_gain_owners",
         "documentation::collector::ruby_tests::ruby_attribute_error_forms_do_not_gain_owners"

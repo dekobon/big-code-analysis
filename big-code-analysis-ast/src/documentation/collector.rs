@@ -48,7 +48,8 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
     let grammar = language
         .tree_sitter_language()
         .map_err(|_| CollectionError::LanguageDisabled(language))?;
-    let profile = Profile::resolve(options.profile, language)?;
+    let profile = Some(Profile::resolve(options.profile, language)?)
+        .filter(|&profile| profile != Profile::Helper);
     if *tree.language() != grammar {
         return Err(CollectionError::GrammarMismatch);
     }
@@ -72,7 +73,7 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         context: DocumentationContext { logical_filename },
         options: options.clone(),
         profile,
-        capability: if profile == Profile::Helper {
+        capability: if profile.is_none() {
             Capability::NoDeclarationModel
         } else {
             Capability::Partial
@@ -92,15 +93,15 @@ pub(crate) fn collect_typed<'s, T: Checker + crate::traits::LanguageInfo>(
         qualifications_by_owner: Vec::new(),
     });
     let root_id = builder.index.canonical.insert(root_evidence, None, 0);
-    if profile != Profile::Helper {
+    if profile.is_some() {
         builder.add_owner(root_id, Owner::File(root_evidence));
     }
     builder.walk::<T>(&budget)?;
-    if profile == Profile::Elixir {
+    if profile == Some(Profile::Elixir) {
         builder.elixir_attributes(&budget)?;
     }
-    if profile != Profile::Helper {
-        builder.finish(&budget)?;
+    if let Some(profile) = profile {
+        builder.finish(profile, &budget)?;
     }
     budget.checkpoint()?;
     Ok(builder.index)
@@ -288,7 +289,7 @@ impl<'s> Builder<'s> {
             match visit {
                 Visit::Exit(id, depth) => {
                     chain.truncate(depth);
-                    if self.index.profile == Profile::Shdoc {
+                    if self.index.profile == Some(Profile::Shdoc) {
                         let node = Node::from_tree_sitter(self.index.canonical.node(id));
                         if matches!(node.kind(), "command_substitution" | "process_substitution") {
                             substitutions -= 1;
@@ -302,19 +303,19 @@ impl<'s> Builder<'s> {
                                 .insert(reason);
                         }
                     }
-                    if self.index.profile != Profile::Helper {
-                        if self.index.profile == Profile::Irules {
+                    if let Some(profile) = self.index.profile {
+                        if self.index.profile == Some(Profile::Irules) {
                             self.irules_register(id, budget)?;
                             self.irules_body_assessment(id, budget)?;
                         }
-                        self.finalize_projection(id, budget)?;
+                        self.finalize_projection(id, profile, budget)?;
                     }
-                    if self.index.profile == Profile::Ruff {
+                    if self.index.profile == Some(Profile::Ruff) {
                         self.ruff_procedure(id, budget)?;
                         self.ruff_pending_forms(id, budget)?;
                     }
                     self.hidden_leave(id);
-                    if self.index.profile == Profile::Rust
+                    if self.index.profile == Some(Profile::Rust)
                         && matches!(
                             self.index.canonical.node(id).kind(),
                             "attribute_item" | "inner_attribute_item"
@@ -323,7 +324,7 @@ impl<'s> Builder<'s> {
                         let node = Node::from_tree_sitter(self.index.canonical.node(id));
                         self.rust_attribute(id, &node, budget)?;
                     }
-                    if self.index.profile == Profile::Doxygen {
+                    if self.index.profile == Some(Profile::Doxygen) {
                         self.propagate_complex_signature(id);
                     }
                 }
@@ -333,11 +334,11 @@ impl<'s> Builder<'s> {
                     let node = Node::from_tree_sitter(self.index.canonical.node(id));
                     bounds(node.as_tree_sitter(), self.index.source.bytes().len())?;
                     self.inherit_context(id, &node);
-                    if self.index.profile == Profile::Ruff {
+                    if self.index.profile == Some(Profile::Ruff) {
                         self.ruff_enter(id, budget)?;
                     }
                     self.hidden_enter(id, budget)?;
-                    if self.index.profile == Profile::Shdoc {
+                    if self.index.profile == Some(Profile::Shdoc) {
                         if matches!(node.kind(), "command_substitution" | "process_substitution") {
                             substitutions += 1;
                         }
@@ -345,7 +346,10 @@ impl<'s> Builder<'s> {
                         self.shdoc
                             .enter(&self.index.source, &node, comment, budget)?;
                     }
-                    if transparent_doc_context(self.index.profile, node.kind())
+                    if self
+                        .index
+                        .profile
+                        .is_some_and(|profile| transparent_doc_context(profile, node.kind()))
                         && let Some(parent) = self.index.canonical.nodes[id.0].parent
                     {
                         self.index.canonical.nodes[id.0].owner_context =
@@ -356,11 +360,11 @@ impl<'s> Builder<'s> {
                         budget,
                         super::budget::WorkPhase::Classification,
                         || {
-                            if self.index.profile == Profile::Helper {
+                            let Some(profile) = self.index.profile else {
                                 return Ok(());
-                            }
+                            };
                             self.register::<T>(id, &node, ancestors, substitutions > 0, budget)?;
-                            self.recognize::<T>(id, &node, ancestors, budget)
+                            self.recognize::<T>(id, &node, ancestors, profile, budget)
                         },
                     )?;
                     self.record_children::<T>(id, &mut cursor, &mut children, &mut fields, budget)?;
@@ -391,7 +395,10 @@ impl<'s> Builder<'s> {
         children.clear();
         fields.clear();
         cursor.reset(node);
-        let record_fields = fields_needed(self.index.profile, node.kind());
+        let record_fields = self
+            .index
+            .profile
+            .is_some_and(|profile| fields_needed(profile, node.kind()));
         let mut more = cursor.goto_first_child();
         while more {
             budget.step()?;
@@ -424,7 +431,7 @@ impl<'s> Builder<'s> {
             let child_node = record.evidence.node();
             let attribute = child_node.kind() == "attribute_item";
             let trivia = T::is_comment(&child_node) || attribute;
-            if self.index.profile == Profile::Rust
+            if self.index.profile == Some(Profile::Rust)
                 && trivia
                 && let Some(start) = next_start
             {
@@ -440,7 +447,7 @@ impl<'s> Builder<'s> {
             if !trivia {
                 following = Some(child);
                 following_gap = false;
-            } else if self.index.profile == Profile::Rust && !attribute {
+            } else if self.index.profile == Some(Profile::Rust) && !attribute {
                 following_gap |= !self
                     .index
                     .source
@@ -459,6 +466,9 @@ impl<'s> Builder<'s> {
         in_substitution: bool,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
+        let Some(profile) = self.index.profile else {
+            return Ok(());
+        };
         if id.0 == 0 || self.shdoc.text() {
             return Ok(());
         }
@@ -476,11 +486,11 @@ impl<'s> Builder<'s> {
         }
         let wrapper_child = matches!(
             self.index.profile,
-            Profile::Jsdoc | Profile::BcaTypescriptSource
+            Some(Profile::Jsdoc | Profile::BcaTypescriptSource)
         ) && ancestors.parent(node).is_some_and(|parent| {
             matches!(parent.kind(), "export_statement" | "ambient_declaration")
         });
-        let typescript_child = self.index.profile == Profile::BcaTypescriptSource
+        let typescript_child = self.index.profile == Some(Profile::BcaTypescriptSource)
             && match node.kind() {
                 "function_expression" | "generator_function" | "class" => {
                     ancestors
@@ -523,7 +533,7 @@ impl<'s> Builder<'s> {
                 }
                 _ => false,
             };
-        if self.index.profile == Profile::Irules {
+        if self.index.profile == Some(Profile::Irules) {
             return Ok(());
         }
         let qualifies = if typescript_child {
@@ -533,14 +543,16 @@ impl<'s> Builder<'s> {
         } else {
             NativeRules::<T>::target(node, self.index.source.bytes(), ancestors, budget)?
         };
-        if qualifies || super::forms::slot_candidate(self.index.profile, node.kind()) {
-            if is_wrapper(self.index.profile, node.kind())
-                || super::forms::owner_pending(self.index.profile, node, ancestors)
-                || (self.index.profile == Profile::Doxygen && node.kind() == "expression_statement")
+        if qualifies || super::forms::slot_candidate(profile, node.kind()) {
+            if is_wrapper(profile, node.kind())
+                || super::forms::owner_pending(profile, node, ancestors)
+                || (self.index.profile == Some(Profile::Doxygen)
+                    && node.kind() == "expression_statement")
                 || node.has_error()
                 || conditional_kind(node.kind())
                 || node.is_missing()
-                || (self.index.profile == Profile::Shdoc && (self.shdoc.waits() || in_substitution))
+                || (self.index.profile == Some(Profile::Shdoc)
+                    && (self.shdoc.waits() || in_substitution))
             {
                 self.index.canonical.nodes[id.0].projection = Projection::Pending;
             } else {
@@ -555,7 +567,7 @@ impl<'s> Builder<'s> {
             let outer = &self.index.canonical.nodes[parent.0];
             // Only Doxygen's name index reads `name_scope`. A `\fn` reference
             // picks its scope from a shorter list (`named_document`).
-            if self.index.profile == Profile::Doxygen {
+            if self.index.profile == Some(Profile::Doxygen) {
                 let scope = if matches!(
                     outer.evidence.node().kind(),
                     "namespace_definition"
@@ -634,14 +646,15 @@ impl<'s> Builder<'s> {
         id: NodeId,
         node: &Node<'s>,
         ancestors: Ancestors<'s, '_>,
+        profile: Profile,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         budget.step()?;
-        if self.index.profile == Profile::Pod {
+        if self.index.profile == Some(Profile::Pod) {
             return self.pod_node(id, node, budget);
         }
         if !T::is_comment(node) {
-            if self.index.profile == Profile::Python {
+            if self.index.profile == Some(Profile::Python) {
                 self.python_string(node, ancestors, budget)?;
             }
             return Ok(());
@@ -652,20 +665,15 @@ impl<'s> Builder<'s> {
         if self.shdoc.withheld() {
             return self.shdoc_withhold::<T>(id, node, ancestors, budget);
         }
-        let assessment = super::forms::assess(
-            self.index.profile,
-            node,
-            ancestors,
-            &self.index.source,
-            budget,
-        )?;
+        let assessment =
+            super::forms::assess(profile, node, ancestors, &self.index.source, budget)?;
         if let Some((axis, reason)) = assessment.pending() {
             let parent = self.index.canonical.parent_or_root(id);
             let scope = self.index.canonical.nodes[parent.0].owner_context;
             let evidence = self.index.canonical.nodes[id.0].evidence;
             self.pend(scope, axis, reason, evidence);
         }
-        if self.index.profile == Profile::Irules {
+        if self.index.profile == Some(Profile::Irules) {
             return Ok(());
         }
         let mut marker_runs = Vec::new();
@@ -697,7 +705,7 @@ impl<'s> Builder<'s> {
         let retain = self.index.options.retain_unbound;
         for run in positional_runs {
             if let Some(run) = self.shdoc.confirm(run, retain, budget)? {
-                self.positional_run(run, budget)?;
+                self.positional_run(run, profile, budget)?;
             }
         }
         Ok(())
@@ -792,7 +800,7 @@ impl<'s> Builder<'s> {
                     ..Draft::new(vec![fragment], None, scope, DocumentRole::Primary)
                 };
                 self.local_target(&mut draft, local_node, budget)?;
-                if self.index.profile == Profile::BcaPhpSource
+                if self.index.profile == Some(Profile::BcaPhpSource)
                     && draft.role == DocumentRole::FilePackage
                     && let Some(target) = target
                 {
@@ -804,7 +812,7 @@ impl<'s> Builder<'s> {
                         draft.pending = kind == "expression_statement";
                     }
                 }
-                if self.index.profile == Profile::Doxygen
+                if self.index.profile == Some(Profile::Doxygen)
                     && crate::lang_helpers::doxygen::doxygen_member_after(
                         &self.index.source.bytes()[member.node.node().byte_range()],
                     )
@@ -856,6 +864,7 @@ impl<'s> Builder<'s> {
     fn positional_run(
         &mut self,
         run: positional::SourceRun<'s>,
+        profile: Profile,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let target = self.evidence_id(run.target)?;
@@ -869,12 +878,8 @@ impl<'s> Builder<'s> {
         let mut structural_tag = false;
         for member in run.members {
             budget.step()?;
-            structural_tag |= ldoc_standalone_member(
-                self.index.profile,
-                self.index.source.bytes(),
-                &member,
-                budget,
-            )?;
+            structural_tag |=
+                ldoc_standalone_member(profile, self.index.source.bytes(), &member, budget)?;
             let fragment = self.fragment(member.source, member.node, FragmentForm::Comment);
             if member.selected {
                 draft.fragments.push(fragment);
@@ -890,12 +895,7 @@ impl<'s> Builder<'s> {
             }
         }
         if !draft.fragments.is_empty() {
-            set_positional_target(
-                &mut draft,
-                self.index.profile,
-                run.selection,
-                structural_tag,
-            );
+            set_positional_target(&mut draft, profile, run.selection, structural_tag);
             self.drafts.push(draft);
         }
         Ok(())
@@ -912,7 +912,7 @@ impl<'s> Builder<'s> {
             return Ok(());
         }
         let raw = &self.index.source.bytes()[node.node().byte_range()];
-        if self.index.profile == Profile::Doxygen
+        if self.index.profile == Some(Profile::Doxygen)
             && let Some(command) =
                 crate::lang_helpers::doxygen::structural_command_with_budget(raw, budget)?
         {
@@ -926,7 +926,7 @@ impl<'s> Builder<'s> {
             return Ok(());
         }
         match self.index.profile {
-            Profile::Rust => {
+            Some(Profile::Rust) => {
                 if draft.scope.0 == 0 {
                     draft.target = Some(NodeId(0));
                     draft.role = DocumentRole::FilePackage;
@@ -944,12 +944,12 @@ impl<'s> Builder<'s> {
                     draft.pending = true;
                 }
             }
-            Profile::BcaPhpSource if draft.scope.0 == 0 => {
+            Some(Profile::BcaPhpSource) if draft.scope.0 == 0 => {
                 draft.target = Some(NodeId(0));
                 draft.role = DocumentRole::FilePackage;
             }
-            Profile::Jsdoc | Profile::BcaTypescriptSource => {
-                let file = if self.index.profile == Profile::BcaTypescriptSource {
+            Some(Profile::Jsdoc | Profile::BcaTypescriptSource) => {
+                let file = if self.index.profile == Some(Profile::BcaTypescriptSource) {
                     crate::lang_helpers::doc_text::tsdoc_module_with_budget(raw, budget)?
                 } else {
                     crate::lang_helpers::doc_text::jsdoc_file_with_budget(raw, budget)?
@@ -1029,8 +1029,12 @@ impl<'s> Builder<'s> {
         Ok(())
     }
 
-    fn finish(&mut self, budget: &CollectionBudget) -> Result<(), CollectionError> {
-        if self.index.profile == Profile::Irules {
+    fn finish(
+        &mut self,
+        profile: Profile,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
+        if self.index.profile == Some(Profile::Irules) {
             self.irules_unbound(budget)?;
         }
         self.pod_end(budget)?;
@@ -1040,7 +1044,7 @@ impl<'s> Builder<'s> {
         let mut resolver = std::mem::take(&mut self.names).into_resolver();
         for draft in std::mem::take(&mut self.drafts) {
             budget.step()?;
-            self.document(draft, &mut resolver, budget)?;
+            self.document(draft, &mut resolver, profile, budget)?;
         }
         self.candidate_qualifications(&resolver, budget)?;
         self.pending_scopes(budget)?;

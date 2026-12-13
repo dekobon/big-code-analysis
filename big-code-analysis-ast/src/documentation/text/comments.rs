@@ -772,7 +772,7 @@ mod remediation_tests {
         for document in index.documents() {
             for at in 0..document.get().fragment_count() {
                 let fragment = index.facts().document_fragment(document, at).unwrap();
-                let profile = index.profile();
+                let profile = index.profile().unwrap();
                 let block = prepare(profile, &index.source, fragment.get(), &NoBudget, false);
                 for line in block.unwrap().lines {
                     let content = line.content;

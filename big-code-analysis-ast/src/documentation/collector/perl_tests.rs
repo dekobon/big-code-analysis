@@ -457,7 +457,7 @@ fn published(index: &DocumentationIndex<'_>, root: tree_sitter::Node<'_>) -> Vie
         )
     );
     assert_eq!(filed.associations().len(), ordered.len());
-    assert_eq!(index.profile(), Profile::Pod);
+    assert_eq!(index.profile(), Some(Profile::Pod));
     assert_eq!(index.capability(), Capability::Partial);
     // POD has no command that names a declaration, so no qualification record exists.
     assert_eq!(index.qualifications().len(), 0);

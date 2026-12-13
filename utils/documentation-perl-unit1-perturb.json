@@ -13,8 +13,8 @@
     {
       "name": "perl-reader-runs-for-every-profile",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "        if self.index.profile == Profile::Pod {\n            return self.pod_node(id, node, budget);",
-      "new": "        if self.index.profile != Profile::Helper {\n            return self.pod_node(id, node, budget);",
+      "old": "        if self.index.profile == Some(Profile::Pod) {\n            return self.pod_node(id, node, budget);",
+      "new": "        if self.index.profile.is_some() {\n            return self.pod_node(id, node, budget);",
       "expect": ["documentation::collector::csharp_tests::csharp_declaration_kinds_own_their_leading_xml_documentation"]
     },
     {
@@ -236,8 +236,8 @@
     {
       "name": "perl-file-is-no-owner",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "    if profile != Profile::Helper {\n        builder.add_owner(root_id, Owner::File(root_evidence));",
-      "new": "    if profile != Profile::Helper && profile != Profile::Pod {\n        builder.add_owner(root_id, Owner::File(root_evidence));",
+      "old": "    if profile.is_some() {\n        builder.add_owner(root_id, Owner::File(root_evidence));",
+      "new": "    if profile.is_some() && profile != Some(Profile::Pod) {\n        builder.add_owner(root_id, Owner::File(root_evidence));",
       "expect": ["documentation::collector::perl_tests::perl_empty_source_has_the_file_owner_and_nothing_else"]
     },
     {
@@ -313,7 +313,7 @@
     {
       "name": "perl-pending-text-is-reported-for-every-profile",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        if self.index.profile == Profile::Pod && matches!(composed.content, Content::PendingAdapter)\n        {",
+      "old": "        if self.index.profile == Some(Profile::Pod)\n            && matches!(composed.content, Content::PendingAdapter)\n        {",
       "new": "        if matches!(composed.content, Content::PendingAdapter) {",
       "expect": ["documentation::collector::cost_tests::pending_scope_relations_are_shared_instead_of_copied_per_owner"]
     },
@@ -488,8 +488,8 @@
     {
       "name": "perl-sub-is-registered-as-an-owner",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "        if qualifies || super::forms::slot_candidate(self.index.profile, node.kind()) {",
-      "new": "        if qualifies\n            || super::forms::slot_candidate(self.index.profile, node.kind())\n            || (self.index.profile == Profile::Pod && node.kind() == \"function_definition\")\n        {",
+      "old": "        if qualifies || super::forms::slot_candidate(profile, node.kind()) {",
+      "new": "        if qualifies\n            || super::forms::slot_candidate(profile, node.kind())\n            || (self.index.profile == Some(Profile::Pod) && node.kind() == \"function_definition\")\n        {",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::perl_pod_block_in_a_body_is_scoped_to_the_body"]
     },
     {

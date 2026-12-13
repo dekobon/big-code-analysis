@@ -24,8 +24,8 @@
     {
       "name": "typescript-projection-isolation",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "self.index.profile == Profile::Jsdoc",
-      "new": "matches!(self.index.profile, Profile::Jsdoc | Profile::BcaTypescriptSource)",
+      "old": "self.index.profile == Some(Profile::Jsdoc)",
+      "new": "matches!(self.index.profile, Some(Profile::Jsdoc | Profile::BcaTypescriptSource))",
       "expect": [
         "documentation::collector::js_tests::typescript_variable_binding_is_owned_by_its_declarator_node"
       ]
@@ -162,7 +162,7 @@
       "name": "broken-declaration-bypasses-error-guard",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "if node.has_error()\n            || node.is_missing()",
-      "new": "if (node.has_error() && self.index.profile != Profile::Jsdoc)\n            || node.is_missing()",
+      "new": "if (node.has_error() && self.index.profile != Some(Profile::Jsdoc))\n            || node.is_missing()",
       "expect": [
         "documentation::collector::js_tests::javascript_variable_pattern_and_broken_initializer_never_get_an_owner",
         "documentation::collector::js_tests::mozjs_variable_pattern_and_broken_initializer_never_get_an_owner"

@@ -144,7 +144,8 @@ fn projection(index: &DocumentationIndex<'_>) -> serde_json::Value {
                     match index.associated_owner(*association, 0).unwrap().get() {
                         Owner::Node(declared) => Some(declared.node()),
                         Owner::Group(group)
-                            if index.profile() == Profile::Elixir && group.pieces().len() == 1 =>
+                            if index.profile() == Some(Profile::Elixir)
+                                && group.pieces().len() == 1 =>
                         {
                             Some(group.pieces()[0].node().unwrap().node())
                         }
@@ -280,7 +281,7 @@ fn check_policy(ast: &Ast, lang: LANG, expected: Expectation, filename: Option<&
     match expected {
         Expectation::Row(profile) | Expectation::FileDocument(profile) => {
             let index = result.unwrap();
-            assert_eq!(index.profile(), profile, "{lang}");
+            assert_eq!(index.profile(), Some(profile), "{lang}");
             assert_eq!(index.capability(), Capability::Partial, "{lang}");
             assert_eq!(index.assessments().len(), 0, "{lang}");
             assert_eq!(index.context().logical_filename(), filename, "{lang}");
@@ -292,7 +293,7 @@ fn check_policy(ast: &Ast, lang: LANG, expected: Expectation, filename: Option<&
         }
         Expectation::Helper => {
             let index = result.unwrap();
-            assert_eq!(index.profile(), Profile::Helper, "{lang}");
+            assert_eq!(index.profile(), None, "{lang}");
             assert_eq!(index.capability(), Capability::NoDeclarationModel, "{lang}");
             assert_eq!(index.documents().len(), 0, "{lang}");
             assert_eq!(index.associations().len(), 0, "{lang}");
@@ -401,7 +402,7 @@ fn irules_promised_leading_procedure_form_is_available() {
             DocumentationOptions::default(),
         )
         .unwrap();
-    assert_eq!(index.profile(), Profile::Irules);
+    assert_eq!(index.profile(), Some(Profile::Irules));
     assert_eq!(index.capability(), Capability::Partial);
     let docs: Vec<_> = index.documents().collect();
     assert_eq!(docs.len(), 1);
@@ -994,7 +995,7 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         }
                     }
                     "perl-mixed.pl" => {
-                        assert_eq!(index.profile(), Profile::Pod, "{path}");
+                        assert_eq!(index.profile(), Some(Profile::Pod), "{path}");
                         let documents: Vec<_> = index.documents().collect();
                         let [document] = documents.as_slice() else {
                             panic!("{path}: only the mixed POD block is selected")

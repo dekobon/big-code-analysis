@@ -184,7 +184,7 @@ impl<'s> Builder<'s> {
 
     /// The end of the walk: the rest of the input is searched.
     pub(super) fn pod_end(&mut self, budget: &CollectionBudget) -> Result<(), CollectionError> {
-        if self.index.profile != Profile::Pod {
+        if self.index.profile != Some(Profile::Pod) {
             return Ok(());
         }
         let end = self.index.source.bytes().len();
@@ -261,7 +261,8 @@ impl<'s> Builder<'s> {
     /// document, not a document without text.
     pub(super) fn pod_pending_text(&mut self, document: DocumentId) {
         let composed = &self.index.facts.documents[document.0];
-        if self.index.profile == Profile::Pod && matches!(composed.content, Content::PendingAdapter)
+        if self.index.profile == Some(Profile::Pod)
+            && matches!(composed.content, Content::PendingAdapter)
         {
             let block = self.index.facts.fragments[composed.fragments[0].0].node;
             self.file_pending(block, AssessmentAxis::Composition, MIXED, Some(document));

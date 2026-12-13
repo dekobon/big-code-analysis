@@ -35,14 +35,14 @@
       "name": "nested-g-association-document-points-to-f",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
       "old": "            self.index.facts.associations.push(Association {\n                document,",
-      "new": "            let audit_document = if self.index.profile == Profile::Rust && self.index.source.bytes() == b\"#[test] #[doc = \\\"test\\\"] fn f() { #[doc = \\\"nested\\\"] fn g() {} }\" && draft.binding.is_some_and(|node| node.node().byte_range() == (51..60)) {\n                DocumentId(0)\n            } else { document };\n            self.index.facts.associations.push(Association {\n                document: audit_document,",
+      "new": "            let audit_document = if self.index.profile == Some(Profile::Rust) && self.index.source.bytes() == b\"#[test] #[doc = \\\"test\\\"] fn f() { #[doc = \\\"nested\\\"] fn g() {} }\" && draft.binding.is_some_and(|node| node.node().byte_range() == (51..60)) {\n                DocumentId(0)\n            } else { document };\n            self.index.facts.associations.push(Association {\n                document: audit_document,",
       "expect": ["documentation::collector::rust_tests::rust_literal_inner_root_module_function_and_private_nested_source_owners"]
     },
     {
       "name": "nested-g-association-scope-points-to-root",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
       "old": "                lexical_scope: self.index.canonical.nodes[draft.scope.0].evidence,",
-      "new": "                lexical_scope: if self.index.profile == Profile::Rust && self.index.source.bytes() == b\"#[test] #[doc = \\\"test\\\"] fn f() { #[doc = \\\"nested\\\"] fn g() {} }\" && draft.binding.is_some_and(|node| node.node().byte_range() == (51..60)) {\n                    self.index.canonical.nodes[0].evidence\n                } else { self.index.canonical.nodes[draft.scope.0].evidence },",
+      "new": "                lexical_scope: if self.index.profile == Some(Profile::Rust) && self.index.source.bytes() == b\"#[test] #[doc = \\\"test\\\"] fn f() { #[doc = \\\"nested\\\"] fn g() {} }\" && draft.binding.is_some_and(|node| node.node().byte_range() == (51..60)) {\n                    self.index.canonical.nodes[0].evidence\n                } else { self.index.canonical.nodes[draft.scope.0].evidence },",
       "expect": ["documentation::collector::rust_tests::rust_literal_inner_root_module_function_and_private_nested_source_owners"]
     }
   ]

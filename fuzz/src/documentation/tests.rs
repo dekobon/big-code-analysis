@@ -39,10 +39,10 @@ fn positive(index: &DocumentationIndex<'_>, row: &Value) {
     let owner = index.associated_owner(association, 0).unwrap();
     let node = match (owner.get(), index.profile()) {
         // An Elixir definition is a group of its clauses, also with one clause.
-        (Owner::Group(group), Profile::Elixir) if group.pieces().len() == 1 => {
+        (Owner::Group(group), Some(Profile::Elixir)) if group.pieces().len() == 1 => {
             group.pieces()[0].node().expect("a clause is a syntax node")
         }
-        (Owner::Node(node), profile) if profile != Profile::Elixir => *node,
+        (Owner::Node(node), profile) if profile != Some(Profile::Elixir) => *node,
         _ => panic!("positive must have a real declaration"),
     };
     assert_eq!(node.node().byte_range(), range(&row["owner"]));

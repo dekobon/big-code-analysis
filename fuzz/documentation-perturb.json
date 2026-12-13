@@ -149,14 +149,14 @@
       "name": "unlink-pending-name-assessment-from-its-document",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
       "old": "            node: draft.binding,\n            document: Some(document),",
-      "new": "            node: draft.binding,\n            document: (self.index.profile != Profile::Doxygen).then_some(document),",
+      "new": "            node: draft.binding,\n            document: (self.index.profile != Some(Profile::Doxygen)).then_some(document),",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     },
     {
       "name": "generic-reason-for-pending-name",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "} else if self.index.profile == Profile::Doxygen && draft.target.is_none() {",
-      "new": "} else if self.index.profile == Profile::Doxygen && draft.target.is_none() && false {",
+      "old": "} else if self.index.profile == Some(Profile::Doxygen) && draft.target.is_none() {",
+      "new": "} else if self.index.profile == Some(Profile::Doxygen) && draft.target.is_none() && false {",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     },
     {

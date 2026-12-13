@@ -16,7 +16,7 @@ use big_code_analysis_ast::{
     cancel::ParseCancel,
     documentation::{
         Capability, CollectionError, DocumentationContext, DocumentationIndex,
-        DocumentationOptions, collect,
+        DocumentationOptions, Profile, collect,
     },
 };
 use header::{ExtraChecks, Input, Mode, expected_profile};
@@ -229,7 +229,7 @@ fn check_parse(
     } = *parsed;
     let result = parsed.collect(options);
     let profile = match expected_profile(language, options.profile()) {
-        Ok(profile) => profile,
+        Ok(profile) => Some(profile).filter(|&profile| profile != Profile::Helper),
         Err(expected) => {
             require(
                 result.err() == Some(expected),

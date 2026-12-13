@@ -138,7 +138,7 @@
       "name": "ldoc-field-error-guard-disabled",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "if node.has_error()\n            || node.is_missing()",
-      "new": "if (node.has_error() && self.index.profile != Profile::Ldoc)\n            || node.is_missing()",
+      "new": "if (node.has_error() && self.index.profile != Some(Profile::Ldoc))\n            || node.is_missing()",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved"
       ]
@@ -201,7 +201,7 @@
       "name": "ldoc-uncovered-node-is-projected",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": ".covers_with_budget(node.byte_range(), budget)?\n        {",
-      "new": ".covers_with_budget(node.byte_range(), budget)?\n                && self.index.profile != Profile::Ldoc\n        {",
+      "new": ".covers_with_budget(node.byte_range(), budget)?\n                && self.index.profile != Some(Profile::Ldoc)\n        {",
       "expect": [
         "documentation::collector::lua_tests::lua_unit2_excluded_name_and_comment_gap_do_not_attach"
       ]

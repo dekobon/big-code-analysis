@@ -1144,7 +1144,7 @@ fn named_profiles_distinguish_deferred_incompatible_and_available() {
                 assert_eq!(
                     parser
                         .documentation(&context, &options)
-                        .map(|index| index.profile()),
+                        .map(|index| index.profile().unwrap_or(Profile::Helper)),
                     expected
                 );
                 assert_eq!(
@@ -1155,7 +1155,7 @@ fn named_profiles_distinguish_deferred_incompatible_and_available() {
                         &context,
                         &options
                     )
-                    .map(|index| index.profile()),
+                    .map(|index| index.profile().unwrap_or(Profile::Helper)),
                     expected
                 );
             }
@@ -1239,7 +1239,7 @@ fn rendering_a_fragment_without_source_pieces_is_an_error() {
             super::NodeId(0),
             DocumentRole::Primary,
         );
-        let composed = builder.document(draft, &mut resolver, &budget);
+        let composed = builder.document(draft, &mut resolver, Profile::Doxygen, &budget);
         let expected = if empty {
             Err(CollectionError::Source(SourceError::Excluded))
         } else {

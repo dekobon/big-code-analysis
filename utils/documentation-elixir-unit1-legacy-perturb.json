@@ -13,7 +13,7 @@
     {
       "name": "elixir-pass-is-not-run",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "    if profile == Profile::Elixir {\n        builder.elixir_attributes(&budget)?;\n    }\n",
+      "old": "    if profile == Some(Profile::Elixir) {\n        builder.elixir_attributes(&budget)?;\n    }\n",
       "new": "",
       "expect": ["metrics::loc::documentation_tests::documentation_elixir_source_and_legacy_views_are_independent"]
     },
