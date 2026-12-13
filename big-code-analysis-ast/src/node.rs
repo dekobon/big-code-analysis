@@ -20,7 +20,7 @@ pub(crate) use budgeted::child;
 mod parser_cache;
 
 pub use ancestors::{AncestorIter, Ancestors, ChildAncestors, FoldCache, SiblingCache};
-pub(crate) use ancestors::{FoldLane, MemoQuestion, NodeMemo, WordSlot};
+pub(crate) use ancestors::{FoldLane, MemoQuestion, NodeMemo, SpanQuestion, WordSlot};
 #[doc(hidden)]
 pub use ancestors::{
     GateLane, KindLane, LevelQuestion, NodeQuestion, WIDE_PARENT, child_chains_derived,

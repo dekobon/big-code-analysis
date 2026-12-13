@@ -4,7 +4,7 @@
 use crate::Python;
 use crate::lang_helpers::doc_comment::node_bytes;
 use crate::node::child;
-use crate::node::{AncestorIter, Ancestors, Cursor, FoldLane, Node};
+use crate::node::{AncestorIter, Ancestors, Cursor, FoldLane, Node, SpanQuestion};
 use crate::work::budget::{NoBudget, WorkBudget, infallible, same_bytes};
 use std::ops::Range;
 
@@ -650,34 +650,38 @@ fn body_owner_with_budget<'a, 'code, B: WorkBudget>(
     if container.kind_id() == Python::Module {
         return Ok(Some((container, Attributes::Names)));
     }
-    let Some((owner, _)) = up.next().filter(|_| python_is_block(&container)) else {
+    let Some((owner, outer)) = up.next().filter(|_| python_is_block(&container)) else {
         return Ok(None);
     };
-    Ok(owner_attributes_with_budget(&owner, up, code, budget)?
+    Ok(owner_attributes_with_budget(&owner, outer, code, budget)?
         .map(|attributes| (owner, attributes)))
 }
 
 /// What the body of `owner` — a class or function definition — makes of
-/// the assignments in it; `None` for any other owner. `up` continues
-/// from `owner`'s parent. Charged by the search for the receiver of
-/// `__init__`.
+/// the assignments in it; `None` for any other owner. `ancestors` is
+/// `owner`'s chain. Charged by the search for the receiver of `__init__`,
+/// which a walk that lends a `FoldCache` makes once per function: every
+/// docstring run and `#:` comment in the body asks, and the search steps
+/// over each extra before the receiver (PERF-4, #1654).
 fn owner_attributes_with_budget<'code, B: WorkBudget>(
     owner: &Node,
-    up: AncestorIter<'_, '_>,
+    ancestors: Ancestors<'_, '_>,
     code: &'code [u8],
     budget: &B,
 ) -> Result<Option<Attributes<'code>>, B::Error> {
     if owner.kind_id() == Python::ClassDefinition {
         Ok(Some(Attributes::Names))
     } else if owner.kind_id() == Python::FunctionDefinition {
-        let receiver = if is_class_init(owner, up, code) {
-            first_parameter_name_with_budget(owner, code, budget)?
+        let receiver = if is_class_init(owner, ancestors.iter(owner), code) {
+            ancestors.try_memoised_span(SpanQuestion::InitReceiver, owner, || {
+                first_parameter_name_with_budget(owner, budget)
+            })?
         } else {
             None
         };
-        Ok(Some(
-            receiver.map_or(Attributes::Nothing, Attributes::OfSelf),
-        ))
+        Ok(Some(receiver.map_or(Attributes::Nothing, |name| {
+            Attributes::OfSelf(code.get(name).unwrap_or(&[]))
+        })))
     } else {
         Ok(None)
     }
@@ -703,17 +707,18 @@ fn is_class_init(function: &Node, up: AncestorIter<'_, '_>, code: &[u8]) -> bool
             .is_some_and(|class| class.kind_id() == Python::ClassDefinition)
 }
 
-/// The name of `function`'s first parameter, typed or not. The extras
-/// are named, and formatters put a comment right after the `(` of an
-/// exploded signature (`def __init__(  # noqa: PLR0913`), a `\` too
-/// (`def __init__( \`), so both are skipped.
+/// The byte range of the name of `function`'s first parameter, typed or
+/// not. The extras are named, and formatters put a comment right after
+/// the `(` of an exploded signature (`def __init__(  # noqa: PLR0913`), a
+/// `\` too (`def __init__( \`), so both are skipped. `None` where the
+/// first parameter has no plain name: none at all, `*args`, or an
+/// `ERROR` the grammar recovered to.
 ///
 /// Charged one step for each child read on the way to the name.
-fn first_parameter_name_with_budget<'code, B: WorkBudget>(
+fn first_parameter_name_with_budget<B: WorkBudget>(
     function: &Node,
-    code: &'code [u8],
     budget: &B,
-) -> Result<Option<&'code [u8]>, B::Error> {
+) -> Result<Option<Range<usize>>, B::Error> {
     let Some(parameters) = function.child_by_field_name("parameters") else {
         return Ok(None);
     };
@@ -727,7 +732,7 @@ fn first_parameter_name_with_budget<'code, B: WorkBudget>(
     };
     Ok(name
         .filter(|name| name.kind_id() == Python::Identifier)
-        .map(|name| node_bytes(&name, code)))
+        .map(|name| name.start_byte()..name.end_byte()))
 }
 
 /// Whether `value` is a literal Python stores as a docstring: a `str`, not
@@ -1029,14 +1034,14 @@ fn ends_block_above_assignment<B: WorkBudget>(
     }
     // The comment precedes a body's first statement, so the grammar made
     // it the class's or function's child, ahead of the body block.
-    let mut up = ancestors.iter(comment);
-    let (Some((owner, _)), Some(first)) = (up.next(), child(&next, Node::is_named, budget)?) else {
+    let owner = ancestors.iter(comment).next();
+    let (Some((owner, outer)), Some(first)) = (owner, child(&next, Node::is_named, budget)?) else {
         return Ok(false);
     };
     if first.start_row() != below {
         return Ok(false);
     }
-    match owner_attributes_with_budget(&owner, up, code, budget)? {
+    match owner_attributes_with_budget(&owner, outer, code, budget)? {
         Some(attributes) => attributes.documented_by_with_budget(&first, code, budget),
         None => Ok(false),
     }
@@ -1797,6 +1802,162 @@ mod tests {
                 (Ok(run), vec![(string, string)], 6, 4, 1)
             );
             completed_fails_at_each_step(source, "string", string, 6, run);
+        }
+
+        /// A class whose `__init__` has `k` comments before `self` and `m`
+        /// members in its body: docstring runs that `1` ends, or `#:` comments
+        /// above an assignment to an attribute of `self`. The generator of
+        /// `python_init_receiver_is_found_once_per_function`.
+        fn init_members(k: usize, m: usize, comments: bool) -> String {
+            use std::fmt::Write as _;
+            let mut source = format!("class C:\n def __init__({}self):\n", "#c\n".repeat(k));
+            for at in 0..m {
+                if comments {
+                    write!(source, "  #: d\n  self.a{at} = 1\n").unwrap();
+                } else {
+                    source.push_str("  \"\"\"d\"\"\"\n  1\n");
+                }
+            }
+            source
+        }
+
+        /// What the two kernels the LOC metric's readers call give over one
+        /// walk of `source` that lends a `FoldCache`, as the metric walk does:
+        /// the steps charged, the strings that complete a documentation run and
+        /// the comments that complete a Sphinx block.
+        fn legacy_kernels(source: &[u8]) -> (usize, usize, usize) {
+            let budget = Counting::default();
+            let (mut runs, mut blocks) = (0, 0);
+            crate::test_support::for_each_node_with_sibling_cache::<PythonCode>(
+                source,
+                |node, ancestors| match node.kind() {
+                    "string" => {
+                        let run = completed_docstring_run_with_budget(
+                            node,
+                            source,
+                            ancestors,
+                            &budget,
+                            |_, _| {},
+                        );
+                        runs += usize::from(run.unwrap().is_some());
+                    }
+                    "comment" => {
+                        let documents =
+                            python_sphinx_doc_comment_with_budget(node, source, ancestors, &budget);
+                        blocks += usize::from(documents.unwrap());
+                    }
+                    _ => {}
+                },
+            );
+            (budget.steps.get(), runs, blocks)
+        }
+
+        /// The LOC metric's readers, `python_documentation_string_run` and
+        /// `python_sphinx_doc_comment`, pass `NoBudget` to the kernels the
+        /// collector charges, so they are measured through those kernels: eight
+        /// more docstring runs or `#:` comments cost the same steps behind 4
+        /// comments before `self` as behind 64 (PERF-4, #1654).
+        #[test]
+        fn legacy_readers_find_the_init_receiver_once_per_function() {
+            let sizes = [(8, 4), (16, 4), (8, 64), (16, 64)];
+            let [runs, comments] = [false, true].map(|comments| {
+                sizes.map(|(m, k)| legacy_kernels(init_members(k, m, comments).as_bytes()))
+            });
+            for ((m, _), (run, comment)) in sizes.iter().zip(runs.iter().zip(&comments)) {
+                // expected: the body's first string is the function's docstring
+                // and every later one follows `1`, which is no assignment; every
+                // `#:` comment documents `self.a{i}`.
+                assert_eq!((run.1, run.2), (1, 0), "{runs:?}");
+                assert_eq!((comment.1, comment.2), (0, *m), "{comments:?}");
+            }
+            // The steps eight more members add, behind 4 comments and behind 64.
+            let added = |costs: [(usize, usize, usize); 4]| {
+                let [few, many, few_wide, many_wide] = costs.map(|cost| cost.0);
+                (many - few, many_wide - few_wide)
+            };
+            let (run_steps, comment_steps) = (added(runs), added(comments));
+            // expected: the receiver is searched once per function, so the k
+            // comments before it are not charged again for each of the eight
+            // added members: 8 x (64 - 4) = 480 steps more if they were.
+            assert_eq!(
+                (run_steps.1, comment_steps.1),
+                (run_steps.0, comment_steps.0),
+                "{runs:?} {comments:?}"
+            );
+            // expected: at m = 8, the 60 more comments before `self` cost 60
+            // steps, the one search stepping over each of them once.
+            for costs in [runs, comments] {
+                assert_eq!(costs[2].0 - costs[0].0, 64 - 4, "{runs:?} {comments:?}");
+            }
+        }
+
+        /// Whether each string and each comment of `source` completes a
+        /// documentation run or a Sphinx block, in source order, through a
+        /// walk that lends a `FoldCache` (`memoised`) or a bare chain.
+        fn completions(source: &[u8], memoised: bool) -> Vec<(usize, bool)> {
+            let mut answers = Vec::new();
+            let mut ask = |node: &Node<'_>, ancestors: Ancestors<'_, '_>| {
+                let answer = match node.kind() {
+                    "string" => infallible(completed_docstring_run_with_budget(
+                        node,
+                        source,
+                        ancestors,
+                        &NoBudget,
+                        |_, _| {},
+                    ))
+                    .is_some(),
+                    "comment" => infallible(python_sphinx_doc_comment_with_budget(
+                        node, source, ancestors, &NoBudget,
+                    )),
+                    _ => return,
+                };
+                answers.push((node.start_byte(), answer));
+            };
+            if memoised {
+                let (_, recovered) =
+                    crate::test_support::for_each_node_with_sibling_cache_tolerating_errors::<
+                        PythonCode,
+                    >(source, &mut ask);
+                assert!(recovered, "the fixture holds parameter lists with an ERROR");
+            } else {
+                crate::test_support::for_each_node_with_chain_tolerating_errors::<PythonCode>(
+                    source,
+                    |node, chain| ask(node, Ancestors::known(chain)),
+                );
+            }
+            answers
+        }
+
+        /// The receiver a walk memoises for each `__init__` answers as the
+        /// search did for every member (PERF-4, #1654). No parameter, a
+        /// `*args` first and an `ERROR` first give no receiver, so neither the
+        /// docstring nor the `#:` comment documents `self.x`; an `ERROR` after
+        /// `self` and a receiver named `this` still give one. Each `__init__`
+        /// follows one whose receiver is `self`, so a memo that answered one
+        /// function for another would document the next three, or miss `this`.
+        #[test]
+        fn init_receiver_memo_answers_each_function_as_the_search_does() {
+            use std::fmt::Write as _;
+            let mut source = String::new();
+            for list in ["self", "", "*args", ", self", "self, 1", "this"] {
+                let object = if list == "this" { "this" } else { "self" };
+                write!(
+                    source,
+                    "class C:\n    def __init__({list}):\n        {object}.x = 1\n        \
+                     \"doc\"\n        #: c\n        {object}.y = 2\n"
+                )
+                .unwrap();
+            }
+            let memoised = completions(source.as_bytes(), true);
+            assert_eq!(memoised, completions(source.as_bytes(), false));
+            // expected: one string and one comment for each `__init__`, each
+            // completing where its list gives a receiver.
+            let documented: Vec<_> = memoised.iter().map(|&(_, answer)| answer).collect();
+            let expected: Vec<_> = [true, false, false, false, true, true]
+                .iter()
+                .flat_map(|&receiver| [receiver, receiver])
+                .collect();
+            assert_eq!(documented, expected, "{memoised:?}");
         }
 
         #[test]

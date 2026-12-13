@@ -7,6 +7,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::ops::Range;
 
 use super::Ancestors;
 use super::chain::Chain;
@@ -310,15 +311,19 @@ impl<'tree, 'chain> Ancestors<'tree, 'chain> {
         node: &Node<'_>,
         answer: impl FnOnce() -> Result<bool, E>,
     ) -> Result<bool, E> {
-        let memo = self.node_memo(question);
-        if let Some(known) = memo.and_then(|memo| memo.get(node)) {
-            return Ok(known);
-        }
-        let answer = answer()?;
-        if let Some(memo) = memo {
-            memo.set(node, answer);
-        }
-        Ok(answer)
+        memo_or(self.node_memo(question), node, answer)
+    }
+
+    /// [`try_memoised`](Self::try_memoised) for a [`SpanQuestion`], whose
+    /// answer is a byte range of the source, or `None`.
+    pub(crate) fn try_memoised_span<E>(
+        self,
+        question: SpanQuestion,
+        node: &Node<'_>,
+        answer: impl FnOnce() -> Result<Option<Range<usize>>, E>,
+    ) -> Result<Option<Range<usize>>, E> {
+        let memo = self.folds.map(|cache| &cache.spans[question as usize]);
+        memo_or(memo, node, answer)
     }
 
     /// [`memoised`](Self::memoised) on a [`NodeQuestion`], for the metric
@@ -382,6 +387,23 @@ impl<'tree, 'chain> Ancestors<'tree, 'chain> {
     pub(crate) fn memoises_folds(self) -> bool {
         self.folds.is_some() && self.chain.is_some()
     }
+}
+
+// `node`'s answer in `memo`, where a walk lent one and an earlier ask stored
+// it; otherwise `answer()`, stored in `memo` when there is one.
+fn memo_or<T: Clone, E>(
+    memo: Option<&NodeMemo<T>>,
+    node: &Node<'_>,
+    answer: impl FnOnce() -> Result<T, E>,
+) -> Result<T, E> {
+    if let Some(known) = memo.and_then(|memo| memo.get(node)) {
+        return Ok(known);
+    }
+    let answer = answer()?;
+    if let Some(memo) = memo {
+        memo.set(node, answer.clone());
+    }
+    Ok(answer)
 }
 
 // The deepest depth at or above `from` whose slot still holds the state of
@@ -614,6 +636,27 @@ impl MemoQuestion {
 
 const _: () = assert!(MemoQuestion::YardLeading as usize + 1 == MemoQuestion::COUNT);
 
+/// Which memoised per-node question a [`FoldCache`] span memo holds: one
+/// whose answer is a byte range of the source, or `None`, where a
+/// [`MemoQuestion`]'s is a `bool`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SpanQuestion {
+    /// Python: the name of a class's `__init__`'s first parameter, which
+    /// its attribute docstrings and `#:` comments document attributes of.
+    /// Asked of the function once for each docstring run and `#:` comment
+    /// in its body, and the search steps over every comment and `\` before
+    /// the parameter, so `m` of them behind `k` extras cost `m × k`
+    /// (PERF-4, #1654).
+    InitReceiver,
+}
+
+impl SpanQuestion {
+    /// How many span memos a [`FoldCache`] holds; one per variant above.
+    const COUNT: usize = 1;
+}
+
+const _: () = assert!(SpanQuestion::InitReceiver as usize + 1 == SpanQuestion::COUNT);
+
 /// The per-node questions the metric crate memoises through
 /// [`Ancestors::memoised_answer`], one per [`MemoQuestion`] memo of the
 /// walk's [`FoldCache`]. A subset of [`MemoQuestion`], as [`GateLane`]
@@ -672,8 +715,9 @@ impl LevelQuestion {
 
 /// The per-depth states of the walk's memoised folds, for
 /// `Ancestors::fold_down` (#1597), the per-node memos for
-/// `Ancestors::node_memo`, and the word slots keyed on the node the
-/// walk is visiting (`Ancestors::classified`).
+/// `Ancestors::node_memo` and `Ancestors::try_memoised_span`, and the
+/// word slots keyed on the node the walk is visiting
+/// (`Ancestors::classified`).
 ///
 /// One slot per depth and lane, keyed by the id of the ancestor at that
 /// depth: the state folded over every ancestor above it. Interior
@@ -688,6 +732,7 @@ impl LevelQuestion {
 pub struct FoldCache {
     lanes: [RefCell<Vec<(usize, u8)>>; FoldLane::COUNT],
     nodes: [NodeMemo; MemoQuestion::COUNT],
+    spans: [NodeMemo<Option<Range<usize>>>; SpanQuestion::COUNT],
     words: [Cell<(usize, u8)>; WordSlot::COUNT],
     /// The id of the node the walk is visiting, as [`Ancestors::for_walk`]
     /// or [`Ancestors::for_walk_without_siblings`] last recorded it; 0 —
@@ -765,19 +810,20 @@ const _: () = assert!(WordSlot::SourceDocMarker as usize + 1 == WordSlot::COUNT)
 /// [`Ancestors::nearest_level_answer`] stores only from a whole chain.
 /// Unlike a [`FoldLane`] slot the entry is not keyed by depth, so an
 /// answer stored for one sibling subtree serves every later question
-/// about it (#1613). Each holds one [`MemoQuestion`].
+/// about it (#1613). Each holds one [`MemoQuestion`], whose answer is a
+/// `bool`, or one [`SpanQuestion`], whose answer is a byte range.
 #[derive(Debug, Default)]
-pub(crate) struct NodeMemo(RefCell<HashMap<usize, bool>>);
+pub(crate) struct NodeMemo<T = bool>(RefCell<HashMap<usize, T>>);
 
-impl NodeMemo {
+impl<T: Clone> NodeMemo<T> {
     /// The stored answer for `node`, if any.
-    pub(crate) fn get(&self, node: &Node<'_>) -> Option<bool> {
+    pub(crate) fn get(&self, node: &Node<'_>) -> Option<T> {
         memo_probes::record();
-        self.0.borrow().get(&node.id()).copied()
+        self.0.borrow().get(&node.id()).cloned()
     }
 
     /// Stores `answer` for `node`.
-    pub(crate) fn set(&self, node: &Node<'_>, answer: bool) {
+    pub(crate) fn set(&self, node: &Node<'_>, answer: T) {
         self.0.borrow_mut().insert(node.id(), answer);
     }
 }

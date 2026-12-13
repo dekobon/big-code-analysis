@@ -20,7 +20,7 @@ pub(crate) use folds::memo_probes;
 pub use folds::{
     FoldCache, GateLane, KindLane, LevelQuestion, NodeQuestion, fold_slot_probes, fold_steps,
 };
-pub(crate) use folds::{FoldLane, MemoQuestion, NodeMemo, WordSlot};
+pub(crate) use folds::{FoldLane, MemoQuestion, NodeMemo, SpanQuestion, WordSlot};
 use siblings::NOTHING_RECORDED;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use siblings::sibling_slot_probes;

@@ -99,6 +99,14 @@ for historical reference.
   (doc-hidden, not shape-stable) instead. AST-crate items are outside
   the `2.x` contract (`STABILITY.md`).
 
+### Fixed
+
+- **Python `loc` reads the receiver of a class's `__init__` once per
+  method** (#1654). Every docstring run and every Sphinx `#:` comment in
+  its body searched the parameter list again, past each comment and `\`
+  before `self`, so `m` of them behind `k` such extras took `m × k`
+  steps; metric values are unchanged.
+
 ### Security
 
 - **Kotlin source whose last line holds an annotation no longer hangs

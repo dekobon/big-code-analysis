@@ -1134,3 +1134,122 @@ fn trailing_members_after_one_comma_find_its_enumerator_once() {
         assert_eq!(net(*many) - net(*few), 85 * k, "{costs:?}");
     }
 }
+
+/// A class whose `__init__` has `k` comments before its receiver `self` and
+/// `m` documented members in its body, each written by `member(i)`.
+#[cfg(feature = "python")]
+fn python_init_source(k: usize, m: usize, member: impl Fn(usize) -> String) -> String {
+    let mut source = format!("class C:\n def __init__({}self):\n", "#c\n".repeat(k));
+    for at in 0..m {
+        source.push_str(&member(at));
+    }
+    source
+}
+
+/// `m` docstring runs, each a string statement that the next statement, `1`,
+/// ends.
+#[cfg(feature = "python")]
+fn python_init_runs(k: usize, m: usize) -> String {
+    python_init_source(k, m, |_| "  \"\"\"d\"\"\"\n  1\n".to_owned())
+}
+
+/// `m` Sphinx `#:` comments, each above an assignment to an attribute of the
+/// receiver.
+#[cfg(feature = "python")]
+fn python_init_comments(k: usize, m: usize) -> String {
+    python_init_source(k, m, |at| format!("  #: d\n  self.a{at} = 1\n"))
+}
+
+/// What collecting one Python source cost: the steps charged, the walk's
+/// sibling-cache position probes, each of which charges one step, and the
+/// docstring runs scanned.
+#[cfg(feature = "python")]
+#[derive(Clone, Copy, Debug)]
+struct InitCost {
+    steps: usize,
+    sibling_probes: usize,
+    scans: usize,
+}
+
+/// Collects Python `source`, which must parse without an error into one
+/// `parameters` node of `k` comments and the receiver, and whose collection
+/// gives `documents` documents and `assessments` assessments.
+#[cfg(feature = "python")]
+fn python_init_cost(source: &str, k: usize, documents: usize, assessments: usize) -> InitCost {
+    use crate::lang_helpers::python::docstring_runs_scanned;
+    let parser = AnyParser::parse(LANG::Python, source.as_bytes().to_vec(), None, None).unwrap();
+    let root = parser.root_node();
+    assert!(!root.has_error(), "{source}");
+    let parameters: Vec<_> = root
+        .preorder()
+        .filter(|node| node.kind() == "parameters")
+        .collect();
+    assert_eq!(parameters.len(), 1, "{source}");
+    // expected: `(`, the k comments, `self` and `)`.
+    assert_eq!(parameters[0].child_count(), k + 3, "{source}");
+    let steps = crate::documentation::budget::charges().steps;
+    let scans = docstring_runs_scanned::observed();
+    let before = observations();
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let after = observations();
+    assert_eq!(index.documents().len(), documents, "{source}");
+    assert_eq!(index.assessments().len(), assessments, "{source}");
+    InitCost {
+        steps: crate::documentation::budget::charges().steps - steps,
+        sibling_probes: after.sibling_slot_probes - before.sibling_slot_probes,
+        scans: docstring_runs_scanned::observed() - scans,
+    }
+}
+
+/// The receiver of `__init__` is found once per function, not once for each
+/// docstring run or `#:` comment in its body (PERF-4, #1654). Eight more runs
+/// or comments cost the same steps behind 4 comments before `self` as behind
+/// 64.
+///
+/// No sibling is looked up under a parent wider than `WIDE_PARENT`: the body
+/// block holds at most 32 children, and the parameter list, 67 wide at
+/// k = 64, is recorded by the walk but asked for no sibling. So the walk's
+/// sibling-cache position probes are 0 at every size, and recording the
+/// parameter list costs the same at m = 8 and m = 16.
+#[cfg(feature = "python")]
+#[test]
+fn python_init_receiver_is_found_once_per_function() {
+    let sizes = [(8, 4), (16, 4), (8, 64), (16, 64)];
+    // expected: 1 document, the body's first string, which is the function's
+    // docstring, and no assessment: every later string follows `1`, which is
+    // no assignment. Each string is still the final member of its own run
+    // and is scanned once: m scans.
+    let runs = sizes.map(|(m, k)| python_init_cost(&python_init_runs(k, m), k, 1, 0));
+    for ((m, _), cost) in sizes.iter().zip(runs) {
+        assert_eq!(cost.scans, *m, "{runs:?}");
+    }
+    // expected: m assessments, one pending owner for each `#:` comment, and
+    // no string to scan.
+    let comments = sizes.map(|(m, k)| python_init_cost(&python_init_comments(k, m), k, 0, m));
+    for cost in comments {
+        assert_eq!(cost.scans, 0, "{comments:?}");
+    }
+    for cost in runs.iter().chain(&comments) {
+        assert_eq!(cost.sibling_probes, 0, "{runs:?} {comments:?}");
+    }
+    // The steps eight more members add, behind 4 comments and behind 64.
+    let added = |costs: [InitCost; 4]| {
+        let [few, many, few_wide, many_wide] = costs.map(|cost| cost.steps);
+        (many - few, many_wide - few_wide)
+    };
+    let (run_steps, comment_steps) = (added(runs), added(comments));
+    // expected: eight more runs or comments cost the same steps at k = 4 and
+    // at k = 64: the receiver search, which steps over the k comments, runs
+    // once for the function. Searched again for each member, the eight added
+    // members cost 8 x (64 - 4) = 480 steps more at k = 64.
+    assert_eq!(
+        (run_steps.1, comment_steps.1),
+        (run_steps.0, comment_steps.0),
+        "{runs:?} {comments:?}"
+    );
+}
