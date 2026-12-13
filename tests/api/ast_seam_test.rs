@@ -672,6 +672,30 @@ fn node_accessors_are_reachable_through_the_root_crate() {
 
 #[cfg(feature = "rust")]
 #[test]
+fn node_byte_range_and_tree_sitter_round_trip_through_the_root_crate() {
+    // expected: `fn a(x: u8) {}` puts the name `a` at bytes 3..4 and the
+    // item at 0..14; the root also spans the trailing newline.
+    let source = b"fn a(x: u8) {}\n";
+    let ast = Ast::parse(Source::new(LANG::Rust, source)).expect("rust feature enabled");
+    let root = ast.root_node();
+    assert_eq!(root.byte_range(), 0..source.len());
+    let item = root.child(0).expect("the file has one item");
+    assert_eq!(item.byte_range(), 0..14);
+    let name = item
+        .child_by_field_name("name")
+        .expect("function_item has a name field");
+    assert_eq!(name.byte_range(), 3..4);
+    assert_eq!(name.byte_range(), name.start_byte()..name.end_byte());
+
+    let raw = name.as_tree_sitter();
+    let wrapped = big_code_analysis::Node::from_tree_sitter(raw);
+    assert_eq!(wrapped.as_tree_sitter(), raw);
+    assert_eq!(wrapped.id(), name.id());
+    assert_eq!(wrapped.byte_range(), 3..4);
+}
+
+#[cfg(feature = "rust")]
+#[test]
 fn suppressions_collects_in_source_markers() {
     use big_code_analysis::{Metric, SuppressionScope};
 

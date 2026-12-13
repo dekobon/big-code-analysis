@@ -144,14 +144,29 @@ impl Tree {
 ///
 /// The inner [`tree_sitter::Node`] is reached through
 /// [`Node::as_tree_sitter`] for advanced use cases that need direct
-/// access to the underlying tree-sitter API; the field itself is
-/// private so a `tree-sitter` version bump cannot silently reshape
-/// this struct's public layout.
+/// access to the underlying tree-sitter API, and wrapped again with
+/// [`Node::from_tree_sitter`]; the field itself is private so a
+/// `tree-sitter` version bump cannot silently reshape this struct's
+/// public layout.
 #[derive(Clone, Copy, Debug)]
 pub struct Node<'a>(OtherNode<'a>);
 
 impl<'a> Node<'a> {
-    pub(crate) fn from_tree_sitter(node: OtherNode<'a>) -> Self {
+    /// Wraps a [`tree_sitter::Node`]: the inverse of
+    /// [`as_tree_sitter`](Self::as_tree_sitter).
+    ///
+    /// For a caller that walks the tree with tree-sitter's own API and
+    /// then passes a node to an API of this crate that takes a `Node`,
+    /// such as the documentation index's node queries. Those queries
+    /// accept only a node of the tree they were built from.
+    ///
+    /// Like `as_tree_sitter`, this is an escape hatch: its parameter type
+    /// follows the pinned `tree-sitter` version and changes when that pin
+    /// is bumped (see the [`tree_sitter`] re-export note in the crate
+    /// root).
+    #[must_use]
+    #[inline]
+    pub fn from_tree_sitter(node: OtherNode<'a>) -> Self {
         Self(node)
     }
     /// Returns the underlying [`tree_sitter::Node`] for callers that
@@ -289,6 +304,13 @@ impl<'a> Node<'a> {
     #[must_use]
     pub fn end_byte(&self) -> usize {
         self.0.end_byte()
+    }
+
+    /// The half-open byte range `start_byte()..end_byte()`.
+    #[inline]
+    #[must_use]
+    pub fn byte_range(&self) -> std::ops::Range<usize> {
+        self.0.byte_range()
     }
 
     /// The 0-based `(row, column)` where this node starts.
