@@ -347,13 +347,13 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1285.0
+value = 1289.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1365.0
+value = 1369.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -365,7 +365,7 @@ value = 37.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>"
 metric = "wmc"
-value = 185.0
+value = 186.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -999,6 +999,12 @@ value = 9.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/markers.rs"
+qualified = "ForwardAnswers::ask"
+metric = "nargs"
+value = 5.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/streaming/markers.rs"
 qualified = "RunSelection<'t>::members"
 metric = "nargs"
 value = 5.0
@@ -1008,12 +1014,6 @@ path = "big-code-analysis-ast/src/documentation/streaming/markers.rs"
 qualified = "RunSelection<'t>::members"
 metric = "nexits"
 value = 9.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/streaming/markers.rs"
-qualified = "RunSelection<'t>::select"
-metric = "halstead.effort"
-value = 122118.75453022493
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/markers.rs"
@@ -1074,12 +1074,6 @@ path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
 qualified = "SourceMembers<'t, 'c>::collect"
 metric = "halstead.effort"
 value = 52209.39539893175
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
-qualified = "source_comment_with_budget"
-metric = "halstead.effort"
-value = 67201.5926281714
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
