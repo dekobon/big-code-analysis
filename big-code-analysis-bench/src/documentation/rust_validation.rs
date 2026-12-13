@@ -375,16 +375,16 @@ fn graph<'s>(
     };
     let fact = association.get();
     require(
-        fact.resolution == Resolution::Resolved
-            && fact.publication == Publication::Unknown
-            && fact.convention.name() == "rust"
+        fact.resolution() == Resolution::Resolved
+            && fact.publication() == Publication::Unknown
+            && fact.convention().name() == "rust"
             && fact.owner_count() == 1,
         "Rust association disposition",
     )?;
     require(
-        fact.binding
+        fact.binding()
             .is_some_and(|node| evidence.matches(EvidenceRole::Binding, node, function))
-            && evidence.matches(EvidenceRole::Scope, fact.lexical_scope, scope),
+            && evidence.matches(EvidenceRole::Scope, fact.lexical_scope(), scope),
         "Rust binding/scope identity",
     )?;
     let owner = index.associated_owner(association, 0).map_err(failure)?;

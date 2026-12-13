@@ -22,12 +22,29 @@ pub enum Owner<'s> {
 #[non_exhaustive]
 pub struct Slot<'s> {
     pub(super) enclosing: OwnerId,
+    pub(super) role: SlotRole,
+    pub(super) ordinal: usize,
+    pub(super) source: SourcePieces<'s>,
+}
+
+impl<'s> Slot<'s> {
     /// The slot's semantic role, independent of grammar kind IDs.
-    pub role: SlotRole,
+    #[must_use]
+    pub fn role(&self) -> SlotRole {
+        self.role
+    }
+
     /// Zero-based ordinal within that enclosing owner's role.
-    pub ordinal: usize,
+    #[must_use]
+    pub fn ordinal(&self) -> usize {
+        self.ordinal
+    }
+
     /// Included source spelling identifying this slot.
-    pub source: SourcePieces<'s>,
+    #[must_use]
+    pub fn source(&self) -> &SourcePieces<'s> {
+        &self.source
+    }
 }
 
 /// Location-backed owner roles.
@@ -46,20 +63,44 @@ pub enum SlotRole {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct OwnerPiece<'s> {
+    pub(super) source: SourcePieces<'s>,
+    pub(super) node: Option<NodeEvidence<'s>>,
+}
+
+impl<'s> OwnerPiece<'s> {
     /// Included source spelling of this piece.
-    pub source: SourcePieces<'s>,
+    #[must_use]
+    pub fn source(&self) -> &SourcePieces<'s> {
+        &self.source
+    }
+
     /// Exact syntax evidence when present.
-    pub node: Option<NodeEvidence<'s>>,
+    #[must_use]
+    pub fn node(&self) -> Option<NodeEvidence<'s>> {
+        self.node
+    }
 }
 
 /// One source-written declaration group, without synthesized arities or symbols.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct OwnerGroup<'s> {
+    pub(super) scope: NodeEvidence<'s>,
+    pub(super) pieces: Vec<OwnerPiece<'s>>,
+}
+
+impl<'s> OwnerGroup<'s> {
     /// Lexical enclosing context used to qualify this group.
-    pub scope: NodeEvidence<'s>,
+    #[must_use]
+    pub fn scope(&self) -> NodeEvidence<'s> {
+        self.scope
+    }
+
     /// Ordered explicit heads, clauses or recovered declaration pieces.
-    pub pieces: Vec<OwnerPiece<'s>>,
+    #[must_use]
+    pub fn pieces(&self) -> &[OwnerPiece<'s>] {
+        &self.pieces
+    }
 }
 
 /// Attachment disposition. A resolved set asserts every retained owner;
@@ -114,23 +155,49 @@ impl Convention {
 pub struct Association<'s> {
     pub(super) document: DocumentId,
     pub(super) owners: AssociationOwners,
-    /// Resolved set versus uncertain alternatives; never an existence boolean.
-    pub resolution: Resolution,
-    /// Convention responsible for selection and attachment.
-    pub convention: Convention,
-    /// Original wrapper seen by binding, such as `export` or an annotation.
-    pub binding: Option<NodeEvidence<'s>>,
-    /// Lexical containing scope, independently of normalized semantic owners.
-    pub lexical_scope: NodeEvidence<'s>,
-    /// Known publication result under the convention and supplied context.
-    pub publication: Publication,
+    pub(super) resolution: Resolution,
+    pub(super) convention: Convention,
+    pub(super) binding: Option<NodeEvidence<'s>>,
+    pub(super) lexical_scope: NodeEvidence<'s>,
+    pub(super) publication: Publication,
 }
 
-impl Association<'_> {
+impl<'s> Association<'s> {
     /// Number of resolved owners or uncertain candidates, as distinguished by
-    /// `resolution`. This is the qualifying subset, not all syntactic targets.
+    /// [`Association::resolution()`]. This is the qualifying subset, not all
+    /// syntactic targets.
     #[must_use]
     pub fn owner_count(&self) -> usize {
         self.owners.count()
+    }
+
+    /// Resolved set versus uncertain alternatives; never an existence boolean.
+    #[must_use]
+    pub fn resolution(&self) -> Resolution {
+        self.resolution
+    }
+
+    /// Convention responsible for selection and attachment.
+    #[must_use]
+    pub fn convention(&self) -> Convention {
+        self.convention
+    }
+
+    /// Original wrapper seen by binding, such as `export` or an annotation.
+    #[must_use]
+    pub fn binding(&self) -> Option<NodeEvidence<'s>> {
+        self.binding
+    }
+
+    /// Lexical containing scope, independently of normalized semantic owners.
+    #[must_use]
+    pub fn lexical_scope(&self) -> NodeEvidence<'s> {
+        self.lexical_scope
+    }
+
+    /// Known publication result under the convention and supplied context.
+    #[must_use]
+    pub fn publication(&self) -> Publication {
+        self.publication
     }
 }

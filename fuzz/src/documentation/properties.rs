@@ -119,12 +119,12 @@ pub(super) fn check(
     for owner in index.facts().owners() {
         match owner.get() {
             Owner::Slot(slot) => {
-                coverage.pieces(slot.source.pieces())?;
+                coverage.pieces(slot.source().pieces())?;
                 index.slot_enclosing(owner).map_err(|_| "slot enclosure")?;
             }
             Owner::Group(group) => {
-                for piece in &group.pieces {
-                    coverage.pieces(piece.source.pieces())?;
+                for piece in group.pieces() {
+                    coverage.pieces(piece.source().pieces())?;
                 }
             }
             Owner::Node(_) | Owner::File(_) => {}
@@ -154,8 +154,8 @@ pub(super) fn check(
 fn owner_anchor(owner: &Owner<'_>) -> (usize, usize) {
     match owner {
         Owner::Node(node) | Owner::File(node) => (node.node().start_byte(), 0),
-        Owner::Slot(slot) => (slot.source.pieces()[0].range().start, slot.ordinal),
-        Owner::Group(group) => (group.scope.node().start_byte(), 0),
+        Owner::Slot(slot) => (slot.source().pieces()[0].range().start, slot.ordinal()),
+        Owner::Group(group) => (group.scope().node().start_byte(), 0),
         _ => (0, 0),
     }
 }
@@ -197,7 +197,7 @@ fn associations(index: &DocumentationIndex<'_>) -> Check {
             "missing owner accepted",
         )?;
         require(
-            association.get().convention.name() == index.profile().name(),
+            association.get().convention().name() == index.profile().name(),
             "association convention",
         )?;
     }
@@ -223,10 +223,10 @@ fn qualifications<'s>(index: &DocumentationIndex<'s>, references: &References<'s
         let subject = match (owner, document) {
             (Some(owner), None) => {
                 require(
-                    fact.subject == QualificationSubject::Candidate,
+                    fact.subject() == QualificationSubject::Candidate,
                     "qualification subject identity",
                 )?;
-                identity::candidate(owner.get(), fact.node)?;
+                identity::candidate(owner.get(), fact.node())?;
                 (
                     0,
                     *owners
@@ -236,10 +236,10 @@ fn qualifications<'s>(index: &DocumentationIndex<'s>, references: &References<'s
             }
             (None, Some(document)) => {
                 require(
-                    fact.subject == QualificationSubject::Reference,
+                    fact.subject() == QualificationSubject::Reference,
                     "qualification subject identity",
                 )?;
-                references.validate(document, fact.node)?;
+                references.validate(document, fact.node())?;
                 by_document
                     .entry(address(document))
                     .or_default()
@@ -253,7 +253,7 @@ fn qualifications<'s>(index: &DocumentationIndex<'s>, references: &References<'s
             }
             _ => return Err("qualification has not exactly one subject"),
         };
-        let rank = match fact.reason {
+        let rank = match fact.reason() {
             UnresolvedReason::Conditional => 0,
             UnresolvedReason::GrammarBoundary => 1,
             _ => return Err("unknown qualification reason"),
@@ -263,8 +263,8 @@ fn qualifications<'s>(index: &DocumentationIndex<'s>, references: &References<'s
             "qualification identity repeated",
         )?;
         let key = (
-            fact.node.node().start_byte(),
-            fact.node.node().end_byte(),
+            fact.node().node().start_byte(),
+            fact.node().node().end_byte(),
             subject,
             rank,
         );
@@ -675,15 +675,15 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
         )?;
     }
     for (left, right) in first.associations().zip(second.associations()) {
-        identity::evidence(left.get().binding, right.get().binding)?;
+        identity::evidence(left.get().binding(), right.get().binding())?;
         identity::evidence(
-            Some(left.get().lexical_scope),
-            Some(right.get().lexical_scope),
+            Some(left.get().lexical_scope()),
+            Some(right.get().lexical_scope()),
         )?;
         require(
-            left.get().resolution == right.get().resolution
-                && left.get().convention == right.get().convention
-                && left.get().publication == right.get().publication
+            left.get().resolution() == right.get().resolution()
+                && left.get().convention() == right.get().convention()
+                && left.get().publication() == right.get().publication()
                 && left.get().owner_count() == right.get().owner_count(),
             "nondeterministic association",
         )?;
@@ -724,10 +724,10 @@ pub(super) fn repeat<'s>(first: &DocumentationIndex<'s>, second: &DocumentationI
         let a = left.get();
         let b = right.get();
         require(
-            a.subject == b.subject && a.reason == b.reason,
+            a.subject() == b.subject() && a.reason() == b.reason(),
             "nondeterministic qualifications",
         )?;
-        identity::evidence(Some(a.node), Some(b.node))?;
+        identity::evidence(Some(a.node()), Some(b.node()))?;
         let a = first
             .qualified_owner(left)
             .map_err(|_| "first qualified owner")?

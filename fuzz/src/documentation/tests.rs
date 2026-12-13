@@ -34,13 +34,13 @@ fn positive(index: &DocumentationIndex<'_>, row: &Value) {
     let complete = text(index);
     assert_eq!(complete.text(), row["text"].as_str().unwrap());
     let association = index.associations().next().unwrap();
-    assert_eq!(association.get().resolution, Resolution::Resolved);
+    assert_eq!(association.get().resolution(), Resolution::Resolved);
     assert_eq!(association.get().owner_count(), 1);
     let owner = index.associated_owner(association, 0).unwrap();
     let node = match (owner.get(), index.profile()) {
         // An Elixir definition is a group of its clauses, also with one clause.
-        (Owner::Group(group), Profile::Elixir) if group.pieces.len() == 1 => {
-            group.pieces[0].node.expect("a clause is a syntax node")
+        (Owner::Group(group), Profile::Elixir) if group.pieces().len() == 1 => {
+            group.pieces()[0].node().expect("a clause is a syntax node")
         }
         (Owner::Node(node), profile) if profile != Profile::Elixir => *node,
         _ => panic!("positive must have a real declaration"),
@@ -84,7 +84,7 @@ fn file_document(index: &DocumentationIndex<'_>, row: &Value) {
     );
     assert_eq!(text(index).text(), row["text"].as_str().unwrap());
     let association = index.associations().next().unwrap();
-    assert_eq!(association.get().resolution, Resolution::Resolved);
+    assert_eq!(association.get().resolution(), Resolution::Resolved);
     assert_eq!(association.get().owner_count(), 1);
     let owner = index.associated_owner(association, 0).unwrap();
     assert!(matches!(owner.get(), Owner::File(_)));
@@ -312,17 +312,17 @@ fn rust_included_literal_seed(
     }
     let association = index.associations().next().unwrap();
     assert_eq!(index.associated_document(association).unwrap(), document);
-    assert_eq!(association.get().resolution, Resolution::Resolved);
-    assert_eq!(association.get().publication, Publication::Unknown);
+    assert_eq!(association.get().resolution(), Resolution::Resolved);
+    assert_eq!(association.get().publication(), Publication::Unknown);
     association
         .get()
-        .binding
+        .binding()
         .unwrap()
         .validate(*function)
         .unwrap();
     association
         .get()
-        .lexical_scope
+        .lexical_scope()
         .validate(tree.root_node())
         .unwrap();
     assert_eq!(association.get().owner_count(), 1);
@@ -558,8 +558,8 @@ fn rust_literal_seed(class: &str, index: &DocumentationIndex<'_>) {
         .collect();
     assert_eq!(actual, origins);
     let association = index.associations().next().unwrap();
-    assert_eq!(association.get().resolution, Resolution::Resolved);
-    assert_eq!(association.get().publication, Publication::Unknown);
+    assert_eq!(association.get().resolution(), Resolution::Resolved);
+    assert_eq!(association.get().publication(), Publication::Unknown);
     if class == "rust-outer-binding" {
         assert_rust_inner_binding(index, 17..37);
     }
@@ -573,7 +573,7 @@ fn assert_rust_inner_binding(index: &DocumentationIndex<'_>, span: std::ops::Ran
     assert_eq!(index.associations().len(), 1);
     let association = index.associations().next().unwrap();
     assert_eq!(
-        association.get().binding.map(|n| n.node().byte_range()),
+        association.get().binding().map(|n| n.node().byte_range()),
         Some(span.clone())
     );
     let document = index.documents().next().unwrap();
@@ -661,15 +661,15 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
         "shared" => {
             assert_eq!(index.documents().len(), 1);
             let association = index.associations().next().unwrap();
-            assert_eq!(association.get().resolution, Resolution::Resolved);
+            assert_eq!(association.get().resolution(), Resolution::Resolved);
             assert_eq!(association.get().owner_count(), 2);
             for position in 0..2 {
                 let owner = index.associated_owner(association, position).unwrap();
                 let Owner::Slot(slot) = owner.get() else {
                     panic!("shared Field slot")
                 };
-                assert_eq!(slot.role, SlotRole::Field);
-                assert_eq!(slot.ordinal, position);
+                assert_eq!(slot.role(), SlotRole::Field);
+                assert_eq!(slot.ordinal(), position);
             }
             assert_eq!(text(index).text(), "audit");
         }
@@ -684,7 +684,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(index.associations().len(), 1);
             let association = index.associations().next().unwrap();
             assert_eq!(
-                association.get().resolution,
+                association.get().resolution(),
                 Resolution::Unresolved(if candidate {
                     UnresolvedReason::Ambiguous
                 } else {
@@ -708,13 +708,13 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(
                 index
                     .qualifications()
-                    .map(|q| q.get().reason)
+                    .map(|q| q.get().reason())
                     .collect::<Vec<_>>(),
                 expected
             );
             for qualification in index.qualifications() {
                 assert_eq!(
-                    qualification.get().subject,
+                    qualification.get().subject(),
                     if candidate {
                         QualificationSubject::Candidate
                     } else {
@@ -729,7 +729,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
                     index.qualified_document(qualification).unwrap(),
                     (!candidate).then_some(document)
                 );
-                let node = qualification.get().node.node();
+                let node = qualification.get().node().node();
                 if candidate {
                     let owner = index.associated_owner(association, 0).unwrap();
                     assert_eq!(
@@ -752,7 +752,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             }
         }
         "missing-name" => assert_eq!(
-            index.associations().next().unwrap().get().resolution,
+            index.associations().next().unwrap().get().resolution(),
             Resolution::Unresolved(UnresolvedReason::MissingName)
         ),
         "pending-name" => {
@@ -894,7 +894,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
             assert_eq!(index.documents().len(), 1);
             assert_eq!(text(index).text(), "neighbor");
             let association = index.associations().next().unwrap();
-            assert_eq!(association.get().resolution, Resolution::Resolved);
+            assert_eq!(association.get().resolution(), Resolution::Resolved);
             let Owner::Node(owner) = index.associated_owner(association, 0).unwrap().get() else {
                 panic!("neighbor owner")
             };
@@ -1179,7 +1179,7 @@ fn qualification_oracle_rejects_same_reasons_on_the_wrong_candidate() {
         assert_eq!(index.associations().len(), 1);
         let association = index.associations().next().unwrap();
         assert_eq!(
-            association.get().resolution,
+            association.get().resolution(),
             Resolution::Unresolved(UnresolvedReason::Ambiguous),
             "wrong-candidate setup resolution"
         );
@@ -1188,7 +1188,7 @@ fn qualification_oracle_rejects_same_reasons_on_the_wrong_candidate() {
         assert_eq!(
             index
                 .qualifications()
-                .map(|q| q.get().reason)
+                .map(|q| q.get().reason())
                 .collect::<Vec<_>>(),
             [
                 UnresolvedReason::Conditional,
@@ -1196,11 +1196,14 @@ fn qualification_oracle_rejects_same_reasons_on_the_wrong_candidate() {
             ]
         );
         for qualification in index.qualifications() {
-            assert_eq!(qualification.get().subject, QualificationSubject::Candidate);
+            assert_eq!(
+                qualification.get().subject(),
+                QualificationSubject::Candidate
+            );
             assert_eq!(index.qualified_document(qualification).unwrap(), None);
             assert_eq!(index.qualified_owner(qualification).unwrap(), Some(owner));
             assert_eq!(
-                &index.source()[qualification.get().node.node().byte_range()],
+                &index.source()[qualification.get().node().node().byte_range()],
                 b"void f(int x = );"
             );
         }
@@ -1270,7 +1273,7 @@ fn qualification_oracle_checks_order_and_one_record_per_subject() {
         let index = index.unwrap();
         let rows: Vec<_> = index
             .qualifications()
-            .map(|q| (q.get().subject, q.get().node.node().byte_range()))
+            .map(|q| (q.get().subject(), q.get().node().node().byte_range()))
             .collect();
         assert_eq!(
             rows,

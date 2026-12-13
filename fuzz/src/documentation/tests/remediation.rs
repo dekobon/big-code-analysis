@@ -197,7 +197,7 @@ fn mode_calls_and_active_scope_are_observed() {
                 let index = index.unwrap();
                 assert_eq!(text(index).text(), "audit");
                 assert_eq!(
-                    index.associations().next().unwrap().get().resolution,
+                    index.associations().next().unwrap().get().resolution(),
                     Resolution::Resolved
                 );
                 Ok(())
@@ -454,10 +454,10 @@ fn producer_second_collection_repeat_control() {
     } else {
         let association = first.associations().next().unwrap();
         assert_eq!(
-            association.get().binding.unwrap().node().kind(),
+            association.get().binding().unwrap().node().kind(),
             "export_statement"
         );
-        assert_eq!(association.get().lexical_scope.node().kind(), "program");
+        assert_eq!(association.get().lexical_scope().node().kind(), "program");
     }
     let second = parser
         .documentation(

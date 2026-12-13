@@ -31,7 +31,7 @@ fn java_path_provenance_decides_package_publication_but_display_labels_do_not() 
             .unwrap();
         assert_eq!(index.documents().len(), 1);
         assert_eq!(
-            index.associations().next().unwrap().get().publication,
+            index.associations().next().unwrap().get().publication(),
             expected
         );
         let explicit = JavaContext::default().with_logical_filename("Other.java");
@@ -42,7 +42,7 @@ fn java_path_provenance_decides_package_publication_but_display_labels_do_not() 
                 .next()
                 .unwrap()
                 .get()
-                .publication,
+                .publication(),
             Publication::Ineligible
         );
     }
@@ -55,7 +55,7 @@ fn java_path_provenance_decides_package_publication_but_display_labels_do_not() 
         .unwrap();
     assert_eq!(index.documents().len(), 1);
     assert_eq!(
-        index.associations().next().unwrap().get().publication,
+        index.associations().next().unwrap().get().publication(),
         Publication::Unknown
     );
 }
@@ -212,9 +212,9 @@ fn owner_text<'s>(index: &DocumentationIndex<'s>, owner: FactRef<'_, Owner<'s>>)
         Owner::File(root) => format!("File({})", spelled(root.node())),
         Owner::Slot(slot) => format!(
             "Slot({:?} #{} {:?} in {})",
-            slot.role,
-            slot.ordinal,
-            spans(&slot.source),
+            slot.role(),
+            slot.ordinal(),
+            spans(slot.source()),
             owner_text(index, index.slot_enclosing(owner).unwrap())
         ),
         other => format!("{other:?}"),
@@ -280,11 +280,11 @@ fn published(index: &DocumentationIndex<'_>) -> Vec<String> {
         lines.push(format!(
             "association {:?} {:?} {} {:?} binding {:?} scope {} owners {owners:?}",
             position(index.associated_document(association).unwrap()),
-            record.resolution,
-            record.convention.name(),
-            record.publication,
-            record.binding.map(|wrapper| spelled(wrapper.node())),
-            spelled(record.lexical_scope.node())
+            record.resolution(),
+            record.convention().name(),
+            record.publication(),
+            record.binding().map(|wrapper| spelled(wrapper.node())),
+            spelled(record.lexical_scope().node())
         ));
     }
     for assessment in index.assessments() {
@@ -369,7 +369,7 @@ fn documented_functions(index: &DocumentationIndex<'_>) -> Vec<Doc> {
     let mut documents = Vec::new();
     for (document, association) in index.documents().zip(index.associations()) {
         assert_eq!(index.associated_document(association), Ok(document));
-        assert_eq!(association.get().resolution, Resolution::Resolved);
+        assert_eq!(association.get().resolution(), Resolution::Resolved);
         assert_eq!(association.get().owner_count(), 1);
         let owner = index.associated_owner(association, 0).unwrap();
         let Owner::Node(declared) = owner.get() else {
@@ -378,14 +378,14 @@ fn documented_functions(index: &DocumentationIndex<'_>) -> Vec<Doc> {
         let function = declared.node();
         assert_eq!(function.kind(), "function_item");
         assert_eq!(
-            association.get().binding.map(NodeEvidence::node),
+            association.get().binding().map(NodeEvidence::node),
             Some(function)
         );
         let fragments: Vec<_> = (0..document.get().fragment_count())
             .map(|at| comment_span(index.document_fragment(document, at).unwrap().get()))
             .collect();
         assert_eq!(
-            Some(association.get().lexical_scope.node()),
+            Some(association.get().lexical_scope().node()),
             fragments[0].1.parent()
         );
         let complete = index.complete_text(document).unwrap().unwrap();
@@ -495,7 +495,7 @@ fn contract_rows_reach_the_index_through_the_root_ast() {
         assert_eq!(documented_functions(&index), expected, "{shown}");
         let root = ast.as_tree_sitter().root_node();
         for association in index.associations() {
-            let lexical = association.get().lexical_scope.node();
+            let lexical = association.get().lexical_scope().node();
             assert_eq!(lexical.kind(), scope, "{shown}");
             assert_eq!(lexical == root, scope == "source_file", "{shown}");
         }
@@ -1182,7 +1182,7 @@ fn public_documentation_builders_and_error_traits_are_usable() {
     assert!(index.options().directive_evidence());
     assert_eq!(index.documents().len(), 1);
     let _: big_code_analysis::documentation::Convention =
-        index.associations().next().unwrap().get().convention;
+        index.associations().next().unwrap().get().convention();
     let text = index
         .complete_text(index.documents().next().unwrap())
         .unwrap()

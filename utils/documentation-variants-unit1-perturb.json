@@ -188,7 +188,7 @@
     {
       "name": "qualification-corpus-scope-out-of-bounds",
       "file": "tests/api/documentation_variants.rs",
-      "old": "            let scope = association.get().lexical_scope.node().byte_range();",
+      "old": "            let scope = association.get().lexical_scope().node().byte_range();",
       "new": "            let scope = len..len + 1;",
       "expect": [
         "documentation_variants::representative_corpus_files_collect_valid_documentation_and_preserve_metrics"

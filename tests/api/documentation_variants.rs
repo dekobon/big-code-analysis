@@ -138,15 +138,15 @@ fn projection(index: &DocumentationIndex<'_>) -> serde_json::Value {
                 let [association] = associations.as_slice() else {
                     panic!("one association per document")
                 };
-                let node = if association.get().resolution == Resolution::Resolved
+                let node = if association.get().resolution() == Resolution::Resolved
                     && association.get().owner_count() == 1
                 {
                     match index.associated_owner(*association, 0).unwrap().get() {
                         Owner::Node(declared) => Some(declared.node()),
                         Owner::Group(group)
-                            if index.profile() == Profile::Elixir && group.pieces.len() == 1 =>
+                            if index.profile() == Profile::Elixir && group.pieces().len() == 1 =>
                         {
-                            Some(group.pieces[0].node.unwrap().node())
+                            Some(group.pieces()[0].node().unwrap().node())
                         }
                         _ => None,
                     }
@@ -241,7 +241,7 @@ fn check_file_document(index: &DocumentationIndex<'_>, lang: LANG) {
     let [association] = associations.as_slice() else {
         panic!("{lang}: one association")
     };
-    assert_eq!(association.get().resolution, Resolution::Resolved);
+    assert_eq!(association.get().resolution(), Resolution::Resolved);
     assert_eq!(association.get().owner_count(), 1);
     let owner = index.associated_owner(*association, 0).unwrap();
     assert!(matches!(owner.get(), Owner::File(_)), "{lang}");
@@ -413,7 +413,7 @@ fn irules_promised_leading_procedure_form_is_available() {
     );
     let edges: Vec<_> = index.associations().collect();
     assert_eq!(edges.len(), 1);
-    assert_eq!(edges[0].get().resolution, Resolution::Resolved);
+    assert_eq!(edges[0].get().resolution(), Resolution::Resolved);
     let owner = index.associated_owner(edges[0], 0).unwrap();
     let Owner::Node(owner) = owner.get() else {
         panic!("procedure owner")
@@ -478,7 +478,7 @@ fn the_projection_tells_rust_results_apart() {
         assert_eq!(projection(&index), expected, "{bytes}");
         if bytes.starts_with("//!") {
             let association = index.associations().next().unwrap();
-            assert_eq!(association.get().resolution, Resolution::Resolved);
+            assert_eq!(association.get().resolution(), Resolution::Resolved);
             let owner = index.associated_owner(association, 0).unwrap();
             assert!(matches!(owner.get(), Owner::File(_)), "{bytes}");
         }
@@ -514,11 +514,11 @@ fn the_projection_names_no_owner_for_an_unresolved_or_slot_association() {
         };
         if at == 0 {
             assert_eq!(
-                association.get().resolution,
+                association.get().resolution(),
                 Resolution::Unresolved(UnresolvedReason::MissingName)
             );
         } else {
-            assert_eq!(association.get().resolution, Resolution::Resolved);
+            assert_eq!(association.get().resolution(), Resolution::Resolved);
             assert_eq!(association.get().owner_count(), 2);
             for ordinal in 0..2 {
                 let owner = index.associated_owner(*association, ordinal).unwrap();
@@ -754,7 +754,7 @@ fn check_form_documents(
             Some(other) => panic!("{path}: unknown promised association {other}"),
             None => panic!("{path}: a promised document names no association and no owner"),
         };
-        assert_eq!(association.get().resolution, resolution, "{path}");
+        assert_eq!(association.get().resolution(), resolution, "{path}");
         if let Some(owner) = expected.get("owner") {
             if owner.is_null() {
                 assert_eq!(association.get().owner_count(), 0, "{path}");
@@ -782,11 +782,11 @@ fn check_form_documents(
                         panic!("{path}: expected field slot")
                     };
                     assert_eq!(
-                        slot.role,
+                        slot.role(),
                         big_code_analysis_ast::documentation::SlotRole::Field
                     );
-                    assert_eq!(slot.ordinal, 0);
-                    assert_eq!(slot.source.pieces()[0].range(), 107..108);
+                    assert_eq!(slot.ordinal(), 0);
+                    assert_eq!(slot.source().pieces()[0].range(), 107..108);
                     let Owner::Node(declaration) = index.slot_enclosing(binding).unwrap().get()
                     else {
                         panic!("{path}: expected enclosing field declaration")
@@ -1009,7 +1009,11 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         let [association] = associations.as_slice() else {
                             panic!("{path}: one file association")
                         };
-                        assert_eq!(association.get().resolution, Resolution::Resolved, "{path}");
+                        assert_eq!(
+                            association.get().resolution(),
+                            Resolution::Resolved,
+                            "{path}"
+                        );
                         assert_eq!(association.get().owner_count(), 1, "{path}");
                         assert!(matches!(
                             index.associated_owner(*association, 0).unwrap().get(),
@@ -1372,13 +1376,13 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
             }
         }
         for association in index.associations() {
-            let scope = association.get().lexical_scope.node().byte_range();
+            let scope = association.get().lexical_scope().node().byte_range();
             assert!(
                 scope.start <= scope.end && scope.end <= len,
                 "{}",
                 path.display()
             );
-            if let Some(binding) = association.get().binding {
+            if let Some(binding) = association.get().binding() {
                 let span = binding.node().byte_range();
                 assert!(
                     span.start <= span.end && span.end <= len,
@@ -1398,7 +1402,7 @@ fn representative_corpus_files_collect_valid_documentation_and_preserve_metrics(
                         );
                     }
                     Owner::Slot(s) => {
-                        for piece in s.source.pieces() {
+                        for piece in s.source().pieces() {
                             assert!(piece.range().end <= len, "{}", path.display());
                         }
                     }

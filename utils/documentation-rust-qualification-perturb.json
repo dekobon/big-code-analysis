@@ -13,8 +13,8 @@
     {
       "name": "validator-accepts-foreign-binding-scope",
       "file": "big-code-analysis-bench/src/documentation/rust_validation.rs",
-      "old": "fact.binding\n            .is_some_and(|node| evidence.matches(EvidenceRole::Binding, node, function))\n            && evidence.matches(EvidenceRole::Scope, fact.lexical_scope, scope)",
-      "new": "fact.binding.is_some_and(|node| node.node().byte_range() == function.byte_range())\n            && fact.lexical_scope.node().byte_range() == scope.byte_range()",
+      "old": "fact.binding()\n            .is_some_and(|node| evidence.matches(EvidenceRole::Binding, node, function))\n            && evidence.matches(EvidenceRole::Scope, fact.lexical_scope(), scope)",
+      "new": "fact.binding().is_some_and(|node| node.node().byte_range() == function.byte_range())\n            && fact.lexical_scope().node().byte_range() == scope.byte_range()",
       "expect": ["documentation::rust_tests::rust_graph_validator_rejects_equal_source_with_foreign_canonical_links"]
     },
     {

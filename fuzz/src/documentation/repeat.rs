@@ -55,7 +55,7 @@ pub(super) fn owners<'s>(
             }
             (Owner::Slot(x), Owner::Slot(y)) => {
                 require(
-                    x.role == y.role && x.ordinal == y.ordinal && x.source == y.source,
+                    x.role() == y.role() && x.ordinal() == y.ordinal() && x.source() == y.source(),
                     "nondeterministic slot fields",
                 )?;
                 corresponding(
@@ -70,14 +70,14 @@ pub(super) fn owners<'s>(
                 )?;
             }
             (Owner::Group(a), Owner::Group(b)) => {
-                evidence(Some(a.scope), Some(b.scope))?;
+                evidence(Some(a.scope()), Some(b.scope()))?;
                 require(
-                    a.pieces.len() == b.pieces.len(),
+                    a.pieces().len() == b.pieces().len(),
                     "nondeterministic group pieces",
                 )?;
-                for (a, b) in a.pieces.iter().zip(&b.pieces) {
-                    require(a.source == b.source, "nondeterministic group source")?;
-                    evidence(a.node, b.node)?;
+                for (a, b) in a.pieces().iter().zip(b.pieces()) {
+                    require(a.source() == b.source(), "nondeterministic group source")?;
+                    evidence(a.node(), b.node())?;
                 }
             }
             _ => return Err("nondeterministic owner variant"),

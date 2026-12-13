@@ -99,7 +99,7 @@ pub(super) fn validate(
     require(
         index
             .associations()
-            .all(|a| a.get().owner_count() == 1 && a.get().resolution == resolution),
+            .all(|a| a.get().owner_count() == 1 && a.get().resolution() == resolution),
         "combined fixture resolution/owner count",
     )?;
     let nodes = index_nodes(walk);
@@ -143,8 +143,8 @@ pub(super) fn validate(
         )?;
         let fact = association.get();
         require(
-            fact.binding.is_some_and(|n| n.node() == declaration)
-                && fact.lexical_scope.node() == scope,
+            fact.binding().is_some_and(|n| n.node() == declaration)
+                && fact.lexical_scope().node() == scope,
             "combined fixture binding/scope identity",
         )?;
         let owner = index.associated_owner(association, 0).map_err(failure)?;
@@ -153,10 +153,10 @@ pub(super) fn validate(
                 return Err("recovery owner must be field slot".into());
             };
             require(
-                slot.role == SlotRole::Field && slot.ordinal == 0,
+                slot.role() == SlotRole::Field && slot.ordinal() == 0,
                 "recovery field slot role/ordinal",
             )?;
-            exact_piece(&slot.source, start + 15..start + 16, b"x")?;
+            exact_piece(slot.source(), start + 15..start + 16, b"x")?;
             let enclosing = index.slot_enclosing(owner).map_err(failure)?;
             require(
                 matches!(enclosing.get(), Owner::Node(n) if n.node() == declaration),

@@ -56,12 +56,9 @@ pub enum QualificationSubject {
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Qualification<'s> {
-    /// Candidate provenance versus reference-context provenance.
-    pub subject: QualificationSubject,
-    /// Known reason; currently Conditional or GrammarBoundary.
-    pub reason: UnresolvedReason,
-    /// Canonical candidate declaration or reference comment.
-    pub node: NodeEvidence<'s>,
+    pub(super) subject: QualificationSubject,
+    pub(super) reason: UnresolvedReason,
+    pub(super) node: NodeEvidence<'s>,
     pub(super) of: Qualified,
     pub(super) rank: u8,
 }
@@ -92,6 +89,24 @@ impl<'s> Qualification<'s> {
             of,
             rank,
         }
+    }
+
+    /// Candidate provenance versus reference-context provenance.
+    #[must_use]
+    pub fn subject(&self) -> QualificationSubject {
+        self.subject
+    }
+
+    /// Known reason; currently Conditional or GrammarBoundary.
+    #[must_use]
+    pub fn reason(&self) -> UnresolvedReason {
+        self.reason
+    }
+
+    /// Canonical candidate declaration or reference comment.
+    #[must_use]
+    pub fn node(&self) -> NodeEvidence<'s> {
+        self.node
     }
 }
 

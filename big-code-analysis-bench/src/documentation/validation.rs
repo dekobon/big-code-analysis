@@ -53,7 +53,7 @@ pub(super) fn documents(
     require(index.associations().len() == count, "association count")?;
     for association in index.associations() {
         require(
-            association.get().resolution == Resolution::Resolved,
+            association.get().resolution() == Resolution::Resolved,
             "resolved association",
         )?;
         require(
@@ -288,7 +288,7 @@ fn additional_fixture(
             )?;
             require(
                 index.associations().next().is_some_and(|a| {
-                    a.get().resolution == Resolution::Unresolved(UnresolvedReason::MissingName)
+                    a.get().resolution() == Resolution::Unresolved(UnresolvedReason::MissingName)
                         && a.get().owner_count() == 0
                 }),
                 "valid MissingName outcome",
@@ -315,7 +315,7 @@ fn reference_diagonal(size: usize, index: &DocumentationIndex<'_>) -> Result<(),
     )?;
     for association in index.associations() {
         require(
-            association.get().resolution == Resolution::Unresolved(UnresolvedReason::Ambiguous)
+            association.get().resolution() == Resolution::Unresolved(UnresolvedReason::Ambiguous)
                 && association.get().owner_count() == size,
             "diagonal association resolution/owner count",
         )?;
@@ -338,8 +338,8 @@ fn reference_diagonal(size: usize, index: &DocumentationIndex<'_>) -> Result<(),
         require(
             index.qualified_owner(q).map_err(failure)?.is_some()
                 && index.qualified_document(q).map_err(failure)?.is_none()
-                && q.get().subject == QualificationSubject::Candidate
-                && q.get().reason == UnresolvedReason::Conditional,
+                && q.get().subject() == QualificationSubject::Candidate
+                && q.get().reason() == UnresolvedReason::Conditional,
             "diagonal candidate record",
         )?;
     }
@@ -393,7 +393,7 @@ fn trailing_members(
     let mut owners = HashSet::new();
     for association in index.associations() {
         require(
-            association.get().resolution == Resolution::Resolved
+            association.get().resolution() == Resolution::Resolved
                 && association.get().owner_count() == 1,
             "trailing members association resolution/owner count",
         )?;
@@ -499,7 +499,7 @@ fn qualifications(
             UnresolvedReason::Conditional
         };
         require(
-            association.get().resolution == Resolution::Unresolved(expected_resolution),
+            association.get().resolution() == Resolution::Unresolved(expected_resolution),
             "qualified association resolution",
         )?;
         for position in 0..owners {
@@ -533,7 +533,7 @@ fn qualifications(
             _ => return Err("qualification has not exactly one subject".into()),
         };
         require(
-            q.get().subject == subject && q.get().reason == UnresolvedReason::Conditional,
+            q.get().subject() == subject && q.get().reason() == UnresolvedReason::Conditional,
             "qualification kind",
         )?;
     }
@@ -709,7 +709,7 @@ fn original_fixture(
                 .next()
                 .ok_or("recovery association absent")?;
             require(
-                association.get().resolution
+                association.get().resolution()
                     == Resolution::Unresolved(UnresolvedReason::GrammarBoundary)
                     && association.get().owner_count() == 0,
                 "recovery association state",
@@ -745,7 +745,7 @@ fn original_fixture(
             )?;
             for (ordinal, association) in index.associations().enumerate() {
                 require(
-                    association.get().resolution == Resolution::Resolved
+                    association.get().resolution() == Resolution::Resolved
                         && association.get().owner_count() == 1,
                     "named resolution",
                 )?;

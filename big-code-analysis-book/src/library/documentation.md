@@ -71,7 +71,7 @@ let all: Vec<_> = complete.origins(0..complete.text().len()).expect("valid range
 assert!(all.len() > 1);
 assert!(all.iter().any(|portion| matches!(portion.origin(), OriginView::Synthetic)));
 let association = index.associations().next().expect("one association");
-assert_eq!(association.get().resolution, Resolution::Resolved);
+assert_eq!(association.get().resolution(), Resolution::Resolved);
 assert_eq!(association.get().owner_count(), 1);
 assert_eq!(index.associated_document(association).expect("same index"), document);
 let owner = index.associated_owner(association, 0).expect("resolved owner");

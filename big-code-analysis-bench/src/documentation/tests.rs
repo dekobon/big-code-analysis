@@ -633,7 +633,7 @@ fn missing_name_source_retains_distinct_keys_without_owner_edges() {
         assert_eq!(index.associations().len(), 1);
         let association = index.associations().next().unwrap();
         assert_eq!(
-            association.get().resolution,
+            association.get().resolution(),
             Resolution::Unresolved(UnresolvedReason::MissingName)
         );
         assert_eq!(association.get().owner_count(), 0);
@@ -674,12 +674,12 @@ fn candidate_reference_overlap_and_unknown_signature_controls_are_distinct() {
         assert_eq!(
             qualifications
                 .iter()
-                .map(|q| q.get().reason)
+                .map(|q| q.get().reason())
                 .collect::<Vec<_>>(),
             reasons
         );
         for q in qualifications {
-            assert_eq!(q.get().subject, subject);
+            assert_eq!(q.get().subject(), subject);
             assert_eq!(
                 index.qualified_owner(q).unwrap().is_some(),
                 subject == QualificationSubject::Candidate
