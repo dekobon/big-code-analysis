@@ -559,11 +559,14 @@ fn credit_documentation_rows(statement: Node, credit: &mut impl FnMut(usize, usi
     credit(value.start_row(), value.end_row());
 }
 
-/// The assignments a body reads an attribute docstring after: PEP 258's
-/// rules for the top level of a module, a class or `__init__`, with the
-/// targets Sphinx's `VariableCommentPicker` accepts there. Sphinx also
-/// reads the suites of an `if`, `with`, loop or `try` at those levels;
-/// PEP 257 does not, and neither does this.
+/// The assignments a body reads an attribute docstring or a Sphinx `#:`
+/// comment for: PEP 258's rules for the top level of a module, a class or
+/// `__init__`, with the targets Sphinx's `VariableCommentPicker` accepts
+/// there. Sphinx also reads both forms in the suites of an `if`, `with`,
+/// loop or `try` at those levels, and this reads neither. For a docstring,
+/// skipping them follows PEP 257, which names the top level only. A `#:`
+/// comment is Sphinx's own form, which no PEP limits, so skipping them is
+/// a known difference from Sphinx (`python-unit1-provenance.json`).
 enum Attributes<'code> {
     /// A module or class body: an assignment to a name, or to a tuple of
     /// names — not to a subscript or another object's attribute, which
@@ -956,9 +959,11 @@ fn assignment_target<'a>(statement: &Node<'a>) -> Option<Node<'a>> {
 /// (#1597). Sphinx autodoc reads a comment starting `#:` as an
 /// attribute's documentation when it sits on the line of an assignment,
 /// after the code, or on the consecutive lines directly above one —
-/// every one of them `#:`; a plain `#` line breaks the block. The
+/// every one of them `#:`; a plain `#` line breaks the block. Here the
 /// assignment must be one an attribute docstring may follow
 /// (module or class level, or `self.<attr>` at the top of `__init__`).
+/// Sphinx also reads `#:` in an `if`, `try`, `with`, `for` or `while`
+/// suite at those levels; this does not, a known difference from Sphinx.
 ///
 /// A block is decided once, at its last `#:` line; that decision walks
 /// back over the block to credit it: `credit(first_row, last_row)` per

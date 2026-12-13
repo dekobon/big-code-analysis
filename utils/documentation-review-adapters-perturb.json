@@ -249,6 +249,13 @@
       "expect": ["documentation::collector::python_tests::sphinx_attribute_comment_is_a_pending_owner", "documentation::collector::python_tests::sphinx_comment_is_pending_only_where_it_documents_a_binding"]
     },
     {
+      "name": "python-sphinx-comment-read-in-compound-suite",
+      "file": "big-code-analysis-ast/src/documentation/forms.rs",
+      "old": "    let sphinx = profile == Profile::Python\n        && crate::lang_helpers::python::python_sphinx_doc_comment_with_budget(\n            node,\n            source.bytes(),\n            ancestors,\n            budget,\n        )?;\n",
+      "new": "    let sphinx = profile == Profile::Python\n        && ((bytes.starts_with(b\"#:\") && matches!(parent, Some(\"if_statement\" | \"try_statement\")))\n            || crate::lang_helpers::python::python_sphinx_doc_comment_with_budget(\n                node,\n                source.bytes(),\n                ancestors,\n                budget,\n            )?);\n",
+      "expect": ["documentation::collector::python_tests::sphinx_comment_in_a_compound_suite_is_a_known_difference"]
+    },
+    {
       "name": "trailing-header-ignored",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
       "old": "        if !lists_statements(&ancestor) {",

@@ -51,7 +51,9 @@ pub(super) fn assess<'s, B: super::budget::WorkBudget>(
     // A Sphinx `#:` block documents the assignment it sits on or directly
     // above, at module or class level or at the top of `__init__`, and is
     // decided at its last line; a `#:` comment anywhere else documents
-    // nothing.
+    // nothing here. Sphinx also reads `#:` in an `if`, `try`, `with`, `for`
+    // or `while` suite at those levels; this does not, a known difference
+    // recorded in `python-unit1-provenance.json`.
     let sphinx = profile == Profile::Python
         && crate::lang_helpers::python::python_sphinx_doc_comment_with_budget(
             node,

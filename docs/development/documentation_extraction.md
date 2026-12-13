@@ -290,8 +290,14 @@ still enumerates its qualifying leaves. Do not turn the legacy existence test
 into an association for every syntactic target. Until binding owners are projected, a
 `#:` block that documents an assignment, on its line or directly above it at module or
 class level or at the top of `__init__` as the legacy DLOC credits it, is reported as
-one pending Owner assessment at its last line, not dropped and not yet a document. A
-`#:` comment anywhere else documents nothing and is not assessed.
+one pending Owner assessment at its last line, not dropped and not yet a document. The
+adapter reads `#:` at those three levels only, and a `#:` comment anywhere else documents
+nothing and is not assessed. That includes the suite of an `if`, `try`, `with`, `for` or
+`while` statement at those levels, such as `if TYPE_CHECKING:`. Sphinx's
+[`VariableCommentPicker`](https://github.com/sphinx-doc/sphinx/blob/master/sphinx/pycode/parser.py)
+reads `#:` there too, so this is a known difference from Sphinx, recorded in
+`tests/fixtures/documentation/python-unit1-provenance.json`. PEP 257 limits attribute
+docstrings, not `#:` comments, to the top level.
 
 Elixir documentation groups use enclosing module, definition kind, name and
 source-written arity. Preserve explicit heads and clauses in the group. Default

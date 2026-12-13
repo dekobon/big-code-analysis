@@ -1975,11 +1975,12 @@ fn sphinx_attribute_comment_is_a_pending_owner() {
     });
 }
 
-/// Sphinx reads a `#:` block for an assignment at module or class level or at the
-/// top of `__init__` only, on the assignment's line or directly above it, which is
-/// what the legacy DLOC credits. A `#:` comment anywhere else documents nothing: no
-/// assessment, and no pending scope for the owner query around it. A block is
-/// decided once, at its last line.
+/// The adapter reads a `#:` block for an assignment at module or class level or at
+/// the top of `__init__` only, on the assignment's line or directly above it, which
+/// is what the legacy DLOC credits. A `#:` comment anywhere else documents nothing:
+/// no assessment, and no pending scope for the owner query around it. A block is
+/// decided once, at its last line. Sphinx also reads compound suites at those
+/// levels: see `sphinx_comment_in_a_compound_suite_is_a_known_difference`.
 #[cfg(feature = "python")]
 #[test]
 fn sphinx_comment_is_pending_only_where_it_documents_a_binding() {
@@ -2022,6 +2023,42 @@ fn sphinx_comment_is_pending_only_where_it_documents_a_binding() {
     ] {
         collected(source.as_bytes(), |_, _, view| {
             assert_eq!(view.assessments, [sphinx(comment.clone())], "{source}");
+        });
+    }
+}
+
+/// A known difference from Sphinx, recorded in
+/// `tests/fixtures/documentation/python-unit1-provenance.json`: Sphinx's
+/// `VariableCommentPicker` reads a `#:` comment above an assignment in the suite of
+/// an `if`, `try`, `with`, `for` or `while` statement at module or class level, and
+/// the adapter does not. This pins today's outcome, not a design: no document, no
+/// assessment, and no pending scope for the owner query of the module.
+#[cfg(feature = "python")]
+#[test]
+fn sphinx_comment_in_a_compound_suite_is_a_known_difference() {
+    for (source, statement, comment) in [
+        (
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    #: doc x\n    x = 1\n",
+            "if_statement",
+            55..63,
+        ),
+        (
+            "try:\n    #: doc y\n    y = 1\nexcept Exception:\n    pass\n",
+            "try_statement",
+            9..17,
+        ),
+    ] {
+        collected(source.as_bytes(), |index, tree, view| {
+            // The selector: the comment is the one the grammar places in the
+            // statement, ahead of the suite's block.
+            let comment = node(tree, "comment", comment.clone());
+            assert_eq!(comment.parent().unwrap().kind(), statement, "{source}");
+            assert_eq!(view, View::default(), "{source}");
+            assert_eq!(
+                queried(index, tree.root_node()),
+                (false, vec![], vec![]),
+                "{source}"
+            );
         });
     }
 }
