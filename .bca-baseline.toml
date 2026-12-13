@@ -347,25 +347,25 @@ value = 5.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 1289.0
+value = 1293.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 1369.0
+value = 1373.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>"
 metric = "nom"
-value = 37.0
+value = 38.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>"
 metric = "wmc"
-value = 186.0
+value = 187.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -1074,6 +1074,12 @@ path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
 qualified = "SourceMembers<'t, 'c>::collect"
 metric = "halstead.effort"
 value = 52209.39539893175
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
+qualified = "source_members"
+metric = "halstead.effort"
+value = 49714.78626183504
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/streaming/positional.rs"
