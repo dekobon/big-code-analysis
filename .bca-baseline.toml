@@ -1163,7 +1163,7 @@ value = 9.0
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 647.0
+value = 653.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
@@ -1200,36 +1200,6 @@ path = "big-code-analysis-ast/src/documentation/text/comments.rs"
 qualified = "beautify"
 metric = "nexits"
 value = 16.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/text/comments.rs"
-qualified = "delimiters"
-metric = "abc"
-value = 75.63729238940273
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/text/comments.rs"
-qualified = "delimiters"
-metric = "cognitive"
-value = 50.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/text/comments.rs"
-qualified = "delimiters"
-metric = "cyclomatic"
-value = 28.0
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/text/comments.rs"
-qualified = "delimiters"
-metric = "halstead.effort"
-value = 322498.36404103413
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/text/comments.rs"
-qualified = "delimiters"
-metric = "nexits"
-value = 14.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/text/comments.rs"
