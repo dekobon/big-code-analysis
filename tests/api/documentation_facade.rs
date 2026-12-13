@@ -439,19 +439,12 @@ fn written(directory: &Path, name: &str, bytes: &[u8]) -> std::path::PathBuf {
     path
 }
 
-// `Ast` gained a field and the index is handed out by the root crate: both stay
-// `Send + Sync`, as the contract asks of the index.
-#[cfg(feature = "rust")]
-const _: fn() = || {
-    fn assert_send_sync<T: Send + Sync>() {}
-    assert_send_sync::<Ast>();
-    assert_send_sync::<DocumentationIndex<'static>>();
-};
-
-// Every record of the result model is read through a method, with the type each
-// accessor returns spelled out: the shape the 2.x contract freezes is the method,
-// not a field's storage type. This compiles only while each accessor exists with
-// this signature.
+// The facade's shape, checked at compile time. `Ast` gained a field and the index
+// is handed out by the root crate: both stay `Send + Sync`, as the contract asks
+// of the index. And every record of the result model is read through a method,
+// with the type each accessor returns spelled out: the shape the 2.x contract
+// freezes is the method, not a field's storage type, so this compiles only while
+// each accessor exists with this signature.
 #[cfg(feature = "rust")]
 const _: fn() = || {
     // bca: suppress(halstead) -- compile-only: one line per accessor signature.
@@ -461,6 +454,8 @@ const _: fn() = || {
         OwnerPiece, Publication, Qualification, QualificationSubject, Slot, SlotRole,
         UnresolvedReason,
     };
+
+    fn assert_send_sync<T: Send + Sync>() {}
 
     #[allow(clippy::too_many_arguments)] // One parameter per record type.
     fn read_through_methods<'r, 'i, 's>(
@@ -513,6 +508,8 @@ const _: fn() = || {
         let _: NodeEvidence<'s> = qualification.node();
     }
     let _ = read_through_methods;
+    assert_send_sync::<Ast>();
+    assert_send_sync::<DocumentationIndex<'static>>();
 };
 
 #[cfg(feature = "rust")]
