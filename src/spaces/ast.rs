@@ -184,8 +184,6 @@ impl Ast {
     ///   is off in this build.
     /// - [`CollectionError::UnsupportedProfile`]: the profile does not
     ///   belong to the language.
-    /// - [`CollectionError::AdapterUnavailable`]: the profile is recognized
-    ///   but has no adapter yet.
     /// - [`CollectionError::GrammarMismatch`], [`CollectionError::SourceBounds`]
     ///   and [`CollectionError::Source`]: a tree adopted through
     ///   [`Ast::from_tree_sitter`] does not match its grammar or its bytes.

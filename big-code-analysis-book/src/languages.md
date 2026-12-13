@@ -122,7 +122,7 @@ supported. See [Extracting source documentation](library/documentation.md).
 | `Elixir` | `elixir` | Partial |
 | `Go` | `godoc` | Partial |
 | `Groovy` | `groovydoc` | Partial |
-| `Irules` | `irules` | Partial |
+| `Irules` | `bca-irules` | Partial |
 | `Java` | `javadoc` | Partial |
 | `Javascript` | `jsdoc` | Partial |
 | `Kotlin` | `kdoc` | Partial |
@@ -138,12 +138,12 @@ supported. See [Extracting source documentation](library/documentation.md).
 | `Tcl` | `ruff` | Partial |
 | `Tsx` | `bca-typescript-source` | Partial |
 | `Typescript` | `bca-typescript-source` | Partial |
-| `Ccomment` | `helper` | No declaration model |
-| `Preproc` | `helper` | No declaration model |
+| `Ccomment` | none | No declaration model |
+| `Preproc` | none | No declaration model |
 
-The `phpdocumentor` profile for `Php` and `rdoc` for `Ruby` are recognized alternates
-that return `CollectionError::AdapterUnavailable`, which does not mean the source has no
-documentation. A profile for another language returns `UnsupportedProfile`. The
+A helper grammar has no profile: its index's `profile()` is `None`. The phpDocumentor
+file-first convention for `Php` and RDoc for `Ruby` have no adapter and no `Profile`
+yet. A profile for another language returns `UnsupportedProfile`. The
 [form inventory](https://github.com/dekobon/big-code-analysis/blob/main/docs/development/documentation_extraction_cases.md) lists required forms; it is not a
 claim that every adapter implements them.
 

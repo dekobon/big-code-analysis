@@ -32,7 +32,14 @@ for historical reference.
   its raw source fragments, its cleaned text where that text is complete
   (with exact origins back to the source bytes), and its association with
   the declaration, field slot, clause group or file it documents, under one
-  named convention (`Profile`) per language. Forms an adapter recognizes but
+  named convention (`Profile`) per language. `Profile` names only the
+  conventions an adapter implements, and its `name()` strings are stable
+  identifiers (BCA's own conventions carry a `bca-` prefix, as
+  `bca-irules` does). `DocumentationOptions::profile()` is `None` unless a
+  convention was requested, and `DocumentationIndex::profile()` is `None`
+  for the helper grammars `Ccomment` and `Preproc`, which have no
+  declaration model. Requesting another language's convention returns
+  `CollectionError::UnsupportedProfile`. Forms an adapter recognizes but
   cannot resolve yet stay visible as pending assessments, and superseded or
   unattached candidates and directive comments are kept on request. Every
   record is read through accessor methods, complete text through the opaque
@@ -59,7 +66,7 @@ for historical reference.
     supplies or `DocumentationContext::with_logical_filename` sets.
   - C#: XML documentation, including field, constant and event-field slots.
   - PHP: DocBlocks, including property and constant slots. The
-    `phpdocumentor` profile is recognized but has no adapter yet.
+    phpDocumentor file-first convention has no adapter yet.
   - JavaScript, Mozjs, TypeScript and TSX: JSDoc on declarations, exports,
     namespaces and variable declarators. Parameters stay pending.
   - C, C++, Mozcpp and Objective-C: Doxygen comments before and after
@@ -77,7 +84,7 @@ for historical reference.
     whole leading `#` run and one blank. A block whose last row is `#-`
     documents nothing, nor do an empty one-row block and a magic
     comment, which a statement looks past. Constants and aliases stay
-    pending; the `rdoc` profile is recognized but has no adapter yet.
+    pending; the RDoc convention has no adapter yet.
   - Lua: LDoc runs and long comments on functions, assignments, returned
     tables and table fields, attached across blank rows as LDoc does; a
     long comment's closing row is never text.

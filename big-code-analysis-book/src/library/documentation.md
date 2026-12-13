@@ -133,10 +133,10 @@ assert!(matches!(ast.documentation(context, wrong),
 ```
 
 Handle `CollectionError::Cancelled`, `LanguageDisabled`, `UnsupportedProfile`,
-`AdapterUnavailable`, `GrammarMismatch`, `SourceBounds` and `Source` as separate failure
-conditions. A completed index may still contain pending assessments or documents whose
-`Content` is `Unavailable` or `PendingAdapter`. Inspect these before treating a missing
-association as a supported absence.
+`GrammarMismatch`, `SourceBounds` and `Source` as separate failure conditions. A completed
+index may still contain pending assessments or documents whose `Content` is `Unavailable`
+or `PendingAdapter`. Inspect these before treating a missing association as a supported
+absence.
 
 A present document with empty complete text differs from no document. A byte-string
 attribute retains its raw fragment when its value cannot be decoded as prose:
@@ -204,13 +204,14 @@ assert_eq!(second.get().source().pieces()[0].range(), 6..11);
 assert_eq!(index.complete_text(document).expect("same index").expect("complete").text(), "a\nb");
 ```
 
-`DocumentationOptions::default()` selects the language's named profile. Use
-`with_profile` to choose another profile. The
-[language-profile table](../languages.md#documentation-profiles) lists the defaults and
-current unavailable adapters. `Ccomment` and `Preproc` are helper grammars: a successful
-collection reports `Capability::NoDeclarationModel`, not a set of declarations. Profile
-compatibility is checked before collection, and a valid but unfinished adapter can return
-`CollectionError::AdapterUnavailable`.
+`DocumentationOptions::default()` requests no profile, which selects the language's own
+named convention; `options.profile()` is then `None`. `with_profile` names the convention
+explicitly; each language has exactly one, so a profile of another language returns
+`CollectionError::UnsupportedProfile`. The
+[language-profile table](../languages.md#documentation-profiles) lists each language's
+profile. `Ccomment` and `Preproc` are helper grammars: a successful collection reports
+`Capability::NoDeclarationModel`, not a set of declarations, and `index.profile()` is
+`None`. Profile compatibility is checked before collection.
 
 Source extraction and [DLOC](../metrics.md#lines-of-code) answer different questions.
 DLOC and documentation-aware [MI](../metrics.md#maintainability-index-mi) count legacy

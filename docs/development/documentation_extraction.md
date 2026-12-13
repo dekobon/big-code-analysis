@@ -206,7 +206,8 @@ syntax, such as `/*!*/` or `""`; do not invent zero-width text fragments.
 
 ## Profiles and source forms {#profiles}
 
-An index selects one attachment profile for its language. A BCA composition
+An index selects one attachment profile for its language; a helper grammar
+has none. A BCA composition
 states precedence explicitly. Private or nested source-attached docs remain
 discoverable even when a documentation tool omits them. Publication means known
 eligibility under the specified configuration, or unknown; it is not a claim
@@ -220,19 +221,19 @@ that a generator was run.
 | Kotlin | [KDoc](https://kotlinlang.org/docs/kotlin-doc.html) | Declarations and supported parameter slots through annotation wrappers |
 | Groovy | [Groovydoc](https://groovy-lang.org/groovydoc.html) | Types, members, constructors and current grammar shapes |
 | Csharp | [C# XML documentation](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/xmldoc/) | Documented declarations through leading trivia, attributes and directives |
-| Php | `BcaPhpSource`; required selectable `PhpDocumentor` | Declaration-first default; file-first alternate, detailed below |
+| Php | `BcaPhpSource`; required selectable phpDocumentor file-first convention (not implemented, no `Profile` yet) | Declaration-first default; file-first alternate, detailed below |
 | Javascript, Mozjs | [JSDoc](https://jsdoc.app/) | Declarations, supported assignments/members/exports, file and virtual docs |
 | Typescript, Tsx | `BcaTypescriptSource`: [TypeScript](https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html) attachment and [TypeDoc](https://typedoc.org/documents/Doc_Comments.html) structural file rules | File structural blocks take precedence over tsc declaration attachment; source overloads stay distinct |
 | C, Cpp, Mozcpp, Objc | [Doxygen](https://www.doxygen.nl/manual/docblocks.html) | Leading, trailing, in-body, signature, gathered and bounded structural-name forms |
 | Go | [go/doc](https://pkg.go.dev/go/doc) source groups | Package, declaration group, spec, field and interface docs; directive evidence separate |
-| Ruby | [YARD](https://yardoc.org/); required selectable [RDoc](https://ruby.github.io/rdoc/) | Separate scope, virtual and visibility rules; no union of incompatible results |
+| Ruby | [YARD](https://yardoc.org/); required selectable [RDoc](https://ruby.github.io/rdoc/) (not implemented, no `Profile` yet) | Separate scope, virtual and visibility rules; no union of incompatible results |
 | Lua | [LDoc](https://lunarmodules.github.io/ldoc/) | Marked runs/long comments, module, supported assignment/function/table targets |
 | Perl | [POD](https://perldoc.perl.org/perlpod), optional unique-heading inference | File/package docs by default; unique same-file subroutine association only when selected |
 | Elixir | [Compiler source documentation](https://hexdocs.pm/elixir/writing-documentation.html) | Module/function/macro/type/callback attributes and explicit heads/clauses |
 | Bash | [shdoc](https://github.com/reconquest/shdoc) | File/function marked comments; generic adjacency opt-in |
 | Tcl | [Static Ruff! 3.0.4](https://ruff.magicsplat.com/v3.0/ruff-ruff.html) | Procedure/method/constructor body docs and literal namespace preambles |
-| Irules | BCA leading/body convention | Separate same-scope leading and initial body docs for each proc/when occurrence |
-| Ccomment, Preproc | Helper capability | No declaration model |
+| Irules | BCA leading/body convention (`bca-irules`) | Separate same-scope leading and initial body docs for each proc/when occurrence |
+| Ccomment, Preproc | No profile; helper capability | No declaration model |
 
 ### Conflicting conventions and static ownership
 
@@ -663,7 +664,7 @@ independently fixes the ranges and content.
 | Irules | `# audit\nwhen HTTP_REQUEST {\n}` | `0..7` | HTTP_REQUEST occurrence, `8..29` | `audit` |
 
 For Ccomment input `/**audit*/` and Preproc input `#define X 1\n`, collection
-reports `NoDeclarationModel` and no documents/associations. A disabled feature
+reports `NoDeclarationModel`, no profile and no documents/associations. A disabled feature
 instead returns language-disabled before collection. Neither helper case can
 satisfy a source language's positive requirement.
 

@@ -304,8 +304,8 @@ The payload after byte 2 reaches the parser unchanged, including invalid
 encoding, NUL bytes, CRLF, and a missing final newline (apart from the final
 `\n` the parser appends to Kotlin it cannot otherwise finish, described above).
 Unknown tags,
-reserved bits, and unknown profile selectors produce distinct skips before
-parsing. They never alias a supported language through a modulus.
+reserved bits, unknown profile selectors and retired profile selectors produce
+distinct skips before parsing. They never alias a supported language through a modulus.
 
 | Byte | Version-one meaning |
 |---|---|
@@ -314,7 +314,7 @@ parsing. They never alias a supported language through a modulus.
 | 1, bit 1 | Check cloned-tree, shifted-node, and edited-node rejection |
 | 1, bits 2–3 | `0`: ordinary collection; `1`: included ranges; `2`: cancelled collection scope followed by restored collection; `3`: active uncancelled scope |
 | 1, bits 4–7 | Reserved; setting any bit skips the input |
-| 2, bits 0–4 | Profile selector from `PROFILES` in `fuzz/src/documentation/header.rs`; `0` selects the language default |
+| 2, bits 0–4 | Profile selector from `PROFILES` in `fuzz/src/documentation/header.rs`; `0` requests no profile, the language default; `8`, `14` and `21` (phpDocumentor, RDoc, helper) are retired and skip the input; no selector is renumbered |
 | 2, bit 5 | Retain unbound candidate evidence |
 | 2, bit 6 | Retain directive evidence |
 | 2, bit 7 | Reserved version bit; setting it skips the input |
@@ -336,9 +336,10 @@ and owner ranges, parsed declaration kinds, and text from
 `tests/fixtures/documentation/inventory.json`. They separately require copied origins
 whose bytes equal the extracted text. The Perl seed is a file document:
 it takes its fragment range and text from the same inventory row, and
-requires one resolved association whose owner is the file. Deferred adapters require
-`AdapterUnavailable`; helper grammars require `NoDeclarationModel`.
-Recognized deferred profiles differ from `UnsupportedProfile`.
+requires one resolved association whose owner is the file. Helper grammars require
+`NoDeclarationModel`, and a profile of another language requires `UnsupportedProfile`.
+The `retired-profile` seeds keep one input per retired selector and require the
+decoder's `RetiredProfile` skip.
 These outcomes do not count as positive source extraction. Future adapters
 must add their own positive seeds when their source paths become available.
 

@@ -133,8 +133,17 @@ section.
     `FactRef` handles compare and hash by record identity. `Convention`,
     `DocumentOrder`, `MappingPortions`, and `TextRange` are re-exported as
     part of the result model; `DocumentOrder` is an opaque
-    `Ord` key whose parts have no accessors. `Profile::name()` values are
-    shape-stable identifiers: ASCII lowercase words joined by `-`. The node
+    `Ord` key whose parts have no accessors. `Profile` names only the
+    conventions an adapter implements; a later adapter adds a variant.
+    `Profile::name()` values are shape-stable identifiers: ASCII lowercase
+    words joined by `-`, with a `bca-` prefix on BCA's own conventions
+    (`bca-php-source`, `bca-typescript-source`, `bca-irules`).
+    `DocumentationOptions::profile()` returns `None` when no convention was
+    requested, which selects the language's own. `DocumentationIndex::profile()`
+    returns `None` for a helper grammar (`Ccomment`, `Preproc`), which has no
+    declaration model, and `Convention::profile()` always names a convention.
+    A request for another language's convention is
+    `CollectionError::UnsupportedProfile`. The node
     queries (`node_associations`, `node_owners`, `node_projection`) and
     `NodeEvidence::validate` take this crate's `Node`, as `Ast::find` and
     `Ast::root_node` return it, and `NodeEvidence::node()` returns one, so no
