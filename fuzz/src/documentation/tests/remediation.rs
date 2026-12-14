@@ -547,6 +547,76 @@ fn repeat_checks_nondefault_context_and_options() {
     assert_eq!(properties::repeat(&first, &second), Ok(()));
 }
 
+/// `node_owners` may answer `PendingOwner` for an associated node owner only
+/// for a recovered Doxygen candidate: under the Doxygen profile, at a node
+/// with recovered syntax, whose owner has a `GrammarBoundary` candidate
+/// qualification. The committed seed's recovered C++ candidate passes; the
+/// same answer for the error-free JavaScript declarator of
+/// `/**audit*/\nconst a = 1;\n` is rejected.
+#[test]
+fn a_pending_node_owner_is_accepted_only_for_a_recovered_doxygen_candidate() {
+    let bytes = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("corpus/documentation/cpp-candidate-qualification"),
+    )
+    .unwrap();
+    let input = Input::decode(&bytes).unwrap();
+    let parser = AnyParser::parse(input.language, input.source.to_vec(), None, None).unwrap();
+    let index = parser
+        .documentation(&DocumentationContext::default(), &input.options)
+        .unwrap();
+    let association = index.associations().next().unwrap();
+    // expected: `void f(int x = );` in `#if FLAG` is the recovered candidate,
+    // owner 1 of the ambiguous reference; `void f(void);` is owner 0.
+    let recovered = index.associated_owner(association, 0).unwrap();
+    let Owner::Node(node) = recovered.get() else {
+        panic!("a node owner")
+    };
+    assert_eq!(
+        &index.source()[node.node().byte_range()],
+        b"void f(int x = );"
+    );
+    assert!(matches!(
+        index.node_owners(node.node()).map(Iterator::count),
+        Err(OwnerError::PendingOwner)
+    ));
+    assert_eq!(
+        properties::node_owner_answer(&index, recovered, Err(OwnerError::PendingOwner)),
+        Ok(())
+    );
+    let other = index.associated_owner(association, 1).unwrap();
+    assert_eq!(
+        properties::node_owner_answer(&index, other, Err(OwnerError::PendingOwner)),
+        Err("pending node owner is not a recovered Doxygen candidate")
+    );
+    let parser = AnyParser::parse(
+        LANG::Javascript,
+        b"/**audit*/\nconst a = 1;\n".to_vec(),
+        None,
+        None,
+    )
+    .unwrap();
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let association = index.associations().next().unwrap();
+    let declarator = index.associated_owner(association, 0).unwrap();
+    assert!(
+        matches!(declarator.get(), Owner::Node(node) if node.node().kind() == "variable_declarator")
+    );
+    assert_eq!(
+        properties::node_owner_answer(&index, declarator, Ok(true)),
+        Ok(())
+    );
+    assert_eq!(
+        properties::node_owner_answer(&index, declarator, Err(OwnerError::PendingOwner)),
+        Err("pending node owner is not a recovered Doxygen candidate")
+    );
+}
+
 /// A documented JavaScript declaration's owner is its first declarator, and
 /// the declarator's node answers `node_owners` with that owner. The header
 /// tags are the version-one table's JavaScript (7) and Mozjs (8), default

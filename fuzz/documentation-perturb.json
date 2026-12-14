@@ -200,6 +200,13 @@
       "old": "                lists: &[],\n                scope: Some(id),\n",
       "new": "                lists: &[],\n                scope: self.canonical.nodes[id.0].pending_parent.or(Some(id)),\n",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
+    },
+    {
+      "name": "pending-node-owner-accepted-for-any-owner",
+      "file": "fuzz/src/documentation/properties.rs",
+      "old": "        Err(OwnerError::PendingOwner) => require(\n            recovered_doxygen_candidate(index, owner)?,\n            \"pending node owner is not a recovered Doxygen candidate\",\n        ),\n",
+      "new": "        Err(OwnerError::PendingOwner) => Ok(()),\n",
+      "expect": ["documentation::tests::remediation::a_pending_node_owner_is_accepted_only_for_a_recovered_doxygen_candidate"]
     }
   ]
 }

@@ -1,6 +1,6 @@
 use big_code_analysis_ast::Node;
 use big_code_analysis_ast::documentation::{
-    Assessment, Content, DocumentationIndex, FactError, FactRef, Owner, OwnerError,
+    Assessment, Content, DocumentationIndex, FactError, FactRef, Owner, OwnerError, Profile,
     QualificationSubject, SourceError, SourcePiece, UnresolvedReason,
 };
 use std::collections::{HashMap, HashSet};
@@ -380,14 +380,56 @@ fn node_owner_answers_for_itself<'i, 's>(
     let Owner::Node(node) = owner.get() else {
         return Ok(());
     };
-    match observed(Event::NodeOwners, index.node_owners(node.node())) {
-        Ok(mut owners) => require(
-            owners.any(|projected| projected == owner),
-            "owner node does not project its owner",
+    let answer = observed(Event::NodeOwners, index.node_owners(node.node()));
+    node_owner_answer(
+        index,
+        owner,
+        answer.map(|mut owners| owners.any(|projected| projected == owner)),
+    )
+}
+
+/// Judges what `node_owners` answered for the node of `owner`: `Ok(found)`
+/// when it gave owners, `found` being whether `owner` is among them. A
+/// pending answer needs independent evidence of a recovered Doxygen
+/// candidate: the profile, recovered syntax at the node, and the owner's
+/// `GrammarBoundary` candidate qualification.
+pub(super) fn node_owner_answer<'i, 's>(
+    index: &'i DocumentationIndex<'s>,
+    owner: FactRef<'i, Owner<'s>>,
+    answer: Result<bool, OwnerError>,
+) -> Check {
+    match answer {
+        Ok(found) => require(found, "owner node does not project its owner"),
+        Err(OwnerError::PendingOwner) => require(
+            recovered_doxygen_candidate(index, owner)?,
+            "pending node owner is not a recovered Doxygen candidate",
         ),
-        Err(OwnerError::PendingOwner) => Ok(()),
         Err(_) => Err("owner node has no projection"),
     }
+}
+
+fn recovered_doxygen_candidate<'i, 's>(
+    index: &'i DocumentationIndex<'s>,
+    owner: FactRef<'i, Owner<'s>>,
+) -> Result<bool, &'static str> {
+    let Owner::Node(node) = owner.get() else {
+        return Ok(false);
+    };
+    if index.profile() != Some(Profile::Doxygen) || !node.node().has_error() {
+        return Ok(false);
+    }
+    for qualification in index.qualifications() {
+        if qualification.get().subject() == QualificationSubject::Candidate
+            && qualification.get().reason() == UnresolvedReason::GrammarBoundary
+            && index
+                .qualified_owner(qualification)
+                .map_err(|_| "qualification owner")?
+                == Some(owner)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 pub(super) fn preorder(tree: &tree_sitter::Tree) -> Vec<tree_sitter::Node<'_>> {
