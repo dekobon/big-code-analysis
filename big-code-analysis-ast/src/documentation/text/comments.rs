@@ -841,6 +841,35 @@ mod remediation_tests {
         );
     }
 
+    /// javac skips every `*` after `/**`; that rule is Javadoc's alone. Every
+    /// other profile that reads a C block keeps the stars after its prefix
+    /// as text: `/** ` for most, `/*` for go/doc.
+    #[test]
+    fn only_javadoc_drops_the_extra_stars_of_a_block_opener() {
+        let source = b"/*** x */";
+        let content = |profile| {
+            let (range, shape) = delimiters(profile, source, 0..source.len(), &NoBudget).unwrap();
+            assert!(shape == Delimiters::CBlock, "{profile:?}");
+            range
+        };
+        // expected: `/***` is 0..4, so Javadoc's text starts at the blank 4; the
+        // others keep the third star at 3, go/doc the second at 2; all end before `*/`.
+        assert_eq!(content(Profile::Javadoc), 4..7);
+        for profile in [
+            Profile::Rust,
+            Profile::Kdoc,
+            Profile::Groovydoc,
+            Profile::CsharpXml,
+            Profile::BcaPhpSource,
+            Profile::Jsdoc,
+            Profile::BcaTypescriptSource,
+            Profile::Doxygen,
+        ] {
+            assert_eq!(content(profile), 3..7, "{profile:?}");
+        }
+        assert_eq!(content(Profile::GoDoc), 2..7);
+    }
+
     #[test]
     fn unicode_first_line_scan_is_bounded_and_charges_each_scalar() {
         for size in [8, 32, 4096] {
