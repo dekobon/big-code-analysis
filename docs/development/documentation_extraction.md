@@ -610,9 +610,10 @@ I emitted source intersections, and K query-result records or pieces.
 
 State index-building and deterministic sorting terms separately, including name
 bytes compared and queued references. The walk binary-searches the included
-ranges twice per node visit, when it registers the node and when it finishes the
-node's projection; with a single included range, as after every `Ast::parse`, each
-search is one probe. A full included-range scan per fragment or per node is not
+ranges at most twice per node visit: once when it registers the node and once
+when it finishes the node's projection. The second search is skipped for a node
+that is missing, or is or holds an error node. With a single included range, as
+after every `Ast::parse`, each search is one probe. A full included-range scan per fragment or per node is not
 permitted. Probe small queries near the last owner/map segment, many
 included ranges, a many-fragment document, and independently growing text size
 and owner fanout. Count index comparisons, range intersections and copied bytes
@@ -640,26 +641,30 @@ stated otherwise.
 
 ### Layers and dependency direction
 
-The table lists the layers from the lowest up.
+The table lists the modules from the lowest up. `node` has a row of its own,
+below `source`, because `source` uses `node` and no other module of the parse
+side, while `checker` and `lang_helpers` use `source`.
 
 | Layer | Modules | Role |
 | --- | --- | --- |
 | Work kernel | `work.rs`, `work/` | `WorkBudget`, `NoBudget`, `SourceError`, and the budgeted byte scans |
+| Nodes | `node.rs`, `node/` | Nodes and ancestor chains, shared with the released metrics |
 | Source vocabulary | `source.rs` | `SourceContext`, `SourcePieces` and `NodeEvidence`: included ranges and canonical node evidence |
-| Parse side | `node.rs`, `node/`, `roles/`, `checker.rs`, `checker/`, `lang_helpers.rs`, `lang_helpers/` | Nodes, ancestor chains, role tables, the `Checker` trait and byte-level helpers, shared with the released metrics |
+| Parse side | `roles/`, `checker.rs`, `checker/`, `lang_helpers.rs`, `lang_helpers/` | Role tables, the `Checker` trait and byte-level helpers, shared with the released metrics |
 | Recognition | `recognition.rs`, `recognition/` | The two rule sets, the candidate view and the shared vocabulary such as `UnresolvedReason` |
 | Documentation | `documentation.rs`, `documentation/` | The collector, the index, text and the legacy event stream |
 
 `documentation` is the top layer: it may use every other layer, and no other
-layer names it. The two lowest layers have short allow-lists: `work` uses only
-`observation`, and `source` uses only `work`, `observation` and `node`. The parse
-side and recognition use each other: the rule sets read the `Checker` hooks and
+layer names it. `work` and `source` have short allow-lists: `work` uses only
+`observation`, and `source` uses only `work`, `observation` and `node`. `node`
+and the parse side use each other (an ancestor fold takes a `Checker`), and so do
+the parse side and recognition: the rule sets read the `Checker` hooks and
 role rows, while the `Checker` trait names the recognition vocabulary, and the
 binding kernels in `lang_helpers/doc_comment.rs` take a rule set as a type
 parameter. [`utils/check-layering.py`](../../utils/check-layering.py)
 (`make check-layering`) enforces two rules. First, no file of `node`, `roles`,
 `checker`, `lang_helpers`, `work`, `source` or `recognition`, test modules
-included, names the `documentation` module. Second, outside their test modules,
+included, names the `documentation` module. Second, outside their test-gated items,
 `work` and `source` name only the modules of their allow-lists (and themselves).
 Rust compiles a module cycle without a warning, so this script is the only check
 of the direction. The files `documentation/budget.rs`, `byte_scan.rs`,
@@ -678,12 +683,23 @@ same binding kernels (`lang_helpers/doc_comment.rs`) through
 
 `recognition.rs` holds the two implementations of the `SourceRules` trait. Each
 answers what a comment's marker, target, binding direction, run opener and run end
-are. `PublicRules` reads the `Checker` trait's public hooks, and serves only the
+are. `PublicRules` reads the `Checker` trait's public hooks, and serves the
 released DLOC path. `NativeRules` is what the collector runs: it answers from
 per-language source rules (Doxygen, Go, Ruby, Lua, Bash, PHP, the JavaScript
 family, Python) and falls back to `PublicRules` for the rest. The stream tests
-call `NativeRules` too. A change to a `NativeRules` arm cannot move DLOC; a change
-to a `Checker` hook moves both consumers where `NativeRules` falls back.
+call `NativeRules` too. A change to a `Checker` hook moves both consumers where
+`NativeRules` falls back.
+
+Lua is the exception to the split. Its legacy `Checker` and role rows
+(`checker/lua.rs`, `roles/lua.rs`) build runs with
+`run_continues_with_budget::<NativeRules<LuaCode>, _>`, which calls
+`NativeRules::ends` and `NativeRules::joins`
+(`lang_helpers/doc_comment.rs`). So a change to either method that reaches its
+Lua case can move Lua DLOC. Run the Lua legacy parity tests in the root crate
+(`documentation_lua_source_and_legacy_views_are_independent` and
+`documentation_lua_unit2_sources_keep_their_legacy_rows` in
+`src/metrics/loc/documentation_tests.rs`) after such a change. A change to any
+other `NativeRules` arm does not move DLOC.
 
 ### The work budget
 
