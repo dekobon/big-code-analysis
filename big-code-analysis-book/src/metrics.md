@@ -1337,7 +1337,10 @@ documentation; there is no single rule for all:
   Sphinx's `#:` form: consecutive `#:` lines directly above one of
   those attribute assignments or aliases, or a `#:` after the code on
   its line (`MAX = 10  #: in bytes`). A plain `#` line breaks a `#:`
-  block.
+  block. DLOC applies the same top-level rule to `#:` comments. For
+  `#:` this is a known difference from Sphinx, which also reads a `#:`
+  comment in an `if`, `with`, loop or `try` suite, such as
+  `if TYPE_CHECKING:`.
 
 Go, Ruby and Lua have no marker to read, so a comment is
 documentation by where it sits, decided once per *run*: the chain of
