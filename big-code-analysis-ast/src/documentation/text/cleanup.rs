@@ -298,7 +298,7 @@ pub(super) fn ruff<'s, B: WorkBudget>(
 mod tests {
     use super::*;
     use crate::documentation::budget::NoBudget;
-    use crate::documentation::text::literals::{LiteralPolicy, decode};
+    use crate::documentation::text::literals::{LiteralPolicy, decode_interior};
     use crate::documentation::{
         CompleteContent, CompleteText, OriginView, SourceContext, SourceError, SourcePiece,
     };
@@ -345,7 +345,7 @@ mod tests {
             AnyParser::parse(LANG::Python, source.as_bytes().to_vec(), None, None).unwrap();
         let context = SourceContext::new(parser.ts_tree(), source.as_bytes());
         let mut builder = TextBuilder::default();
-        decode(
+        decode_interior(
             &context,
             3..source.len() - 3,
             LiteralPolicy::PythonCooked,
@@ -387,7 +387,7 @@ mod tests {
             AnyParser::parse(LANG::Python, source.as_bytes().to_vec(), None, None).unwrap();
         let context = SourceContext::new(parser.ts_tree(), source.as_bytes());
         let mut builder = TextBuilder::default();
-        decode(
+        decode_interior(
             &context,
             3..source.len() - 3,
             LiteralPolicy::PythonCooked,
@@ -428,7 +428,7 @@ mod tests {
             AnyParser::parse(LANG::Python, source.as_bytes().to_vec(), None, None).unwrap();
         let context = SourceContext::new(parser.ts_tree(), source.as_bytes());
         let mut builder = TextBuilder::default();
-        decode(
+        decode_interior(
             &context,
             3..source.len() - 3,
             LiteralPolicy::Raw,

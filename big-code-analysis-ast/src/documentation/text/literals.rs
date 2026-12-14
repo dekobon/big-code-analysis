@@ -1,8 +1,9 @@
 //! Static literal projection interfaces for deferred language adapters.
 
+use super::source_cursor::SourceCursor;
 use super::{TextBuilder, TextError};
 use crate::documentation::budget::WorkBudget;
-use crate::documentation::{Origin, SourceContext, UnavailableReason};
+use crate::documentation::{Origin, SourceContext, SourcePieces, UnavailableReason};
 use std::ops::Range;
 
 #[derive(Clone, Copy)]
@@ -29,19 +30,39 @@ pub(super) enum LiteralPolicy {
     TclBraced,
 }
 
-pub(super) fn decode<'s, B: WorkBudget>(
+/// [`decode`] with the included pieces of `interior` as the retained pieces,
+/// for a test that has no fragment.
+#[cfg(test)]
+pub(super) fn decode_interior<'s, B: WorkBudget>(
     context: &SourceContext<'s>,
     interior: Range<usize>,
     policy: LiteralPolicy,
     output: &mut TextBuilder<'s>,
     budget: &B,
 ) -> Result<(), TextError> {
+    let retained = context.pieces_with_budget(interior.clone(), budget)?;
+    decode(context, &retained, interior, policy, output, budget)
+}
+
+/// Decodes `interior`, which `retained`, the included pieces of the literal's
+/// fragment, holds. Copied text and escape origins are read from those
+/// pieces in one forward pass, with no search of the included ranges.
+pub(super) fn decode<'s, B: WorkBudget>(
+    context: &SourceContext<'s>,
+    retained: &SourcePieces<'s>,
+    interior: Range<usize>,
+    policy: LiteralPolicy,
+    output: &mut TextBuilder<'s>,
+    budget: &B,
+) -> Result<(), TextError> {
+    // bca: suppress(nargs) -- the buffer, the literal's retained pieces and interior, the policy, the output and the budget.
     if !context
         .covers_with_budget(interior.clone(), budget)
         .map_err(Into::into)?
     {
         return Err(TextError::Unavailable(UnavailableReason::ExcludedGap));
     }
+    let mut source = SourceCursor::new(retained);
     let bytes = &context.bytes()[..interior.end];
     let mut at = interior.start;
     let mut copied = at;
@@ -71,7 +92,7 @@ pub(super) fn decode<'s, B: WorkBudget>(
             at += 2;
             continue;
         }
-        output.source(context, copied..at, budget)?;
+        source.copy(output, copied..at, budget)?;
         let start = at;
         at += 2;
         let scalar = match next {
@@ -107,7 +128,7 @@ pub(super) fn decode<'s, B: WorkBudget>(
             }
             _ if matches!(policy, LiteralPolicy::PythonCooked) => {
                 at = start + 1 + super::utf8_scalar(&bytes[start + 1..], budget)?.len();
-                output.source(context, start..at, budget)?;
+                source.copy(output, start..at, budget)?;
                 None
             }
             _ => {
@@ -120,13 +141,13 @@ pub(super) fn decode<'s, B: WorkBudget>(
             let mut buffer = [0; 4];
             output.transformed(
                 scalar.encode_utf8(&mut buffer),
-                Origin::Decoded(context.pieces_with_budget(start..at, budget)?),
+                Origin::Decoded(source.pieces(start..at, budget)?),
                 budget,
             )?;
         }
         copied = at;
     }
-    output.source(context, copied..interior.end, budget)
+    source.copy(output, copied..interior.end, budget)
 }
 
 fn continuation<B: WorkBudget>(
@@ -244,8 +265,8 @@ mod tests {
         let parser = AnyParser::parse(LANG::Python, source.to_vec(), None, None).unwrap();
         let context = SourceContext::new(parser.ts_tree(), source);
         let mut builder = TextBuilder::default();
-        decode(&context, 2..5, LiteralPolicy::Raw, &mut builder, &NoBudget).unwrap();
-        decode(
+        decode_interior(&context, 2..5, LiteralPolicy::Raw, &mut builder, &NoBudget).unwrap();
+        decode_interior(
             &context,
             20..27,
             LiteralPolicy::PythonCooked,
@@ -289,7 +310,7 @@ mod tests {
                 AnyParser::parse(LANG::Tcl, source.as_bytes().to_vec(), None, None).unwrap();
             let context = SourceContext::new(parser.ts_tree(), source.as_bytes());
             let mut builder = TextBuilder::default();
-            decode(
+            decode_interior(
                 &context,
                 1..source.len() - 1,
                 policy,
@@ -308,7 +329,7 @@ mod tests {
         let parser = AnyParser::parse(LANG::Bash, source.to_vec(), None, None).unwrap();
         let context = SourceContext::new(parser.ts_tree(), source);
         let mut output = TextBuilder::default();
-        decode(&context, 2..18, LiteralPolicy::Raw, &mut output, &NoBudget).unwrap();
+        decode_interior(&context, 2..18, LiteralPolicy::Raw, &mut output, &NoBudget).unwrap();
         let Content::Complete(CompleteContent { text, .. }) = output.finish() else {
             panic!("raw projection")
         };
@@ -350,7 +371,7 @@ mod tests {
                 AnyParser::parse(LANG::Python, source.as_bytes().to_vec(), None, None).unwrap();
             let context = SourceContext::new(parser.ts_tree(), source.as_bytes());
             let mut output = TextBuilder::default();
-            let result = decode(
+            let result = decode_interior(
                 &context,
                 1..source.len() - 1,
                 LiteralPolicy::PythonCooked,
@@ -394,7 +415,7 @@ mod tests {
                 AnyParser::parse(language, source.as_bytes().to_vec(), None, None).unwrap();
             let context = SourceContext::new(parser.ts_tree(), source.as_bytes());
             let mut output = TextBuilder::default();
-            decode(
+            decode_interior(
                 &context,
                 1..source.len() - 1,
                 LiteralPolicy::TclQuoted,
@@ -442,7 +463,7 @@ mod tests {
                 AnyParser::parse(LANG::Tcl, source.as_bytes().to_vec(), None, None).unwrap();
             let context = SourceContext::new(parser.ts_tree(), source.as_bytes());
             let mut builder = TextBuilder::default();
-            decode(
+            decode_interior(
                 &context,
                 1..source.len() - 1,
                 policy,

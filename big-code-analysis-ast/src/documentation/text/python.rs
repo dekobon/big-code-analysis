@@ -36,7 +36,7 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
             return Ok(Content::PendingAdapter);
         }
         undefined |= literal.is_none();
-        literals.extend(literal);
+        literals.extend(literal.map(|literal| (fragment, literal)));
     }
     // The value from the start of its first fragment to the end of its last. A
     // document has a fragment and a fragment has a piece, so no parsed source gives
@@ -61,7 +61,7 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
         return Err(TextError::Unavailable(UnavailableReason::GrammarBoundary));
     }
     let mut builder = TextBuilder::default();
-    for literal in &literals {
+    for (fragment, literal) in &literals {
         budget.step().map_err(Into::into)?;
         let policy = if literal.raw {
             LiteralPolicy::Raw
@@ -70,6 +70,7 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
         };
         decode(
             context,
+            fragment.source(),
             literal.interior.clone(),
             policy,
             &mut builder,
@@ -149,7 +150,7 @@ mod tests {
             // fragment, the coverage of the value, and the cleanup of the joined text.
             let parts = Counting::default();
             let mut builder = TextBuilder::default();
-            for node in &nodes {
+            for (node, fragment) in nodes.iter().zip(&owned) {
                 let literal =
                     python_string_literal(&Node::from_tree_sitter(*node), context.bytes(), &parts)
                         .unwrap()
@@ -162,6 +163,7 @@ mod tests {
                 );
                 decode(
                     &context,
+                    &fragment.source,
                     literal.interior,
                     LiteralPolicy::Raw,
                     &mut builder,
