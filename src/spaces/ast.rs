@@ -72,7 +72,9 @@ impl Ast {
     /// line begins, after optional whitespace, with an annotation it cannot
     /// finish reading at the end of input, and nothing can cancel it.
     /// [`Ast::parse`] appends a `\n` to such source; a caller building its
-    /// own Kotlin tree must do the same before parsing.
+    /// own Kotlin tree must do the same before parsing. With included ranges
+    /// the grammar reads only the included bytes, so the rule applies to them,
+    /// joined in order.
     ///
     /// # Errors
     ///

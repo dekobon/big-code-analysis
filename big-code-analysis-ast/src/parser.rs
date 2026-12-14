@@ -149,6 +149,9 @@ fn get_fake_code<T: LanguageInfo>(
 /// opens its line counts as well. A `\n` stops both loops; trailing whitespace
 /// would not (`@A(x y `). [`Parser::new`] appends one; a caller that hands
 /// Kotlin bytes to the grammar itself must do the same or skip the input.
+/// With included ranges the scanner reads only the included bytes, one range
+/// after another, so pass those bytes joined in order: an excluded byte
+/// neither ends an annotation nor separates it from the start of its line.
 /// Remove this once the pin moves to a release whose scanner stops at the end
 /// of input there.
 #[must_use]

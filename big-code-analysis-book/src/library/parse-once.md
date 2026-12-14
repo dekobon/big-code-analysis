@@ -165,7 +165,10 @@ line begins, after optional whitespace, with an annotation that it
 cannot finish reading at the end of input, and nothing, `ParseCancel`
 included, can stop that parse. `Ast::parse` appends a `\n` to such
 source for you; a caller building its own Kotlin tree must append one
-before calling `parse`. Trailing spaces are not always enough.
+before calling `parse`. Trailing spaces are not always enough. With
+included ranges, the grammar reads only the included bytes, one range
+after another, so the rule applies to those bytes: an excluded byte
+neither ends an annotation nor separates it from the start of its line.
 
 [lang_grammar]: https://docs.rs/big-code-analysis/*/big_code_analysis/enum.LANG.html#method.tree_sitter_language
 

@@ -144,7 +144,10 @@ for historical reference.
   reading at the end of input, and `Ast::source()` and those two
   endpoints include that byte. Source such as `val s = "a@b"` or a
   trailing `// @see` comment reaches the parser unchanged. The `bca`
-  CLI and the metric endpoints already end every file with one.
+  CLI and the metric endpoints already end every file with one. A
+  caller that adopts a Kotlin tree parsed with included ranges applies
+  the same rule to the included bytes, which the grammar reads as one
+  run.
 
 - **A long C-family documentation comment line with many inline code
   spans no longer takes quadratic time.** LOC scanned to the end of the
