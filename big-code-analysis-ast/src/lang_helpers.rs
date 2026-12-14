@@ -41,7 +41,9 @@ pub mod python;
 // `Checker` impl and the Ruby role rows only (#1699).
 pub(crate) mod ruby;
 // Crate-private: shdoc's run and target rules and the scan of a Bash source
-// by Bash's quoting rules, read by the documentation collector only.
+// by Bash's quoting rules, read by the source documentation view only: the
+// collector and the Bash arms of `recognition.rs`. The `dloc` reading of
+// Bash does not use it.
 pub(crate) mod shdoc;
 pub mod tcl;
 // Crate-private for the same reason as `irules` above: the braced-word

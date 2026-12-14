@@ -34,8 +34,8 @@ which is already in the set.
 
 Scope. Non-test Rust code in ``documentation.rs`` and under
 ``documentation/`` of ``big-code-analysis-ast/src``, and the
-``lang_helpers`` modules that ``lang_helpers.rs`` says only the
-documentation collector reads (``HELPER_SCOPE``). A file that only a
+``lang_helpers`` modules that ``lang_helpers.rs`` says only the source
+documentation view reads (``HELPER_SCOPE``). A file that only a
 ``#[cfg(test)]`` or ``#[cfg(all(test, …))]`` ``mod x;`` loads, directly
 or through another such file, is test code and is not scanned. Neither
 is an inline test module. Comments and string and char literals are
@@ -150,9 +150,12 @@ class Config:
 # directory, read recursively.
 SCOPE = ("documentation.rs", "documentation/")
 
-# `lang_helpers.rs` says of these two modules that only the
-# documentation collector reads them. Neither compares a kind string
-# today; they are scanned so that a later one is checked.
+# `lang_helpers.rs` says of these two modules that only the source
+# documentation view reads them: the collector, and for `shdoc` also the
+# Bash arms of `recognition.rs`, which `NativeRules` runs for the
+# collector alone. The scope follows who reads them, so both stay in it.
+# Neither compares a kind string today; they are scanned so that a later
+# one is checked.
 HELPER_SCOPE = (
     "lang_helpers/shdoc.rs",
     "lang_helpers/shdoc/",
