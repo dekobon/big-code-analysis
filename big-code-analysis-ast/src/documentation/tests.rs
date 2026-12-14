@@ -429,3 +429,43 @@ fn empty_and_unavailable_states_have_physical_evidence() {
     );
     assert_eq!(Facts::empty().documents().len(), 0);
 }
+
+/// A handle that passes the scope check but names no record of the arena it
+/// reads is a missing record, as in every other handle lookup, never a panic.
+/// The collector keeps the arenas in step, so the test breaks that by hand.
+#[cfg(feature = "rust")]
+#[test]
+fn a_handle_past_its_arena_is_a_missing_record() {
+    let parser = AnyParser::parse(LANG::Rust, b"///audit\nfn f() {}".to_vec(), None, None).unwrap();
+    let mut index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let past = FactRef {
+        scope: &index.facts.scope,
+        ordinal: index.facts.documents.len(),
+        fact: &index.facts.documents[0],
+    };
+    assert_eq!(
+        index.complete_text(past).err(),
+        Some(FactError::MissingRecord)
+    );
+    // The control: the same record at its own ordinal has its text.
+    let document = index.documents().next().unwrap();
+    assert_eq!(
+        index
+            .complete_text(document)
+            .unwrap()
+            .map(CompleteText::text),
+        Some("audit")
+    );
+    assert!(index.source_cleaned_text(document).unwrap().is_none());
+    index.source_cleaned.clear();
+    let document = index.documents().next().unwrap();
+    assert_eq!(
+        index.source_cleaned_text(document).err(),
+        Some(FactError::MissingRecord)
+    );
+}

@@ -120,6 +120,9 @@ pub struct DocumentationIndex<'s> {
     /// Each association's position in `associations_ordered`, by
     /// `AssociationId`.
     pub(super) association_ranks: Vec<usize>,
+    /// The comment-cleaned spelling of each document, by `DocumentId`. The
+    /// collector appends to it and to `facts.documents` together
+    /// (`push_document`), so the two have the same length.
     pub(super) source_cleaned: Vec<Option<Content<'s>>>,
     pub(super) qualifications: Vec<Qualification<'s>>,
     pub(super) qualifications_ordered: Vec<QualificationId>,
@@ -620,13 +623,17 @@ impl<'s> DocumentationIndex<'s> {
     /// return `None` and remain inspectable on the retained document.
     ///
     /// # Errors
-    /// Rejects a document reference obtained from another index.
+    /// Rejects a document reference obtained from another index, and reports
+    /// [`FactError::MissingRecord`] for one that names no stored document.
     pub fn complete_text(
         &self,
         document: FactRef<'_, Document<'s>>,
     ) -> Result<Option<CompleteText<'_, 's>>, FactError> {
         self.facts.check_scope(document)?;
-        Ok(self.facts.documents[document.ordinal].content.complete())
+        let record = self
+            .facts
+            .required(&self.facts.documents, document.ordinal)?;
+        Ok(record.get().content.complete())
     }
 
     /// The comment-cleaned spelling of a document whose literal content the
@@ -634,15 +641,17 @@ impl<'s> DocumentationIndex<'s> {
     /// This is explicitly not a complete decoded documentation value.
     ///
     /// # Errors
-    /// Rejects a foreign document handle.
+    /// Rejects a foreign document handle, and reports
+    /// [`FactError::MissingRecord`] for one that names no stored document.
     pub fn source_cleaned_text(
         &self,
         document: FactRef<'_, Document<'s>>,
     ) -> Result<Option<CompleteText<'_, 's>>, FactError> {
         self.facts.check_scope(document)?;
-        Ok(self.source_cleaned[document.ordinal]
-            .as_ref()
-            .and_then(Content::complete))
+        let cleaned = self
+            .facts
+            .required(&self.source_cleaned, document.ordinal)?;
+        Ok(cleaned.get().as_ref().and_then(Content::complete))
     }
 
     /// Prepared query using an index-qualified semantic owner handle.
