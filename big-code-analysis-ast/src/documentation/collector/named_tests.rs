@@ -844,6 +844,179 @@ fn qualifications_break_ties_by_end_then_document_rank() {
     assert_eq!(order, [1, 0, 3, 2]);
 }
 
+/// A conditional or recovered `f` whose header the signature grammar cannot
+/// key, referenced twice by one supported signature that matches nothing
+/// exactly. Each resolution finds the candidate only as the complex set of
+/// the name; the second reads the set the first stored, which must still
+/// carry the candidate's headline and keep the reference pending.
+#[cfg(feature = "cpp")]
+#[test]
+fn a_second_signature_reference_to_one_complex_candidate_keeps_its_headline() {
+    let named = "Exact named matching awaits supported signature grammar";
+    for (source, recovered, candidate, headline) in [
+        (
+            "#if A\nvoid f(int values[2]);\n#endif\n/**@fn void f(int x)*/\n/**@fn void f(int x)*/\n",
+            false,
+            6..28,
+            UnresolvedReason::Conditional,
+        ),
+        (
+            "void f(int x = );\n/**@fn void f(int x)*/\n/**@fn void f(int x)*/\n",
+            true,
+            0..17,
+            UnresolvedReason::GrammarBoundary,
+        ),
+    ] {
+        let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
+        assert_eq!(parser.root_node().has_error(), recovered, "{source}");
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        // expected: one candidate, held inline, so no list is stored.
+        assert_eq!(
+            (
+                index.facts.owner_lists.lists(),
+                index.facts.owner_lists.elements()
+            ),
+            (0, 0),
+            "{source}"
+        );
+        let associations: Vec<_> = index.associations().collect();
+        assert_eq!(associations.len(), 2, "{source}");
+        let owner = index.associated_owner(associations[0], 0).unwrap();
+        let Owner::Node(node) = owner.get() else {
+            panic!("{source}: a node owner")
+        };
+        assert_eq!(node.node().byte_range(), candidate, "{source}");
+        for association in &associations {
+            // expected: the same one candidate, and the candidate's headline
+            // as the resolution, for the first and for the second reference.
+            assert_eq!(association.get().owner_count(), 1, "{source}");
+            assert_eq!(
+                index.associated_owner(*association, 0).unwrap(),
+                owner,
+                "{source}"
+            );
+            assert_eq!(
+                association.get().resolution,
+                Resolution::Unresolved(headline),
+                "{source}"
+            );
+            // expected: each reference stays pending, with its own assessment.
+            let document = index.associated_document(*association).unwrap();
+            let pending: Vec<_> = index
+                .assessments()
+                .filter(|assessment| {
+                    index.assessed_document(*assessment).unwrap() == Some(document)
+                })
+                .map(|assessment| assessment.get().reason)
+                .collect();
+            assert_eq!(pending, [named], "{source}");
+        }
+        // expected: exactly one candidate qualification, the headline's, on
+        // the candidate, whatever the number of references.
+        let records: Vec<_> = index
+            .qualifications()
+            .map(|q| (q.get().subject, q.get().reason))
+            .collect();
+        assert_eq!(
+            records,
+            [(QualificationSubject::Candidate, headline)],
+            "{source}"
+        );
+        let record = index.qualifications().next().unwrap();
+        assert_eq!(index.qualified_owner(record).unwrap(), Some(owner));
+    }
+}
+
+/// Two conditional overloads of `f` whose signatures the grammar supports;
+/// only one is referenced, by its exact signature, three times. The other
+/// overload is a candidate no resolution returns.
+#[cfg(feature = "cpp")]
+#[test]
+fn an_unreferenced_overload_of_a_referenced_name_has_no_qualification() {
+    let source = "#if A\nvoid f(int x);\nvoid f(long x);\n#endif\n\
+                  /**@fn void f(int x)*/\n/**@fn void f(int x)*/\n/**@fn void f(int x)*/\n";
+    let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
+    assert!(!parser.root_node().has_error());
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let declaration = |spelling: &[u8]| {
+        parser
+            .root_node()
+            .preorder()
+            .find(|node| {
+                node.kind() == "declaration" && &index.source()[node.byte_range()] == spelling
+            })
+            .unwrap()
+    };
+    let (referenced, other) = (
+        declaration(b"void f(int x);"),
+        declaration(b"void f(long x);"),
+    );
+    let owner_of = |node| {
+        let owners: Vec<_> = index.node_owners(node).unwrap().collect();
+        let [owner] = owners[..] else {
+            panic!("one owner, found {owners:?}")
+        };
+        owner
+    };
+    let (referenced_owner, other_owner) = (owner_of(referenced), owner_of(other));
+    // expected: each of the three references resolves to `f(int x)` alone,
+    // conditionally.
+    assert_eq!(index.associations().len(), 3);
+    for association in index.associations() {
+        assert_eq!(
+            association.get().resolution,
+            Resolution::Unresolved(UnresolvedReason::Conditional)
+        );
+        assert_eq!(association.get().owner_count(), 1);
+        assert_eq!(
+            index.associated_owner(association, 0).unwrap(),
+            referenced_owner
+        );
+    }
+    // expected: one record, on the referenced overload; none on the other
+    // overload, its owner, or its node.
+    let records: Vec<_> = index.qualifications().collect();
+    assert_eq!(records.len(), 1);
+    assert_eq!(
+        index.qualified_owner(records[0]).unwrap(),
+        Some(referenced_owner)
+    );
+    assert_eq!(
+        index
+            .owner_associations(other_owner)
+            .unwrap()
+            .qualifications()
+            .len(),
+        0
+    );
+    assert_eq!(
+        index
+            .node_associations(other)
+            .unwrap()
+            .qualifications()
+            .len(),
+        0
+    );
+    assert_eq!(
+        index
+            .node_associations(referenced)
+            .unwrap()
+            .qualifications()
+            .len(),
+        1
+    );
+}
+
 #[cfg(feature = "c")]
 #[test]
 fn plain_and_signature_references_reach_one_conditional_candidate_record() {
