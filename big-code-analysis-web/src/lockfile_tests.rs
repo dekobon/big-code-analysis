@@ -1,4 +1,5 @@
-//! Pins the workspace lockfile against `h2 0.3` (RUSTSEC-2026-0258).
+//! Pins the workspace lockfile against `h2 0.3` (RUSTSEC-2026-0258) and
+//! against `cookie` below its RUSTSEC-2026-0594 fix.
 //!
 //! `actix-http` 3 is pinned to `h2 0.3`, whose last release (0.3.27)
 //! queues empty HTTP/2 DATA frames without limit; the fix exists only in
@@ -16,6 +17,14 @@
 //! the lockfile directly, so it holds whatever roots a future cargo-deny
 //! invocation selects, when `http2` comes back through a re-enabled
 //! default or a new dependency that turns it on.
+//!
+//! `cookie` is held out the same way. `actix-web` 4 depends on
+//! `cookie 0.16`, whose private (encrypted) jar can repeat a nonce after
+//! `fork`; the fix is in `cookie 0.18.3`. The API sets and reads no cookie,
+//! so this crate builds `actix-web` without its `cookies` feature and the
+//! lockfile carries no `cookie` at all. Unlike `h2`, nothing else depends
+//! on it, so the pin has no entry to count; the test checks instead that the
+//! scan still finds a package the lockfile must hold.
 
 use std::path::Path;
 
@@ -27,22 +36,76 @@ fn parse_version(v: &str) -> Option<(u64, u64, u64)> {
     Some((it.next()??, it.next()??, it.next()??))
 }
 
-/// Every `h2` entry in the workspace `Cargo.lock`, as `(major, minor, patch)`.
-fn locked_h2_versions(lock: &str) -> Vec<(u64, u64, u64)> {
+/// First `cookie` release with the RUSTSEC-2026-0594 fix.
+const COOKIE_FIXED: (u64, u64, u64) = (0, 18, 3);
+
+/// Every entry of `package` in a `Cargo.lock`, as `(major, minor, patch)`.
+fn locked_versions(lock: &str, package: &str) -> Vec<(u64, u64, u64)> {
+    let name = format!("name = \"{package}\"");
     let mut versions = Vec::new();
-    let mut in_h2 = false;
+    let mut in_package = false;
     for line in lock.lines() {
         if line == "[[package]]" {
-            in_h2 = false;
-        } else if line == "name = \"h2\"" {
-            in_h2 = true;
-        } else if in_h2 && let Some(v) = line.strip_prefix("version = \"") {
+            in_package = false;
+        } else if line == name {
+            in_package = true;
+        } else if in_package && let Some(v) = line.strip_prefix("version = \"") {
             let v = v.trim_end_matches('"');
-            versions
-                .push(parse_version(v).unwrap_or_else(|| panic!("unparseable h2 version {v:?}")));
+            versions.push(
+                parse_version(v).unwrap_or_else(|| panic!("unparseable {package} version {v:?}")),
+            );
         }
     }
     versions
+}
+
+/// Every `h2` entry in the workspace `Cargo.lock`, as `(major, minor, patch)`.
+fn locked_h2_versions(lock: &str) -> Vec<(u64, u64, u64)> {
+    locked_versions(lock, "h2")
+}
+
+fn workspace_lock() -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Cargo.lock");
+    std::fs::read_to_string(&path).unwrap_or_else(|e| {
+        panic!(
+            "{} must be readable from the web crate dir: {e}",
+            path.display()
+        )
+    })
+}
+
+#[test]
+fn lockfile_carries_no_cookie_release_older_than_the_rustsec_2026_0594_fix() {
+    let lock = workspace_lock();
+    // Non-vacuity: `actix-web` is this crate's own dependency, so a scan
+    // that finds none of it no longer matches cargo's lockfile format.
+    assert!(
+        !locked_versions(&lock, "actix-web").is_empty(),
+        "no actix-web entry in Cargo.lock: the `[[package]]` scan no longer matches \
+         cargo's lockfile format"
+    );
+    let vulnerable: Vec<_> = locked_versions(&lock, "cookie")
+        .into_iter()
+        .filter(|v| *v < COOKIE_FIXED)
+        .collect();
+    assert!(
+        vulnerable.is_empty(),
+        "Cargo.lock resolves cookie {vulnerable:?}, below the RUSTSEC-2026-0594 fix \
+         {COOKIE_FIXED:?}; something re-enabled `actix-web/cookies` (see \
+         big-code-analysis-web/Cargo.toml)"
+    );
+}
+
+#[test]
+fn locked_versions_reads_only_the_named_package() {
+    let lock = "[[package]]\nname = \"cookie\"\nversion = \"0.16.2\"\n\n\
+                [[package]]\nname = \"cookie_store\"\nversion = \"0.21.1\"\n\n\
+                [[package]]\nname = \"cookie\"\nversion = \"0.18.3\"\n";
+    assert_eq!(
+        locked_versions(lock, "cookie"),
+        vec![(0, 16, 2), (0, 18, 3)]
+    );
+    assert_eq!(locked_versions(lock, "h2"), vec![]);
 }
 
 #[test]

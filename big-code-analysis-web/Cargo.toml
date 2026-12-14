@@ -19,12 +19,17 @@ actix-rt = "^2.6"
 # fix exists only in h2 0.4.16). The rest is actix-web 4.19's default
 # set as of that pin; re-derive it on a minor bump, since the list is a
 # snapshot and does not track upstream defaults.
+#
+# `cookies` is left out as well. The API sets and reads no cookie, and the
+# feature pulls in `cookie 0.16`, which carries RUSTSEC-2026-0594 (private
+# cookie nonces repeat after `fork`); the fix is in `cookie 0.18.3`, which
+# no actix-web 4 release depends on. `lockfile_tests` holds the crate out
+# of the lockfile.
 actix-web = { version = "^4.2", default-features = false, features = [
   "macros",
   "compress-brotli",
   "compress-gzip",
   "compress-zstd",
-  "cookies",
   "unicode",
   "compat",
   "ws",

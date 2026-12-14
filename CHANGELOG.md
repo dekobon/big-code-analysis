@@ -157,6 +157,33 @@ for historical reference.
   the same rule to the included bytes, which the grammar reads as one
   run.
 
+- **`bca-web` no longer builds `actix-web`'s `cookies` feature**, which
+  removes `cookie` 0.16.2 and RUSTSEC-2026-0594 (a private cookie jar
+  can repeat a nonce after `fork`) from the dependency graph. The API
+  sets and reads no cookie, and no `actix-web` 4 release depends on a
+  fixed `cookie`. A caller that embeds the `big-code-analysis-web`
+  library and used `HttpRequest::cookie` or `HttpResponse::cookie`
+  through it must enable `actix-web/cookies` itself.
+
+- Cleared RUSTSEC-2026-0592 (`url` 2.5.8 → 2.5.9: a stack overflow in
+  `Url::origin()` on nested `blob:` URLs) and RUSTSEC-2026-0649, -0650
+  and -0659 (`serde_json` 1.0.154 → 1.0.157: a stack overflow when
+  parsing a `Value` from untrusted input, `RawValue` from a map
+  skipping validation, and a non-UTF-8 error message for a `bool` map
+  key), and moved off four yanked releases (`serde`, `serde_core` and
+  `serde_derive` 1.0.229 → 1.0.230, `pin-project-lite` 0.2.17 →
+  0.2.19). `form_urlencoded` moved 1.2.2 → 1.2.3 with `url`. No other
+  package version moved. The `serde` and `serde_json` moves apply to
+  all eight lockfiles.
+
+- **Nine `heapless` 0.8.0 advisories are ignored in `deny.toml`**
+  (RUSTSEC-2026-0574 to -0582, all "unsound"). `faster-hex` 0.10.1
+  declares `heapless` for builds without its `alloc` feature and uses
+  it only there; `gix-hash` and `gix-packetline` enable `alloc`, so
+  `bca` and `bca-web` contain no `heapless` code. The fixed `heapless`
+  arrives with `gix` 0.91, whose crates need Rust 1.95, above this
+  project's minimum of 1.94. The entries go when the `gix` pin moves.
+
 - **A long C-family documentation comment line with many inline code
   spans no longer takes quadratic time.** LOC scanned to the end of the
   line for every opening backtick in a `/**` or `///` comment, so a
