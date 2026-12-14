@@ -173,7 +173,8 @@ impl<'s> Reading<'s> {
     /// out; if it stands among the rows of the document, the run is not
     /// read. If a row of the document or the function does not open a
     /// line of its own, or stands behind excluded bytes, the run is not
-    /// selected.
+    /// selected: its rows are candidates, and without unbound retention
+    /// only its directive rows are kept.
     pub(crate) fn confirm<B: WorkBudget>(
         &mut self,
         mut run: SourceRun<'s>,
@@ -192,13 +193,16 @@ impl<'s> Reading<'s> {
             loose |= !self.opens_line(function.node().start_byte(), budget)?;
         }
         if loose {
-            if !retain_unbound {
-                return Ok(None);
-            }
             // Without a selected member the run gives no document; its
-            // rows are candidates.
-            for member in &mut run.members {
+            // rows are candidates. The positional stream kept a directive
+            // only when directive evidence was asked for, and never
+            // selected it.
+            run.members.retain_mut(|member| {
                 member.selected = false;
+                retain_unbound || member.directive
+            });
+            if !retain_unbound && run.members.is_empty() {
+                return Ok(None);
             }
         }
         Ok(Some(run))

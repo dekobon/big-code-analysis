@@ -5489,6 +5489,23 @@ fn bash_function_whose_end_is_not_confirmed_is_a_candidate() {
     }
 }
 
+/// A run whose first row Bash joins to the command above is loose. It
+/// gives no document, but a directive row in it stays directive evidence
+/// on the directive option alone, as it does in a run that is not loose.
+#[cfg(feature = "bash")]
+#[test]
+fn bash_directive_in_a_loose_run_is_kept_on_the_directive_option_alone() {
+    check(&Case {
+        name: "c09_joined_row_above_a_directive",
+        source: b"echo a \\\n# @description c\n# shellcheck disable=SC2034\nf() { :; }\n",
+        unbound: vec![(Unattached, 9..25)],
+        directives: vec![(Directive, 26..53)],
+        both: vec![(Unattached, 9..25), (Directive, 26..53)],
+        owners: vec![54..64],
+        ..Case::default()
+    });
+}
+
 // `c02` and `c06` pin an outcome that the decision on continuation rows may change.
 #[cfg(feature = "bash")]
 #[test]

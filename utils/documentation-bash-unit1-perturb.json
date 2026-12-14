@@ -573,10 +573,19 @@
     {
       "name": "loose-run-keeps-its-rows",
       "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
-      "old": "            for member in &mut run.members {\n                member.selected = false;\n            }\n",
-      "new": "",
+      "old": "                member.selected = false;\n                retain_unbound || member.directive\n",
+      "new": "                retain_unbound || member.directive\n",
       "expect": [
         "documentation::collector::shdoc_tests::bash_rows_that_bash_joins_to_code_open_no_run"
+      ]
+    },
+    {
+      "name": "loose-run-drops-its-directives",
+      "file": "big-code-analysis-ast/src/documentation/collector/shdoc.rs",
+      "old": "                retain_unbound || member.directive\n",
+      "new": "                retain_unbound\n",
+      "expect": [
+        "documentation::collector::shdoc_tests::bash_directive_in_a_loose_run_is_kept_on_the_directive_option_alone"
       ]
     },
     {
