@@ -408,10 +408,11 @@ pub(crate) use crate::metric_suite::MetricSuite;
 ///
 /// This is part of the value-not-stable surface: the underlying
 /// pin may bump in any minor release (see `STABILITY.md`). The pinned
-/// Kotlin grammar never finishes parsing source whose last line begins,
-/// after optional whitespace, with an annotation it cannot finish
-/// reading at the end of input; append a `\n` before parsing such input
-/// yourself. The inner
+/// Kotlin grammar never finishes parsing some source whose last line
+/// holds an annotation; before parsing Kotlin yourself, append a `\n`
+/// where
+/// [Choose source coordinates and a profile](https://dekobon.github.io/big-code-analysis/library/documentation.html#source-and-profiles)
+/// says `Ast::parse` does. The inner
 /// node of a [`Node`] is reached the same way, through
 /// [`Node::as_tree_sitter`], and wrapped again with
 /// [`Node::from_tree_sitter`]; both carry the same value-not-stable

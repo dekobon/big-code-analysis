@@ -253,11 +253,10 @@ class Ast:
     @property
     def source(self) -> bytes:
         """The parsed source bytes: those given to ``Ast.parse``, or those
-        ``Ast.from_path`` read after EOL normalization. Kotlin source whose last
-        line begins, after optional whitespace, with an annotation that the
-        pinned grammar cannot finish reading at the end of input gains a final
-        newline, which the grammar needs to finish. ``dump()`` span byte
-        offsets index into exactly these bytes.
+        ``Ast.from_path`` read after EOL normalization. For Kotlin they may end
+        in one newline the parser added; the rule is at
+        https://dekobon.github.io/big-code-analysis/library/documentation.html#source-and-profiles.
+        ``dump()`` span byte offsets index into exactly these bytes.
         """
 
     def metrics(

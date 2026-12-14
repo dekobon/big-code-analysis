@@ -256,11 +256,12 @@ Three design points are load-bearing.
 **The bytes reach the parser unmodified.** Full-walk targets call
 `Source::from_bytes`, which applies no normalisation. The tagged documentation
 target passes its unchanged payload to `AnyParser` or a raw included-range parser,
-with one exception the parser itself makes. Kotlin whose last line begins, after
-optional whitespace, with an annotation that the pinned grammar cannot finish
-reading at the end of input never finishes parsing. `AnyParser` appends one `\n`
-to it. The included-range mode has nowhere to put that `\n`, so it skips such
-input, deciding on the included bytes the parser reads.
+with one exception the parser itself makes. The pinned Kotlin grammar never
+finishes parsing some source whose last line holds an annotation, so `AnyParser`
+appends one `\n` to Kotlin source by the rule in the book's
+[Choose source coordinates and a profile](../../big-code-analysis-book/src/library/documentation.md#source-and-profiles)
+(`kotlin_needs_final_newline`). The included-range mode has nowhere to put that
+`\n`, so it skips such input, deciding on the included bytes the parser reads.
 The file-reading
 path (`read_file`, `read_file_with_eol`, `normalize_eol`) runs
 `normalize_line_endings`, which guarantees a trailing newline. Tests

@@ -68,13 +68,13 @@ impl Ast {
     /// out of bounds and panics. Mismatches that stay in bounds yield
     /// nonsensical metric values instead.
     ///
-    /// The pinned Kotlin grammar never finishes parsing source whose last
-    /// line begins, after optional whitespace, with an annotation it cannot
-    /// finish reading at the end of input, and nothing can cancel it.
+    /// The pinned Kotlin grammar never finishes parsing some source whose
+    /// last line holds an annotation, and nothing can cancel it.
     /// [`Ast::parse`] appends a `\n` to such source; a caller building its
-    /// own Kotlin tree must do the same before parsing. With included ranges
-    /// the grammar reads only the included bytes, so the rule applies to them,
-    /// joined in order.
+    /// own Kotlin tree must apply the same rule before parsing (see
+    /// [Choose source coordinates and a profile](https://dekobon.github.io/big-code-analysis/library/documentation.html#source-and-profiles)).
+    /// With included ranges the grammar reads only the included bytes, so
+    /// the rule applies to them, joined in order.
     ///
     /// # Errors
     ///
@@ -272,11 +272,16 @@ impl Ast {
 
     /// Source bytes the held tree was parsed from. For [`LANG::Cpp`] with
     /// preprocessor inputs supplied to [`Ast::parse`], these are the
-    /// *expanded* bytes (see the type-level "C++ preprocessor" note). For
-    /// [`LANG::Kotlin`] source whose last line begins, after optional
-    /// whitespace, with an annotation that the pinned grammar cannot finish
-    /// reading at the end of input, they end with a `\n` the parser appended,
-    /// because the grammar never finishes such input without one.
+    /// *expanded* bytes (see the type-level "C++ preprocessor" note).
+    ///
+    /// For [`LANG::Kotlin`] they can end with one `\n` the parser appended,
+    /// because the pinned grammar never finishes some input without it. The
+    /// parser appends it when a line in the text after the last `\n` begins,
+    /// after optional whitespace, with an annotation that the grammar cannot
+    /// finish reading at the end of input, and also, conservatively, when
+    /// that text holds both an `@` and a byte outside ASCII. The book states
+    /// the full rule under
+    /// [Choose source coordinates and a profile](https://dekobon.github.io/big-code-analysis/library/documentation.html#source-and-profiles).
     #[must_use]
     #[inline]
     pub fn source(&self) -> &[u8] {

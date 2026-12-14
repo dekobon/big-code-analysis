@@ -357,10 +357,9 @@ struct State<'a> {
 /// assert_eq!(space.metrics.loc.sloc(), 1);
 /// ```
 ///
-/// The one exception is Kotlin: when the last line begins, after
-/// optional whitespace, with an annotation that the pinned grammar
-/// cannot finish reading at the end of input, the parser appends a
-/// `\n` (see [`Ast::source`](crate::Ast::source)).
+/// The one exception is Kotlin: the parsed buffer may end in one `\n`
+/// the parser added (see
+/// [Choose source coordinates and a profile](https://dekobon.github.io/big-code-analysis/library/documentation.html#source-and-profiles)).
 #[non_exhaustive]
 #[derive(Debug, Clone)]
 pub struct Source<'a> {
