@@ -382,7 +382,7 @@ fn plain_word<'s, B: WorkBudget>(
 // The first comment row of a TclOO `method`, `constructor` or `destructor`
 // command, whose name the caller read, written directly in a literal class
 // body: the static owners the contract names.
-fn tcloo_body_row<B: WorkBudget>(
+pub(super) fn tcloo_body_row<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
     command: NodeId,
     words: NodeId,
@@ -395,17 +395,17 @@ fn tcloo_body_row<B: WorkBudget>(
     if !literal_class_body(index, class_body, budget)? {
         return Ok(None);
     }
-    Ok(canonical
+    let rows = canonical
         .children_of(words)
         .last()
         .filter(|&&word| canonical.node(word).kind_id() == Tcl::BracedWord as u16)
-        .and_then(|&word| {
-            canonical
-                .children_of(word)
-                .iter()
-                .copied()
-                .find(|&child| canonical.node(child).kind_id() == BODY_ROW_KINDS.comment)
-        }))
+        .map_or(&[][..], |&body| canonical.children_of(body));
+    let at = crate::documentation::budget::position(
+        rows,
+        |&child| Ok(canonical.node(child).kind_id() == BODY_ROW_KINDS.comment),
+        budget,
+    )?;
+    Ok(at.map(|at| rows[at]))
 }
 
 // Whether `body` is the last word of a literal `oo::class create NAME {…}`

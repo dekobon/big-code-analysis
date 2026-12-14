@@ -7,7 +7,7 @@
 #![allow(clippy::single_range_in_vec_init)]
 
 #[cfg(feature = "tcl")]
-use super::tcl::{Standing, body_rows, read_procedure};
+use super::tcl::{Standing, body_rows, read_procedure, tcloo_body_row};
 #[cfg(feature = "tcl")]
 use crate::documentation::budget::{WorkBudget, cancel_after};
 #[cfg(feature = "tcl")]
@@ -5034,6 +5034,97 @@ fn tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads() {
         &[31..36],
         (5, 50),
     );
+}
+
+/// A TclOO class with one method whose body holds `count` commands and then, if
+/// `comment`, one comment row.
+#[cfg(feature = "tcl")]
+fn tcloo(count: usize, comment: bool) -> Vec<u8> {
+    let mut source = String::from("oo::class create C {\nmethod m {} {\n");
+    source.push_str(&"set x 1\n".repeat(count));
+    if comment {
+        source.push_str("# doc\n");
+    }
+    source.push_str("}\n}\n");
+    source.into_bytes()
+}
+
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_tcloo_body_search_charges_one_step_for_each_child() {
+    for (count, comment) in [
+        (0, true),
+        (1, true),
+        (64, true),
+        (2048, true),
+        (2048, false),
+    ] {
+        let name = format!("{count} {comment}");
+        let source = tcloo(count, comment);
+        let parser = parsed(&source);
+        assert!(!parser.root_node().has_error(), "{name}");
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let method = parser
+            .root_node()
+            .preorder()
+            .map(|node| node.as_tree_sitter())
+            .find(|node| {
+                node.kind() == "command"
+                    && node
+                        .child(0)
+                        .is_some_and(|word| word.utf8_text(&source) == Ok("method"))
+            })
+            .unwrap();
+        let [command, words] = [method, method.child(1).unwrap()].map(|node| {
+            index
+                .canonical
+                .lookup(crate::Node::from_tree_sitter(node))
+                .unwrap()
+        });
+        let row = |budget: &Counting| tcloo_body_row(&index, command, words, budget);
+        let budget = Counting::default();
+        let found = row(&budget)
+            .unwrap()
+            .map(|id| spelled(index.canonical.node(id)));
+        // expected: `oo::class create C {\nmethod m {} {\n` is 0..35, and each command row
+        // is 8 bytes, so `# doc` starts at 35 + 8 * count.
+        let start = 35 + 8 * count;
+        assert_eq!(
+            found,
+            comment.then(|| ("comment", start..start + 5)),
+            "{name}"
+        );
+        // expected: the class test reads two words, `oo::class` and `create`, and the
+        // coverage of each is one step with one included range: 2. The search takes one
+        // step for each child of the body it looks at: the brace, then a command and its
+        // line end for each row, then the comment, or the closing brace: 2 * count + 2.
+        // No byte is read.
+        let steps = 2 * count + 4;
+        assert_eq!(budget.charged(), (steps, 0), "{name}");
+        // Every one of those steps can cancel the search, the last one included.
+        for fail_at in 1..=steps {
+            let budget = Counting {
+                fail_at: Some(fail_at),
+                ..Counting::default()
+            };
+            assert_eq!(
+                row(&budget),
+                Err(SourceError::Cancelled),
+                "{name} {fail_at}"
+            );
+            assert_eq!(budget.charged(), (fail_at, 0), "{name} {fail_at}");
+        }
+        let budget = Counting {
+            fail_at: Some(steps + 1),
+            ..Counting::default()
+        };
+        assert!(row(&budget).is_ok(), "{name}");
+    }
 }
 
 /// `count` procedures, each with one row of documentation.

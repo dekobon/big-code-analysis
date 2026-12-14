@@ -297,6 +297,15 @@
       ]
     },
     {
+      "name": "tcloo-body-search-takes-no-step",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
+      "old": "        budget,\n    )?;\n    Ok(at.map(|at| rows[at]))\n",
+      "new": "        &crate::documentation::budget::NoBudget,\n    )\n    .map_err(|never: std::convert::Infallible| match never {})?;\n    Ok(at.map(|at| rows[at]))\n",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_tcloo_body_search_charges_one_step_for_each_child"
+      ]
+    },
+    {
       "name": "preamble-any-variable",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
       "old": ".is_some_and(|name| name == b\"_ruff_preamble\" || name.ends_with(b\"::_ruff_preamble\"))",
