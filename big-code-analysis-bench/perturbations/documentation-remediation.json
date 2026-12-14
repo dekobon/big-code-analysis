@@ -77,6 +77,20 @@
       "old": "        \"trailing members comments stand between `X,` and `A`\",\n    )?;",
       "new": "        \"trailing members comments stand between `X,` and `A`\",\n    )\n    .or(Ok::<(), HarnessError>(()))?;",
       "expect": ["documentation::tests::trailing_members_validation_rejects_a_rung_without_its_shape"]
+    },
+    {
+      "name": "ranges probe accepts any parse of its documents",
+      "file": "big-code-analysis-bench/src/documentation/validation.rs",
+      "old": "            width_unit_ranges(size, parsed, index)?;",
+      "new": "",
+      "expect": ["documentation::tests::included_range_probes_reject_an_ordinary_parse_of_the_same_source", "documentation::tests::included_range_validators_reject_wrong_coordinates_and_pieces"]
+    },
+    {
+      "name": "multiline adjacent ranges probe accepts any parse of its documents",
+      "file": "big-code-analysis-bench/src/documentation/validation.rs",
+      "old": "            bytewise_ranges(size, parsed, index)?;",
+      "new": "",
+      "expect": ["documentation::tests::included_range_probes_reject_an_ordinary_parse_of_the_same_source", "documentation::tests::included_range_validators_reject_wrong_coordinates_and_pieces"]
     }
   ]
 }

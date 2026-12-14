@@ -925,3 +925,125 @@ fn diagonal_validation_rejects_a_rung_with_either_factor_wrong() {
         assert_eq!(error.0, expected, "{key}");
     }
 }
+
+#[test]
+fn included_range_probes_reject_an_ordinary_parse_of_the_same_source() {
+    for (key, expected) in [
+        ("ranges", "ranges included range count"),
+        (
+            "multiline-adjacent-ranges",
+            "multiline adjacent ranges included range count",
+        ),
+    ] {
+        let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
+        let restricted = Parsed::new(probe, 32).unwrap();
+        assert!(matches!(restricted, Parsed::Restricted { .. }), "{key}");
+        let index = restricted.collect(probe).unwrap();
+        Prepared::new(probe, 32, &restricted, &index).unwrap();
+        // The same bytes through the facade: the same documents and text,
+        // and no included-range work to measure.
+        let ordinary = Parsed::Ordinary(
+            big_code_analysis::Ast::parse(big_code_analysis::Source::new(
+                probe.language,
+                restricted.source(),
+            ))
+            .unwrap(),
+        );
+        assert_eq!(ordinary.source(), restricted.source(), "{key}");
+        let index = ordinary.collect(probe).unwrap();
+        let error = Prepared::new(probe, 32, &ordinary, &index).err().unwrap();
+        assert_eq!(error.0, expected, "{key}");
+    }
+}
+
+/// A restricted parse of `source` with one included range per `unit` bytes;
+/// with `rows` false every range point stays on row 0.
+fn restricted_parse(probe: &SourceProbe, source: &[u8], unit: usize, rows: bool) -> Parsed {
+    use big_code_analysis_ast::tree_sitter::{Parser, Point, Range};
+    let mut point = Point::new(0, 0);
+    let mut ranges = Vec::new();
+    for (at, chunk) in source.chunks(unit).enumerate() {
+        let start_point = point;
+        for &byte in chunk {
+            point = if rows && byte == b'\n' {
+                Point::new(point.row + 1, 0)
+            } else {
+                Point::new(point.row, point.column + 1)
+            };
+        }
+        ranges.push(Range {
+            start_byte: at * unit,
+            end_byte: at * unit + chunk.len(),
+            start_point,
+            end_point: point,
+        });
+    }
+    let mut parser = Parser::new();
+    parser
+        .set_language(&probe.language.tree_sitter_language().unwrap())
+        .unwrap();
+    parser.set_included_ranges(&ranges).unwrap();
+    let tree = parser.parse(source, None).unwrap();
+    assert_eq!(tree.included_ranges(), ranges);
+    Parsed::Restricted {
+        source: source.to_vec(),
+        tree,
+        language: probe.language,
+    }
+}
+
+#[test]
+fn included_range_validators_reject_wrong_coordinates_and_pieces() {
+    // Each fixture's range unit, a unit whose parse gives other fragment
+    // pieces (`None`: the ordinary parse), and its validator's two messages.
+    for (key, unit, other_unit, coordinates, pieces) in [
+        (
+            "ranges",
+            fixtures::WIDTH_UNIT.len(),
+            Some(1),
+            "ranges included range coordinates",
+            "ranges fragment pieces",
+        ),
+        (
+            "multiline-adjacent-ranges",
+            1,
+            None,
+            "multiline adjacent ranges included range coordinates",
+            "multiline adjacent ranges fragment pieces",
+        ),
+    ] {
+        let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
+        let source = probe.source(32).unwrap();
+        let canonical = Parsed::new(probe, 32).unwrap();
+        let rebuilt = restricted_parse(probe, &source, unit, true);
+        assert_eq!(
+            rebuilt.tree().included_ranges(),
+            canonical.tree().included_ranges(),
+            "{key}"
+        );
+        let index = rebuilt.collect(probe).unwrap();
+        Prepared::new(probe, 32, &rebuilt, &index).unwrap();
+        // The same bytes per range, every point on row 0.
+        let flat = restricted_parse(probe, &source, unit, false);
+        let index = flat.collect(probe).unwrap();
+        let error = Prepared::new(probe, 32, &flat, &index).err().unwrap();
+        assert_eq!(error.0, coordinates, "{key}");
+        // The canonical parse with the documents of a parse whose fragments
+        // have other pieces: bytewise ranges, or one range for the file.
+        let other = other_unit.map_or_else(
+            || {
+                Parsed::Ordinary(
+                    big_code_analysis::Ast::parse(big_code_analysis::Source::new(
+                        probe.language,
+                        &source,
+                    ))
+                    .unwrap(),
+                )
+            },
+            |unit| restricted_parse(probe, &source, unit, true),
+        );
+        let index = other.collect(probe).unwrap();
+        let error = Prepared::new(probe, 32, &canonical, &index).err().unwrap();
+        assert_eq!(error.0, pieces, "{key}");
+    }
+}

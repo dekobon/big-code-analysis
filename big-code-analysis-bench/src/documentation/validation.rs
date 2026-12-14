@@ -4,14 +4,14 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use super::fixtures::{
-    AdditionalFixture, FANOUT_TEXT_WORDS, Fixture, INNER_WIDTH, OriginalFixture as O,
+    AdditionalFixture, FANOUT_TEXT_WORDS, Fixture, INNER_WIDTH, OriginalFixture as O, WIDTH_UNIT,
 };
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 use big_code_analysis_ast::documentation::{
     AssessmentAxis, Content, DocumentationIndex, DocumentationOptions, OriginView, Owner,
     Resolution, UnresolvedReason,
 };
-use big_code_analysis_ast::tree_sitter::Node;
+use big_code_analysis_ast::tree_sitter::{Node, Point};
 
 /// Canonical parse nodes by kind and byte range, so two kinds that share a
 /// range never overwrite each other.
@@ -145,7 +145,10 @@ fn additional_fixture(
         format!("{}: parse shape", probe.id),
     )?;
     match fixture {
-        A::Ranges => documents(index, size, 1, 1, "audit")?,
+        A::Ranges => {
+            documents(index, size, 1, 1, "audit")?;
+            width_unit_ranges(size, parsed, index)?;
+        }
         A::Prepared => {
             documents(index, 1, size, 1, &vec!["a"; size].join("\n"))?;
             let doc = index.documents().next().ok_or("document absent")?;
@@ -215,7 +218,10 @@ fn additional_fixture(
                 )?;
             }
         }
-        A::MultilineAdjacentRanges => documents(index, 1, 1, 1, &vec!["audit"; size].join("\n"))?,
+        A::MultilineAdjacentRanges => {
+            documents(index, 1, 1, 1, &vec!["audit"; size].join("\n"))?;
+            bytewise_ranges(size, parsed, index)?;
+        }
         A::QualifiedCandidates
         | A::QualifiedReferences
         | A::QualifiedUnrelated
@@ -303,6 +309,91 @@ fn additional_fixture(
         A::TrailingMembersAfterComma => trailing_members(size, nodes, index)?,
     }
     Ok(())
+}
+
+/// The restricted parse of `size` width units, one included range each.
+/// A unit `///audit\nfn f() {}\n` holds two rows, and its `///audit` comment
+/// is one piece inside the unit's range.
+fn width_unit_ranges(
+    size: usize,
+    parsed: &Parsed,
+    index: &DocumentationIndex<'_>,
+) -> Result<(), HarnessError> {
+    let unit = WIDTH_UNIT.len();
+    let ranges = parsed.tree().included_ranges();
+    require(ranges.len() == size, "ranges included range count")?;
+    for (at, range) in ranges.iter().enumerate() {
+        require(
+            range.start_byte == at * unit
+                && range.end_byte == (at + 1) * unit
+                && range.start_point == Point::new(2 * at, 0)
+                && range.end_point == Point::new(2 * at + 2, 0),
+            "ranges included range coordinates",
+        )?;
+    }
+    let fragments = index.facts().fragments();
+    require(fragments.len() == size, "ranges fragment count")?;
+    for (at, fragment) in fragments.enumerate() {
+        let source = fragment.get().source();
+        require(
+            !source.has_excluded_gap()
+                && matches!(
+                    source.pieces(),
+                    [piece] if piece.range() == (at * unit..at * unit + "///audit".len())
+                ),
+            "ranges fragment pieces",
+        )?;
+    }
+    Ok(())
+}
+
+/// The restricted parse of the multi-line block comment, one included range
+/// per byte: the comment is one fragment of one piece per byte.
+fn bytewise_ranges(
+    size: usize,
+    parsed: &Parsed,
+    index: &DocumentationIndex<'_>,
+) -> Result<(), HarnessError> {
+    let source = parsed.source();
+    let ranges = parsed.tree().included_ranges();
+    // expected: `/**\n` (4), `size` rows ` * audit\n` (9 each), `*/\n` (3)
+    // and `class C {}` (10).
+    require(
+        source.len() == 9 * size + 17 && ranges.len() == source.len(),
+        "multiline adjacent ranges included range count",
+    )?;
+    let mut point = Point::new(0, 0);
+    for (at, range) in ranges.iter().enumerate() {
+        let start = point;
+        point = if source[at] == b'\n' {
+            Point::new(point.row + 1, 0)
+        } else {
+            Point::new(point.row, point.column + 1)
+        };
+        require(
+            range.start_byte == at
+                && range.end_byte == at + 1
+                && range.start_point == start
+                && range.end_point == point,
+            "multiline adjacent ranges included range coordinates",
+        )?;
+    }
+    let mut fragments = index.facts().fragments();
+    let fragment = fragments
+        .next()
+        .ok_or("multiline adjacent ranges fragment absent")?;
+    // expected: the comment from `/**` to `*/` is 4 + 9 * size + 2 bytes.
+    let pieces = fragment.get().source().pieces();
+    require(
+        fragments.next().is_none()
+            && !fragment.get().source().has_excluded_gap()
+            && pieces.len() == 9 * size + 6
+            && pieces
+                .iter()
+                .enumerate()
+                .all(|(at, piece)| piece.range() == (at..at + 1)),
+        "multiline adjacent ranges fragment pieces",
+    )
 }
 
 /// `size` references, each ambiguous between the same `size` conditional
