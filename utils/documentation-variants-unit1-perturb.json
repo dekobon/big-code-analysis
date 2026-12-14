@@ -22,7 +22,7 @@
       ]
     },
     {
-      "name": "variants-irules-default-is-rejected",
+      "name": "variants-irules-default-has-no-profile",
       "file": "big-code-analysis-ast/src/documentation/options.rs",
       "old": "            LANG::Irules => Some(Self::Irules),",
       "new": "            LANG::Irules => None,",
