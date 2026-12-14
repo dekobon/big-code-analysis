@@ -91,9 +91,11 @@ impl<'i, 's> Projection<'i, 's> {
         output.transformed(&super::TAB_SPACES[..spaces], origin, budget)
     }
 
+    // `allow`, not `expect`: rustc 1.94 counts the call from the staged `ruff`
+    // as a use and later compilers do not, so an expectation fails on one.
     #[cfg_attr(
         not(test),
-        expect(
+        allow(
             dead_code,
             reason = "staged for the Tcl Ruff namespace-preamble adapter"
         )
