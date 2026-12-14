@@ -172,7 +172,8 @@ expanded bytes), with one exception: Kotlin source can gain a final `\n`, becaus
 grammar never finishes some input without it. The rule reads the text after the last `\n`
 (all of the source when there is none). The parser appends a `\n` when a line of that text
 begins, after optional whitespace, with an annotation that the grammar cannot finish reading
-at the end of input. It decides this by simulating the grammar's annotation scanner on those
+at the end of input, also where that line is inside a multi-line string or a block comment,
+because the rule does not read strings or comments. It decides this by simulating the grammar's annotation scanner on those
 bytes, where a `\r` also starts a line. When that text holds both an `@` and a byte outside
 ASCII, as in `val s = "é@x"`, the parser appends the `\n` without simulating, because C
 libraries differ on which non-ASCII characters the scanner treats as whitespace. See

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: big-code-analysis Documentation\n"
-"POT-Creation-Date: 2026-12-13T20:31:13-08:00\n"
+"POT-Creation-Date: 2026-12-13T23:32:30-08:00\n"
 "PO-Revision-Date: 2026-07-21\n"
 "Last-Translator: big-code-analysis maintainers\n"
 "Language-Team: Japanese\n"
@@ -15735,9 +15735,9 @@ msgstr ""
 "定している文法は、最終行にアノテーションを含む一部の入力のパースを終えられな"
 "いためです。これを判定する規則は [Choose source coordinates and a profile]"
 "(../library/documentation.md#source-and-profiles) にあります。この場合、ルー"
-"トノードと、入力の末尾で終わるノード（たとえば `ERROR` ノード）は、送信され"
-"たテキストより 1 バイト、1 行後ろで終わることがあり、コメント除去の結果にも"
-"そのバイトが含まれます。"
+"トノードと、入力の末尾で終わるノード（たとえば `ERROR` ノード）は、送信された"
+"テキストより 1 バイト、1 行後ろで終わることがあり、コメント除去の結果にもその"
+"バイトが含まれます。"
 
 #: src/commands/rest.md:454
 msgid "5. Compute metrics"
@@ -27102,16 +27102,16 @@ msgid ""
 "another, so the rule applies to those bytes: an excluded byte neither ends "
 "an annotation nor separates it from the start of its line."
 msgstr ""
-"バージョンを固定している Kotlin 文法は、最終行にアノテーションを含む一部のソー"
-"スのパースを終えられません。`ParseCancel` を含め、このパースを止める手段はあ"
-"りません。`Ast::parse` は、[Choose source coordinates and a profile]"
+"バージョンを固定している Kotlin 文法は、最終行にアノテーションを含む一部の"
+"ソースのパースを終えられません。`ParseCancel` を含め、このパースを止める手段"
+"はありません。`Ast::parse` は、[Choose source coordinates and a profile]"
 "(documentation.md#source-and-profiles) の規則に従って、このようなソースに "
-"`\\n` を自動で追加します。Kotlin のツリーを自分で構築する呼び出し側は、`parse` "
-"を呼ぶ前に、同じ規則に従って `\\n` を追加する必要があります。末尾のスペース"
-"だけでは不十分な場合があります。包含範囲（included "
-"ranges）を指定した場合、文法は包含されたバイトだけを範囲ごとに順に読むため、"
-"この規則はそれらのバイトに適用されます。除外されたバイトはアノテーションを終"
-"わらせず、アノテーションとその行頭の間を区切ることもありません。"
+"`\\n` を自動で追加します。Kotlin のツリーを自分で構築する呼び出し側は、"
+"`parse` を呼ぶ前に、同じ規則に従って `\\n` を追加する必要があります。末尾のス"
+"ペースだけでは不十分な場合があります。包含範囲（included ranges）を指定した場"
+"合、文法は包含されたバイトだけを範囲ごとに順に読むため、この規則はそれらのバ"
+"イトに適用されます。除外されたバイトはアノテーションを終わらせず、アノテー"
+"ションとその行頭の間を区切ることもありません。"
 
 #: src/library/parse-once.md:176
 msgid "C++ preprocessor"
@@ -27691,13 +27691,13 @@ msgstr "b\"fn f() {}\""
 
 #: src/library/documentation.md:28 src/library/documentation.md:63
 #: src/library/documentation.md:153 src/library/documentation.md:160
-#: src/library/documentation.md:205
+#: src/library/documentation.md:206
 #, fuzzy
 msgid "\"Rust adapter available\""
 msgstr "\"rust grammar compatible\""
 
 #: src/library/documentation.md:30 src/library/documentation.md:64
-#: src/library/documentation.md:207
+#: src/library/documentation.md:208
 #, fuzzy
 msgid "\"one document\""
 msgstr "コードドキュメント"
@@ -27712,7 +27712,7 @@ msgstr ""
 
 #: src/library/documentation.md:33 src/library/documentation.md:66
 #: src/library/documentation.md:81 src/library/documentation.md:156
-#: src/library/documentation.md:163 src/library/documentation.md:210
+#: src/library/documentation.md:163 src/library/documentation.md:211
 #, fuzzy
 msgid "\"same index\""
 msgstr "\"This route index.\""
@@ -27945,7 +27945,7 @@ msgstr "b\"fn f() {}\""
 msgid "\"present document\""
 msgstr ""
 
-#: src/library/documentation.md:156 src/library/documentation.md:210
+#: src/library/documentation.md:156 src/library/documentation.md:211
 #, fuzzy
 msgid "\"complete\""
 msgstr "\"comment\""
@@ -27974,20 +27974,22 @@ msgid ""
 "without it. The rule reads the text after the last `\\n` (all of the source "
 "when there is none). The parser appends a `\\n` when a line of that text "
 "begins, after optional whitespace, with an annotation that the grammar "
-"cannot finish reading at the end of input. It decides this by simulating the "
-"grammar's annotation scanner on those bytes, where a `\\r` also starts a "
-"line. When that text holds both an `@` and a byte outside ASCII, as in `val "
-"s = \"é@x\"`, the parser appends the `\\n` without simulating, because C "
-"libraries differ on which non-ASCII characters the scanner treats as "
-"whitespace. See [`Ast::source`](https://docs.rs/big-code-analysis/*/"
-"big_code_analysis/struct.Ast.html#method.source). `Ast::from_path` reads a "
-"file and normalizes its end-of-line characters and UTF-8 BOM before parsing. "
-"Every fragment and origin range indexes `index.source()`, which is the same "
-"buffer as `ast.source()`, **not** necessarily the file's original bytes. A "
-"path-backed `Ast` supplies its final path component as the default logical "
-"filename. A name set on an in-memory `Source` is only a display label: use "
-"`DocumentationContext::default().with_logical_filename(name)` when a profile "
-"needs that filename. The caller's explicit filename takes precedence."
+"cannot finish reading at the end of input, also where that line is inside a "
+"multi-line string or a block comment, because the rule does not read strings "
+"or comments. It decides this by simulating the grammar's annotation scanner "
+"on those bytes, where a `\\r` also starts a line. When that text holds both "
+"an `@` and a byte outside ASCII, as in `val s = \"é@x\"`, the parser appends "
+"the `\\n` without simulating, because C libraries differ on which non-ASCII "
+"characters the scanner treats as whitespace. See [`Ast::source`](https://"
+"docs.rs/big-code-analysis/*/big_code_analysis/struct.Ast.html#method."
+"source). `Ast::from_path` reads a file and normalizes its end-of-line "
+"characters and UTF-8 BOM before parsing. Every fragment and origin range "
+"indexes `index.source()`, which is the same buffer as `ast.source()`, "
+"**not** necessarily the file's original bytes. A path-backed `Ast` supplies "
+"its final path component as the default logical filename. A name set on an "
+"in-memory `Source` is only a display label: use `DocumentationContext::"
+"default().with_logical_filename(name)` when a profile needs that filename. "
+"The caller's explicit filename takes precedence."
 msgstr ""
 "`Ast::parse` は渡されたバイト列（C 系言語のプリプロセッサ入力を明示した場合は"
 "展開後のバイト列）を使いますが、1 つだけ例外があります。Kotlin ソースには末尾"
@@ -27996,15 +27998,16 @@ msgstr ""
 "後のテキスト（`\\n` がなければソース全体）を読みます。パーサーは、そのテキス"
 "トのいずれかの行が（空白があればその後に）アノテーションで始まり、文法がその"
 "アノテーションを入力の末尾までに読み終えられない場合に `\\n` を 1 つ追加しま"
-"す。これは、それらのバイトに対して文法のアノテーション用スキャナーの動作をシ"
-"ミュレートして判定します。このとき `\\r` も行の始まりとして扱います。そのテ"
-"キストに `@` と ASCII 以外のバイトの両方が含まれる場合（たとえば `val s = "
+"す。この規則は文字列やコメントを読まないため、その行が複数行文字列やブロック"
+"コメントの中にある場合も同じです。これは、それらのバイトに対して文法のアノテーション用スキャナーの動作をシ"
+"ミュレートして判定します。このとき `\\r` も行の始まりとして扱います。そのテキ"
+"ストに `@` と ASCII 以外のバイトの両方が含まれる場合（たとえば `val s = "
 "\"é@x\"`）、パーサーはシミュレートせずに `\\n` を追加します。スキャナーがどの"
-"非 ASCII 文字を空白として扱うかは C ライブラリによって異なるためです。"
-"[`Ast::source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct."
-"Ast.html#method.source) を参照してください。`Ast::from_path` はファイルを読み"
-"込み、パースの前に改行コードと UTF-8 BOM を正規化します。フラグメントの範囲と"
-"起点の範囲は、すべて `index.source()` 内の位置を指します。これは `ast."
+"非 ASCII 文字を空白として扱うかは C ライブラリによって異なるためです。[`Ast::"
+"source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct.Ast."
+"html#method.source) を参照してください。`Ast::from_path` はファイルを読み込"
+"み、パースの前に改行コードと UTF-8 BOM を正規化します。フラグメントの範囲と起"
+"点の範囲は、すべて `index.source()` 内の位置を指します。これは `ast."
 "source()` と同じバッファであり、必ずしもファイルの元のバイト列では**ありませ"
 "ん**。パスから作った `Ast` は、パスの最後の要素をデフォルトの論理ファイル名と"
 "して提供します。メモリ上の `Source` に設定した名前は表示用のラベルにすぎませ"
@@ -28012,7 +28015,7 @@ msgstr ""
 "default().with_logical_filename(name)` を使ってください。呼び出し側が明示した"
 "ファイル名が優先されます。"
 
-#: src/library/documentation.md:187
+#: src/library/documentation.md:188
 msgid ""
 "`Ast::from_tree_sitter` adopts the caller's tree and bytes. For a parse with "
 "included ranges, excluded gaps are not source text: fragments retain "
@@ -28022,51 +28025,51 @@ msgid ""
 "md#adopting-a-caller-built-tree)."
 msgstr ""
 
-#: src/library/documentation.md:192
+#: src/library/documentation.md:193
 msgid ""
 "Check source offsets against the buffer that was parsed, especially for a "
 "path read from a file with CRLF line endings:"
 msgstr ""
 
-#: src/library/documentation.md:199
+#: src/library/documentation.md:200
 #, fuzzy
 msgid "\"temporary directory\""
 msgstr "\"directory:\""
 
-#: src/library/documentation.md:200 src/library/documentation.md:206
+#: src/library/documentation.md:201 src/library/documentation.md:207
 #, fuzzy
 msgid "\"example.rs\""
 msgstr "\"sample.rs\""
 
-#: src/library/documentation.md:201
+#: src/library/documentation.md:202
 msgid "b\"/// a\\r\\n/// b\\r\\nfn f() {}\\r\\n\""
 msgstr ""
 
-#: src/library/documentation.md:201
+#: src/library/documentation.md:202
 #, fuzzy
 msgid "\"write source\""
 msgstr "\"source\""
 
-#: src/library/documentation.md:202
+#: src/library/documentation.md:203
 #, fuzzy
 msgid "\"read Rust source\""
 msgstr "\"source\""
 
-#: src/library/documentation.md:203
+#: src/library/documentation.md:204
 #, fuzzy
 msgid "b\"/// a\\n/// b\\nfn f() {}\\n\""
 msgstr "b\"fn f() {}\""
 
-#: src/library/documentation.md:208
+#: src/library/documentation.md:209
 #, fuzzy
 msgid "\"second fragment\""
 msgstr "\"comment\""
 
-#: src/library/documentation.md:210
+#: src/library/documentation.md:211
 msgid "\"a\\nb\""
 msgstr ""
 
-#: src/library/documentation.md:213
+#: src/library/documentation.md:214
 msgid ""
 "`DocumentationOptions::default()` requests no profile, which selects the "
 "language's own named convention; `options.profile()` is then `None`. "
@@ -28088,7 +28091,7 @@ msgstr ""
 "が報告され、`index.profile()` は `None` になります。プロファイルの互換性は収"
 "集の前に検査されます。"
 
-#: src/library/documentation.md:222
+#: src/library/documentation.md:223
 msgid ""
 "Source extraction and [DLOC](../metrics.md#lines-of-code) answer different "
 "questions. DLOC and documentation-aware [MI](../metrics.md#maintainability-"
@@ -28116,7 +28119,7 @@ msgstr ""
 "パッチ](https://github.com/dekobon/big-code-analysis/blob/main/docs/"
 "development/grammar_dispatch.md)を参照してください。"
 
-#: src/library/documentation.md:232
+#: src/library/documentation.md:233
 msgid ""
 "[Runnable copies of these examples](https://github.com/dekobon/big-code-"
 "analysis/blob/main/tests/api/book_documentation_examples.rs) guard the calls "
