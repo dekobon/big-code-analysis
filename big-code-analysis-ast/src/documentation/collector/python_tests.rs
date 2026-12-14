@@ -2070,120 +2070,164 @@ fn sphinx_comment_in_a_compound_suite_is_a_known_difference() {
 
 /// The Python counterpart of
 /// `rust_literal_many_adjacent_pieces_do_not_restart_global_intersections`: a
-/// module docstring of `size` escapes `\x41`, whose interior is split into
-/// one-byte included ranges when `split`.
+/// module docstring of `size` units, each the escape `\x41` alone or after a
+/// copied `b`, whose literal is split into one-byte included ranges when
+/// `split`.
 #[cfg(feature = "python")]
 #[test]
 fn python_literal_many_adjacent_pieces_do_not_restart_global_intersections() {
+    for size in [8, 32, 128] {
+        for copied in [false, true] {
+            for split in [true, false] {
+                python_escapes_under_adjacent_ranges(size, copied, split);
+            }
+        }
+    }
+}
+
+/// Renders again, from its retained pieces, the one docstring of `size` units
+/// that [`python_literal_many_adjacent_pieces_do_not_restart_global_intersections`]
+/// describes, and checks its text, its runs and the work counters.
+#[cfg(feature = "python")]
+fn python_escapes_under_adjacent_ranges(size: usize, copied: bool, split: bool) {
     use crate::documentation::source::{
         included_range_visits, intersection_searches, piece_copies,
     };
     use crate::documentation::text::source_cursor::fragment_piece_visits;
-    for size in [8, 32, 128] {
-        let source = format!("\"{}\"\nx = 1\n", "\\x41".repeat(size));
-        let end = 2 + 4 * size;
-        for split in [true, false] {
-            let mut included = Vec::new();
-            if split {
-                included.extend((0..end).map(|at| at..at + 1));
-                included.push(end..source.len());
-            } else {
-                included.push(0..source.len());
-            }
-            let point = |at| tree_sitter::Point::new(at / (source.len() + 1), at);
-            let ranges: Vec<_> = included
-                .iter()
-                .map(|range| tree_sitter::Range {
-                    start_byte: range.start,
-                    end_byte: range.end,
-                    start_point: point(range.start),
-                    end_point: point(range.end),
-                })
-                .collect();
-            let mut parser = tree_sitter::Parser::new();
-            parser
-                .set_language(&LANG::Python.tree_sitter_language().unwrap())
-                .unwrap();
-            parser.set_included_ranges(&ranges).unwrap();
-            let tree = parser.parse(source.as_bytes(), None).unwrap();
-            {
-                let index = collect(
-                    LANG::Python,
-                    &tree,
-                    source.as_bytes(),
-                    &DocumentationContext::default(),
-                    &DocumentationOptions::default(),
-                )
-                .unwrap();
-                let index = &index;
-                let document = index.documents().next().unwrap();
-                assert_eq!(document.get().fragment_count(), 1);
-                let fragment = index.facts().document_fragment(document, 0).unwrap();
-                assert_eq!(
-                    fragment.get().source().pieces().len(),
-                    if split { end } else { 1 }
-                );
-                // The fragment's retained pieces exist already; text is built
-                // again from them alone.
-                let fragments = [fragment.get()];
-                let before = (
-                    intersection_searches::observed(),
-                    included_range_visits::observed(),
-                    fragment_piece_visits::observed(),
-                    piece_copies::observed(),
-                );
-                let content = crate::documentation::text::python::render(
-                    &index.source,
-                    &fragments,
-                    &crate::documentation::budget::NoBudget,
-                )
-                .unwrap();
-                let searches = intersection_searches::observed() - before.0;
-                let visits = included_range_visits::observed() - before.1;
-                let cursor = fragment_piece_visits::observed() - before.2;
-                let copies = piece_copies::observed() - before.3;
-                let complete = content.complete().unwrap();
-                assert_eq!(complete.text(), "A".repeat(size));
-                let expected: Vec<_> = (0..size)
-                    .map(|at| {
-                        let range = 1 + 4 * at..5 + 4 * at;
-                        let pieces: Vec<_> = if split {
-                            range.map(|byte| byte..byte + 1).collect()
-                        } else {
-                            vec![range]
-                        };
-                        (at..at + 1, pieces)
-                    })
-                    .collect();
-                let maps: Vec<_> = complete
-                    .mappings()
-                    .iter()
-                    .map(|mapping| {
-                        let Origin::Decoded(pieces) = &mapping.origin else {
-                            panic!("a decoded escape")
-                        };
-                        (
-                            mapping.output.range(),
-                            pieces.pieces().iter().map(SourcePiece::range).collect(),
-                        )
-                    })
-                    .collect();
-                assert_eq!(maps, expected);
-                // expected: no search of the included ranges for any escape or
-                // copied segment; the one coverage check of the value and the
-                // one of the interior each visit one range.
-                assert_eq!((searches, visits), (0, 2));
-                // expected: one forward pass over the fragment's pieces: split,
-                // the opening quote's piece, then for each escape its four
-                // bytes and one lookahead piece; contiguous, one visit per
-                // escape.
-                assert_eq!(cursor, if split { 1 + 5 * size } else { size });
-                // expected: the decoder clones no piece; each of the two
-                // cleanup passes (tab expansion, then the margin) copies each
-                // escape's responsible pieces once: four for a split escape,
-                // one otherwise.
-                assert_eq!(copies, 2 * if split { 4 * size } else { size });
-            }
+    let unit = if copied { "b\\x41" } else { "\\x41" };
+    let width = unit.len();
+    let source = format!("\"{}\"\nx = 1\n", unit.repeat(size));
+    let end = 2 + width * size;
+    let included: Vec<_> = if split {
+        (0..end)
+            .map(|at| at..at + 1)
+            .chain([end..source.len()])
+            .collect()
+    } else {
+        vec![0..source.len()]
+    };
+    let tree = parse_in_ranges(source.as_bytes(), &included);
+    let index = collect(
+        LANG::Python,
+        &tree,
+        source.as_bytes(),
+        &DocumentationContext::default(),
+        &DocumentationOptions::default(),
+    )
+    .unwrap();
+    let document = index.documents().next().unwrap();
+    assert_eq!(document.get().fragment_count(), 1);
+    let fragment = index.facts().document_fragment(document, 0).unwrap();
+    assert_eq!(
+        fragment.get().source().pieces().len(),
+        if split { end } else { 1 }
+    );
+    // The fragment's retained pieces exist already; the text is built
+    // again from them alone.
+    let before = (
+        intersection_searches::observed(),
+        included_range_visits::observed(),
+        fragment_piece_visits::observed(),
+        piece_copies::observed(),
+    );
+    let content = crate::documentation::text::python::render(
+        &index.source,
+        &[fragment.get()],
+        &crate::documentation::budget::NoBudget,
+    )
+    .unwrap();
+    let searches = intersection_searches::observed() - before.0;
+    let visits = included_range_visits::observed() - before.1;
+    let cursor = fragment_piece_visits::observed() - before.2;
+    let cloned = piece_copies::observed() - before.3;
+    let complete = content.complete().unwrap();
+    let shape = format!("size {size} copied {copied} split {split}");
+    let output = if copied { "bA" } else { "A" };
+    assert_eq!(complete.text(), output.repeat(size), "{shape}");
+    let bytes = |range: Range<usize>| -> Vec<Range<usize>> {
+        if split {
+            range.map(|at| at..at + 1).collect()
+        } else {
+            vec![range]
         }
+    };
+    let mut expected = Vec::new();
+    for at in 0..size {
+        let unit = 1 + width * at;
+        let text = output.len() * at;
+        if copied {
+            // A copied run names its one piece, split or not.
+            expected.push((text..text + 1, "copied", vec![unit..unit + 1]));
+        }
+        let escape = unit + width - 4;
+        let decoded = text + output.len() - 1;
+        expected.push((decoded..decoded + 1, "decoded", bytes(escape..escape + 4)));
     }
+    let maps: Vec<_> = complete
+        .mappings()
+        .iter()
+        .map(|mapping| match &mapping.origin {
+            Origin::Copied(piece) => (mapping.output.range(), "copied", vec![piece.range()]),
+            Origin::Decoded(pieces) => (
+                mapping.output.range(),
+                "decoded",
+                pieces.pieces().iter().map(SourcePiece::range).collect(),
+            ),
+            other => panic!("{shape}: {other:?}"),
+        })
+        .collect();
+    assert_eq!(maps, expected, "{shape}");
+    // expected: no search of the included ranges for any escape or
+    // copied segment; the coverage check of the value and the one of
+    // the interior each visit one range.
+    assert_eq!((searches, visits), (0, 2), "{shape}");
+    // expected: one forward pass over the fragment's pieces. Contiguous,
+    // one visit for each read of the one piece: an escape origin, and a
+    // copied `b`. Split, a read visits the piece of each of its bytes,
+    // then the piece after them, which the next read visits again, and
+    // the first read starts at the opening quote's piece: an escape
+    // costs 5 visits and a `b` 2, so 1 + 5 size alone and 1 + 7 size
+    // after a `b`.
+    let visits = match (copied, split) {
+        (false, false) => size,
+        (true, false) => 2 * size,
+        (false, true) => 1 + 5 * size,
+        (true, true) => 1 + 7 * size,
+    };
+    assert_eq!(cursor, visits, "{shape}");
+    // expected: the decoder clones no piece; each of the two cleanup
+    // passes (tab expansion, then the margin) copies each escape's
+    // responsible pieces once: four for a split escape, one otherwise.
+    assert_eq!(cloned, 2 * if split { 4 * size } else { size }, "{shape}");
+}
+
+/// Parses `source` with exactly the `included` byte ranges, with points
+/// counted as [`restricted`] counts them.
+#[cfg(feature = "python")]
+fn parse_in_ranges(source: &[u8], included: &[Range<usize>]) -> tree_sitter::Tree {
+    let point = |at: usize| {
+        let before = &source[..at];
+        tree_sitter::Point::new(
+            before.iter().filter(|&&byte| byte == b'\n').count(),
+            before
+                .iter()
+                .rposition(|&byte| byte == b'\n')
+                .map_or(at, |feed| at - feed - 1),
+        )
+    };
+    let ranges: Vec<_> = included
+        .iter()
+        .map(|range| tree_sitter::Range {
+            start_byte: range.start,
+            end_byte: range.end,
+            start_point: point(range.start),
+            end_point: point(range.end),
+        })
+        .collect();
+    let mut parser = tree_sitter::Parser::new();
+    parser
+        .set_language(&LANG::Python.tree_sitter_language().unwrap())
+        .unwrap();
+    parser.set_included_ranges(&ranges).unwrap();
+    parser.parse(source, None).unwrap()
 }
