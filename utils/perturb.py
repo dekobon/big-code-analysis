@@ -56,13 +56,25 @@ of a full sweep. Their results go to the backup directory instead.
   for a sweep. For any other manifest it prints a note and runs the
   cases in full.
 - `--check-expect` mutates nothing. For a cargo manifest whose argv is
-  `cargo test` it runs that argv once with `-- --list` in place of the
-  bare `--` and the arguments after it. A test-name filter before the
-  `--` stays, so the listing is the manifest's own selection. Every
-  `expect` name that no `name: test` line lists is reported, and the
-  status is 1 when any is missing, or 2 when the listing run fails or
-  lists no test. For any other manifest it prints a note and exits 0.
+  `cargo test` it runs that argv with `-- --list` in place of the bare
+  `--`, followed by the test arguments after the `--` that choose which
+  tests run: filters, `--exact`, `--skip NAME`, `--ignored`,
+  `--include-ignored`, and everything after an inner `--`. A filter
+  before the `--` stays too, so the listing is the manifest's own
+  selection. Arguments that change only how a run reports
+  (`--nocapture`, `--show-output`, `--test-threads N`, `--color X`,
+  `--format X`, `-q`) are dropped; any other test argument is refused
+  with status 2 before anything runs, never guessed at. `--list` lists
+  `#[ignore]`d tests, which a run skips, so unless the manifest passes
+  `--ignored` or `--include-ignored` a second listing with `--ignored`
+  finds them, and an `expect` name among them counts as missing. Every
+  `expect` name the run would not run is reported, and the status is 1
+  when any is missing, or 2 when a listing run fails or the selection
+  runs no test. For any other manifest it prints a note and exits 0.
   It cannot be combined with `--compile-only`.
+
+A manifest with no cases is refused with status 2 in every mode: a run
+of nothing would report success.
 
 The unittest runner, for a Python subject such as the `utils/*-test.py`
 gates, takes `"command": ["python3", "-B", "-m", "unittest", ...]` (or
@@ -159,6 +171,9 @@ import sys
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TypeVar
+
+T = TypeVar("T")
 
 BUILD_ERROR_RE = re.compile(r"^error\[|could not compile", re.M)
 # Each target's `failures:` list, which cargo ends with a blank line and
@@ -270,12 +285,69 @@ def compile_argv(cargo: list[str]) -> list[str] | None:
     return None if parts is None else [*parts[0], "--no-run", *parts[1]]
 
 
-def list_argv(cargo: list[str]) -> list[str] | None:
+# libtest's options after the bare `--`, by what `--check-expect` does
+# with each: kept in the listing, because it changes which tests a run
+# runs, or dropped, because it changes only how the run reports. Any
+# other option is refused rather than guessed at.
+LIBTEST_SELECTION_FLAGS = frozenset({"--exact", "--ignored", "--include-ignored"})
+LIBTEST_SELECTION_VALUE_OPTS = frozenset({"--skip"})
+LIBTEST_REPORT_FLAGS = frozenset({"--nocapture", "--no-capture", "--show-output", "-q", "--quiet"})
+LIBTEST_REPORT_VALUE_OPTS = frozenset({"--test-threads", "--color", "--format"})
+
+
+def libtest_selection(args: list[str]) -> tuple[list[str], bool] | str:
+    """The arguments among `args`, a test binary's arguments, that choose
+    which tests run, as written and in order, and whether they say which
+    `#[ignore]`d tests run; or why one cannot be translated. Filters stay,
+    and so does everything after an inner `--`, which libtest reads as
+    filters."""
+    kept: list[str] = []
+    says_ignored = False
+    it = iter(args)
+    for tok in it:
+        if tok == "--":
+            kept.extend([tok, *it])
+            break
+        if not tok.startswith("-"):
+            kept.append(tok)
+            continue
+        name, eq, _ = tok.partition("=")
+        if name in LIBTEST_SELECTION_FLAGS and not eq:
+            kept.append(tok)
+            says_ignored = says_ignored or name != "--exact"
+        elif name in LIBTEST_REPORT_FLAGS and not eq:
+            continue
+        elif name in LIBTEST_SELECTION_VALUE_OPTS or name in LIBTEST_REPORT_VALUE_OPTS:
+            value = [] if eq else [next(it, None)]
+            if None in value:
+                return f"`{name}` takes a value"
+            if name in LIBTEST_SELECTION_VALUE_OPTS:
+                kept.extend([tok, *value])
+        else:
+            return f"`{tok}` is a test argument it does not know how to list"
+    return kept, says_ignored
+
+
+def list_argvs(cargo: list[str]) -> list[list[str]] | str | None:
     """What `--check-expect` runs for `cargo`: the same invocation with
-    `-- --list` in place of the bare `--` and everything after it; None
-    when the argv runs no `cargo test`."""
+    `-- --list` and the test arguments that choose which tests run
+    (`libtest_selection`) in place of the bare `--` and what follows it.
+    `--list` lists `#[ignore]`d tests too, so unless those arguments say
+    which ignored tests run, a second argv lists the ignored ones, which a
+    run skips. None when the argv runs no `cargo test`; why, when a test
+    argument cannot be translated."""
     parts = cargo_test_parts(cargo)
-    return None if parts is None else [*parts[0], *parts[1], "--", "--list"]
+    if parts is None:
+        return None
+    rest = cargo[(test_subcommand_at(cargo) or 0) + 1 :]
+    selection = libtest_selection(rest[rest.index("--") + 1 :] if "--" in rest else [])
+    if isinstance(selection, str):
+        return selection
+    kept, says_ignored = selection
+    listing = [*parts[0], *parts[1], "--", "--list"]
+    if says_ignored:
+        return [[*listing, *kept]]
+    return [[*listing, *kept], [*listing, "--ignored", *kept]]
 
 
 def split_test_options(tokens: list[str]) -> list[str]:
@@ -769,7 +841,7 @@ def first_error(output: str) -> str:
     return next((line for line in output.splitlines() if line.startswith("error")), "")
 
 
-def cargo_test_variant(manifest: dict, derive: Callable[[list[str]], list[str] | None]) -> list[str] | int | None:
+def cargo_test_variant(manifest: dict, derive: Callable[[list[str]], T | None]) -> T | int | None:
     """`derive` applied to the argv of a cargo-runner manifest; the
     refusal status 2, after the reason, when the manifest names no argv
     unambiguously; None when the cargo runner does not run it or `derive`
@@ -818,35 +890,45 @@ def compile_only(manifest: dict, backup_dir: pathlib.Path) -> tuple[list[dict], 
 
 
 def check_expect(manifest: dict) -> tuple[list[dict], int]:
-    """`--check-expect`: lists the manifest's own test selection with
-    `list_argv` and reports each case's `expect` names the listing lacks.
-    Mutates nothing. The status is 1 when a name is missing, 2 when the
-    listing fails or lists no test, and 0 for a manifest whose argv is not
-    `cargo test`, after a note."""
-    lister = cargo_test_variant(manifest, list_argv)
-    if isinstance(lister, int):
-        return [], lister
-    if lister is None:
+    """`--check-expect`: lists the tests the manifest's own selection runs
+    with `list_argvs` and reports each case's `expect` names it lacks,
+    an ignored test the run skips among them. Mutates nothing. The status
+    is 1 when a name is missing; 2 when a test argument cannot be
+    translated, a listing fails, or the selection runs no test; and 0 for
+    a manifest whose argv is not `cargo test`, after a note."""
+    listers = cargo_test_variant(manifest, list_argvs)
+    if isinstance(listers, int):
+        return [], listers
+    if listers is None:
         print("note: --check-expect applies only to a `cargo test` argv; nothing to check")
         return [], 0
-    cwd = pathlib.Path(manifest["cwd"]).resolve()
-    r = subprocess.run(lister, cwd=cwd, capture_output=True, text=True, errors="replace")
-    if r.returncode != 0:
-        detail = first_error(r.stdout + r.stderr) or "no `error` line"
-        print(f"refusing: HARNESS-ERROR: the listing run exited {r.returncode} ({detail})", file=sys.stderr)
+    if isinstance(listers, str):
+        print(f"refusing: --check-expect cannot list the manifest's selection: {listers}", file=sys.stderr)
         return [], 2
-    listed = {line.removesuffix(": test") for line in r.stdout.splitlines() if line.endswith(": test")}
-    if not listed:
-        print("refusing: HARNESS-ERROR: the listing lists no test: the filter matches nothing", file=sys.stderr)
+    cwd = pathlib.Path(manifest["cwd"]).resolve()
+    listings: list[set[str]] = []
+    for lister in listers:
+        r = subprocess.run(lister, cwd=cwd, capture_output=True, text=True, errors="replace")
+        if r.returncode != 0:
+            detail = first_error(r.stdout + r.stderr) or "no `error` line"
+            print(f"refusing: HARNESS-ERROR: the listing run exited {r.returncode} ({detail})", file=sys.stderr)
+            return [], 2
+        listings.append({line.removesuffix(": test") for line in r.stdout.splitlines() if line.endswith(": test")})
+    ignored = listings[1] if len(listings) > 1 else set()
+    run = listings[0] - ignored
+    if not run:
+        print("refusing: HARNESS-ERROR: the listing lists no test the run would run: the selection matches nothing", file=sys.stderr)
         return [], 2
     results: list[dict] = []
     for case in manifest["cases"]:
-        missing = sorted(set(case.get("expect", [])) - listed)
+        expect = set(case.get("expect", []))
+        missing = sorted(expect - run)
         results.append({"name": case["name"], "missing_expected": missing})
         if missing:
-            print(f"{case['name']}: MISSING={missing}")
+            skipped = sorted(expect & ignored)
+            print(f"{case['name']}: MISSING={missing}" + (f" (ignored by the run: {skipped})" if skipped else ""))
     stale = sum(1 for result in results if result["missing_expected"])
-    print(f"checked {len(results)} case(s) against {len(listed)} listed test(s): {stale} name a test the listing lacks")
+    print(f"checked {len(results)} case(s) against {len(run)} listed test(s): {stale} name a test the run does not run")
     return results, 1 if stale else 0
 
 
@@ -871,6 +953,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     manifest = json.loads(args.manifest.read_text())
+    cases = manifest.get("cases") if isinstance(manifest, dict) else None
+    if not isinstance(cases, list) or not cases:
+        # A run of nothing reports success and proves nothing.
+        print(f"refusing: {args.manifest} has no cases: nothing to run, build or list", file=sys.stderr)
+        return 2
     if args.case:
         selected, unknown = select_cases(manifest["cases"], args.case)
         for name in unknown:

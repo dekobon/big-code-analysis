@@ -1148,21 +1148,62 @@ class PerturbTests(unittest.TestCase):
     # `--case`, `--compile-only` and `--check-expect`, against a stub
     # `cargo` that builds, lists or tests as its argv asks.
 
-    def _scripted_cargo(self, listed: tuple[str, ...] = ("a::b", "a::c")) -> tuple[pathlib.Path, pathlib.Path]:
+    def _scripted_cargo(
+        self, listed: tuple[str, ...] = ("a::b", "a::c"), ignored: tuple[str, ...] = ()
+    ) -> tuple[pathlib.Path, pathlib.Path]:
         """An executable named `cargo`, outside the repository, that appends
         each argv it is given to a calls file as one JSON line. While
         `src/a.rs` holds `BROKEN` every run fails to build, as a real one
-        would; otherwise `--list` lists `listed`, one `name: test` line
-        each, beside a benchmark, `--no-run` builds, and any other run
-        reports `a::b` failing. Returns the stub and the calls file."""
+        would; otherwise `--list` lists the tests of `listed` (of which
+        `ignored` are `#[ignore]`d) that the argv selects as libtest
+        selects them, one `name: test` line each, beside a benchmark;
+        `--no-run` builds, and any other run reports `a::b` failing.
+        Returns the stub and the calls file, which a later call empties."""
         bin_dir = pathlib.Path(self._tmp.name) / "scripted-bin"
-        bin_dir.mkdir()
+        bin_dir.mkdir(exist_ok=True)
         calls = pathlib.Path(self._tmp.name) / "calls.jsonl"
-        listing = "".join(f"{name}: test\n" for name in listed) + f"a::bench_only: bench\n\n{len(listed)} tests, 1 benchmarks\n"
+        calls.unlink(missing_ok=True)
         broken = (
             "   Compiling a v0.1.0\n"
             "error[E0425]: cannot find value `BROKEN` in this scope\n --> src/a.rs:2:1\n\n"
             "error: could not compile `a` (lib test) due to 1 previous error\n"
+        )
+        # Cargo hands its one TESTNAME and everything after the bare `--`
+        # to the test binary; libtest reads its options until an inner
+        # `--`, and a filter or `--skip` matches by substring, or whole
+        # under `--exact`. `--list` lists an ignored test unless
+        # `--ignored` asks for those alone.
+        selection = (
+            "def listing(args):\n"
+            "    at = args.index('--') if '--' in args else len(args)\n"
+            "    head = args[args.index('test') + 1:at]\n"
+            "    values = ('-p', '--package', '-F', '--features', '--target', '--manifest-path', '--test')\n"
+            "    filters = [t for i, t in enumerate(head) if not t.startswith('-') and (i == 0 or head[i - 1] not in values)]\n"
+            "    skips, exact, only, free = [], False, False, False\n"
+            "    rest = iter(args[at + 1:])\n"
+            "    for t in rest:\n"
+            "        if free or not t.startswith('-'):\n"
+            "            filters.append(t)\n"
+            "        elif t == '--':\n"
+            "            free = True\n"
+            "        elif t == '--exact':\n"
+            "            exact = True\n"
+            "        elif t == '--skip':\n"
+            "            skips.append(next(rest))\n"
+            "        elif t.startswith('--skip='):\n"
+            "            skips.append(t[len('--skip='):])\n"
+            "        elif t == '--ignored':\n"
+            "            only = True\n"
+            "        elif t not in ('--list', '--include-ignored'):\n"
+            "            sys.stderr.write(f'error: Unrecognized option: {t!r}\\n')\n"
+            "            sys.exit(101)\n"
+            "    hit = lambda n, f: n == f if exact else f in n\n"
+            f"    entries = [(n, 'test') for n in {listed!r}] + [('a::bench_only', 'bench')]\n"
+            f"    entries = [(n, k) for n, k in entries if (not only or n in {ignored!r})\n"
+            "               and (not filters or any(hit(n, f) for f in filters))\n"
+            "               and not any(hit(n, s) for s in skips)]\n"
+            "    tests = sum(k == 'test' for _, k in entries)\n"
+            "    return ''.join(f'{n}: {k}\\n' for n, k in entries) + f'\\n{tests} tests, {len(entries) - tests} benchmarks\\n'\n"
         )
         stub = bin_dir / "cargo"
         stub.write_text(
@@ -1174,8 +1215,9 @@ class PerturbTests(unittest.TestCase):
             f"if b'BROKEN' in pathlib.Path({str(self.repo.target)!r}).read_bytes():\n"
             f"    sys.stderr.write({broken!r})\n"
             "    sys.exit(101)\n"
-            "if '--list' in args:\n"
-            f"    sys.stdout.write({listing!r})\n"
+            + selection
+            + "if '--list' in args:\n"
+            "    sys.stdout.write(listing(args))\n"
             "    sys.exit(0)\n"
             "if '--no-run' in args:\n"
             "    sys.exit(0)\n"
@@ -1245,6 +1287,22 @@ class PerturbTests(unittest.TestCase):
             self.assertNotIn("on-disk backups", err, "nothing was set up")
             self.assertIsNone(record)
         self.assertEqual(self.repo.target.read_bytes(), ORIGINAL)
+        self.assertFalse(calls.exists(), "cargo never ran")
+
+    def test_a_manifest_with_no_cases_is_refused_in_every_mode(self) -> None:
+        # Nothing to build, list or run is no evidence that anything holds.
+        stub, calls = self._scripted_cargo()
+        for cases in ([], None):
+            manifest = {**self.repo.manifest("", 0, []), "cargo": [str(stub), "test", "-p", "a", "--lib"]}
+            if cases is None:
+                del manifest["cases"]
+            for options in ([], ["--compile-only"], ["--check-expect"]):
+                with self.subTest(cases=cases, options=options):
+                    rc, out, err, record = self._run_main(manifest, *options)
+                    self.assertEqual(rc, 2, out + err)
+                    self.assertIn("refusing:", err)
+                    self.assertIn("no cases", err)
+                    self.assertIsNone(record)
         self.assertFalse(calls.exists(), "cargo never ran")
 
     def test_compile_only_and_check_expect_together_are_a_usage_error(self) -> None:
@@ -1321,7 +1379,7 @@ class PerturbTests(unittest.TestCase):
 
     def test_check_expect_reports_an_expect_name_the_listing_lacks(self) -> None:
         stub, calls = self._scripted_cargo(listed=("a::b", "a::c"))
-        argv = [str(stub), "test", "-p", "a", "--lib", "a::", "--", "--exact"]
+        argv = [str(stub), "test", "-p", "a", "--lib", "a::", "--", "--nocapture", "--test-threads", "1"]
         cases = [
             _case(name="kept", expect=["a::b", "a::c"]),
             # A benchmark is not a test, so its name is missing too.
@@ -1332,9 +1390,77 @@ class PerturbTests(unittest.TestCase):
         self.assertEqual([r["missing_expected"] for r in results], [[], ["a::bench_only", "a::gone"]])
         self.assertIn("stale: MISSING=['a::bench_only', 'a::gone']", out)
         self.assertNotIn("kept:", out)
-        # The filter before `--` stays; what followed it does not.
-        self.assertEqual(self._calls(calls), [["test", "-p", "a", "--lib", "a::", "--", "--list"]])
+        # The filter before `--` stays; options that only change how a run
+        # reports do not. The second listing names the ignored tests.
+        self.assertEqual(
+            self._calls(calls),
+            [["test", "-p", "a", "--lib", "a::", "--", "--list"], ["test", "-p", "a", "--lib", "a::", "--", "--list", "--ignored"]],
+        )
         self.assertEqual(self.repo.target.read_bytes(), ORIGINAL)
+
+    def _check_expect_with(self, tail: list[str], expect: list[str], **stub: tuple[str, ...]) -> tuple[list[dict], int, str, str, list[list[str]]]:
+        """`check_expect` on a manifest whose argv ends with `tail` and whose
+        one case expects `expect`, against the scripted cargo."""
+        listed = stub.pop("listed", ("a::b", "a::bc", "a::c", "x::d"))
+        cargo, calls = self._scripted_cargo(listed=listed, **stub)
+        manifest = {**self.repo.manifest("", 0, [_case(expect=expect)]), "cargo": [str(cargo), "test", "-p", "a", "--lib", *tail]}
+        results, rc, out, err = self._captured(perturb.check_expect, manifest)
+        return results, rc, out, err, self._calls(calls)
+
+    def test_check_expect_keeps_the_filters_after_the_double_dash(self) -> None:
+        # `x::d` is a test of the target, but the manifest's own filter
+        # after `--` leaves it out, so a run never runs it.
+        results, rc, out, err, calls = self._check_expect_with(["--", "a::"], ["a::b", "x::d"])
+        self.assertEqual(rc, 1, out + err)
+        self.assertEqual(results[0]["missing_expected"], ["x::d"])
+        self.assertEqual(calls[0], ["test", "-p", "a", "--lib", "--", "--list", "a::"])
+        # The positive control: the same name under a filter that holds it.
+        results, rc, out, err, _ = self._check_expect_with(["--", "a::", "x::"], ["a::b", "x::d"])
+        self.assertEqual((rc, results[0]["missing_expected"]), (0, []), out + err)
+
+    def test_check_expect_keeps_exact_and_skip(self) -> None:
+        for tail, expect, missing in (
+            (["--", "--exact", "a::b"], ["a::b", "a::bc"], ["a::bc"]),
+            (["--", "a::b", "--exact"], ["a::b", "a::bc"], ["a::bc"]),
+            (["--", "a::", "--skip", "a::c"], ["a::b", "a::c"], ["a::c"]),
+            (["--", "a::", "--skip=a::c"], ["a::b", "a::c"], ["a::c"]),
+            (["--", "--skip", "a::b", "--exact"], ["a::bc", "a::b"], ["a::b"]),
+        ):
+            with self.subTest(tail=tail):
+                results, rc, out, err, calls = self._check_expect_with(tail, expect)
+                self.assertEqual(rc, 1, out + err)
+                self.assertEqual(results[0]["missing_expected"], missing)
+                self.assertEqual(calls[0], ["test", "-p", "a", "--lib", "--", "--list", *tail[1:]])
+
+    def test_check_expect_reports_an_expected_test_the_run_ignores(self) -> None:
+        # `--list` lists an `#[ignore]`d test, but a run without
+        # `--ignored` or `--include-ignored` does not run it.
+        results, rc, out, err, calls = self._check_expect_with([], ["a::b", "a::c"], ignored=("a::c",))
+        self.assertEqual(rc, 1, out + err)
+        self.assertEqual(results[0]["missing_expected"], ["a::c"])
+        self.assertIn("a::c", out)
+        self.assertIn("ignored", out)
+        self.assertEqual(calls[1], ["test", "-p", "a", "--lib", "--", "--list", "--ignored"])
+        results, rc, out, err, calls = self._check_expect_with(["--", "--include-ignored"], ["a::b", "a::c"], ignored=("a::c",))
+        self.assertEqual((rc, results[0]["missing_expected"]), (0, []), out + err)
+        self.assertEqual(len(calls), 1, "the run includes the ignored tests: one listing")
+        results, rc, out, err, calls = self._check_expect_with(["--", "--ignored"], ["a::b", "a::c"], ignored=("a::c",))
+        self.assertEqual((rc, results[0]["missing_expected"]), (1, ["a::b"]), out + err)
+        self.assertEqual(len(calls), 1, "the run is the ignored tests alone: one listing")
+
+    def test_check_expect_reads_a_filter_that_selects_nothing_as_a_harness_error(self) -> None:
+        results, rc, out, err, calls = self._check_expect_with(["--", "a::nothing"], ["a::b"])
+        self.assertEqual((results, rc), ([], 2), out + err)
+        self.assertIn("lists no test", err)
+
+    def test_check_expect_refuses_a_test_argument_it_cannot_translate(self) -> None:
+        for tail in (["--", "--bogus"], ["--", "--skip"], ["--", "-Z", "unstable-options", "--exclude-should-panic"], ["--", "a::", "--bench"]):
+            with self.subTest(tail=tail):
+                results, rc, out, err, calls = self._check_expect_with(tail, ["a::b"])
+                self.assertEqual((results, rc), ([], 2), out + err)
+                self.assertIn("refusing:", err)
+                self.assertIn("--check-expect", err)
+                self.assertEqual(calls, [], "cargo never ran")
 
     def test_check_expect_passes_when_every_name_is_listed(self) -> None:
         stub, calls = self._scripted_cargo(listed=("a::b", "a::c", "src/lib.rs - f (line 3)"))
@@ -1345,7 +1471,7 @@ class PerturbTests(unittest.TestCase):
         results, rc, out, err = self._captured(perturb.check_expect, manifest)
         self.assertEqual(rc, 0, out + err)
         self.assertEqual([r["missing_expected"] for r in results], [[], []])
-        self.assertEqual(self._calls(calls), [["test", "-p", "a", "--lib", "--", "--list"]])
+        self.assertEqual(self._calls(calls)[0], ["test", "-p", "a", "--lib", "--", "--list"])
 
     def test_check_expect_reads_an_empty_or_failed_listing_as_a_harness_error(self) -> None:
         stub, _ = self._scripted_cargo(listed=())
