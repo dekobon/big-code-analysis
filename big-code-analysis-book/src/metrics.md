@@ -1315,7 +1315,7 @@ documentation; there is no single rule for all:
   must be a `str` literal, never an f-string or bytes), successive
   strings after any docstring, and an *attribute docstring* directly after
   an assignment to a name or a `type` alias at module or class level,
-  or after an assignment to `self.<name>` at the top of a class's
+  or after an assignment to `self.<name>` at the top level of a class's
   `__init__`, alone or in a tuple of targets, which
   [Sphinx autodoc](https://www.sphinx-doc.org/en/master/usage/extensions/autodoc.html)
   reads. Sphinx also reads such an assignment inside an `if`, `with`,
