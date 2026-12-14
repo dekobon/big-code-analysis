@@ -49,14 +49,14 @@ fn run_first_member<'a, T: Checker>(
     }
 }
 
-/// Compares both answers at every comment of `source`: the scan's own
-/// answer in the legacy view, and, at a run's last member, the answer
-/// `positional_run` hands the legacy coverage. Returns how many comments
-/// it compared.
+/// Compares both answers at every comment of `source`, whose tree must
+/// hold exactly the `recovery` nodes: the scan's own answer in the legacy
+/// view, and, at a run's last member, the answer `positional_run` hands
+/// the legacy coverage. Returns how many comments it compared.
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
-fn compare<T: Checker>(lang: LANG, name: &str, source: &[u8]) -> usize {
+fn compare<T: Checker>(lang: LANG, name: &str, source: &[u8], recovery: &Recovery) -> usize {
     let parser = AnyParser::parse(lang, source.to_vec(), None, None).unwrap();
-    assert!(!parser.root_node().has_error(), "{name}");
+    assert_eq!(&recovery_nodes(&parser.root_node()), recovery, "{name}");
     let range = |node: Option<Node<'_>>| node.map(|n| n.as_tree_sitter().byte_range());
     let mut compared = 0;
     parser.root_node().act_on_node(&mut |node, ancestors| {
@@ -79,6 +79,39 @@ fn compare<T: Checker>(lang: LANG, name: &str, source: &[u8]) -> usize {
         compared += 1;
     });
     compared
+}
+
+/// The `ERROR` and missing nodes of a tree. A clean tree has none.
+#[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Recovery {
+    errors: usize,
+    missing: usize,
+}
+
+#[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
+fn recovery_nodes(root: &Node<'_>) -> Recovery {
+    let mut found = Recovery::default();
+    root.act_on_node(&mut |node, _| {
+        found.errors += usize::from(node.is_error());
+        found.missing += usize::from(node.is_missing());
+    });
+    found
+}
+
+/// Runs the comparison over recovered trees: each fixture with the
+/// recovery nodes its tree holds and the number of comments compared, so
+/// a grammar that came to parse one cleanly, or to take a comment into an
+/// `ERROR`'s token run, fails here rather than comparing something else.
+#[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
+fn check_recovered<T: Checker>(lang: LANG, fixtures: &[(&str, &[u8], Recovery, usize)]) {
+    for (name, source, recovery, comments) in fixtures {
+        assert_eq!(
+            compare::<T>(lang, name, source, recovery),
+            *comments,
+            "{name}"
+        );
+    }
 }
 
 /// The checked-in fixtures of one extension.
@@ -110,7 +143,7 @@ fn check<T: Checker>(lang: LANG, extension: &str, inline: &[(&str, &[u8])]) {
         .into_iter()
         .chain(inline.iter().map(|(n, s)| ((*n).to_owned(), s.to_vec())));
     for (name, source) in named {
-        let compared = compare::<T>(lang, &name, &source);
+        let compared = compare::<T>(lang, &name, &source, &Recovery::default());
         assert!(compared > 0, "{name}: no comment compared");
         total += compared;
     }
@@ -188,6 +221,147 @@ fn documentation_lua_positional_prefix_matches_the_old_backward_scan() {
                 b"--[[ a ]] -- b\n-- c\nx = 1 -- t\n-- d\n\n-- e\n--[[ f\n]]\n-- g\n--[==[ h ]==]\nfunction f() end\ny = 2\n--- i\nfunction g() end\n",
             ),
             ("trailing-above-run", b"x = 1 -- t\n-- a\n-- b\nfunction f() end\n"),
+        ],
+    );
+}
+
+/// Recovered Go trees: missing tokens before a run, an `ERROR` on a
+/// trailing comment's row, comments inside a struct whose `ERROR`s follow
+/// them, and a trailing comment inside an unterminated literal above a run.
+#[cfg(feature = "go")]
+#[test]
+fn documentation_go_positional_prefix_matches_the_old_backward_scan_on_recovered_trees() {
+    let errors = |errors| Recovery { errors, missing: 0 };
+    check_recovered::<crate::GoCode>(
+        LANG::Go,
+        &[
+            // expected: the missing identifier after `x :=` and `)` of `G(`.
+            (
+                "missing",
+                b"package p\n\n// a\n// b\nfunc F() {\n\tx := \n}\n// c\nfunc G( {}\n",
+                Recovery {
+                    errors: 0,
+                    missing: 2,
+                },
+                3,
+            ),
+            // expected: the `@` and the `ERROR` wrapping it, before `// b`.
+            (
+                "error-on-the-row",
+                b"package p\n// a\n@ // b\n// c\nfunc F() {}\n",
+                errors(2),
+                3,
+            ),
+            // expected: `func` and `() {` recovered inside the struct.
+            (
+                "error-after-the-run",
+                b"package p\n// a\n// b\ntype S struct {\n\tX int\n// c\n// d\nfunc F() {}\n",
+                errors(2),
+                4,
+            ),
+            // expected: `func F` and `{` recovered inside the literal.
+            (
+                "trailing-in-an-unterminated-literal",
+                b"package p\nvar x = []int{1, 2 // c\n// d\n// e\nfunc F() {}\n",
+                errors(2),
+                3,
+            ),
+        ],
+    );
+}
+
+/// Recovered Ruby trees: comments whose parent is the root `ERROR`, an
+/// `ERROR` on a trailing comment's row and on the row above a run, a
+/// missing token after a trailing comment, and a trailing comment inside
+/// an unterminated array above a run.
+#[cfg(feature = "ruby")]
+#[test]
+fn documentation_ruby_positional_prefix_matches_the_old_backward_scan_on_recovered_trees() {
+    let errors = |errors| Recovery { errors, missing: 0 };
+    check_recovered::<crate::RubyCode>(
+        LANG::Ruby,
+        &[
+            // expected: the root `ERROR`, the `1` of `x = 1` and the missing
+            // `)` before `# d`.
+            (
+                "comments-in-the-root-error",
+                b"# a\n# b\ndef f(\n  x = 1\n# c\nend\n# d\nclass C\n  # e\n  def g; end\n",
+                Recovery {
+                    errors: 2,
+                    missing: 1,
+                },
+                5,
+            ),
+            // expected: the stray `)`.
+            (
+                "error-on-the-row",
+                b"# a\n) # b\n# c\ndef f; end\n",
+                errors(1),
+                3,
+            ),
+            // expected: the missing `)` after `b`.
+            (
+                "missing-after-a-trailing-comment",
+                b"def f(a, # c\n  # d\n  b\nend\n",
+                Recovery {
+                    errors: 0,
+                    missing: 1,
+                },
+                2,
+            ),
+            // expected: the `2` before the trailing `# c` and the missing `]`.
+            (
+                "trailing-in-an-unterminated-array",
+                b"x = [1, 2 # c\n# d\n# e\ndef f; end\n",
+                Recovery {
+                    errors: 1,
+                    missing: 1,
+                },
+                3,
+            ),
+            // expected: the `2` of the unclosed call and its missing `)`.
+            (
+                "error-above-the-run",
+                b"f(1, 2\n# c\n# d\ndef g; end\n",
+                Recovery {
+                    errors: 1,
+                    missing: 1,
+                },
+                2,
+            ),
+        ],
+    );
+}
+
+/// Recovered Lua trees: a missing `)` before a run, an `ERROR` on a
+/// trailing comment's row, comments inside an unterminated table, and an
+/// unterminated `if` above a run.
+#[cfg(feature = "lua")]
+#[test]
+fn documentation_lua_positional_prefix_matches_the_old_backward_scan_on_recovered_trees() {
+    let errors = |errors| Recovery { errors, missing: 0 };
+    check_recovered::<crate::LuaCode>(
+        LANG::Lua,
+        &[
+            // expected: the missing `)` of `function f(`.
+            (
+                "missing",
+                b"-- a\n-- b\nfunction f(\n  local x = 1\nend\n-- c\nx = 1 -- t\n-- d\nfunction g() end\n",
+                Recovery { errors: 0, missing: 1 },
+                5,
+            ),
+            // expected: the stray `)`.
+            ("error-on-the-row", b"-- a\n) -- b\n-- c\nfunction f() end\n", errors(1), 3),
+            // expected: the table's `ERROR`, the trailing `end` and the
+            // missing `}` before it.
+            (
+                "comments-in-an-unterminated-table",
+                b"local t = { 1, 2 -- c\n-- d\n-- e\nfunction f() end\n",
+                Recovery { errors: 2, missing: 1 },
+                3,
+            ),
+            // expected: the unterminated `if`.
+            ("error-above-the-run", b"if x then\n  y = 1\n-- c\n-- d\n", errors(1), 2),
         ],
     );
 }

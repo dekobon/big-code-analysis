@@ -92,7 +92,7 @@
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "            clean_first = Some(row_first);",
       "new": "            clean_first = clean_first.or(Some(row_first));",
-      "expect": ["lang_helpers::doc_comment::positional_parity_tests::documentation_go_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_ruby_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_lua_positional_prefix_matches_the_old_backward_scan"]
+      "expect": ["lang_helpers::doc_comment::positional_parity_tests::documentation_go_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_ruby_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_lua_positional_prefix_matches_the_old_backward_scan", "lang_helpers::doc_comment::positional_parity_tests::documentation_go_positional_prefix_matches_the_old_backward_scan_on_recovered_trees", "lang_helpers::doc_comment::positional_parity_tests::documentation_ruby_positional_prefix_matches_the_old_backward_scan_on_recovered_trees", "lang_helpers::doc_comment::positional_parity_tests::documentation_lua_positional_prefix_matches_the_old_backward_scan_on_recovered_trees"]
     },
     {
       "name": "lua-source-target-twin-ignores-the-block",
