@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: big-code-analysis Documentation\n"
-"POT-Creation-Date: 2026-12-13T20:06:31-08:00\n"
+"POT-Creation-Date: 2026-12-13T20:31:13-08:00\n"
 "PO-Revision-Date: 2026-07-21\n"
 "Last-Translator: big-code-analysis maintainers\n"
 "Language-Team: Japanese\n"
@@ -46,7 +46,7 @@ msgid "Metrics"
 msgstr "メトリクス"
 
 #: src/SUMMARY.md:10 src/SUMMARY.md:47 src/commands/vcs.md:1
-#: src/commands/rest.md:627 src/python/vcs.md:1
+#: src/commands/rest.md:622 src/python/vcs.md:1
 msgid "Change-history (VCS) metrics"
 msgstr "変更履歴（VCS）メトリクス"
 
@@ -3989,30 +3989,30 @@ msgstr ""
 "`str` リテラルでなければなりません）、任意の docstring に続く文字列、そして _"
 "属性 docstring_ です。属性 docstring は、モジュールまたはクラスのレベルで名前"
 "または `type` エイリアスへの代入の直後に置かれたもの、あるいはクラスの "
-"`__init__` の直下（`if` などの入れ子のスイート内ではない位置）での "
-"`self.<name>` への代入（単独でもターゲットのタプルの中でも可）の直後に置かれ"
-"たもので、[Sphinx autodoc](https://www.sphinx-doc.org/en/"
-"master/usage/extensions/autodoc.html) が読み取ります。Sphinx は `if`、"
-"`with`、ループ、`try` のスイートの中にあるそのような代入も読み取りますが、"
-"PEP 257 が挙げているのはトップレベルだけであり、DLOC はこの点で PEP に従いま"
-"す。[PEP 258](https://peps.python.org/pep-0258/#additional-docstrings) は、属"
-"性 docstring に続く文字列も対象に含めます。それらの間にあるコメントは文として"
-"数えません。それ以外の裸の文字列、たとえば関数の途中でコメントアウトしたコー"
-"ドを囲む三重引用符の文字列は、コメント行のままで、MI では `#` コメントと同様"
-"に計上されます。これは、複数行にわたる裸の文字列をすべて対象とする [radon]"
-"(https://radon.readthedocs.io/) の `multi` より狭い定義です。コードも含む "
-"docstring の行（`def f(): \"\"\"doc\"\"\"`）はコードでもあります。暗黙に連結"
-"されたリテラル（`\"\"\"doc\"\"\" \"more\"`）は 1 つの文字列であり、文字列の裸"
-"のタプルは文字列ではありません。これは、Halstead が裸の文字列の被演算子を除外"
-"するときに使うのと同じ判定です。括弧で囲まれた文字列（`(\"\"\"doc\"\"\")`）は"
-"同じ文字列です。CPython が括弧を取り除くためで、その `(` と `)` の行もその文"
-"字列の行です。Python でコメントが文書になるのは Sphinx の `#:` 形式だけです。"
-"対象は、上記の属性代入またはエイリアスのいずれかの直上に連続する `#:` 行と、"
-"同じ行のコードの後ろに置かれた `#:`（`MAX = 10  #: in bytes`）です。通常の "
-"`#` 行は `#:` ブロックを区切ります。DLOC は `#:` コメントにも同じトップレベル"
-"の規則を適用します。`#:` については、これは Sphinx との既知の差異です。"
-"Sphinx は `if TYPE_CHECKING:` のような `if`、`with`、ループ、`try` のスイート"
-"の中にある `#:` コメントも読み取ります。"
+"`__init__` の直下（`if` などの入れ子のスイート内ではない位置）での `self."
+"<name>` への代入（単独でもターゲットのタプルの中でも可）の直後に置かれたもの"
+"で、[Sphinx autodoc](https://www.sphinx-doc.org/en/master/usage/extensions/"
+"autodoc.html) が読み取ります。Sphinx は `if`、`with`、ループ、`try` のスイー"
+"トの中にあるそのような代入も読み取りますが、PEP 257 が挙げているのはトップレ"
+"ベルだけであり、DLOC はこの点で PEP に従います。[PEP 258](https://peps."
+"python.org/pep-0258/#additional-docstrings) は、属性 docstring に続く文字列も"
+"対象に含めます。それらの間にあるコメントは文として数えません。それ以外の裸の"
+"文字列、たとえば関数の途中でコメントアウトしたコードを囲む三重引用符の文字列"
+"は、コメント行のままで、MI では `#` コメントと同様に計上されます。これは、複"
+"数行にわたる裸の文字列をすべて対象とする [radon](https://radon.readthedocs."
+"io/) の `multi` より狭い定義です。コードも含む docstring の行（`def f(): "
+"\"\"\"doc\"\"\"`）はコードでもあります。暗黙に連結されたリテラル"
+"（`\"\"\"doc\"\"\" \"more\"`）は 1 つの文字列であり、文字列の裸のタプルは文字"
+"列ではありません。これは、Halstead が裸の文字列の被演算子を除外するときに使う"
+"のと同じ判定です。括弧で囲まれた文字列（`(\"\"\"doc\"\"\")`）は同じ文字列で"
+"す。CPython が括弧を取り除くためで、その `(` と `)` の行もその文字列の行で"
+"す。Python でコメントが文書になるのは Sphinx の `#:` 形式だけです。対象は、上"
+"記の属性代入またはエイリアスのいずれかの直上に連続する `#:` 行と、同じ行の"
+"コードの後ろに置かれた `#:`（`MAX = 10  #: in bytes`）です。通常の `#` 行は "
+"`#:` ブロックを区切ります。DLOC は `#:` コメントにも同じトップレベルの規則を"
+"適用します。`#:` については、これは Sphinx との既知の差異です。Sphinx は `if "
+"TYPE_CHECKING:` のような `if`、`with`、ループ、`try` のスイートの中にある `#:"
+"` コメントも読み取ります。"
 
 #: src/metrics.md:1345
 msgid ""
@@ -14369,7 +14369,7 @@ msgid "\"suppressed\""
 msgstr "\"suppressed\""
 
 #: src/commands/suppression.md:367 src/commands/suppression.md:371
-#: src/commands/rest.md:511 src/commands/rest.md:517
+#: src/commands/rest.md:506 src/commands/rest.md:512
 #: src/python/flat-records.md:111
 msgid "\"kind\""
 msgstr "\"kind\""
@@ -14382,8 +14382,8 @@ msgstr "\"all\""
 msgid "\"some\""
 msgstr "\"some\""
 
-#: src/commands/suppression.md:371 src/commands/rest.md:519
-#: src/commands/rest.md:526 src/python/index.md:15 src/python/quick-start.md:47
+#: src/commands/suppression.md:371 src/commands/rest.md:514
+#: src/commands/rest.md:521 src/python/index.md:15 src/python/quick-start.md:47
 #: src/python/quick-start.md:87 src/python/batch.md:49 src/python/metrics.md:27
 #: src/python/metrics.md:39 src/python/errors.md:234 src/python/async.md:95
 msgid "\"metrics\""
@@ -14393,7 +14393,7 @@ msgstr "\"metrics\""
 msgid "\"cognitive\""
 msgstr "\"cognitive\""
 
-#: src/commands/suppression.md:371 src/commands/rest.md:521
+#: src/commands/suppression.md:371 src/commands/rest.md:516
 #: src/python/quick-start.md:87 src/python/batch.md:49 src/python/metrics.md:22
 #: src/python/errors.md:234
 msgid "\"loc\""
@@ -14913,10 +14913,10 @@ msgstr "\"stable_machine_token\""
 
 #: src/commands/rest.md:93 src/commands/rest.md:261 src/commands/rest.md:277
 #: src/commands/rest.md:317 src/commands/rest.md:333 src/commands/rest.md:366
-#: src/commands/rest.md:391 src/commands/rest.md:473 src/commands/rest.md:505
-#: src/commands/rest.md:685 src/commands/rest.md:727 src/commands/rest.md:790
-#: src/commands/rest.md:824 src/commands/rest.md:838 src/commands/rest.md:845
-#: src/commands/rest.md:855 src/commands/rest.md:868
+#: src/commands/rest.md:391 src/commands/rest.md:468 src/commands/rest.md:500
+#: src/commands/rest.md:680 src/commands/rest.md:722 src/commands/rest.md:785
+#: src/commands/rest.md:819 src/commands/rest.md:833 src/commands/rest.md:840
+#: src/commands/rest.md:850 src/commands/rest.md:863
 msgid "\"id\""
 msgstr "\"id\""
 
@@ -15283,9 +15283,9 @@ msgid "Checks that the server is running."
 msgstr "サーバーが稼働しているかを確認します。"
 
 #: src/commands/rest.md:231 src/commands/rest.md:251 src/commands/rest.md:307
-#: src/commands/rest.md:356 src/commands/rest.md:463 src/commands/rest.md:554
-#: src/commands/rest.md:575 src/commands/rest.md:604 src/commands/rest.md:675
-#: src/commands/rest.md:769
+#: src/commands/rest.md:356 src/commands/rest.md:458 src/commands/rest.md:549
+#: src/commands/rest.md:570 src/commands/rest.md:599 src/commands/rest.md:670
+#: src/commands/rest.md:764
 msgid "**Request:**"
 msgstr "**リクエスト：**"
 
@@ -15300,8 +15300,8 @@ msgstr ""
 "```"
 
 #: src/commands/rest.md:237 src/commands/rest.md:329 src/commands/rest.md:387
-#: src/commands/rest.md:501 src/commands/rest.md:560 src/commands/rest.md:581
-#: src/commands/rest.md:610 src/commands/rest.md:723 src/commands/rest.md:786
+#: src/commands/rest.md:496 src/commands/rest.md:555 src/commands/rest.md:576
+#: src/commands/rest.md:605 src/commands/rest.md:718 src/commands/rest.md:781
 msgid "**Response:**"
 msgstr "**レスポンス：**"
 
@@ -15348,30 +15348,30 @@ msgstr ""
 "```"
 
 #: src/commands/rest.md:257 src/commands/rest.md:313 src/commands/rest.md:362
-#: src/commands/rest.md:469 src/commands/rest.md:681
+#: src/commands/rest.md:464 src/commands/rest.md:676
 msgid "**Payload:**"
 msgstr "**ペイロード：**"
 
 #: src/commands/rest.md:261 src/commands/rest.md:277 src/commands/rest.md:317
 #: src/commands/rest.md:333 src/commands/rest.md:366 src/commands/rest.md:391
-#: src/commands/rest.md:473 src/commands/rest.md:505 src/commands/rest.md:685
-#: src/commands/rest.md:727 src/commands/rest.md:790 src/commands/rest.md:824
-#: src/commands/rest.md:838 src/commands/rest.md:855 src/commands/rest.md:868
+#: src/commands/rest.md:468 src/commands/rest.md:500 src/commands/rest.md:680
+#: src/commands/rest.md:722 src/commands/rest.md:785 src/commands/rest.md:819
+#: src/commands/rest.md:833 src/commands/rest.md:850 src/commands/rest.md:863
 msgid "\"unique-id\""
 msgstr "\"unique-id\""
 
 #: src/commands/rest.md:262 src/commands/rest.md:318 src/commands/rest.md:367
-#: src/commands/rest.md:474
+#: src/commands/rest.md:469
 msgid "\"file_name\""
 msgstr "\"file_name\""
 
 #: src/commands/rest.md:262 src/commands/rest.md:318 src/commands/rest.md:367
-#: src/commands/rest.md:474
+#: src/commands/rest.md:469
 msgid "\"filename.ext\""
 msgstr "\"filename.ext\""
 
 #: src/commands/rest.md:263 src/commands/rest.md:279 src/commands/rest.md:319
-#: src/commands/rest.md:368 src/commands/rest.md:475
+#: src/commands/rest.md:368 src/commands/rest.md:470
 msgid "\"code\""
 msgstr "\"code\""
 
@@ -15379,7 +15379,7 @@ msgstr "\"code\""
 msgid "\"source code with comments\""
 msgstr "\"source code with comments\""
 
-#: src/commands/rest.md:267 src/commands/rest.md:323 src/commands/rest.md:480
+#: src/commands/rest.md:267 src/commands/rest.md:323 src/commands/rest.md:475
 msgid ""
 "`id`: a correlation identifier for the request. Optional (issue \\#645); "
 "omitting it defaults to an empty string (treated as \"no correlation id\")."
@@ -15400,11 +15400,11 @@ msgid "**Response (JSON variant):**"
 msgstr "**レスポンス（JSON バリアント）：**"
 
 #: src/commands/rest.md:278 src/commands/rest.md:334 src/commands/rest.md:392
-#: src/commands/rest.md:506
+#: src/commands/rest.md:501
 msgid "\"language\""
 msgstr "\"language\""
 
-#: src/commands/rest.md:278 src/commands/rest.md:334 src/commands/rest.md:586
+#: src/commands/rest.md:278 src/commands/rest.md:334 src/commands/rest.md:581
 msgid "\"cpp\""
 msgstr "\"cpp\""
 
@@ -15482,8 +15482,8 @@ msgstr "`code`: 関数を含むソースコードです。"
 msgid "\"spans\""
 msgstr "\"spans\""
 
-#: src/commands/rest.md:337 src/commands/rest.md:412 src/commands/rest.md:508
-#: src/commands/rest.md:514 src/commands/rest.md:586 src/commands/rest.md:587
+#: src/commands/rest.md:337 src/commands/rest.md:412 src/commands/rest.md:503
+#: src/commands/rest.md:509 src/commands/rest.md:581 src/commands/rest.md:582
 #: src/library/ast-traversal.md:248 src/python/traversal.md:66
 #: src/python/async.md:96
 msgid "\"name\""
@@ -15494,12 +15494,12 @@ msgid "\"function_name\""
 msgstr "\"function_name\""
 
 #: src/commands/rest.md:338 src/commands/rest.md:396 src/commands/rest.md:403
-#: src/commands/rest.md:410 src/commands/rest.md:509 src/commands/rest.md:515
+#: src/commands/rest.md:410 src/commands/rest.md:504 src/commands/rest.md:510
 msgid "\"start_line\""
 msgstr "\"start_line\""
 
 #: src/commands/rest.md:339 src/commands/rest.md:396 src/commands/rest.md:403
-#: src/commands/rest.md:410 src/commands/rest.md:510 src/commands/rest.md:516
+#: src/commands/rest.md:410 src/commands/rest.md:505 src/commands/rest.md:511
 msgid "\"end_line\""
 msgstr "\"end_line\""
 
@@ -15590,7 +15590,7 @@ msgstr ""
 "#645）。`file_name` と `code` は必須です。未知のキーは `400` で拒否されます"
 "（issue #633）。"
 
-#: src/commands/rest.md:392 src/commands/rest.md:506 src/commands/rest.md:587
+#: src/commands/rest.md:392 src/commands/rest.md:501 src/commands/rest.md:582
 #: src/library/ast-traversal.md:291 src/python/quick-start.md:86
 #: src/python/traversal.md:23 src/python/traversal.md:110
 #: src/developers/new-language.md:94 src/developers/new-language.md:97
@@ -15598,7 +15598,7 @@ msgstr ""
 msgid "\"rust\""
 msgstr "\"rust\""
 
-#: src/commands/rest.md:393 src/commands/rest.md:507
+#: src/commands/rest.md:393 src/commands/rest.md:502
 msgid "\"root\""
 msgstr "\"root\""
 
@@ -15723,39 +15723,31 @@ msgstr ""
 #: src/commands/rest.md:445
 msgid ""
 "One exception applies to `/v1/ast` and `/v1/comment` alike. Kotlin source "
-"whose last line begins, after optional whitespace, with an annotation that "
-"the pinned grammar cannot finish reading at the end of input is parsed with "
-"one `\\n` appended, because the grammar never finishes such input without "
-"it. The parser decides this by simulating the grammar's annotation scanner "
-"on the bytes of that line. Source whose last line holds both an `@` and a "
-"byte outside ASCII, such as `val s = \"é@x\"`, also gets the `\\n`, without "
-"the simulation: C libraries differ on which non-ASCII characters the scanner "
-"treats as whitespace. The root node, and any node that ends at the end of "
-"the input (an `ERROR` node, say), can then end one byte and one line past "
-"the submitted text, and comment removal returns that byte too."
+"can be parsed with one `\\n` appended, because the pinned grammar never "
+"finishes some input whose last line holds an annotation. The rule that "
+"decides it is in [Choose source coordinates and a profile](../library/"
+"documentation.md#source-and-profiles). The root node, and any node that ends "
+"at the end of the input (an `ERROR` node, say), can then end one byte and "
+"one line past the submitted text, and comment removal returns that byte too."
 msgstr ""
-"`/v1/ast` と `/v1/comment` のどちらにも、1 つだけ例外があります。最終行が（空"
-"白があればその後に）アノテーションで始まり、バージョンを固定している文法がそ"
-"のアノテーションを入力の末尾までに読み終えられない Kotlin ソースは、末尾に "
-"`\\n` を 1 つ追加してパースされます。この文法は、`\\n` がないとこのような入力"
-"のパースを終えられないためです。パーサーは、その行のバイト列に対して文法のア"
-"ノテーション用スキャナーの動作をシミュレートして、これを判定します。最終行に "
-"`@` と ASCII 以外のバイトの両方を含むソース（たとえば `val s = \"é@x\"`）に"
-"も、シミュレートせずに `\\n` が追加されます。スキャナーがどの非 ASCII 文字を"
-"空白として扱うかは C ライブラリによって異なるためです。この場合、ルートノード"
-"と、入力の末尾で終わる"
-"ノード（たとえば `ERROR` ノード）は、送信されたテキストより 1 バイト、1 行後"
-"ろで終わることがあり、コメント除去の結果にもそのバイトが含まれます。"
+"`/v1/ast` と `/v1/comment` のどちらにも、1 つだけ例外があります。Kotlin ソー"
+"スは、末尾に `\\n` を 1 つ追加してパースされることがあります。バージョンを固"
+"定している文法は、最終行にアノテーションを含む一部の入力のパースを終えられな"
+"いためです。これを判定する規則は [Choose source coordinates and a profile]"
+"(../library/documentation.md#source-and-profiles) にあります。この場合、ルー"
+"トノードと、入力の末尾で終わるノード（たとえば `ERROR` ノード）は、送信され"
+"たテキストより 1 バイト、1 行後ろで終わることがあり、コメント除去の結果にも"
+"そのバイトが含まれます。"
 
-#: src/commands/rest.md:459
+#: src/commands/rest.md:454
 msgid "5. Compute metrics"
 msgstr "5. メトリクスの計算"
 
-#: src/commands/rest.md:461
+#: src/commands/rest.md:456
 msgid "Computes the maintainability metrics for the submitted source."
 msgstr "送信されたソースの保守性メトリクスを計算します。"
 
-#: src/commands/rest.md:465
+#: src/commands/rest.md:460
 msgid ""
 "```http\n"
 "POST http://127.0.0.1:8080/v1/metrics\n"
@@ -15765,27 +15757,27 @@ msgstr ""
 "POST http://127.0.0.1:8080/v1/metrics\n"
 "```"
 
-#: src/commands/rest.md:475
+#: src/commands/rest.md:470
 msgid "\"source code for metrics\""
 msgstr "\"source code for metrics\""
 
-#: src/commands/rest.md:476
+#: src/commands/rest.md:471
 msgid "\"scope\""
 msgstr "\"scope\""
 
-#: src/commands/rest.md:476
+#: src/commands/rest.md:471
 msgid "\"full\""
 msgstr "\"full\""
 
-#: src/commands/rest.md:483
+#: src/commands/rest.md:478
 msgid "`file_name`: the filename of the source code file."
 msgstr "`file_name`: ソースコードファイルのファイル名です。"
 
-#: src/commands/rest.md:484
+#: src/commands/rest.md:479
 msgid "`code`: the source code to analyze."
 msgstr "`code`: 解析するソースコードです。"
 
-#: src/commands/rest.md:485
+#: src/commands/rest.md:480
 msgid ""
 "`scope`: how much of the space tree to return. `full` (the default) returns "
 "the complete nested space tree: the file-level root plus a recursive "
@@ -15801,7 +15793,7 @@ msgstr ""
 "ドは、2.0 より前のブール値の `unit` フラグを置き換えるものです（issue "
 "#638）。古い `unit` キーを送ると、現在は `400` で失敗します。"
 
-#: src/commands/rest.md:492
+#: src/commands/rest.md:487
 msgid ""
 "The payload is validated strictly: an unrecognised key (a typo, or the "
 "removed `unit`) is rejected with `400` and the uniform JSON error body, "
@@ -15811,7 +15803,7 @@ msgstr ""
 "`unit`）は `400` と統一 JSON エラーボディで拒否され、問題のフィールド名が示さ"
 "れます（issue #633）。"
 
-#: src/commands/rest.md:496
+#: src/commands/rest.md:491
 msgid ""
 "On the `application/octet-stream` variant, the source is the raw request "
 "body and `scope` is supplied as a **query parameter** (`?file_name=…"
@@ -15823,97 +15815,97 @@ msgstr ""
 "&scope=full`）。パラメータを省略するとデフォルトの `full` になり、認識されな"
 "い値は `400` で拒否されます。"
 
-#: src/commands/rest.md:508
+#: src/commands/rest.md:503
 msgid "\"sample.rs\""
 msgstr "\"sample.rs\""
 
-#: src/commands/rest.md:511
+#: src/commands/rest.md:506
 msgid "\"unit\""
 msgstr "\"unit\""
 
-#: src/commands/rest.md:512 src/commands/rest.md:518
+#: src/commands/rest.md:507 src/commands/rest.md:513
 msgid "\"spaces\""
 msgstr "\"spaces\""
 
-#: src/commands/rest.md:514
+#: src/commands/rest.md:509
 msgid "\"double\""
 msgstr "\"double\""
 
-#: src/commands/rest.md:517
+#: src/commands/rest.md:512
 msgid "\"function\""
 msgstr "\"function\""
 
-#: src/commands/rest.md:520 src/python/index.md:15 src/python/quick-start.md:47
+#: src/commands/rest.md:515 src/python/index.md:15 src/python/quick-start.md:47
 #: src/python/metrics.md:22 src/python/async.md:95
 msgid "\"cyclomatic\""
 msgstr "\"cyclomatic\""
 
-#: src/commands/rest.md:520 src/python/index.md:15 src/python/async.md:95
+#: src/commands/rest.md:515 src/python/index.md:15 src/python/async.md:95
 msgid "\"sum\""
 msgstr "\"sum\""
 
-#: src/commands/rest.md:520
+#: src/commands/rest.md:515
 msgid "\"average\""
 msgstr "\"average\""
 
-#: src/commands/rest.md:520
+#: src/commands/rest.md:515
 msgid "\"min\""
 msgstr "\"min\""
 
-#: src/commands/rest.md:520
+#: src/commands/rest.md:515
 msgid "\"max\""
 msgstr "\"max\""
 
-#: src/commands/rest.md:521 src/python/quick-start.md:87 src/python/batch.md:49
+#: src/commands/rest.md:516 src/python/quick-start.md:87 src/python/batch.md:49
 #: src/python/errors.md:234
 msgid "\"sloc\""
 msgstr "\"sloc\""
 
-#: src/commands/rest.md:521
+#: src/commands/rest.md:516
 msgid "\"ploc\""
 msgstr "\"ploc\""
 
-#: src/commands/rest.md:521
+#: src/commands/rest.md:516
 msgid "\"lloc\""
 msgstr "\"lloc\""
 
-#: src/commands/rest.md:521
+#: src/commands/rest.md:516
 msgid "\"cloc\""
 msgstr "\"cloc\""
 
-#: src/commands/rest.md:521
+#: src/commands/rest.md:516
 msgid "\"blank\""
 msgstr "\"blank\""
 
-#: src/commands/rest.md:521
+#: src/commands/rest.md:516
 msgid "\"dloc\""
 msgstr "\"dloc\""
 
-#: src/commands/rest.md:522
+#: src/commands/rest.md:517
 msgid "\"nom\""
 msgstr "\"nom\""
 
-#: src/commands/rest.md:522
+#: src/commands/rest.md:517
 msgid "\"functions\""
 msgstr "\"functions\""
 
-#: src/commands/rest.md:522
+#: src/commands/rest.md:517
 msgid "\"closures\""
 msgstr "\"closures\""
 
-#: src/commands/rest.md:522 src/python/batch.md:56
+#: src/commands/rest.md:517 src/python/batch.md:56
 msgid "\"total\""
 msgstr "\"total\""
 
-#: src/commands/rest.md:526 src/commands/rest.md:586 src/commands/rest.md:733
+#: src/commands/rest.md:521 src/commands/rest.md:581 src/commands/rest.md:728
 msgid "\"...\""
 msgstr "\"...\""
 
-#: src/commands/rest.md:526
+#: src/commands/rest.md:521
 msgid "\"the same metric block, aggregated over the file\""
 msgstr "\"the same metric block, aggregated over the file\""
 
-#: src/commands/rest.md:531
+#: src/commands/rest.md:526
 msgid ""
 "The response envelope reports `id`, the detected `language` slug, and "
 "`root`, the **single** file-level space object (issue #638 renamed this key "
@@ -15939,7 +15931,7 @@ msgstr ""
 "`npm`、`npa`）が、`bca` CLI が出力するのと同じネストしたフィールドとともに含"
 "まれます。`scope` が `file` の場合、`root.spaces` は空のリストです。"
 
-#: src/commands/rest.md:543
+#: src/commands/rest.md:538
 msgid ""
 "The `language` value is the **canonical lowercase slug** (`rust`, `cpp`, "
 "`csharp`, `tsx`), the same token the language vocabulary accepts, not a "
@@ -15953,11 +15945,11 @@ msgstr ""
 "がこの `language` フィールドを報告するため、クライアントはどの文法が選択され"
 "たかを確認できます。"
 
-#: src/commands/rest.md:549
+#: src/commands/rest.md:544
 msgid "6. Server and library version"
 msgstr "6. サーバーとライブラリのバージョン"
 
-#: src/commands/rest.md:551
+#: src/commands/rest.md:546
 msgid ""
 "Reports the running server version and the version of the `big-code-"
 "analysis` library it was built against."
@@ -15965,7 +15957,7 @@ msgstr ""
 "実行中のサーバーのバージョンと、そのビルドに使用された `big-code-analysis` ラ"
 "イブラリのバージョンを報告します。"
 
-#: src/commands/rest.md:556
+#: src/commands/rest.md:551
 msgid ""
 "```http\n"
 "GET http://127.0.0.1:8080/v1/version\n"
@@ -15975,24 +15967,24 @@ msgstr ""
 "GET http://127.0.0.1:8080/v1/version\n"
 "```"
 
-#: src/commands/rest.md:564
+#: src/commands/rest.md:559
 msgid "\"server\""
 msgstr "\"server\""
 
-#: src/commands/rest.md:564 src/commands/rest.md:565 src/commands/rest.md:615
+#: src/commands/rest.md:559 src/commands/rest.md:560 src/commands/rest.md:610
 #: src/recipes/ci.md:75
 msgid "\"2.6.0\""
 msgstr "\"2.6.0\""
 
-#: src/commands/rest.md:565
+#: src/commands/rest.md:560
 msgid "\"library\""
 msgstr "\"library\""
 
-#: src/commands/rest.md:569
+#: src/commands/rest.md:564
 msgid "7. Supported languages"
 msgstr "7. 対応言語"
 
-#: src/commands/rest.md:571
+#: src/commands/rest.md:566
 msgid ""
 "Lists the supported languages and their registered file extensions. The "
 "names are the canonical lowercase slugs; the list and extensions are sourced "
@@ -16002,7 +15994,7 @@ msgstr ""
 "スラッグです。一覧と拡張子はライブラリの言語テーブルから取得され、ハードコー"
 "ドされることはありません。"
 
-#: src/commands/rest.md:577
+#: src/commands/rest.md:572
 msgid ""
 "```http\n"
 "GET http://127.0.0.1:8080/v1/languages\n"
@@ -16012,27 +16004,27 @@ msgstr ""
 "GET http://127.0.0.1:8080/v1/languages\n"
 "```"
 
-#: src/commands/rest.md:585
+#: src/commands/rest.md:580
 msgid "\"languages\""
 msgstr "\"languages\""
 
-#: src/commands/rest.md:586 src/commands/rest.md:587
+#: src/commands/rest.md:581 src/commands/rest.md:582
 msgid "\"extensions\""
 msgstr "\"extensions\""
 
-#: src/commands/rest.md:586
+#: src/commands/rest.md:581
 msgid "\"cc\""
 msgstr "\"cc\""
 
-#: src/commands/rest.md:586
+#: src/commands/rest.md:581
 msgid "\"hpp\""
 msgstr "\"hpp\""
 
-#: src/commands/rest.md:587 src/python/vcs.md:172
+#: src/commands/rest.md:582 src/python/vcs.md:172
 msgid "\"rs\""
 msgstr "\"rs\""
 
-#: src/commands/rest.md:592
+#: src/commands/rest.md:587
 msgid ""
 "Like every endpoint, `/version` and `/languages` are served only under the `/"
 "v1` prefix; the unprefixed `1.x` aliases were removed in 2.0 (see [API "
@@ -16042,11 +16034,11 @@ msgstr ""
 "フィックスの下でのみ提供されます。プレフィックスなしの `1.x` エイリアスは "
 "2.0 で削除されました（[API バージョニング](#api-versioning)を参照）。"
 
-#: src/commands/rest.md:596
+#: src/commands/rest.md:591
 msgid "8. Route index"
 msgstr "8. ルートインデックス"
 
-#: src/commands/rest.md:598
+#: src/commands/rest.md:593
 msgid ""
 "Returns a machine-readable index of every registered route (its path, the "
 "HTTP methods it accepts, and a one-line description) so clients can discover "
@@ -16060,7 +16052,7 @@ msgstr ""
 "するのと同じルートテーブルから生成されるため、実際のルーティングとずれること"
 "はありません。"
 
-#: src/commands/rest.md:606
+#: src/commands/rest.md:601
 msgid ""
 "```http\n"
 "GET http://127.0.0.1:8080/v1\n"
@@ -16070,64 +16062,64 @@ msgstr ""
 "GET http://127.0.0.1:8080/v1\n"
 "```"
 
-#: src/commands/rest.md:614
+#: src/commands/rest.md:609
 msgid "\"service\""
 msgstr "\"service\""
 
-#: src/commands/rest.md:614
+#: src/commands/rest.md:609
 msgid "\"bca-web\""
 msgstr "\"bca-web\""
 
-#: src/commands/rest.md:615
+#: src/commands/rest.md:610
 msgid "\"version\""
 msgstr "\"version\""
 
-#: src/commands/rest.md:616
+#: src/commands/rest.md:611
 msgid "\"routes\""
 msgstr "\"routes\""
 
-#: src/commands/rest.md:617 src/commands/rest.md:618 src/commands/rest.md:736
+#: src/commands/rest.md:612 src/commands/rest.md:613 src/commands/rest.md:731
 msgid "\"path\""
 msgstr "\"path\""
 
-#: src/commands/rest.md:617
+#: src/commands/rest.md:612
 msgid "\"/v1\""
 msgstr "\"/v1\""
 
-#: src/commands/rest.md:617 src/commands/rest.md:618
+#: src/commands/rest.md:612 src/commands/rest.md:613
 msgid "\"methods\""
 msgstr "\"methods\""
 
-#: src/commands/rest.md:617
+#: src/commands/rest.md:612
 msgid "\"GET\""
 msgstr "\"GET\""
 
-#: src/commands/rest.md:617 src/commands/rest.md:826 src/python/vcs.md:17
+#: src/commands/rest.md:612 src/commands/rest.md:821 src/python/vcs.md:17
 #: src/python/vcs.md:83
 msgid "\"HEAD\""
 msgstr "\"HEAD\""
 
-#: src/commands/rest.md:617 src/commands/rest.md:618
+#: src/commands/rest.md:612 src/commands/rest.md:613
 msgid "\"description\""
 msgstr "\"description\""
 
-#: src/commands/rest.md:617
+#: src/commands/rest.md:612
 msgid "\"This route index.\""
 msgstr "\"This route index.\""
 
-#: src/commands/rest.md:618
+#: src/commands/rest.md:613
 msgid "\"/v1/metrics\""
 msgstr "\"/v1/metrics\""
 
-#: src/commands/rest.md:618
+#: src/commands/rest.md:613
 msgid "\"POST\""
 msgstr "\"POST\""
 
-#: src/commands/rest.md:618
+#: src/commands/rest.md:613
 msgid "\"Compute maintainability metrics for the source.\""
 msgstr "\"Compute maintainability metrics for the source.\""
 
-#: src/commands/rest.md:623
+#: src/commands/rest.md:618
 msgid ""
 "`service` is always `bca-web`; `version` matches the `server` field of `GET /"
 "v1/version`. The unprefixed root `/` that earlier releases served as this "
@@ -16137,7 +16129,7 @@ msgstr ""
 "フィールドと一致します。以前のリリースでこのエンドポイントのエイリアスとして"
 "提供されていたプレフィックスなしのルート `/` は、2.0 で削除されました。"
 
-#: src/commands/rest.md:629
+#: src/commands/rest.md:624
 msgid ""
 "Three endpoints expose the change-history (version-control) metrics, the "
 "same numbers `bca vcs` computes from the CLI. Unlike every other endpoint, "
@@ -16152,7 +16144,7 @@ msgstr ""
 "スはコミット履歴から導出されるものであり、コミット履歴はリクエスト内で表現で"
 "きないためです。"
 
-#: src/commands/rest.md:636
+#: src/commands/rest.md:631
 msgid ""
 "**Operator warning: `repo_path` is a trust boundary.** The `repo_path` field "
 "is a server-side filesystem path. These endpoints make the server walk _any_ "
@@ -16192,7 +16184,7 @@ msgstr ""
 "ます。各走査は、解析エンドポイントと同じパースタイムアウトとブロッキングプー"
 "ルのガードの下で実行されます。"
 
-#: src/commands/rest.md:656
+#: src/commands/rest.md:651
 msgid ""
 "All three endpoints are `POST`\\-only, accept `application/json`, echo the "
 "request `id`, and report errors with the uniform `{error, error_kind, id}` "
@@ -16220,11 +16212,11 @@ msgstr ""
 "最も多いクライアントの誤りなので、存在するもののリポジトリではないパスと同様"
 "に、`500` ではなく `400` を返します（issue 653）。"
 
-#: src/commands/rest.md:670
+#: src/commands/rest.md:665
 msgid "9. Rank files by risk: `/vcs`"
 msgstr "9. リスク順のファイルランキング：`/vcs`"
 
-#: src/commands/rest.md:672
+#: src/commands/rest.md:667
 msgid ""
 "Walks the repository's history once and returns its files ranked by a "
 "composite risk score (issue #328)."
@@ -16232,7 +16224,7 @@ msgstr ""
 "リポジトリの履歴を一度だけ走査し、複合リスクスコアでランク付けしたファイル一"
 "覧を返します（issue #328）。"
 
-#: src/commands/rest.md:677
+#: src/commands/rest.md:672
 msgid ""
 "```http\n"
 "POST http://127.0.0.1:8080/v1/vcs\n"
@@ -16242,15 +16234,15 @@ msgstr ""
 "POST http://127.0.0.1:8080/v1/vcs\n"
 "```"
 
-#: src/commands/rest.md:686 src/commands/rest.md:825
+#: src/commands/rest.md:681 src/commands/rest.md:820
 msgid "\"repo_path\""
 msgstr "\"repo_path\""
 
-#: src/commands/rest.md:686 src/commands/rest.md:825
+#: src/commands/rest.md:681 src/commands/rest.md:820
 msgid "\"/srv/repos/my-project\""
 msgstr "\"/srv/repos/my-project\""
 
-#: src/commands/rest.md:690
+#: src/commands/rest.md:685
 msgid ""
 "`repo_path` is required; every other field is optional and defaults to the "
 "`bca vcs` default. `id` is optional too (issue #645); omitting it defaults "
@@ -16261,7 +16253,7 @@ msgstr ""
 "字列になり、そのままエコーバックされます。省略可能なフィールドは次のとおりで"
 "す："
 
-#: src/commands/rest.md:695
+#: src/commands/rest.md:690
 msgid ""
 "`long_window` / `recent_window`: window specs such as `12mo` or `90d`. "
 "Defaults `12mo` / `90d`."
@@ -16269,7 +16261,7 @@ msgstr ""
 "`long_window` / `recent_window`: `12mo` や `90d` のようなウィンドウ指定です。"
 "デフォルトは `12mo` / `90d` です。"
 
-#: src/commands/rest.md:697
+#: src/commands/rest.md:692
 msgid ""
 "`top`: keep only the top _N_ files by risk. Absent defaults to `50` (the "
 "`bca vcs --top` default); an explicit `0` returns all files."
@@ -16278,15 +16270,15 @@ msgstr ""
 "は `50`（`bca vcs --top` のデフォルト）で、明示的に `0` を指定するとすべての"
 "ファイルを返します。"
 
-#: src/commands/rest.md:699
+#: src/commands/rest.md:694
 msgid "`ref`: revision to analyse (default `HEAD`)."
 msgstr "`ref`: 解析対象のリビジョンです（デフォルトは `HEAD`）。"
 
-#: src/commands/rest.md:700
+#: src/commands/rest.md:695
 msgid "`risk_formula`: `weighted` (default) or `percentile`."
 msgstr "`risk_formula`: `weighted`（デフォルト）または `percentile` です。"
 
-#: src/commands/rest.md:701
+#: src/commands/rest.md:696
 msgid ""
 "`file_types`: `metrics` (default: only files bca has metrics for), `all` "
 "(every tracked text file), or a comma-separated extension allow-list (`rs,"
@@ -16296,27 +16288,27 @@ msgstr ""
 "み）、`all`（追跡されているすべてのテキストファイル）、またはカンマ区切りの拡"
 "張子の許可リスト（`rs,py`）です。"
 
-#: src/commands/rest.md:704
+#: src/commands/rest.md:699
 msgid "`full_history`: walk the full DAG rather than first-parent only."
 msgstr "`full_history`: 第一親のみではなく、完全な DAG を走査します。"
 
-#: src/commands/rest.md:705
+#: src/commands/rest.md:700
 msgid "`include_merges`: include merge commits."
 msgstr "`include_merges`: マージコミットを含めます。"
 
-#: src/commands/rest.md:706
+#: src/commands/rest.md:701
 msgid "`follow_renames`: follow renames (default `true`)."
 msgstr "`follow_renames`: リネームを追跡します（デフォルト `true`）。"
 
-#: src/commands/rest.md:707
+#: src/commands/rest.md:702
 msgid "`exclude_bots`: exclude bot identities (default `true`)."
 msgstr "`exclude_bots`: ボットの識別情報を除外します（デフォルト `true`）。"
 
-#: src/commands/rest.md:708
+#: src/commands/rest.md:703
 msgid "`bot_pattern`: override the bot-author exclusion regex."
 msgstr "`bot_pattern`: ボット作者を除外する正規表現を上書きします。"
 
-#: src/commands/rest.md:709
+#: src/commands/rest.md:704
 msgid ""
 "`as_of`: reference \"now\" ([RFC 3339](https://www.rfc-editor.org/rfc/"
 "rfc3339) / `@unix` / git date) for snapshots."
@@ -16324,12 +16316,12 @@ msgstr ""
 "`as_of`: スナップショットの基準となる「現在」です（[RFC 3339](https://www."
 "rfc-editor.org/rfc/rfc3339) / `@unix` / git の日付形式）。"
 
-#: src/commands/rest.md:712
+#: src/commands/rest.md:707
 msgid "`emit_author_details`: emit SHA-256-hashed author identities."
 msgstr ""
 "`emit_author_details`: SHA-256 でハッシュ化した作者の識別情報を出力します。"
 
-#: src/commands/rest.md:713
+#: src/commands/rest.md:708
 msgid ""
 "`author_hash_key`: secret key that hardens `emit_author_details` into a "
 "keyed HMAC-SHA256 (requires `emit_author_details`; an empty key or one "
@@ -16339,11 +16331,11 @@ msgstr ""
 "鍵です（`emit_author_details` が必要です。空の鍵、またはフラグなしでの指定は "
 "`400` になります）。"
 
-#: src/commands/rest.md:716
+#: src/commands/rest.md:711
 msgid "`include_deleted`: include files deleted at the target ref."
 msgstr "`include_deleted`: 対象の ref で削除済みのファイルを含めます。"
 
-#: src/commands/rest.md:717
+#: src/commands/rest.md:712
 msgid ""
 "`bus_factor_threshold`: bus-factor coverage threshold in `(0, 1)` (default "
 "`0.5`)."
@@ -16351,7 +16343,7 @@ msgstr ""
 "`bus_factor_threshold`: `(0, 1)` の範囲で指定するバスファクターのカバレッジし"
 "きい値です（デフォルト `0.5`）。"
 
-#: src/commands/rest.md:719
+#: src/commands/rest.md:714
 msgid ""
 "`no_cache`: disable the persistent change-history cache for this request "
 "(default `false`)."
@@ -16359,79 +16351,79 @@ msgstr ""
 "`no_cache`: このリクエストで永続的な変更履歴キャッシュを無効にします（デフォ"
 "ルト `false`）。"
 
-#: src/commands/rest.md:721
+#: src/commands/rest.md:716
 msgid "`cache_dir`: override the server-side cache directory."
 msgstr "`cache_dir`: サーバー側のキャッシュディレクトリを上書きします。"
 
-#: src/commands/rest.md:728 src/commands/rest.md:792
+#: src/commands/rest.md:723 src/commands/rest.md:787
 msgid "\"vcs_schema_version\""
 msgstr "\"vcs_schema_version\""
 
-#: src/commands/rest.md:729 src/commands/rest.md:793
+#: src/commands/rest.md:724 src/commands/rest.md:788
 msgid "\"risk_score_version\""
 msgstr "\"risk_score_version\""
 
-#: src/commands/rest.md:730 src/commands/rest.md:794 src/commands/rest.md:842
+#: src/commands/rest.md:725 src/commands/rest.md:789 src/commands/rest.md:837
 msgid "\"long_window_days\""
 msgstr "\"long_window_days\""
 
-#: src/commands/rest.md:731 src/commands/rest.md:795 src/commands/rest.md:843
+#: src/commands/rest.md:726 src/commands/rest.md:790 src/commands/rest.md:838
 msgid "\"recent_window_days\""
 msgstr "\"recent_window_days\""
 
-#: src/commands/rest.md:732 src/commands/rest.md:796
+#: src/commands/rest.md:727 src/commands/rest.md:791
 msgid "\"truncated_shallow_clone\""
 msgstr "\"truncated_shallow_clone\""
 
-#: src/commands/rest.md:733 src/python/vcs.md:67
+#: src/commands/rest.md:728 src/python/vcs.md:67
 msgid "\"vcs_aggregate\""
 msgstr "\"vcs_aggregate\""
 
-#: src/commands/rest.md:733
+#: src/commands/rest.md:728
 msgid "\"directory- / repo-level bus factor\""
 msgstr "\"directory- / repo-level bus factor\""
 
-#: src/commands/rest.md:734 src/commands/rest.md:798 src/python/vcs.md:53
+#: src/commands/rest.md:729 src/commands/rest.md:793 src/python/vcs.md:53
 msgid "\"files\""
 msgstr "\"files\""
 
-#: src/commands/rest.md:736 src/commands/rest.md:799 src/python/index.md:13
+#: src/commands/rest.md:731 src/commands/rest.md:794 src/python/index.md:13
 msgid "\"src/main.rs\""
 msgstr "\"src/main.rs\""
 
-#: src/commands/rest.md:737 src/commands/rest.md:799 src/python/vcs.md:54
+#: src/commands/rest.md:732 src/commands/rest.md:794 src/python/vcs.md:54
 msgid "\"vcs\""
 msgstr "\"vcs\""
 
-#: src/commands/rest.md:738
+#: src/commands/rest.md:733
 msgid "\"commits_long\""
 msgstr "\"commits_long\""
 
-#: src/commands/rest.md:739
+#: src/commands/rest.md:734
 msgid "\"commits_recent\""
 msgstr "\"commits_recent\""
 
-#: src/commands/rest.md:740
+#: src/commands/rest.md:735
 msgid "\"churn_long\""
 msgstr "\"churn_long\""
 
-#: src/commands/rest.md:741
+#: src/commands/rest.md:736
 msgid "\"churn_recent\""
 msgstr "\"churn_recent\""
 
-#: src/commands/rest.md:742
+#: src/commands/rest.md:737
 msgid "\"authors_long\""
 msgstr "\"authors_long\""
 
-#: src/commands/rest.md:743
+#: src/commands/rest.md:738
 msgid "\"authors_recent\""
 msgstr "\"authors_recent\""
 
-#: src/commands/rest.md:744 src/commands/rest.md:799 src/commands/rest.md:844
+#: src/commands/rest.md:739 src/commands/rest.md:794 src/commands/rest.md:839
 msgid "\"risk_score\""
 msgstr "\"risk_score\""
 
-#: src/commands/rest.md:751
+#: src/commands/rest.md:746
 msgid ""
 "`files` is ordered by descending `vcs.risk_score`. Each entry carries the "
 "repository-relative `path` plus a nested `vcs` metric block (the same shape "
@@ -16457,11 +16449,11 @@ msgstr ""
 "とには現れません（issue #635）。`vcs_aggregate` はディレクトリレベルおよびリ"
 "ポジトリレベルのバスファクターを持ちます（issue #332）。"
 
-#: src/commands/rest.md:763
+#: src/commands/rest.md:758
 msgid "10. Historical trend: `/vcs/trend`"
 msgstr "10. 履歴トレンド：`/vcs/trend`"
 
-#: src/commands/rest.md:765
+#: src/commands/rest.md:760
 msgid ""
 "Samples the change-history metrics at several evenly-spaced points in time "
 "and returns the per-file time series (issue #333). Its response is a series, "
@@ -16471,7 +16463,7 @@ msgstr ""
 "返します（issue #333）。応答はランク付けされたスナップショットではなく系列で"
 "あるため、`/vcs` とは別のルートになっています。"
 
-#: src/commands/rest.md:771
+#: src/commands/rest.md:766
 msgid ""
 "```http\n"
 "POST http://127.0.0.1:8080/v1/vcs/trend\n"
@@ -16481,7 +16473,7 @@ msgstr ""
 "POST http://127.0.0.1:8080/v1/vcs/trend\n"
 "```"
 
-#: src/commands/rest.md:775
+#: src/commands/rest.md:770
 msgid ""
 "**Payload:** every `/vcs` field above **except the cache controls** "
 "(`no_cache` / `cache_dir`), plus the three below. Trend does not use the "
@@ -16493,7 +16485,7 @@ msgstr ""
 "ポイントは永続キャッシュを使わないため、どちらかのキャッシュフィールドを送る"
 "と、黙って無視されるのではなく `400` になります（issue #961）。"
 
-#: src/commands/rest.md:780
+#: src/commands/rest.md:775
 msgid ""
 "`points`: number of evenly-spaced sample points (`>= 2`). Defaults to `12` "
 "(the `bca vcs trend --points` default) when omitted."
@@ -16501,11 +16493,11 @@ msgstr ""
 "`points`: 等間隔のサンプル点の数（`>= 2`）。省略時は `12`（`bca vcs trend --"
 "points` のデフォルト）になります。"
 
-#: src/commands/rest.md:782
+#: src/commands/rest.md:777
 msgid "`span`: total look-back the points cover (default `12mo`)."
 msgstr "`span`: サンプル点全体がカバーする遡及期間（デフォルト `12mo`）。"
 
-#: src/commands/rest.md:783
+#: src/commands/rest.md:778
 msgid ""
 "`top_deltas`: top _N_ files per improving / regressing list. Absent defaults "
 "to `10`; an explicit `0` returns all."
@@ -16513,31 +16505,31 @@ msgstr ""
 "`top_deltas`: 改善 / 悪化それぞれのリストに載せる上位 _N_ ファイル数。未指定"
 "の場合は `10`、明示的な `0` は全件を返します。"
 
-#: src/commands/rest.md:791
+#: src/commands/rest.md:786
 msgid "\"trend_schema_version\""
 msgstr "\"trend_schema_version\""
 
-#: src/commands/rest.md:797 src/python/vcs.md:142
+#: src/commands/rest.md:792 src/python/vcs.md:142
 msgid "\"as_of_points\""
 msgstr "\"as_of_points\""
 
-#: src/commands/rest.md:799
+#: src/commands/rest.md:794
 msgid "\"as_of\""
 msgstr "\"as_of\""
 
-#: src/commands/rest.md:801 src/python/vcs.md:145
+#: src/commands/rest.md:796 src/python/vcs.md:145
 msgid "\"deltas\""
 msgstr "\"deltas\""
 
-#: src/commands/rest.md:801
+#: src/commands/rest.md:796
 msgid "\"improved\""
 msgstr "\"improved\""
 
-#: src/commands/rest.md:801 src/python/vcs.md:145
+#: src/commands/rest.md:796 src/python/vcs.md:145
 msgid "\"regressed\""
 msgstr "\"regressed\""
 
-#: src/commands/rest.md:805
+#: src/commands/rest.md:800
 msgid ""
 "`as_of_points` lists the sample timestamps oldest-first. Each file's array "
 "in `files` aligns to it 1:1, with a `null` element at a point where the file "
@@ -16555,11 +16547,11 @@ msgstr ""
 "は現れません（issue #635）。`deltas` は、系列全体でのリスクスコアの変動に基づ"
 "いて、最も改善したファイルと最も悪化したファイルをランク付けします。"
 
-#: src/commands/rest.md:814
+#: src/commands/rest.md:809
 msgid "11. Just-in-time risk: `/vcs/jit`"
 msgstr "11. ジャストインタイムリスク：`/vcs/jit`"
 
-#: src/commands/rest.md:816
+#: src/commands/rest.md:811
 msgid ""
 "Scores the just-in-time risk of a **single change**: either one commit on a "
 "server-side repository, or an arbitrary unified diff carried in the request "
@@ -16570,15 +16562,15 @@ msgstr ""
 "unified diff のどちらかです（issue #331 / #580）。この 2 つのモードは相互に排"
 "他的です。"
 
-#: src/commands/rest.md:820
+#: src/commands/rest.md:815
 msgid "**Commit mode** scores a commit on `repo_path`:"
 msgstr "**コミットモード**は `repo_path` 上のコミットをスコアリングします："
 
-#: src/commands/rest.md:826 src/commands/rest.md:841 src/commands/rest.md:845
+#: src/commands/rest.md:821 src/commands/rest.md:836 src/commands/rest.md:840
 msgid "\"commit\""
 msgstr "\"commit\""
 
-#: src/commands/rest.md:830
+#: src/commands/rest.md:825
 msgid ""
 "Commit mode also accepts the experience-window knobs `long_window`, "
 "`recent_window`, `full_history`, `include_merges`, `follow_renames`, and "
@@ -16591,74 +16583,74 @@ msgstr ""
 "応答は `source` が `\"commit\"` の完全なレポートで、その `risk_score` は 5 つ"
 "の特徴グループ（サイズ、拡散、履歴、経験、目的）すべてを織り込みます："
 
-#: src/commands/rest.md:839 src/commands/rest.md:869
+#: src/commands/rest.md:834 src/commands/rest.md:864
 msgid "\"jit_schema_version\""
 msgstr "\"jit_schema_version\""
 
-#: src/commands/rest.md:840 src/commands/rest.md:870
+#: src/commands/rest.md:835 src/commands/rest.md:865
 msgid "\"jit_score_version\""
 msgstr "\"jit_score_version\""
 
-#: src/commands/rest.md:841 src/commands/rest.md:871
+#: src/commands/rest.md:836 src/commands/rest.md:866
 msgid "\"source\""
 msgstr "\"source\""
 
-#: src/commands/rest.md:845 src/python/traversal.md:44
+#: src/commands/rest.md:840 src/python/traversal.md:44
 msgid "\"…\""
 msgstr "\"…\""
 
-#: src/commands/rest.md:845
+#: src/commands/rest.md:840
 msgid "\"parent_count\""
 msgstr "\"parent_count\""
 
-#: src/commands/rest.md:845
+#: src/commands/rest.md:840
 msgid "\"is_merge\""
 msgstr "\"is_merge\""
 
-#: src/commands/rest.md:845 src/commands/rest.md:847
+#: src/commands/rest.md:840 src/commands/rest.md:842
 msgid "\"purpose\""
 msgstr "\"purpose\""
 
-#: src/commands/rest.md:846 src/python/vcs.md:88
+#: src/commands/rest.md:841 src/python/vcs.md:88
 msgid "\"features\""
 msgstr "\"features\""
 
-#: src/commands/rest.md:846 src/commands/rest.md:847 src/commands/rest.md:873
-#: src/commands/rest.md:875 src/python/vcs.md:88
+#: src/commands/rest.md:841 src/commands/rest.md:842 src/commands/rest.md:868
+#: src/commands/rest.md:870 src/python/vcs.md:88
 msgid "\"size\""
 msgstr "\"size\""
 
-#: src/commands/rest.md:846 src/commands/rest.md:847 src/commands/rest.md:874
-#: src/commands/rest.md:875
+#: src/commands/rest.md:841 src/commands/rest.md:842 src/commands/rest.md:869
+#: src/commands/rest.md:870
 msgid "\"diffusion\""
 msgstr "\"diffusion\""
 
-#: src/commands/rest.md:846 src/commands/rest.md:847
+#: src/commands/rest.md:841 src/commands/rest.md:842
 msgid "\"history\""
 msgstr "\"history\""
 
-#: src/commands/rest.md:846 src/commands/rest.md:847
+#: src/commands/rest.md:841 src/commands/rest.md:842
 msgid "\"experience\""
 msgstr "\"experience\""
 
-#: src/commands/rest.md:847 src/commands/rest.md:875 src/python/vcs.md:93
+#: src/commands/rest.md:842 src/commands/rest.md:870 src/python/vcs.md:93
 msgid "\"contributions\""
 msgstr "\"contributions\""
 
-#: src/commands/rest.md:851
+#: src/commands/rest.md:846
 msgid "**Diff mode** scores an arbitrary unified diff with no repository:"
 msgstr ""
 "**diff モード**はリポジトリなしで任意の unified diff をスコアリングします："
 
-#: src/commands/rest.md:856 src/commands/rest.md:871 src/python/vcs.md:114
+#: src/commands/rest.md:851 src/commands/rest.md:866 src/python/vcs.md:114
 msgid "\"diff\""
 msgstr "\"diff\""
 
-#: src/commands/rest.md:856
+#: src/commands/rest.md:851
 msgid "\"--- a/x\\n+++ b/x\\n@@ -1 +1 @@\\n-old\\n+new\\n\""
 msgstr "\"--- a/x\\n+++ b/x\\n@@ -1 +1 @@\\n-old\\n+new\\n\""
 
-#: src/commands/rest.md:860
+#: src/commands/rest.md:855
 msgid ""
 "A bare diff carries no author, parent, or history, so only the _size_ and "
 "_diffusion_ groups are computable. The diff report's `source` is `\"diff\"` "
@@ -16670,11 +16662,11 @@ msgstr ""
 "`risk_score` では**なく** `partial_risk_score` を報告します。欠けているグルー"
 "プはボディから**完全に省かれ**、ゼロとして現れることは決してないためです："
 
-#: src/commands/rest.md:872
+#: src/commands/rest.md:867
 msgid "\"partial_risk_score\""
 msgstr "\"partial_risk_score\""
 
-#: src/commands/rest.md:879
+#: src/commands/rest.md:874
 msgid ""
 "Branch on the `source` discriminator (`\"commit\"` vs `\"diff\"`) to read "
 "the right score field. `partial_risk_score` sums only the size and diffusion "
@@ -16690,7 +16682,7 @@ msgstr ""
 "同じスケール上にもありません。diff は他の diff とだけ順位付けし、コミットのス"
 "コアとは決して比較しないでください。"
 
-#: src/commands/rest.md:886
+#: src/commands/rest.md:881
 msgid ""
 "**Mode conflict.** Supplying `diff` together with **any** commit-mode field "
 "(`repo_path`, `commit`, a window, history, rename, or `as_of` knob) is "
@@ -16704,7 +16696,7 @@ msgstr ""
 "す。2 つのモードは互いに比較できない別々の問いに答えるものなので、この組み合"
 "わせはクライアントの誤りとして扱われます（issue 632）。"
 
-#: src/commands/rest.md:893
+#: src/commands/rest.md:888
 msgid ""
 "**Non-diff `diff`.** A `diff` value that is not a git unified diff (the "
 "wrong field, an accidentally-mangled string, arbitrary text) is rejected "
@@ -26787,27 +26779,24 @@ msgid ""
 "`tree_sitter::Parser::set_language` (via [`LANG::tree_sitter_language`]"
 "(https://docs.rs/big-code-analysis/*/big_code_analysis/enum.LANG.html#method."
 "tree_sitter_language)) and the metric walker produces the same `FuncSpace` "
-"it would have produced from bytes. Kotlin source whose last line begins, "
-"after optional whitespace, with an annotation that the pinned grammar cannot "
-"finish reading at the end of input needs one extra step before parsing; see "
-"[the tree-adoption precondition](parse-once.md#adopting-a-caller-built-tree)."
+"it would have produced from bytes. Kotlin source whose last line holds an "
+"annotation may need one extra step before parsing; see [the tree-adoption "
+"precondition](parse-once.md#adopting-a-caller-built-tree)."
 msgstr ""
 "同じ形はどの [`LANG`](https://docs.rs/big-code-analysis/*/big_code_analysis/"
 "enum.LANG.html) バリアントでも機能します。対応する文法を（[`LANG::"
 "tree_sitter_language`](https://docs.rs/big-code-analysis/*/big_code_analysis/"
 "enum.LANG.html#method.tree_sitter_language) 経由で）`tree_sitter::Parser::"
 "set_language` に渡せば、メトリクスウォーカーはバイト列から生成した場合と同じ "
-"`FuncSpace` を生成します。最終行が（空白があればその後に）アノテーションで始"
-"まり、バージョンを固定している文法がそのアノテーションを入力の末尾までに読み"
-"終えられない Kotlin ソースは、パースの前に手順が 1 つ余分に必要です。[ツリー"
-"取り込みの前提条件](parse-once.md#adopting-a-caller-built-tree)を参照してくだ"
-"さい。"
+"`FuncSpace` を生成します。最終行にアノテーションを含む Kotlin ソースは、パー"
+"スの前に手順が 1 つ余分に必要になることがあります。[ツリー取り込みの前提条件]"
+"(parse-once.md#adopting-a-caller-built-tree)を参照してください。"
 
-#: src/library/reuse-tree.md:105
+#: src/library/reuse-tree.md:104
 msgid "The single tree-adoption seam"
 msgstr "唯一のツリー取り込みシーム"
 
-#: src/library/reuse-tree.md:107
+#: src/library/reuse-tree.md:106
 #, fuzzy
 msgid ""
 "[`Ast::from_tree_sitter`](https://docs.rs/big-code-analysis/*/"
@@ -26830,12 +26819,12 @@ msgstr ""
 "してください。ライブラリ利用者は `Ast::from_tree_sitter` を通じてツリーを取り"
 "込むべきです。この経路は言語ごとのタグ型やトレイト境界を一切露出しません。"
 
-#: src/library/reuse-tree.md:117 src/library/parse-once.md:197
+#: src/library/reuse-tree.md:116 src/library/parse-once.md:198
 #: src/library/ast-traversal.md:330
 msgid "Out of scope"
 msgstr "対象外"
 
-#: src/library/reuse-tree.md:119
+#: src/library/reuse-tree.md:118
 #, fuzzy
 msgid ""
 "**Incremental re-computation.** Applying a `tree_sitter::InputEdit` and re-"
@@ -26848,7 +26837,7 @@ msgstr ""
 "カーは呼び出しのたびにツリー全体を走査します。パースシームは第一歩であり、"
 "ウォーカー自体のインクリメンタル化は今後の課題です。"
 
-#: src/library/reuse-tree.md:124
+#: src/library/reuse-tree.md:123
 msgid ""
 "**Promising every `Node` method.** `Node` exposes its inner `tree_sitter::"
 "Node` through `Node::as_tree_sitter()` for ad-hoc traversal, and only the "
@@ -27103,31 +27092,32 @@ msgstr ""
 
 #: src/library/parse-once.md:163
 msgid ""
-"The pinned Kotlin grammar never finishes parsing source whose last line "
-"begins, after optional whitespace, with an annotation that it cannot finish "
-"reading at the end of input, and nothing, `ParseCancel` included, can stop "
-"that parse. `Ast::parse` appends a `\\n` to such source for you; a caller "
-"building its own Kotlin tree must append one before calling `parse`. "
-"Trailing spaces are not always enough. With included ranges, the grammar "
-"reads only the included bytes, one range after another, so the rule applies "
-"to those bytes: an excluded byte neither ends an annotation nor separates it "
-"from the start of its line."
+"The pinned Kotlin grammar never finishes parsing some source whose last line "
+"holds an annotation, and nothing, `ParseCancel` included, can stop that "
+"parse. `Ast::parse` appends a `\\n` to such source for you, by the rule in "
+"[Choose source coordinates and a profile](documentation.md#source-and-"
+"profiles); a caller building its own Kotlin tree must append one by the same "
+"rule before calling `parse`. Trailing spaces are not always enough. With "
+"included ranges, the grammar reads only the included bytes, one range after "
+"another, so the rule applies to those bytes: an excluded byte neither ends "
+"an annotation nor separates it from the start of its line."
 msgstr ""
-"バージョンを固定している Kotlin 文法は、最終行が（空白があればその後に）アノ"
-"テーションで始まり、そのアノテーションを入力の末尾までに読み終えられないソー"
+"バージョンを固定している Kotlin 文法は、最終行にアノテーションを含む一部のソー"
 "スのパースを終えられません。`ParseCancel` を含め、このパースを止める手段はあ"
-"りません。`Ast::parse` はこのようなソースに `\\n` を自動で追加します。Kotlin "
-"のツリーを自分で構築する呼び出し側は、`parse` を呼ぶ前に `\\n` を追加する必要"
-"があります。末尾のスペースだけでは不十分な場合があります。包含範囲（included "
+"りません。`Ast::parse` は、[Choose source coordinates and a profile]"
+"(documentation.md#source-and-profiles) の規則に従って、このようなソースに "
+"`\\n` を自動で追加します。Kotlin のツリーを自分で構築する呼び出し側は、`parse` "
+"を呼ぶ前に、同じ規則に従って `\\n` を追加する必要があります。末尾のスペース"
+"だけでは不十分な場合があります。包含範囲（included "
 "ranges）を指定した場合、文法は包含されたバイトだけを範囲ごとに順に読むため、"
 "この規則はそれらのバイトに適用されます。除外されたバイトはアノテーションを終"
 "わらせず、アノテーションとその行頭の間を区切ることもありません。"
 
-#: src/library/parse-once.md:175
+#: src/library/parse-once.md:176
 msgid "C++ preprocessor"
 msgstr "C++ プリプロセッサ"
 
-#: src/library/parse-once.md:177
+#: src/library/parse-once.md:178
 #, fuzzy
 msgid ""
 "When `Ast::parse` is called on a [`Source`](https://docs.rs/big-code-"
@@ -27145,7 +27135,7 @@ msgstr ""
 "sitter` より前にマクロの事前パスが実行されます。そして `Ast::source` は、元の"
 "入力ではなく、パーサーが実際に見た _展開後_ のバイト列を返します。"
 
-#: src/library/parse-once.md:184
+#: src/library/parse-once.md:185
 #, fuzzy
 msgid ""
 "`Ast::from_tree_sitter` is unaffected: it adopts whatever tree the caller "
@@ -27156,11 +27146,11 @@ msgstr ""
 "まま取り込みます。ツリーを構築する前に呼び出し側が適用した展開（あるいは展開"
 "していないこと）が、そのまま `Ast::source` に反映されます。"
 
-#: src/library/parse-once.md:190
+#: src/library/parse-once.md:191
 msgid "Concurrency"
 msgstr "並行性"
 
-#: src/library/parse-once.md:192
+#: src/library/parse-once.md:193
 #, fuzzy
 msgid ""
 "`Ast` is `Send + Sync`. Running `Ast::metrics` from several threads against "
@@ -27173,7 +27163,7 @@ msgstr ""
 "から読み取るだけだからです。（並列メトリクス実行のベンチマークは別途のフォ"
 "ローアップです。）"
 
-#: src/library/parse-once.md:199
+#: src/library/parse-once.md:200
 msgid ""
 "**Incremental reparse via `tree_sitter::InputEdit`.** Caching a stable `Ast` "
 "across an analysis pipeline is in scope; editing the held tree is not."
@@ -27182,7 +27172,7 @@ msgstr ""
 "した `Ast` をキャッシュすることはスコープ内ですが、保持しているツリーを編集す"
 "ることはスコープ外です。"
 
-#: src/library/parse-once.md:202
+#: src/library/parse-once.md:203
 msgid ""
 "**Parallel-by-default APIs.** `Ast::metrics` does not internally parallelize "
 "across the metric set. Callers that want one thread per subset are free to "
@@ -27701,13 +27691,13 @@ msgstr "b\"fn f() {}\""
 
 #: src/library/documentation.md:28 src/library/documentation.md:63
 #: src/library/documentation.md:153 src/library/documentation.md:160
-#: src/library/documentation.md:204
+#: src/library/documentation.md:205
 #, fuzzy
 msgid "\"Rust adapter available\""
 msgstr "\"rust grammar compatible\""
 
 #: src/library/documentation.md:30 src/library/documentation.md:64
-#: src/library/documentation.md:206
+#: src/library/documentation.md:207
 #, fuzzy
 msgid "\"one document\""
 msgstr "コードドキュメント"
@@ -27722,7 +27712,7 @@ msgstr ""
 
 #: src/library/documentation.md:33 src/library/documentation.md:66
 #: src/library/documentation.md:81 src/library/documentation.md:156
-#: src/library/documentation.md:163 src/library/documentation.md:209
+#: src/library/documentation.md:163 src/library/documentation.md:210
 #, fuzzy
 msgid "\"same index\""
 msgstr "\"This route index.\""
@@ -27910,9 +27900,9 @@ msgid ""
 msgstr ""
 "空のソースからは、有効な空のインデックスが返ることがあります。キャンセルされ"
 "た収集はインデックスを返しません。サポートされないプロファイルの指定はエラー"
-"であり、ファイルに文書がないことの証拠ではありません。プロファイルのアダプター"
-"が解決できない形式はエラーではありません。インデックスはそれを保留中の評価と"
-"して記録します。"
+"であり、ファイルに文書がないことの証拠ではありません。プロファイルのアダプ"
+"ターが解決できない形式はエラーではありません。インデックスはそれを保留中の評"
+"価として記録します。"
 
 #: src/library/documentation.md:123
 #, fuzzy
@@ -27955,7 +27945,7 @@ msgstr "b\"fn f() {}\""
 msgid "\"present document\""
 msgstr ""
 
-#: src/library/documentation.md:156 src/library/documentation.md:209
+#: src/library/documentation.md:156 src/library/documentation.md:210
 #, fuzzy
 msgid "\"complete\""
 msgstr "\"comment\""
@@ -27981,45 +27971,48 @@ msgid ""
 "`Ast::parse` uses the supplied bytes (or, with explicit C-family "
 "preprocessor inputs, the expanded bytes), with one exception: Kotlin source "
 "can gain a final `\\n`, because the pinned grammar never finishes some input "
-"without it. The parser appends one when the last line begins, after optional "
-"whitespace, with an annotation that the grammar cannot finish reading at the "
-"end of input. It decides this by simulating the grammar's annotation scanner "
-"on the bytes of that line. When the last line holds both an `@` and a byte "
-"outside ASCII, as in `val s = \"é@x\"`, the parser appends the `\\n` without "
-"simulating, because C libraries differ on which non-ASCII characters the "
-"scanner treats as whitespace. See [`Ast::source`](https://docs.rs/big-code-"
-"analysis/*/big_code_analysis/struct.Ast.html#method.source). `Ast::"
-"from_path` reads a file and normalizes its end-of-line characters and UTF-8 "
-"BOM before parsing. Every fragment and origin range indexes `index."
-"source()`, which is the same buffer as `ast.source()`, **not** necessarily "
-"the file's original bytes. A path-backed `Ast` supplies its final path "
-"component as the default logical filename. A name set on an in-memory "
-"`Source` is only a display label: use `DocumentationContext::default()."
-"with_logical_filename(name)` when a profile needs that filename. The "
-"caller's explicit filename takes precedence."
+"without it. The rule reads the text after the last `\\n` (all of the source "
+"when there is none). The parser appends a `\\n` when a line of that text "
+"begins, after optional whitespace, with an annotation that the grammar "
+"cannot finish reading at the end of input. It decides this by simulating the "
+"grammar's annotation scanner on those bytes, where a `\\r` also starts a "
+"line. When that text holds both an `@` and a byte outside ASCII, as in `val "
+"s = \"é@x\"`, the parser appends the `\\n` without simulating, because C "
+"libraries differ on which non-ASCII characters the scanner treats as "
+"whitespace. See [`Ast::source`](https://docs.rs/big-code-analysis/*/"
+"big_code_analysis/struct.Ast.html#method.source). `Ast::from_path` reads a "
+"file and normalizes its end-of-line characters and UTF-8 BOM before parsing. "
+"Every fragment and origin range indexes `index.source()`, which is the same "
+"buffer as `ast.source()`, **not** necessarily the file's original bytes. A "
+"path-backed `Ast` supplies its final path component as the default logical "
+"filename. A name set on an in-memory `Source` is only a display label: use "
+"`DocumentationContext::default().with_logical_filename(name)` when a profile "
+"needs that filename. The caller's explicit filename takes precedence."
 msgstr ""
 "`Ast::parse` は渡されたバイト列（C 系言語のプリプロセッサ入力を明示した場合は"
 "展開後のバイト列）を使いますが、1 つだけ例外があります。Kotlin ソースには末尾"
 "に `\\n` が追加されることがあります。バージョンを固定している文法は、`\\n` が"
-"ないと一部の入力のパースを終えられないためです。パーサーは、最終行が（空白が"
-"あればその後に）アノテーションで始まり、文法がそのアノテーションを入力の末尾"
-"までに読み終えられない場合に `\\n` を 1 つ追加します。これは、その行のバイト列"
-"に対して文法のアノテーション用スキャナーの動作をシミュレートして判定します。"
-"最終行に `@` と ASCII 以外のバイトの両方が含まれる場合（たとえば `val s = "
+"ないと一部の入力のパースを終えられないためです。この規則は、最後の `\\n` より"
+"後のテキスト（`\\n` がなければソース全体）を読みます。パーサーは、そのテキス"
+"トのいずれかの行が（空白があればその後に）アノテーションで始まり、文法がその"
+"アノテーションを入力の末尾までに読み終えられない場合に `\\n` を 1 つ追加しま"
+"す。これは、それらのバイトに対して文法のアノテーション用スキャナーの動作をシ"
+"ミュレートして判定します。このとき `\\r` も行の始まりとして扱います。そのテ"
+"キストに `@` と ASCII 以外のバイトの両方が含まれる場合（たとえば `val s = "
 "\"é@x\"`）、パーサーはシミュレートせずに `\\n` を追加します。スキャナーがどの"
 "非 ASCII 文字を空白として扱うかは C ライブラリによって異なるためです。"
-"[`Ast::source`](https://docs.rs/big-code-analysis/*/"
-"big_code_analysis/struct.Ast.html#method.source) を参照してください。`Ast::"
-"from_path` はファイルを読み込み、パースの前に改行コードと UTF-8 BOM を正規化"
-"します。フラグメントの範囲と起点の範囲は、すべて `index.source()` 内の位置を"
-"指します。これは `ast.source()` と同じバッファであり、必ずしもファイルの元の"
-"バイト列では**ありません**。パスから作った `Ast` は、パスの最後の要素をデフォ"
-"ルトの論理ファイル名として提供します。メモリ上の `Source` に設定した名前は表"
-"示用のラベルにすぎません。プロファイルがそのファイル名を必要とする場合は "
-"`DocumentationContext::default().with_logical_filename(name)` を使ってくださ"
-"い。呼び出し側が明示したファイル名が優先されます。"
+"[`Ast::source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct."
+"Ast.html#method.source) を参照してください。`Ast::from_path` はファイルを読み"
+"込み、パースの前に改行コードと UTF-8 BOM を正規化します。フラグメントの範囲と"
+"起点の範囲は、すべて `index.source()` 内の位置を指します。これは `ast."
+"source()` と同じバッファであり、必ずしもファイルの元のバイト列では**ありませ"
+"ん**。パスから作った `Ast` は、パスの最後の要素をデフォルトの論理ファイル名と"
+"して提供します。メモリ上の `Source` に設定した名前は表示用のラベルにすぎませ"
+"ん。プロファイルがそのファイル名を必要とする場合は `DocumentationContext::"
+"default().with_logical_filename(name)` を使ってください。呼び出し側が明示した"
+"ファイル名が優先されます。"
 
-#: src/library/documentation.md:186
+#: src/library/documentation.md:187
 msgid ""
 "`Ast::from_tree_sitter` adopts the caller's tree and bytes. For a parse with "
 "included ranges, excluded gaps are not source text: fragments retain "
@@ -28029,51 +28022,51 @@ msgid ""
 "md#adopting-a-caller-built-tree)."
 msgstr ""
 
-#: src/library/documentation.md:191
+#: src/library/documentation.md:192
 msgid ""
 "Check source offsets against the buffer that was parsed, especially for a "
 "path read from a file with CRLF line endings:"
 msgstr ""
 
-#: src/library/documentation.md:198
+#: src/library/documentation.md:199
 #, fuzzy
 msgid "\"temporary directory\""
 msgstr "\"directory:\""
 
-#: src/library/documentation.md:199 src/library/documentation.md:205
+#: src/library/documentation.md:200 src/library/documentation.md:206
 #, fuzzy
 msgid "\"example.rs\""
 msgstr "\"sample.rs\""
 
-#: src/library/documentation.md:200
+#: src/library/documentation.md:201
 msgid "b\"/// a\\r\\n/// b\\r\\nfn f() {}\\r\\n\""
 msgstr ""
 
-#: src/library/documentation.md:200
+#: src/library/documentation.md:201
 #, fuzzy
 msgid "\"write source\""
 msgstr "\"source\""
 
-#: src/library/documentation.md:201
+#: src/library/documentation.md:202
 #, fuzzy
 msgid "\"read Rust source\""
 msgstr "\"source\""
 
-#: src/library/documentation.md:202
+#: src/library/documentation.md:203
 #, fuzzy
 msgid "b\"/// a\\n/// b\\nfn f() {}\\n\""
 msgstr "b\"fn f() {}\""
 
-#: src/library/documentation.md:207
+#: src/library/documentation.md:208
 #, fuzzy
 msgid "\"second fragment\""
 msgstr "\"comment\""
 
-#: src/library/documentation.md:209
+#: src/library/documentation.md:210
 msgid "\"a\\nb\""
 msgstr ""
 
-#: src/library/documentation.md:212
+#: src/library/documentation.md:213
 msgid ""
 "`DocumentationOptions::default()` requests no profile, which selects the "
 "language's own named convention; `options.profile()` is then `None`. "
@@ -28095,7 +28088,7 @@ msgstr ""
 "が報告され、`index.profile()` は `None` になります。プロファイルの互換性は収"
 "集の前に検査されます。"
 
-#: src/library/documentation.md:221
+#: src/library/documentation.md:222
 msgid ""
 "Source extraction and [DLOC](../metrics.md#lines-of-code) answer different "
 "questions. DLOC and documentation-aware [MI](../metrics.md#maintainability-"
@@ -28123,7 +28116,7 @@ msgstr ""
 "パッチ](https://github.com/dekobon/big-code-analysis/blob/main/docs/"
 "development/grammar_dispatch.md)を参照してください。"
 
-#: src/library/documentation.md:231
+#: src/library/documentation.md:232
 msgid ""
 "[Runnable copies of these examples](https://github.com/dekobon/big-code-"
 "analysis/blob/main/tests/api/book_documentation_examples.rs) guard the calls "

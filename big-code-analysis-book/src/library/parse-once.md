@@ -160,11 +160,12 @@ different grammar that stays in bounds yields nonsensical results
 instead, because the metric walker matches on tree-sitter `kind_id`
 values from the language's enum.
 
-The pinned Kotlin grammar never finishes parsing source whose last
-line begins, after optional whitespace, with an annotation that it
-cannot finish reading at the end of input, and nothing, `ParseCancel`
-included, can stop that parse. `Ast::parse` appends a `\n` to such
-source for you; a caller building its own Kotlin tree must append one
+The pinned Kotlin grammar never finishes parsing some source whose
+last line holds an annotation, and nothing, `ParseCancel` included,
+can stop that parse. `Ast::parse` appends a `\n` to such source for
+you, by the rule in
+[Choose source coordinates and a profile](documentation.md#source-and-profiles);
+a caller building its own Kotlin tree must append one by the same rule
 before calling `parse`. Trailing spaces are not always enough. With
 included ranges, the grammar reads only the included bytes, one range
 after another, so the rule applies to those bytes: an excluded byte

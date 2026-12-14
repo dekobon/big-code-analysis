@@ -169,12 +169,13 @@ assert!(fragment.get().source().pieces()[0].bytes().starts_with(b"#[doc ="));
 
 `Ast::parse` uses the supplied bytes (or, with explicit C-family preprocessor inputs, the
 expanded bytes), with one exception: Kotlin source can gain a final `\n`, because the pinned
-grammar never finishes some input without it. The parser appends one when the last line
+grammar never finishes some input without it. The rule reads the text after the last `\n`
+(all of the source when there is none). The parser appends a `\n` when a line of that text
 begins, after optional whitespace, with an annotation that the grammar cannot finish reading
-at the end of input. It decides this by simulating the grammar's annotation scanner on the
-bytes of that line. When the last line holds both an `@` and a byte outside ASCII, as in
-`val s = "é@x"`, the parser appends the `\n` without simulating, because C libraries differ
-on which non-ASCII characters the scanner treats as whitespace. See
+at the end of input. It decides this by simulating the grammar's annotation scanner on those
+bytes, where a `\r` also starts a line. When that text holds both an `@` and a byte outside
+ASCII, as in `val s = "é@x"`, the parser appends the `\n` without simulating, because C
+libraries differ on which non-ASCII characters the scanner treats as whitespace. See
 [`Ast::source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct.Ast.html#method.source). `Ast::from_path` reads a file and normalizes its end-of-line characters and
 UTF-8 BOM before parsing. Every fragment and origin range indexes `index.source()`, which is
 the same buffer as `ast.source()`, **not** necessarily the file's original bytes. A path-backed
