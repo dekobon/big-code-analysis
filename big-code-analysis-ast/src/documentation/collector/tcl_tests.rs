@@ -1483,6 +1483,57 @@ fn tcl_ruff_row_that_no_comment_or_word_holds_leaves_the_text_incomplete() {
     ]);
 }
 
+/// The search of one body command resumes behind text another reader took: a
+/// multi-row braced word that the word search reads, or an inner procedure that
+/// searches its own body. The first `#ruff` row later in that command, in an
+/// expression of a bracket, is still found, and its command is the carrier; the
+/// row in the next command is not a second assessment.
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_ruff_search_resumes_behind_a_word_or_an_inner_procedure() {
+    let nested = |node: (&'static str, Range<usize>)| {
+        pending(AssessmentAxis::Composition, NESTED, Some(node), None)
+    };
+    let lead = || rows([12..19], "Lead.", [(0..5, Copied(14..19))]);
+    // expected: `proc f {} {\n` is 0..11 and `# Lead.` 12..19; `set` runs from 20 to
+    // the `]` that closes its second bracket; the `if` of the second command holds the
+    // second row.
+    // The pending inner procedure is listed by its Owner assessment only.
+    let mut inner = owned(lead(), 0..97);
+    inner.assessments = in_order(vec![
+        nested(("set", 20..73)),
+        pending(
+            AssessmentAxis::Owner,
+            PENDING_OWNER,
+            Some(("procedure", 27..49)),
+            None,
+        ),
+    ]);
+    assert_views([
+        // A braced word over two rows, `{a\nb}` at 31..36, before the bracket.
+        (
+            b"proc f {} {\n# Lead.\nset x [list {a\nb}] [expr {1 +\n#ruff r\n2}]\nif {1 <\n#ruff s\n2} {}\n}\n",
+            View {
+                assessments: vec![nested(("set", 20..61))],
+                ..owned(lead(), 0..85)
+            },
+        ),
+        // An inner procedure, `g` at 27..49, with no marker in its body.
+        (
+            b"proc f {} {\n# Lead.\nset x [proc g {} {\nreturn 1\n}] [expr {1 +\n#ruff r\n2}]\nif {1 <\n#ruff s\n2} {}\n}\n",
+            inner,
+        ),
+        // The same first command without its row: the carrier is the second command.
+        (
+            b"proc f {} {\n# Lead.\nset x [list {a\nb}] [expr {1 +\n2}]\nif {1 <\n#ruff s\n2} {}\n}\n",
+            View {
+                assessments: vec![nested(("if", 54..75))],
+                ..owned(lead(), 0..77)
+            },
+        ),
+    ]);
+}
+
 #[cfg(feature = "tcl")]
 #[test]
 #[allow(clippy::too_many_lines)]
