@@ -23,6 +23,13 @@
       "old": "&& !rust_first_line_star(&bytes[line.content.clone()], budget)?",
       "new": "&& bytes[line.content.clone()].get(margin(&bytes[line.content.clone()], budget)?) != Some(&b'*')",
       "expect": ["documentation::collector::rust_tests::remediation::unicode_first_line_star_keeps_ascii_decoration_and_exact_origins"]
+    },
+    {
+      "name": "rust-comment-inputs-built-uncharged",
+      "file": "big-code-analysis-ast/src/documentation/text/comments.rs",
+      "old": "            for &fragment in fragments {\n                budget.step().map_err(Into::into)?;\n                inputs.push(Input::Comment(fragment));\n            }\n",
+      "new": "            inputs.extend(fragments.iter().copied().map(Input::Comment));\n",
+      "expect": ["documentation::text::tests::rust_comment_inputs_are_charged_one_step_each_before_preparation"]
     }
   ]
 }

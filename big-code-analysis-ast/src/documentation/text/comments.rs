@@ -342,7 +342,11 @@ pub(in crate::documentation) fn render<'s, B: WorkBudget>(
         Profile::Pod => render_pod(context, fragments, budget),
         Profile::Ruff => render_ruff(context, fragments, budget),
         Profile::Rust => {
-            let inputs: Vec<_> = fragments.iter().copied().map(Input::Comment).collect();
+            let mut inputs = Vec::with_capacity(fragments.len());
+            for &fragment in fragments {
+                budget.step().map_err(Into::into)?;
+                inputs.push(Input::Comment(fragment));
+            }
             super::rust::render(context, &inputs, budget)
         }
         _ => render_local(profile, context, fragments, budget, false),

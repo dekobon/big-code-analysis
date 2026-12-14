@@ -447,3 +447,88 @@ fn multi_piece_copy_validates_each_buffer_once() {
     );
     assert_eq!(copy_chunks::observed() - copies, 2);
 }
+
+#[cfg(feature = "rust")]
+#[test]
+fn rust_comment_inputs_are_charged_one_step_each_before_preparation() {
+    /// Counts `step` and `bytes` calls, keeps their order, and fails every step from
+    /// the `fail_at`-th on.
+    #[derive(Default)]
+    struct OrderedCharges {
+        made: std::cell::RefCell<Vec<char>>,
+        fail_at: Option<usize>,
+    }
+
+    impl WorkBudget for OrderedCharges {
+        type Error = SourceError;
+        fn checkpoint(&self) -> Result<(), SourceError> {
+            Ok(())
+        }
+        fn step(&self) -> Result<(), SourceError> {
+            let mut made = self.made.borrow_mut();
+            made.push('s');
+            let steps = made.iter().filter(|&&charge| charge == 's').count();
+            if self.fail_at.is_some_and(|at| steps >= at) {
+                Err(SourceError::Cancelled)
+            } else {
+                Ok(())
+            }
+        }
+        fn bytes(&self, count: usize) -> Result<(), SourceError> {
+            self.made
+                .borrow_mut()
+                .extend(std::iter::repeat_n('b', count));
+            Ok(())
+        }
+    }
+    use crate::documentation::{FragmentForm, Profile};
+    for rows in [1, 4, 64] {
+        let source = "///a\n".repeat(rows);
+        let parser = AnyParser::parse(LANG::Rust, source.as_bytes().to_vec(), None, None).unwrap();
+        let context = SourceContext::new(parser.ts_tree(), source.as_bytes());
+        let owned: Vec<_> = (0..rows)
+            .map(|row| crate::documentation::Fragment {
+                source: context.pieces(5 * row..5 * row + 4).unwrap(),
+                node: None,
+                form: FragmentForm::Comment,
+            })
+            .collect();
+        let fragments: Vec<_> = owned.iter().collect();
+        let budget = OrderedCharges::default();
+        let content = comments::render(Profile::Rust, &context, &fragments, &budget).unwrap();
+        assert_eq!(complete(&content).text(), vec!["a"; rows].join("\n"));
+        let made = budget.made.into_inner();
+        // expected: one step for each fragment made an input, then the loop
+        // that prepares them, whose first charge is its own step for the first
+        // input: `rows + 1` steps before any byte is read.
+        let leading = made.iter().take_while(|&&charge| charge == 's').count();
+        assert_eq!(leading, rows + 1, "{rows}");
+        // expected: the conversion is the only work the entry adds to the
+        // Rust renderer given the same inputs: exactly one step per fragment.
+        let inputs: Vec<_> = fragments
+            .iter()
+            .map(|&fragment| rust::Input::Comment(fragment))
+            .collect();
+        let direct = OrderedCharges::default();
+        rust::render(&context, &inputs, &direct).unwrap();
+        let direct = direct.made.into_inner();
+        let count = |made: &[char], kind| made.iter().filter(|&&charge| charge == kind).count();
+        assert_eq!(count(&made, 's') - count(&direct, 's'), rows, "{rows}");
+        assert_eq!(count(&made, 'b'), count(&direct, 'b'), "{rows}");
+        // expected: a budget that stops at the first conversion step, or at
+        // the last, stops before any fragment is prepared or any text copied:
+        // that many steps and no byte.
+        for fail_at in [1, rows] {
+            let stopped = OrderedCharges {
+                fail_at: Some(fail_at),
+                ..OrderedCharges::default()
+            };
+            let result = comments::render(Profile::Rust, &context, &fragments, &stopped);
+            assert!(
+                matches!(result, Err(TextError::Source(SourceError::Cancelled))),
+                "{rows}"
+            );
+            assert_eq!(stopped.made.into_inner(), vec!['s'; fail_at], "{rows}");
+        }
+    }
+}
