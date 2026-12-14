@@ -84,6 +84,13 @@ fn decoder_rejects_retired_profile_tags_and_keeps_every_other_tag() {
     assert_eq!(named.len() + 1 + 3, 22);
 }
 
+/// The most owner and node calls one property pass makes. It samples
+/// `MAX_QUERIES / 2` owners and as many tree nodes. An owner costs its owner
+/// query, and for an associated node owner the query of its node's owners
+/// (`node_owner_answers_for_itself`): 2. A node costs its projection, owners
+/// and associations, and for a projection of one owner that owner's query: 4.
+const QUERY_CEILING: usize = (MAX_QUERIES / 2) * 2 + (MAX_QUERIES / 2) * 4;
+
 fn operations(events: &[Event]) -> Vec<Event> {
     let subjects = events
         .iter()
@@ -102,7 +109,7 @@ fn operations(events: &[Event]) -> Vec<Event> {
         })
         .count();
     assert!(subjects <= 4);
-    assert!(queries <= 20, "query ceiling: {events:?}");
+    assert!(queries <= QUERY_CEILING, "query ceiling: {events:?}");
     events
         .iter()
         .copied()
@@ -116,6 +123,44 @@ fn operations(events: &[Event]) -> Vec<Event> {
             )
         })
         .collect()
+}
+
+/// A JavaScript source on which one property pass makes `QUERY_CEILING`
+/// calls: every sampled owner is an associated node owner, and every sampled
+/// node projects one owner. The unclosed object literal is recovered, and its
+/// shorthand `qR` is the last owner and the last node.
+#[test]
+fn one_property_pass_reaches_the_query_ceiling() {
+    let mut source = String::new();
+    for at in 0..7 {
+        write!(source, "/**d*/\nfunction f{at}() {{}}\n").unwrap();
+    }
+    source.push_str("o = {/**d*/ p0, /**d*/ qR");
+    let bytes = [&[7, 0, 0][..], source.as_bytes()].concat();
+    let (result, events) = observation::capture(|| {
+        exercise_with(&bytes, |index, tree| {
+            // expected: the file, the seven functions and `qR`; 80 tree nodes.
+            assert_eq!(index.unwrap().facts().owners().len(), 9);
+            assert_eq!(properties::preorder(tree).len(), 80);
+            Ok(())
+        })
+    });
+    assert_eq!(result, Ok(Outcome::Checked));
+    let queries = [
+        Event::OwnerQuery,
+        Event::NodeProjection,
+        Event::NodeAssociations,
+        Event::NodeOwners,
+    ]
+    .map(|kind| events.iter().filter(|event| **event == kind).count());
+    // expected: the first byte `/` (47) picks owners 8, 2, 4 and 6 of 9 (`qR`,
+    // f1, f3, f5), each associated: 4 owner queries and 4 queries of their
+    // nodes' owners. The last byte `R` (82) picks nodes 79, 2, 22 and 42 of 80
+    // (`qR`, f0, f2, f4), each projecting one owner: 4 projections, owners and
+    // associations, and 4 owner queries more. 8 + 4 + 4 + 8 = 24.
+    assert_eq!(queries, [8, 4, 4, 8]);
+    assert_eq!(queries.iter().sum::<usize>(), QUERY_CEILING);
+    operations(&events);
 }
 
 #[test]
