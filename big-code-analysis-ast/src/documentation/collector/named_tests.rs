@@ -785,6 +785,65 @@ fn qualifications_on_one_range_put_candidates_first() {
     assert_eq!(listed, [0]);
 }
 
+// As above, hand-built records ordered by the collector's own pass. Two
+// candidates share a start and differ in end; two references share a range,
+// and the ranks given for their documents reverse the documents' creation
+// order.
+#[cfg(feature = "cpp")]
+#[test]
+fn qualifications_break_ties_by_end_then_document_rank() {
+    let source = "void f(int a);\nvoid f(long a);\n/** @fn f */\n/** @fn f */\n";
+    let parser = AnyParser::parse(LANG::Cpp, source.as_bytes().to_vec(), None, None).unwrap();
+    let mut index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.qualifications().len(), 0);
+    assert_eq!(index.facts().owners().len(), 3);
+    assert_eq!(index.documents().len(), 2);
+    let evidence = |range: std::ops::Range<usize>| {
+        let node = parser
+            .root_node()
+            .preorder()
+            .find(|node| node.byte_range() == range)
+            .unwrap();
+        index.canonical.nodes[index.canonical.lookup(node).unwrap().0].evidence
+    };
+    // The file at 0..57 and the first declaration at 0..14 start alike.
+    let (file, first, second) = (evidence(0..57), evidence(0..14), evidence(15..30));
+    let (candidate, reference) = (
+        crate::documentation::qualifications::Qualified::Candidate,
+        crate::documentation::qualifications::Qualified::Reference,
+    );
+    let conditional = UnresolvedReason::Conditional;
+    for (of, node) in [
+        (candidate(OwnerId(1)), file),
+        (candidate(OwnerId(2)), first),
+        (reference(DocumentId(0)), second),
+        (reference(DocumentId(1)), second),
+    ] {
+        index
+            .qualifications
+            .push(Qualification::new(of, conditional, 0, node));
+    }
+    let ranks = vec![1, 0];
+    let mut builder = super::Builder::new(index);
+    builder
+        .order_qualifications(
+            &ranks,
+            &crate::documentation::budget::CollectionBudget::default(),
+        )
+        .unwrap();
+    let order: Vec<_> = builder.index.qualifications().map(|q| q.ordinal).collect();
+    // expected: 0..14 (record 1) ends before 0..57 (record 0), although its
+    // owner is later; on 15..30 the reference of document 1, ranked 0
+    // (record 3), precedes that of document 0, ranked 1 (record 2), although
+    // it was created later and its document id is larger.
+    assert_eq!(order, [1, 0, 3, 2]);
+}
+
 #[cfg(feature = "c")]
 #[test]
 fn plain_and_signature_references_reach_one_conditional_candidate_record() {
