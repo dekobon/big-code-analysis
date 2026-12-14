@@ -43,10 +43,12 @@ and ``$crate::<segment>`` (members of a brace group included) and every
 ``super::`` chain that reaches the root must name an allowed module. In
 ``work.rs`` and ``work/**`` the allowed modules are ``observation`` and
 ``work``. In ``source.rs`` and ``source/**`` they are ``observation``,
-``work``, ``node`` and ``source``. Rule 2 reads only the text before the
-first line that is exactly ``#[cfg(test)]`` or begins with
-``#[cfg(all(test``, because the test modules of these files parse
-sources.
+``work``, ``node`` and ``source``. Rule 2 skips each item that a
+``#[cfg(test)]`` or ``#[cfg(all(test, …))]`` attribute gates, at any
+depth, from the attribute to the item's ``;`` or closing ``}``, because
+the test modules of these files parse sources. Code after a test item is
+read again. The item's end is found with comments and literals masked,
+so a brace inside one does not move it.
 
 Scope and limits. The scan reads lines, not tokens. It skips a line
 whose first non-blank characters are ``//``, which covers doc comments.
@@ -55,8 +57,8 @@ so a name in one of those is reported. Reporting too much is safe here,
 and no such case exists in the tree.
 
 Output: one line per violation, ``path:line: <rule>: <text>``, and exit
-status 1. A clean tree prints nothing and exits 0. A missing source tree
-exits 2.
+status 1. A clean tree prints nothing and exits 0. A missing source tree,
+or one that holds no ``.rs`` file, exits 2.
 
 Run with:
     python3 utils/check-layering.py [--root DIR]
@@ -73,6 +75,9 @@ import sys
 # `parents[1]`, not `parent`: these gates live in `utils/` but every
 # path they read is anchored at the repository root.
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "utils"))
+
+import role_tables as rt  # noqa: E402
 
 SRC = pathlib.PurePosixPath("big-code-analysis-ast/src")
 
@@ -93,6 +98,9 @@ ALLOWED = {
     "source": frozenset({"observation", "work", "node", "source"}),
 }
 
+TEST_ATTR = re.compile(
+    r"#\[\s*cfg\(\s*(?:test|all\(\s*test\b[^\[\]]*?\))\s*\)\s*\](?:\s*#\[[^\]]*\])*"
+)
 CRATE_ROOT = re.compile(r"(?<![\w$])(?:\$crate|crate)\s*::")
 SUPER_CHAIN = re.compile(r"(?<![\w$])((?:super\s*::\s*)+)")
 BARE_PATH = re.compile(r"(?<![\w:$.])documentation\s*::")
@@ -186,6 +194,46 @@ def _named(code: str, after: int) -> list[tuple[int, str]]:
     return [] if match is None else [(match.start(1), match.group(1))]
 
 
+def _item_end(masked: str, i: int) -> int:
+    """Index just after the item that starts at `i`: its `;`, or the `}`
+    that closes its first `{`, outside any `(…)` or `[…]`."""
+    depth = 0
+    n = len(masked)
+    while i < n:
+        ch = masked[i]
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        elif depth == 0 and ch == ";":
+            return i + 1
+        elif depth == 0 and ch == "{":
+            level = 0
+            for j in range(i, n):
+                if masked[j] == "{":
+                    level += 1
+                elif masked[j] == "}":
+                    level -= 1
+                    if level == 0:
+                        return j + 1
+            return n
+        i += 1
+    return n
+
+
+def test_item_spans(code: str) -> list[tuple[int, int]]:
+    """`(start, end)` of each item that a `#[cfg(test)]` or
+    `#[cfg(all(test, …))]` attribute gates, at any depth. Comments and
+    literals are masked first, so a brace in one does not move an end."""
+    masked = rt.mask_dead(code)
+    spans = []
+    for match in TEST_ATTR.finditer(masked):
+        if spans and match.start() < spans[-1][1]:
+            continue
+        spans.append((match.start(), _item_end(masked, match.end())))
+    return spans
+
+
 def scan_text(rel: pathlib.PurePosixPath, text: str) -> list[tuple[int, str, str]]:
     """`(line number, rule, line text)` for each violation in one file."""
     module = module_of(rel)
@@ -195,11 +243,10 @@ def scan_text(rel: pathlib.PurePosixPath, text: str) -> list[tuple[int, str, str
     lines = text.split("\n")
     code = "\n".join("" if line.lstrip().startswith("//") else line for line in lines)
     starts = _line_starts(code)
-    cut = len(code)
-    for index, line in enumerate(lines):
-        if line.rstrip() == "#[cfg(test)]" or line.startswith("#[cfg(all(test"):
-            cut = starts[index]
-            break
+    tests = test_item_spans(code) if allowed is not None else []
+
+    def in_test(offset: int) -> bool:
+        return any(start <= offset < end for start, end in tests)
 
     depth = depth_of(rel)
     # Segments a path names at the crate root, and segments named after a
@@ -222,7 +269,7 @@ def scan_text(rel: pathlib.PurePosixPath, text: str) -> list[tuple[int, str, str
         if segment == FORBIDDEN:
             report(offset, UPWARD)
     for offset, segment in roots:
-        if allowed is not None and offset < cut and segment not in allowed:
+        if allowed is not None and segment not in allowed and not in_test(offset):
             report(offset, ALLOW_LIST)
     for match in BARE_PATH.finditer(code):
         report(match.start(), UPWARD)
@@ -242,8 +289,12 @@ def main(argv: list[str] | None = None) -> int:
     if not src.is_dir():
         print(f"check-layering: error: {src} is not a directory", file=sys.stderr)
         return 2
+    files = sorted(src.rglob("*.rs"))
+    if not files:
+        print(f"check-layering: error: no .rs file under {src}", file=sys.stderr)
+        return 2
     violations = []
-    for path in sorted(src.rglob("*.rs")):
+    for path in files:
         rel = pathlib.PurePosixPath(path.relative_to(src).as_posix())
         for line, rule, shown in scan_text(rel, path.read_text(encoding="utf-8")):
             violations.append(f"{SRC / rel}:{line}: {rule}: {shown}")

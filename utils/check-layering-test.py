@@ -9,7 +9,8 @@ gate that fails for the wrong reason, or on the wrong line, does not pass.
 The false-clean direction is the one that matters: a gate that reports a
 clean tree because it read nothing looks the same as a tree with nothing
 to find. ``RealRepository`` therefore checks both that the real tree is
-clean and that the gate reads the real lower-layer files.
+clean and that the gate, run through its file discovery on a copy of
+the real tree, reports what is planted in it.
 
 Run with:
     python3 -m unittest -q utils/check-layering-test.py
@@ -21,6 +22,7 @@ import contextlib
 import importlib.util
 import io
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -188,6 +190,48 @@ class LayeringGate(unittest.TestCase):
                     }
                 )
 
+    def test_11d_production_code_after_a_test_module_meets_the_allow_list(self) -> None:
+        # The test item is skipped, not the rest of the file.
+        for rel, gate in (("source.rs", "#[cfg(test)]"), ("work/budget.rs", '#[cfg(all(test, feature = "rust"))]')):
+            with self.subTest(rel=rel):
+                text = (
+                    "use crate::work::SourceError;\n"
+                    f"{gate}\nmod tests {{\n    use crate::checker::Checker;\n}}\n"
+                    "pub fn production() -> crate::checker::Checker { todo!() }\n"
+                )
+                self._assert_fails({rel: text}, f"{SRC}/{rel}:6: allow-list")
+
+    def test_11e_braces_in_literals_and_comments_do_not_move_the_test_item_end(self) -> None:
+        # A `}` in a test string must not end the skipped item early, and
+        # a `{` must not carry it past its end.
+        early = (
+            "#[cfg(test)]\nmod tests {\n"
+            '    const S: &str = "}";\n'
+            "    // }\n"
+            "    use crate::checker::Checker;\n"
+            "}\n"
+        )
+        self._assert_passes({"source.rs": early})
+        late = (
+            "#[cfg(test)]\nmod tests {\n"
+            "    const S: &str = \"{\";\n"
+            "    const C: char = '{';\n"
+            "    /* { */\n"
+            "}\n"
+            "use crate::checker::Checker;\n"
+        )
+        self._assert_fails({"source.rs": late}, f"{SRC}/source.rs:7: allow-list")
+
+    def test_11f_a_test_item_inside_an_impl_is_skipped_alone(self) -> None:
+        text = (
+            "impl X {\n"
+            "    #[cfg(test)]\n"
+            "    fn for_tests() { crate::checker::f(); }\n"
+            "    fn production() { crate::checker::g(); }\n"
+            "}\n"
+        )
+        self._assert_fails({"source.rs": text}, f"{SRC}/source.rs:4: allow-list")
+
     def test_11c_upward_dependency_in_a_source_test_still_fails(self) -> None:
         # The cut lifts rule 2 only: rule 1 has no test exemption.
         text = "#[cfg(test)]\nmod tests {\n    use crate::documentation::X;\n}\n"
@@ -225,6 +269,17 @@ class LayeringGate(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("is not a directory", err.getvalue())
 
+    def test_empty_source_tree_is_an_error_not_a_pass(self) -> None:
+        # A directory that holds no Rust file is a gate that read nothing.
+        with tempfile.TemporaryDirectory() as tmp:
+            (pathlib.Path(tmp) / SRC / "node").mkdir(parents=True)
+            (pathlib.Path(tmp) / SRC / "notes.txt").write_text("crate::documentation\n")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                code = GATE.main(["--root", tmp])
+        self.assertEqual(code, 2)
+        self.assertIn("no .rs file", err.getvalue())
+
 
 class RealRepository(unittest.TestCase):
     def test_gate_passes_on_this_repository(self) -> None:
@@ -252,6 +307,33 @@ class RealRepository(unittest.TestCase):
                 planted = text + "\nuse crate::documentation::Planted;\n"
                 found = GATE.scan_text(pathlib.PurePosixPath(rel), planted)
                 self.assertIn("upward-dependency", [rule for _, rule, _ in found])
+
+    def test_gate_finds_violations_planted_in_a_copy_of_the_real_tree(self) -> None:
+        # Through `main`, so file discovery is exercised too: a file at the
+        # root, one nested, and production code after the real test
+        # module of `source.rs`.
+        src = REPO_ROOT / SRC
+        checker_child = sorted((src / "checker").glob("*.rs"))[0].relative_to(src).as_posix()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            shutil.copytree(src, root / SRC)
+            expected = []
+            for rel, line in (
+                ("checker.rs", "use crate::documentation::Planted;"),
+                (checker_child, "use crate::documentation::Planted;"),
+                ("lang_helpers/doc_comment.rs", "use crate::documentation::Planted;"),
+                ("source.rs", "pub fn planted() -> crate::checker::Planted { todo!() }"),
+            ):
+                path = root / SRC / rel
+                text = path.read_text(encoding="utf-8")
+                path.write_text(f"{text}{line}\n", encoding="utf-8")
+                rule = "allow-list" if rel == "source.rs" else "upward-dependency"
+                expected.append(f"{SRC}/{rel}:{text.count(chr(10)) + 1}: {rule}: {line}")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = GATE.main(["--root", str(root)])
+        self.assertEqual(code, 1)
+        self.assertCountEqual(out.getvalue().splitlines(), expected)
 
 
 if __name__ == "__main__":
