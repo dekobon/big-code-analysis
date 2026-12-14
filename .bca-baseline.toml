@@ -755,7 +755,7 @@ value = 49871.55796616661
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 966.0
+value = 974.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
@@ -767,7 +767,7 @@ value = 167.0
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "Builder<'_>::c_slots"
 metric = "abc"
-value = 44.40720662234904
+value = 45.35416188179427
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
@@ -779,13 +779,13 @@ value = 20.0
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "Builder<'_>::c_slots"
 metric = "halstead.effort"
-value = 77468.32225962926
+value = 77536.78950233672
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
 qualified = "Builder<'_>::c_slots"
 metric = "nexits"
-value = 9.0
+value = 10.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/projections.rs"
