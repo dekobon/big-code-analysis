@@ -1963,6 +1963,41 @@ mod tests {
                 .flat_map(|&receiver| [receiver, receiver])
                 .collect();
             assert_eq!(documented, expected, "{memoised:?}");
+            // Nested scopes inside one `__init__(self)`: an inner class's
+            // decorated `__init__(this)` and its async method, a nested
+            // function that is also named `__init__` but is no method, and a
+            // lambda whose parameter is `self`; then the outer function's
+            // documents again. The last function, `def f(:`, holds the
+            // `ERROR` that the memoised walk of `completions` requires.
+            let nested = "class C:\n    def __init__(self):\n        self.a = 1\n        \"a\"\n\
+                          \x20       class D:\n            @staticmethod\n            \
+                          def __init__(this):\n                this.b = 2\n                \
+                          \"b\"\n                #: c\n                this.c = 3\n                \
+                          self.d = 4\n                \"d\"\n            \
+                          async def g(this):\n                this.e = 5\n                \"e\"\n\
+                          \x20       def __init__(self):\n            self.f = 6\n            \
+                          \"f\"\n        k = lambda self: self\n        self.g = 7\n        \
+                          \"g\"\n        #: h\n        self.h = 8\ndef f(:\n    pass\n";
+            let memoised = completions(nested.as_bytes(), true);
+            assert_eq!(memoised, completions(nested.as_bytes(), false));
+            let at = |spelling: &str| nested.find(spelling).unwrap();
+            // expected: the outer `self` documents `a`, `g` and `h`; the inner
+            // `__init__` reads its own receiver `this`, so `b` and `c` are
+            // documented and `self.d` is not; the async method and the nested
+            // function are no class `__init__`, so `e` and `f` are not.
+            assert_eq!(
+                memoised,
+                [
+                    (at("\"a\""), true),
+                    (at("\"b\""), true),
+                    (at("#: c"), true),
+                    (at("\"d\""), false),
+                    (at("\"e\""), false),
+                    (at("\"f\""), false),
+                    (at("\"g\""), true),
+                    (at("#: h"), true),
+                ]
+            );
         }
 
         #[test]
