@@ -831,6 +831,20 @@ fn trailing_members_validation_rejects_a_rung_without_its_shape() {
             ),
             "trailing members document text",
         ),
+        // The same comments before `P0`, where the search for the comma's
+        // enumerator never walks over them.
+        (
+            format!(
+                "enum E {{ {}{}, X, A, {}B }};",
+                "/**/ ".repeat(32),
+                (0..32)
+                    .map(|at| format!("P{at}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                "///<x\n".repeat(32)
+            ),
+            "trailing members comments stand between `X,` and `A`",
+        ),
     ] {
         let parsed = Parsed::Ordinary(
             big_code_analysis::Ast::parse(big_code_analysis::Source::new(

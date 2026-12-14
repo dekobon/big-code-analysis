@@ -384,6 +384,36 @@ fn trailing_members(
     // `P0`..`P31`, `X`, `A` and `B`; the `/**/` and `///<x` comments.
     require(count("enumerator") == 35, "trailing members enumerators")?;
     require(count("comment") == 2 * size, "trailing members comments")?;
+    // The search for the comma's enumerator walks back from `A` over the
+    // siblings before it, so the `size` ordinary comments must stand there.
+    let list = nodes
+        .iter()
+        .find(|(node, _)| node.kind() == "enumerator_list")
+        .map(|(node, _)| *node)
+        .ok_or("trailing members enum list absent")?;
+    let source = index.source();
+    let mut cursor = list.walk();
+    let children: Vec<_> = list.children(&mut cursor).collect();
+    let a = children
+        .iter()
+        .position(|child| child.kind() == "enumerator" && &source[child.byte_range()] == b"A")
+        .ok_or("trailing members enumerator `A` absent")?;
+    // `X`, its comma, then the comments: the `size + 2` siblings before `A`.
+    let before = a
+        .checked_sub(size + 2)
+        .map_or(&[][..], |start| &children[start..a]);
+    require(
+        matches!(
+            before,
+            [x, comma, comments @ ..]
+                if &source[x.byte_range()] == b"X"
+                    && comma.kind() == ","
+                    && comments.iter().all(|comment| {
+                        comment.kind() == "comment" && &source[comment.byte_range()] == b"/**/"
+                    })
+        ),
+        "trailing members comments stand between `X,` and `A`",
+    )?;
     require(
         index.assessments().len() == 0,
         "trailing members assessments",
