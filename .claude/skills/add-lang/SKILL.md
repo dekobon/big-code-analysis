@@ -796,7 +796,9 @@ Gates that then run: `make check-layering` (no lower layer names
 anchor test `every_perturbation_manifest_anchor_matches_uniquely`,
 each new manifest with `python3 utils/perturb.py <manifest>` (every
 case `caught`), `make fuzz-seeds-check`, and `make bench-source` for
-the new probes. All but the last two sweeps run in `make pre-commit`.
+the new probes. `make pre-commit` runs all of these except two: the
+perturbation sweeps (`python3 utils/perturb.py <manifest>`) and
+`make bench-source`. Run those two by hand.
 
 ### 3f: Compile-check again
 
