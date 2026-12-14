@@ -1536,6 +1536,74 @@ fn tcl_ruff_search_resumes_behind_a_word_or_an_inner_procedure() {
 
 #[cfg(feature = "tcl")]
 #[test]
+fn tcl_ruff_search_reads_rows_anew_behind_text_another_search_took() {
+    // The command search resumes behind a word that the word search read, or behind
+    // the body of an inner procedure, with the row state of a fresh reading: the state
+    // from before that text would start a row, or join a line end, where Ruff! does
+    // not. Each result is Ruff! 3.0.4's `distill_body` on `info body` of `f`.
+    let nested = |node: (&'static str, Range<usize>)| {
+        pending(AssessmentAxis::Composition, NESTED, Some(node), None)
+    };
+    let inner = |node: Range<usize>| {
+        pending(
+            AssessmentAxis::Owner,
+            PENDING_OWNER,
+            Some(("procedure", node)),
+            None,
+        )
+    };
+    assert_views([
+        // expected: `"a\nb"` at 24..29 starts its row and `#ruff` follows it on its
+        // last row, at 30. Ruff! reads the row `b" #ruff r` and returns `{}`.
+        (
+            b"proc f {} {\nset x [list\n\"a\nb\" #ruff r\n]\n}\n",
+            undocumented(0..41),
+        ),
+        // expected: the same with blanks before the word, which still starts its row.
+        // Ruff! returns `{}`.
+        (
+            b"proc f {} {\nset x [list\n  \"a\nb\" #ruff r\n]\n}\n",
+            undocumented(0..43),
+        ),
+        // expected: the `braced_word_simple` `{a\nb}` of `foreach` at 29..34 starts its
+        // row; `#ruff` at 35. Ruff! returns `{}`.
+        (
+            b"proc f {} {\nset x [foreach y\n{a\nb} #ruff r {}]\n}\n",
+            undocumented(0..48),
+        ),
+        // expected: the body of the inner procedure `g` (19..41) starts its row at 29;
+        // `#ruff` at 42 follows its `}`. Ruff! returns `{}` for `f`.
+        (
+            b"proc f {} {\nset x [proc g {}\n{\nreturn 1\n} #ruff r]\n}\n",
+            View {
+                assessments: vec![inner(19..41)],
+                ..undocumented(0..52)
+            },
+        ),
+        // expected: a backslash before a lone CR joins the line end to the quoted word
+        // `"a\nb"` at 26..31. The line feed after the word ends its row, so `#ruff` at
+        // 32 starts the next: `set` 12..41 holds it. Ruff! returns `r`.
+        (
+            b"proc f {} {\nset x [list \\\r\"a\nb\"\n#ruff r\n]\n}\n",
+            View {
+                assessments: vec![nested(("set", 12..41))],
+                ..undocumented(0..43)
+            },
+        ),
+        // expected: the same before the body of `g` (19..43); `#ruff` at 44, `set`
+        // 12..52. Ruff! returns `{r\]}`.
+        (
+            b"proc f {} {\nset x [proc g {} \\\r{\nreturn 1\n}\n#ruff r]\n}\n",
+            View {
+                assessments: in_order(vec![nested(("set", 12..52)), inner(19..43)]),
+                ..undocumented(0..54)
+            },
+        ),
+    ]);
+}
+
+#[cfg(feature = "tcl")]
+#[test]
 #[allow(clippy::too_many_lines)]
 fn tcl_ruff_row_in_the_words_of_an_inner_procedure_leaves_the_outer_incomplete() {
     // The parameter list of an inner procedure is text of the outer body, not of the
