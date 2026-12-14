@@ -1149,15 +1149,20 @@ class PerturbTests(unittest.TestCase):
     # `cargo` that builds, lists or tests as its argv asks.
 
     def _scripted_cargo(
-        self, listed: tuple[str, ...] = ("a::b", "a::c"), ignored: tuple[str, ...] = ()
+        self,
+        listed: tuple[str, ...] = ("a::b", "a::c"),
+        ignored: tuple[str, ...] = (),
+        more: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (),
     ) -> tuple[pathlib.Path, pathlib.Path]:
         """An executable named `cargo`, outside the repository, that appends
         each argv it is given to a calls file as one JSON line. While
         `src/a.rs` holds `BROKEN` every run fails to build, as a real one
         would; otherwise `--list` lists the tests of `listed` (of which
         `ignored` are `#[ignore]`d) that the argv selects as libtest
-        selects them, one `name: test` line each, beside a benchmark;
-        `--no-run` builds, and any other run reports `a::b` failing.
+        selects them, one `name: test` line each, beside a benchmark, and
+        ends the list with libtest's summary line; each `(listed, ignored)`
+        of `more` is one more test executable, listed after it the same
+        way; `--no-run` builds, and any other run reports `a::b` failing.
         Returns the stub and the calls file, which a later call empties."""
         bin_dir = pathlib.Path(self._tmp.name) / "scripted-bin"
         bin_dir.mkdir(exist_ok=True)
@@ -1198,12 +1203,15 @@ class PerturbTests(unittest.TestCase):
             "            sys.stderr.write(f'error: Unrecognized option: {t!r}\\n')\n"
             "            sys.exit(101)\n"
             "    hit = lambda n, f: n == f if exact else f in n\n"
-            f"    entries = [(n, 'test') for n in {listed!r}] + [('a::bench_only', 'bench')]\n"
-            f"    entries = [(n, k) for n, k in entries if (not only or n in {ignored!r})\n"
-            "               and (not filters or any(hit(n, f) for f in filters))\n"
-            "               and not any(hit(n, s) for s in skips)]\n"
-            "    tests = sum(k == 'test' for _, k in entries)\n"
-            "    return ''.join(f'{n}: {k}\\n' for n, k in entries) + f'\\n{tests} tests, {len(entries) - tests} benchmarks\\n'\n"
+            "    out = ''\n"
+            f"    for listed, ignored, benches in {((listed, ignored, ('a::bench_only',)), *((m, i, ()) for m, i in more))!r}:\n"
+            "        entries = [(n, 'test') for n in listed] + [(n, 'bench') for n in benches]\n"
+            "        entries = [(n, k) for n, k in entries if (not only or n in ignored)\n"
+            "                   and (not filters or any(hit(n, f) for f in filters))\n"
+            "                   and not any(hit(n, s) for s in skips)]\n"
+            "        tests = sum(k == 'test' for _, k in entries)\n"
+            "        out += ''.join(f'{n}: {k}\\n' for n, k in entries) + f'\\n{tests} tests, {len(entries) - tests} benchmarks\\n'\n"
+            "    return out\n"
         )
         stub = bin_dir / "cargo"
         stub.write_text(
@@ -1447,6 +1455,39 @@ class PerturbTests(unittest.TestCase):
         results, rc, out, err, calls = self._check_expect_with(["--", "--ignored"], ["a::b", "a::c"], ignored=("a::c",))
         self.assertEqual((rc, results[0]["missing_expected"]), (1, ["a::b"]), out + err)
         self.assertEqual(len(calls), 1, "the run is the ignored tests alone: one listing")
+
+    def test_check_expect_subtracts_ignored_tests_per_executable(self) -> None:
+        # Two test executables each hold a test named `smoke`; one of them
+        # ignores it. The other one runs it, so it is not missing.
+        for first, second in (((), ("smoke",)), (("smoke",), ())):
+            with self.subTest(ignored_first=first, ignored_second=second):
+                results, rc, out, err, calls = self._check_expect_with(
+                    [], ["smoke"], listed=("a::b", "smoke"), ignored=first, more=((("smoke",), second),)
+                )
+                self.assertEqual((rc, results[0]["missing_expected"]), (0, []), out + err)
+                self.assertEqual(len(calls), 2, "a listing and an `--ignored` listing")
+        # The control: ignored in both executables, `smoke` runs nowhere.
+        results, rc, out, err, _ = self._check_expect_with(
+            [], ["smoke"], listed=("a::b", "smoke"), ignored=("smoke",), more=((("smoke",), ("smoke",)),)
+        )
+        self.assertEqual((rc, results[0]["missing_expected"]), (1, ["smoke"]), out + err)
+        self.assertIn("ignored by the run: ['smoke']", out)
+
+    def test_check_expect_refuses_a_listing_it_cannot_split_by_executable(self) -> None:
+        # libtest ends each executable's list with its summary line, which a
+        # quiet listing leaves out; without it the executables cannot be
+        # told apart.
+        self.assertEqual(
+            perturb.listed_by_executable("a: test\n\n1 test, 0 benchmarks\n0 tests, 0 benchmarks\nb: test\nc: bench\n\n1 test, 1 benchmark\n"),
+            [{"a"}, set(), {"b"}],
+        )
+        self.assertIsNone(perturb.listed_by_executable("a: test\nb: test\n"))
+        self.assertIsNone(perturb.listed_by_executable("a: test\n\n1 test, 0 benchmarks\nb: test\n"))
+        # Two listings that ran different numbers of executables cannot be
+        # matched executable by executable.
+        self.assertIsInstance(perturb.runnable([[{"a"}], [set(), set()]]), str)
+        self.assertEqual(perturb.runnable([[{"a", "s"}, {"s"}], [set(), {"s"}]]), ({"a", "s"}, {"s"}))
+        self.assertEqual(perturb.runnable([[{"a"}, {"s"}]]), ({"a", "s"}, set()))
 
     def test_check_expect_reads_a_filter_that_selects_nothing_as_a_harness_error(self) -> None:
         results, rc, out, err, calls = self._check_expect_with(["--", "a::nothing"], ["a::b"])

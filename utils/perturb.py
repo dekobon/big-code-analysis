@@ -67,7 +67,11 @@ of a full sweep. Their results go to the backup directory instead.
   with status 2 before anything runs, never guessed at. `--list` lists
   `#[ignore]`d tests, which a run skips, so unless the manifest passes
   `--ignored` or `--include-ignored` a second listing with `--ignored`
-  finds them, and an `expect` name among them counts as missing. Every
+  finds them, and an `expect` name among them counts as missing. Both
+  listings are compared test executable by test executable, so a test
+  that one executable ignores does not hide a test of the same name that
+  another runs; libtest's summary line ends each executable's list, and
+  a listing without one (a quiet listing) is refused with status 2. Every
   `expect` name the run would not run is reported, and the status is 1
   when any is missing, or 2 when a listing run fails or the selection
   runs no test. For any other manifest it prints a note and exits 0.
@@ -889,6 +893,39 @@ def compile_only(manifest: dict, backup_dir: pathlib.Path) -> tuple[list[dict], 
     return each_mutant(cwd, cases, backup_dir, measure)
 
 
+LIST_SUMMARY = re.compile(r"\d+ tests?, \d+ benchmarks?")
+
+
+def listed_by_executable(stdout: str) -> list[set[str]] | None:
+    """The tests that each test executable of a `--list` run lists, in run
+    order. libtest ends each executable's list with a summary line
+    (`N tests, M benchmarks`), which is what tells one executable from the
+    next; a quiet listing prints none. None when there is no summary line
+    or a test follows the last one."""
+    executables: list[set[str]] = []
+    current: set[str] = set()
+    for line in stdout.splitlines():
+        if line.endswith(": test"):
+            current.add(line.removesuffix(": test"))
+        elif LIST_SUMMARY.fullmatch(line):
+            executables.append(current)
+            current = set()
+    return None if current or not executables else executables
+
+
+def runnable(listings: list[list[set[str]]]) -> tuple[set[str], set[str]] | str:
+    """The tests a run runs, over every executable, and the ignored tests
+    it skips: per executable, the tests of the first listing less the
+    ignored ones the second listing names, because an ignored test of one
+    executable says nothing about a test of the same name in another. Why
+    not, when the two listings ran different numbers of executables."""
+    listed = listings[0]
+    ignored = listings[1] if len(listings) > 1 else [set() for _ in listed]
+    if len(ignored) != len(listed):
+        return f"the listing ran {len(listed)} test executable(s) and the `--ignored` listing {len(ignored)}"
+    return set().union(*(tests - skipped for tests, skipped in zip(listed, ignored))), set().union(*ignored)
+
+
 def check_expect(manifest: dict) -> tuple[list[dict], int]:
     """`--check-expect`: lists the tests the manifest's own selection runs
     with `list_argvs` and reports each case's `expect` names it lacks,
@@ -906,16 +943,23 @@ def check_expect(manifest: dict) -> tuple[list[dict], int]:
         print(f"refusing: --check-expect cannot list the manifest's selection: {listers}", file=sys.stderr)
         return [], 2
     cwd = pathlib.Path(manifest["cwd"]).resolve()
-    listings: list[set[str]] = []
+    listings: list[list[set[str]]] = []
     for lister in listers:
         r = subprocess.run(lister, cwd=cwd, capture_output=True, text=True, errors="replace")
         if r.returncode != 0:
             detail = first_error(r.stdout + r.stderr) or "no `error` line"
             print(f"refusing: HARNESS-ERROR: the listing run exited {r.returncode} ({detail})", file=sys.stderr)
             return [], 2
-        listings.append({line.removesuffix(": test") for line in r.stdout.splitlines() if line.endswith(": test")})
-    ignored = listings[1] if len(listings) > 1 else set()
-    run = listings[0] - ignored
+        executables = listed_by_executable(r.stdout)
+        if executables is None:
+            print("refusing: HARNESS-ERROR: the listing ends no test executable's list with libtest's summary line", file=sys.stderr)
+            return [], 2
+        listings.append(executables)
+    split = runnable(listings)
+    if isinstance(split, str):
+        print(f"refusing: HARNESS-ERROR: {split}", file=sys.stderr)
+        return [], 2
+    run, ignored = split
     if not run:
         print("refusing: HARNESS-ERROR: the listing lists no test the run would run: the selection matches nothing", file=sys.stderr)
         return [], 2
