@@ -8,7 +8,7 @@
       "file": "big-code-analysis-ast/src/documentation/options.rs",
       "old": "            _ => Ok(default),\n",
       "new": "            _ if default == Some(Self::Elixir) => {\n                Err(CollectionError::UnsupportedProfile { language, profile: Self::Elixir })\n            }\n            _ => Ok(default),\n",
-      "expect": ["documentation::collector::elixir_tests::elixir_primary_fixture_documents_its_definition_group", "documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module", "documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget", "documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available"]
+      "expect": ["documentation::collector::elixir_tests::elixir_primary_fixture_documents_its_definition_group", "documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module", "documentation::collector::elixir_tests::elixir_pass_charges_every_loop_and_byte_scan", "documentation::collector::elixir_tests::elixir_pass_charges_the_collection_budget", "documentation::collector::tests::each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused"]
     },
     {
       "name": "elixir-pass-is-not-run",

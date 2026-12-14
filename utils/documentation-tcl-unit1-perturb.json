@@ -696,7 +696,7 @@
         "documentation::collector::tcl_tests::tcl_proc_after_a_quote_in_a_braced_word_is_deferred",
         "documentation::collector::tcl_tests::tcl_proc_after_a_dollar_at_the_end_of_a_word_is_deferred",
         "documentation::collector::tcl_tests::tcl_proc_in_a_file_with_carriage_return_line_ends_is_deferred",
-        "documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available"
+        "documentation::collector::tests::each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused"
       ]
     },
     {

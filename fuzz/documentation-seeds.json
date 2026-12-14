@@ -819,7 +819,7 @@
     ],
     "sha256": "ce646e523f0521572773a98f800e0cc2d89bad973db42910519b992dc24e74d3",
     "class": "incompatible-profile",
-    "provenance": "big-code-analysis-ast/src/documentation/collector/tests.rs::named_profiles_distinguish_deferred_incompatible_and_available",
+    "provenance": "big-code-analysis-ast/src/documentation/collector/tests.rs::each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused",
     "has_error": false
   },
   {

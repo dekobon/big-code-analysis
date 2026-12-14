@@ -20,7 +20,7 @@
       "new": "            _ if default == Some(Self::Shdoc) => {\n                Err(CollectionError::UnsupportedProfile { language, profile: Self::Shdoc })\n            }\n            _ => Ok(default),\n",
       "expect": [
         "documentation::collector::shdoc_tests::bash_tagged_run_documents_the_function_below",
-        "documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available",
+        "documentation::collector::tests::each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused",
         "documentation::text::literals::tests::bash_comment_projection_preserves_literal_backslash_newline",
         "documentation::collector::shdoc_tests::bash_functions_are_owners_without_documentation"
       ]

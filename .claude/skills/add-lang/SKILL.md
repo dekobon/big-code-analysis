@@ -732,7 +732,7 @@ Where each piece goes:
   follow: `fuzz/src/documentation/header.rs` (`LANGUAGES`,
   `PROFILES` with a new selector, `expected_profile`),
   `fuzz/generate_documentation_seeds.py`, and the profile list in
-  `named_profiles_distinguish_deferred_incompatible_and_available`
+  `each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused`
   (`documentation/collector/tests.rs`).
 - **Checker source hooks** (`checker/<lang>.rs`): the defaults read the
   legacy hooks of 3b. Override only where the convention differs from

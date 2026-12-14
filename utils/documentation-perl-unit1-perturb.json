@@ -8,7 +8,7 @@
       "file": "big-code-analysis-ast/src/documentation/options.rs",
       "old": "            _ => Ok(default),\n",
       "new": "            _ if default == Some(Self::Pod) => {\n                Err(CollectionError::UnsupportedProfile { language, profile: Self::Pod })\n            }\n            _ => Ok(default),\n",
-      "expect": ["documentation::collector::tests::named_profiles_distinguish_deferred_incompatible_and_available", "documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::perl_empty_source_has_the_file_owner_and_nothing_else"]
+      "expect": ["documentation::collector::tests::each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused", "documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::perl_empty_source_has_the_file_owner_and_nothing_else"]
     },
     {
       "name": "perl-reader-runs-for-every-profile",

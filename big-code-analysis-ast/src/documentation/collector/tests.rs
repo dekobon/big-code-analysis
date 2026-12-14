@@ -1096,7 +1096,7 @@ fn document_handles_are_index_qualified_even_for_one_shared_parse() {
     feature = "typescript"
 ))]
 #[test]
-fn named_profiles_distinguish_deferred_incompatible_and_available() {
+fn each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused() {
     let defaults = [
         (LANG::Rust, Profile::Rust),
         (LANG::Python, Profile::Python),

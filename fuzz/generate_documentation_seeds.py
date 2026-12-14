@@ -297,7 +297,7 @@ def build():
             [0, 0, 2],
             b"///audit\nfn f() {}",
             "incompatible-profile",
-            "tests.rs::named_profiles_distinguish_deferred_incompatible_and_available",
+            "tests.rs::each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused",
             False,
         ),
         # Retired profile tags (RDoc 14, phpDocumentor 8, helper 21): the
