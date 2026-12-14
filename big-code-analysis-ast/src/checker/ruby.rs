@@ -416,7 +416,7 @@ fn statement_before<'a, B: WorkBudget>(
 
 // Counts the statements `yard_block_above` reaches: a chain of trailing
 // comments decides its answer once, which no published fact shows.
-crate::observation::counter!(yard_block_steps);
+crate::observation::counter!(yard_block_steps, cfg(test));
 
 /// Whether YARD finds a block for `statement` on the two rows above it. A
 /// comment that trails an earlier statement on its own row is there only

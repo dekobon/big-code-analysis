@@ -219,12 +219,17 @@ Counter call sites are unconditional: a counted path calls `record()` in every b
 the call does depends on how its counter is declared
 (`big-code-analysis-ast/src/observation.rs`). A counter declared without a `cfg` argument
 counts in every build and gates only its reader. A counter declared with one keeps its count
-and its reader only under that gate, and its `record()` compiles to nothing elsewhere. Every
-counter on a per-unit path (per byte, per comparison, per search probe) is declared with a
-gate. The AST crate gates most of them on `cfg(any(test, feature = "test-support"))`, so they
-count in test builds and in builds with `test-support`, such as the benchmark build, and not
-in a release build; a few are gated on `cfg(test)` alone. The prepared seam is feature-gated
-too. Match and record the actual feature sets for base/candidate legacy comparisons.
+and its reader only under that gate, and its `record()` compiles to nothing elsewhere. The
+rule: a counter whose `record()` runs once per unit of a loop (per byte, node, comparison,
+step or search probe) is declared with a gate. Every such counter of the AST crate is. Most
+are gated on `cfg(any(test, feature = "test-support"))`, so they count in test builds and in
+builds with `test-support`, such as the benchmark build, and not in a release build. Those
+that only the crate's own tests read are gated on `cfg(test)` alone. Two counters of the root
+crate do not follow the rule yet: `const_binding_levels_read` (`src/metrics/abc/js_family.rs`)
+and `python_line_levels_read` (`src/metrics/loc/python.rs`). Each records once per ancestor
+level of a climb that the walk's memo bounds, counts in every build, and is read only by that
+crate's tests. The prepared seam is feature-gated too. Match and record the actual feature
+sets for base/candidate legacy comparisons.
 
 To add a source workload, register it in
 `big-code-analysis-bench/src/documentation/fixtures.rs`. Declare the operation, size ladder,

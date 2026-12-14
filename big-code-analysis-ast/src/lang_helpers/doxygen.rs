@@ -341,7 +341,7 @@ pub(crate) fn preproc_conditional<T: DoxygenRow>(node: &Node) -> bool {
 // Each conditional `conditional_declares` reads the children of. The memo
 // changes no answer, so only this count tells a memoised walk from a
 // quadratic one.
-crate::observation::counter!(conditionals_read);
+crate::observation::counter!(conditionals_read, cfg(test));
 
 /// [`conditional_declares_with_budget`] without a budget.
 #[must_use]

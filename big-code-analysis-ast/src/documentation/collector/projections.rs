@@ -933,7 +933,7 @@ pub(super) fn go_member_names<B: WorkBudget>(
 
 // Counts the nodes `go_ends_member_early` reads. No assertion on an index can tell
 // whether a nested body is read once or once for every member around it.
-crate::observation::counter!(member_reads);
+crate::observation::counter!(member_reads, cfg(test));
 
 // Go puts a semicolon at a line end after a name, a literal or a closing bracket, and a
 // comment that ends a line is such a line end. The grammar reads some members on past

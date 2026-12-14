@@ -1019,7 +1019,7 @@ crate::observation::counter!(
     positional_runs_collected,
     cfg(any(test, feature = "test-support"))
 );
-crate::observation::counter!(positional_predecessors);
+crate::observation::counter!(positional_predecessors, cfg(test));
 // Counts actual node-buffer pushes; legacy boundary and coverage paths never call it.
 crate::observation::counter!(
     members_materialized,

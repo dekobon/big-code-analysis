@@ -28,9 +28,11 @@
 //! elsewhere `record()` and `record_n()` compile to nothing; such a
 //! build has no accessor, so it has nothing to count for.
 //!
-//! **A counter on a per-unit path, one that records once per byte, per
-//! comparison or per search probe, is declared with a gate**, as one
-//! increment there is as large as the work it counts.
+//! **Declare a counter with a gate when its `record()` runs once per
+//! unit of a loop** (per byte, node, comparison, step or search probe),
+//! as one increment there is as large as the work it counts. Every such
+//! counter of this crate is gated; `docs/development/benchmarking.md`
+//! names the root crate's counters that are not.
 //!
 //! # Two crates, one macro
 //!
