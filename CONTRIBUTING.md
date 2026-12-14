@@ -331,6 +331,18 @@ Linux / macOS / Windows on every supported Python version,
 gated by a `dorny/paths-filter` job so Rust-only PRs skip it
 entirely.
 
+On Linux without [patchelf](https://github.com/NixOS/patchelf),
+`maturin develop` prints `Failed to set rpath for …
+libbig_code_analysis_py.so: Failed to execute 'patchelf'`. The
+warning is expected and harmless for these local builds, and the
+build continues. For an editable install, maturin only adds the cargo
+library search paths to the extension's RPATH, and the extension
+needs none: it links only system libraries (libc, libm, libgcc_s,
+libstdc++), which the dynamic loader finds without an RPATH. A wheel
+that bundles external shared libraries would need patchelf; this one
+bundles none, and release wheels are built in CI. Install patchelf
+(`pip install patchelf`) only if you want to silence the warning.
+
 The hand-written stubs `python/big_code_analysis/_native.pyi` and
 `vcs.pyi` are checked against the built extension by `make py-stubtest`
 (`mypy.stubtest`), which diffs names, signatures and defaults. After
