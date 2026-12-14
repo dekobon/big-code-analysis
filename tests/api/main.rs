@@ -38,9 +38,10 @@ mod book_documentation_examples;
 #[cfg(any(feature = "rust", feature = "python"))]
 mod book_library_examples;
 mod derive_eq_hash_ord;
-// test-lang-gates: hand-written(rust, java) — a `mod` declaration has no
-//     body to read; every item of the file but one Java test needs Rust
-#[cfg(any(feature = "rust", feature = "java"))]
+// test-lang-gates: hand-written(rust, java, go) — a `mod` declaration has
+//     no body to read; every item of the file but one Java and one Go test
+//     needs Rust
+#[cfg(any(feature = "rust", feature = "java", feature = "go"))]
 mod documentation_facade;
 mod documentation_variants;
 // The feature gate moved here from the `mod parser_reuse` wrapper the

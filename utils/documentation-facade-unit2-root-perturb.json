@@ -46,7 +46,8 @@
       "old": "        self.retain_directives = retain;",
       "new": "        self.retain_directives = false;",
       "expect": [
-        "documentation_facade::public_documentation_builders_and_error_traits_are_usable"
+        "documentation_facade::public_documentation_builders_and_error_traits_are_usable",
+        "documentation_facade::directive_evidence_reaches_the_collector_through_the_facade"
       ]
     },
     {
@@ -83,6 +84,15 @@
       "new": "(tree, ParseCompletion::Complete)",
       "expect": [
         "documentation_facade::a_file_read_from_a_path_is_cancelled_as_a_parsed_source_is"
+      ]
+    },
+    {
+      "name": "positional-stream-drops-directive-evidence",
+      "file": "big-code-analysis-ast/src/documentation/collector.rs",
+      "old": "                retain_directives: self.index.options.retain_directives,",
+      "new": "                retain_directives: false,",
+      "expect": [
+        "documentation_facade::directive_evidence_reaches_the_collector_through_the_facade"
       ]
     }
   ]

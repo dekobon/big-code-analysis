@@ -1282,6 +1282,64 @@ fn collection_options_reach_the_collector() {
     );
 }
 
+/// The two evidence options reach the collector through the facade, each on
+/// its own, on comments that are directives: a Go build constraint, and a
+/// detached comment beside it. expected: `//go:build linux` is 0..16 and
+/// `// note` 17..24; the blank row detaches both from the package clause,
+/// so neither is in a document, and each option keeps only its own kind.
+#[cfg(feature = "go")]
+#[test]
+fn directive_evidence_reaches_the_collector_through_the_facade() {
+    use big_code_analysis::documentation::{
+        CandidateDisposition::{self, Directive, Unattached},
+        DocumentationContext as GoContext, DocumentationOptions as GoOptions, SourcePiece,
+    };
+    use big_code_analysis::{Ast as GoAst, LANG, Source as GoSource};
+    let ast = GoAst::parse(GoSource::new(
+        LANG::Go,
+        b"//go:build linux\n// note\n\npackage p",
+    ))
+    .unwrap();
+    for (retain_unbound, retain_directives, expected) in [
+        (false, false, vec![]),
+        (false, true, vec![(Directive, vec![0..16])]),
+        (true, false, vec![(Unattached, vec![17..24])]),
+        (
+            true,
+            true,
+            vec![(Directive, vec![0..16]), (Unattached, vec![17..24])],
+        ),
+    ] {
+        let options = GoOptions::default()
+            .with_unbound_evidence(retain_unbound)
+            .with_directive_evidence(retain_directives);
+        let index = ast.documentation(GoContext::default(), options).unwrap();
+        assert_eq!(
+            (
+                index.options().unbound_evidence(),
+                index.options().directive_evidence()
+            ),
+            (retain_unbound, retain_directives)
+        );
+        assert_eq!(index.documents().len(), 0);
+        let evidence: Vec<(CandidateDisposition, Vec<std::ops::Range<usize>>)> = index
+            .evidence()
+            .map(|candidate| {
+                let fragment = index.evidence_fragment(candidate).unwrap();
+                let pieces = fragment.get().source().pieces();
+                (
+                    candidate.get().disposition(),
+                    pieces.iter().map(SourcePiece::range).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            evidence, expected,
+            "unbound={retain_unbound} directives={retain_directives}"
+        );
+    }
+}
+
 #[cfg(feature = "rust")]
 #[test]
 fn collection_errors_come_back_unchanged() {
