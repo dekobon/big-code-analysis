@@ -46,8 +46,10 @@ and ``$crate::<segment>`` (members of a brace group included) and every
 ``work``, ``node`` and ``source``. Rule 2 skips each item that a
 ``#[cfg(test)]`` or ``#[cfg(all(test, …))]`` attribute gates, at any
 depth, from the attribute to the item's ``;`` or closing ``}``, because
-the test modules of these files parse sources. Code after a test item is
-read again. The item's end is found with comments and literals masked,
+the test modules of these files parse sources. A ``const``, ``static``,
+``use``, ``type`` or ``extern crate`` item ends at its first ``;``
+outside every bracket, so a brace pair in its value does not end it
+early. Code after a test item is read again. The item's end is found with comments and literals masked,
 so a brace inside one does not move it.
 
 Scope and limits. The scan reads lines, not tokens. It skips a line
@@ -100,6 +102,13 @@ ALLOWED = {
 
 TEST_ATTR = re.compile(
     r"#\[\s*cfg\(\s*(?:test|all\(\s*test\b[^\[\]]*?\))\s*\)\s*\](?:\s*#\[[^\]]*\])*"
+)
+# An item that ends in a `;` and may hold a brace pair before it: a
+# `const` (not a `const fn`), a `static`, a `use`, a `type` alias or an
+# `extern crate`, after an optional visibility.
+SEMICOLON_ITEM = re.compile(
+    r"\s*(?:pub\s*(?:\([^()]*\)\s*)?)?"
+    r"(?:const\b(?!\s*(?:fn|unsafe|async|extern)\b)|static\b|use\b|type\b|extern\s+crate\b)"
 )
 CRATE_ROOT = re.compile(r"(?<![\w$])(?:\$crate|crate)\s*::")
 SUPER_CHAIN = re.compile(r"(?<![\w$])((?:super\s*::\s*)+)")
@@ -195,10 +204,25 @@ def _named(code: str, after: int) -> list[tuple[int, str]]:
 
 
 def _item_end(masked: str, i: int) -> int:
-    """Index just after the item that starts at `i`: its `;`, or the `}`
-    that closes its first `{`, outside any `(…)` or `[…]`."""
+    """Index just after the item that starts at `i`. An item that ends in
+    a `;` (`SEMICOLON_ITEM`) ends at its first `;` outside every `(…)`,
+    `[…]` and `{…}`; any other item at its first `;` or at the `}` that
+    closes its first `{`, outside any `(…)` or `[…]`."""
     depth = 0
     n = len(masked)
+    if SEMICOLON_ITEM.match(masked, i):
+        while i < n:
+            ch = masked[i]
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+                if depth < 0:
+                    return i
+            elif depth == 0 and ch == ";":
+                return i + 1
+            i += 1
+        return n
     while i < n:
         ch = masked[i]
         if ch in "([":

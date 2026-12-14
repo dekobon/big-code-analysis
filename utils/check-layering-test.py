@@ -232,6 +232,30 @@ class LayeringGate(unittest.TestCase):
         )
         self._assert_fails({"source.rs": text}, f"{SRC}/source.rs:4: allow-list")
 
+    def test_11g_a_test_item_that_ends_in_a_semicolon_is_skipped_to_it(self) -> None:
+        # A brace pair inside a `const` or `static` does not end the item:
+        # the `;` after it does, outside every bracket.
+        for keyword in ("const", "pub(crate) static"):
+            with self.subTest(keyword=keyword):
+                item = f"#[cfg(test)]\n{keyword} N: usize = {{ 1 }} + crate::checker::VALUE;\n"
+                self._assert_passes({"source.rs": item})
+                self._assert_passes({"source.rs": item.replace("{ 1 }", "[{ 1 }; 2][0]")})
+                # The production code after it is read again.
+                self._assert_fails(
+                    {"source.rs": item + "pub fn production() -> crate::checker::Checker { todo!() }\n"},
+                    f"{SRC}/source.rs:3: allow-list",
+                )
+        # `const fn` is a function: its body's `}` ends it.
+        self._assert_fails(
+            {
+                "source.rs": (
+                    "#[cfg(test)]\nconst fn n() -> usize { crate::checker::f() }\n"
+                    "const M: usize = crate::checker::VALUE;\n"
+                )
+            },
+            f"{SRC}/source.rs:3: allow-list",
+        )
+
     def test_11c_upward_dependency_in_a_source_test_still_fails(self) -> None:
         # The cut lifts rule 2 only: rule 1 has no test exemption.
         text = "#[cfg(test)]\nmod tests {\n    use crate::documentation::X;\n}\n"
