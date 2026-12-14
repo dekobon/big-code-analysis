@@ -178,6 +178,34 @@ mod tests {
     }
 
     #[test]
+    fn a_long_byte_charge_polls_at_each_interval_from_its_remainder() {
+        let budget = CollectionBudget::default();
+        budget.bytes(5).unwrap();
+        assert_eq!(budget.bytes.get(), 5);
+        let before = polls::observed();
+        budget.bytes(3 * BYTE_INTERVAL + 7).unwrap();
+        // expected: from 5 bytes, the interval fills after BYTE_INTERVAL - 5
+        // and twice more, three polls for 3 BYTE_INTERVAL - 5 bytes; the
+        // last 12 of the charge are the remainder.
+        assert_eq!(polls::observed() - before, 3);
+        assert_eq!(budget.bytes.get(), 12);
+        assert_eq!(budget.steps.get(), 0);
+    }
+
+    #[test]
+    fn a_cancellation_on_the_second_poll_of_one_byte_charge_propagates() {
+        let budget = CollectionBudget::default();
+        budget.bytes(5).unwrap();
+        let before = polls::observed();
+        let charged = cancel_after(2, || budget.bytes(3 * BYTE_INTERVAL + 7));
+        // expected: the first poll passes and the second, the one
+        // `cancel_after(2)` cancels, ends the charge with its error, before
+        // the third interval is reached.
+        assert_eq!(charged, Err(SourceError::Cancelled));
+        assert_eq!(polls::observed() - before, 2);
+    }
+
+    #[test]
     fn no_budget_never_polls_even_under_active_cancellation() {
         let flag = crate::cancel::ParseCancel::new();
         flag.cancel();

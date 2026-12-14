@@ -169,6 +169,16 @@
         "documentation::owner_sets::tests::growing_the_assessment_referrer_table_is_charged_row_by_row",
         "documentation::collector::cost_tests::referrer_tables_charge_each_row_they_grow_by"
       ]
+    },
+    {
+      "name": "long-charge-polls-once",
+      "file": "big-code-analysis-ast/src/documentation/budget.rs",
+      "old": "        while remaining >= interval - counter.get() {\n            remaining -= interval - counter.get();\n            counter.set(0);\n            self.checkpoint()?;\n        }\n",
+      "new": "        if remaining >= interval - counter.get() {\n            remaining -= interval - counter.get();\n            counter.set(0);\n            self.checkpoint()?;\n            remaining %= interval;\n        }\n",
+      "expect": [
+        "documentation::budget::tests::a_long_byte_charge_polls_at_each_interval_from_its_remainder",
+        "documentation::budget::tests::a_cancellation_on_the_second_poll_of_one_byte_charge_propagates"
+      ]
     }
   ]
 }
