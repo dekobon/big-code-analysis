@@ -147,7 +147,11 @@ for historical reference.
   whitespace, with an annotation that the pinned grammar cannot finish
   reading at the end of input, and `Ast::source()` and those two
   endpoints include that byte. Source such as `val s = "a@b"` or a
-  trailing `// @see` comment reaches the parser unchanged. The `bca`
+  trailing `// @see` comment reaches the parser unchanged. Source whose
+  text after the last newline holds both an `@` and a byte outside
+  ASCII, such as `val s = "é@x"`, still gains the `\n`, without the
+  scanner check, because C libraries differ on which non-ASCII
+  characters the scanner treats as whitespace. The `bca`
   CLI and the metric endpoints already end every file with one. A
   caller that adopts a Kotlin tree parsed with included ranges applies
   the same rule to the included bytes, which the grammar reads as one
