@@ -32,6 +32,16 @@
       "expect": [
         "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline"
       ]
+    },
+    {
+      "name": "kotlin-guard-reads-nul-as-whitespace",
+      "file": "big-code-analysis-ast/src/parser.rs",
+      "old": "    matches!(byte, b'\\t'..=b'\\r' | b' ')",
+      "new": "    matches!(byte, b'\\t'..=b'\\r' | b' ' | 0)",
+      "expect": [
+        "parser::tests::kotlin_final_newline_rule_decides_each_edge_row",
+        "parser::tests::kotlin_source_ending_in_an_annotation_line_left_unpadded_finishes_parsing"
+      ]
     }
   ]
 }

@@ -478,6 +478,136 @@ mod tests {
         }
     }
 
+    /// A label, a source, the byte ranges of it a parse includes (none: all
+    /// of it), and whether `kotlin_needs_final_newline` pads it.
+    type KotlinEdgeRow = (&'static str, &'static [u8], &'static [(usize, usize)], bool);
+
+    /// Inputs at the edges of the rule: a byte-order mark, a NUL, a block
+    /// comment that holds a `\n`, and a parse with included ranges, whose
+    /// decision is taken on the included bytes joined in order. The
+    /// process-isolated child parses each one as the rule decides.
+    const KOTLIN_FINAL_NEWLINE_EDGE_ROWS: [KotlinEdgeRow; 13] = [
+        // A mark in the tail pads without simulation (rule 2); one on an
+        // earlier row is not read, and the tail is simulated.
+        ("mark, then an annotation", b"\xef\xbb\xbf@Ann", &[], true),
+        (
+            "mark, then an annotation line",
+            b"\xef\xbb\xbfclass C\n@Ann",
+            &[],
+            true,
+        ),
+        (
+            "mark opening the annotation line",
+            b"class C\n\xef\xbb\xbf@Ann",
+            &[],
+            true,
+        ),
+        // A NUL is not whitespace: it neither ends an annotation nor lets
+        // an `@` after it lead its line.
+        ("NUL inside the name", b"class C\n@A\x00nn", &[], true),
+        ("NUL ending the name", b"class C\n@Ann\x00", &[], true),
+        ("NUL inside parentheses", b"class C\n@A(x\x00y", &[], true),
+        (
+            "NUL before the annotation",
+            b"class C\n\x00@Ann",
+            &[],
+            false,
+        ),
+        // The rule reads from the last `\n`, here inside the comment.
+        (
+            "after a comment's last row",
+            b"class C\n/* a\n*/ @Ann",
+            &[],
+            false,
+        ),
+        (
+            "getter after a comment's last row",
+            b"class C\n/* a\n*/ @A(x y",
+            &[],
+            false,
+        ),
+        (
+            "on the row after a comment",
+            b"class C\n/* a\n*/\n@Ann",
+            &[],
+            true,
+        ),
+        // Included bytes that end in an annotation the scanner cannot finish:
+        // the ranges stop before the `\n` that follows it, an excluded byte
+        // stands between the annotation and the start of its line, or one
+        // stands inside the name.
+        (
+            "ranges end in the annotation",
+            b"class C\n@Ann\nfun f() {}",
+            &[(0, 12)],
+            true,
+        ),
+        (
+            "excluded byte before the annotation",
+            b"class C\nX@Ann",
+            &[(0, 8), (9, 13)],
+            true,
+        ),
+        (
+            "excluded byte inside the name",
+            b"class C\n@An n",
+            &[(0, 11), (12, 13)],
+            true,
+        ),
+    ];
+
+    /// The bytes `start..end` of `source` as an included range, with the
+    /// row and column of each end.
+    #[cfg(all(feature = "c", feature = "cpp", feature = "kotlin", feature = "mozcpp"))]
+    fn included_range(source: &[u8], (start, end): (usize, usize)) -> tree_sitter::Range {
+        let point = |at: usize| {
+            let mut point = tree_sitter::Point::new(0, 0);
+            for &byte in &source[..at] {
+                if byte == b'\n' {
+                    point.row += 1;
+                    point.column = 0;
+                } else {
+                    point.column += 1;
+                }
+            }
+            point
+        };
+        tree_sitter::Range {
+            start_byte: start,
+            end_byte: end,
+            start_point: point(start),
+            end_point: point(end),
+        }
+    }
+
+    /// The bytes a parse of `source` reads: those of `included` in order, or
+    /// all of `source` when no range is given.
+    fn included_bytes(source: &[u8], included: &[(usize, usize)]) -> Vec<u8> {
+        if included.is_empty() {
+            return source.to_vec();
+        }
+        included
+            .iter()
+            .flat_map(|&(start, end)| &source[start..end])
+            .copied()
+            .collect()
+    }
+
+    #[test]
+    fn kotlin_final_newline_rule_decides_each_edge_row() {
+        for (label, source, included, padded) in KOTLIN_FINAL_NEWLINE_EDGE_ROWS {
+            assert_eq!(
+                super::kotlin_needs_final_newline(&included_bytes(source, included)),
+                padded,
+                "{label}: {}",
+                source.escape_ascii()
+            );
+        }
+        // Read whole, the buffer of the excluded-byte row has no `@` that
+        // leads its line: the decision needs the joined included bytes.
+        assert!(!super::kotlin_needs_final_newline(b"class C\nX@Ann"));
+    }
+
     /// `kotlin_needs_final_newline` skips the line-leading `@`s a stopped run
     /// has passed. expected: the same answer as a run from every one of them,
     /// on every tail of up to eight bytes over the bytes the loop treats
@@ -693,6 +823,30 @@ mod tests {
             unpadded > 0 && padded > 0,
             "{unpadded} unpadded, {padded} padded"
         );
+        // Each edge row as the rule decides it: a padded row gains a `\n`,
+        // and a row parsed with included ranges a range over that `\n`, so
+        // the scanner reads it after the included bytes.
+        for (label, source, included, _) in KOTLIN_FINAL_NEWLINE_EDGE_ROWS {
+            let mut input = source.to_vec();
+            let mut ranges = Vec::new();
+            for &range in included {
+                ranges.push(included_range(&input, range));
+            }
+            let pad = super::kotlin_needs_final_newline(&included_bytes(source, included));
+            let decision = if pad { "padded" } else { "unpadded" };
+            writeln!(out, "{decision} edge row: {label}").expect("write stdout");
+            out.flush().expect("flush stdout");
+            if pad {
+                input.push(b'\n');
+                if !included.is_empty() {
+                    ranges.push(included_range(&input, (source.len(), input.len())));
+                }
+            }
+            parser
+                .set_included_ranges(&ranges)
+                .expect("ordered, disjoint ranges");
+            assert!(parser.parse(&input, None).is_some(), "{label}");
+        }
         writeln!(out, "{KOTLIN_SWEEP_SENTINEL}").expect("write stdout");
         out.flush().expect("flush stdout");
     }
