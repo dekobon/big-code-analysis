@@ -9,8 +9,10 @@ use std::ops::Range;
 pub(super) enum LiteralPolicy {
     PythonCooked,
     Raw,
+    // Only an `all-languages` build denies dead code (`lib.rs`); without any
+    // language the whole enum is dead and rustc names no variant.
     #[cfg_attr(
-        not(test),
+        all(not(test), feature = "all-languages"),
         expect(
             dead_code,
             reason = "staged for the Tcl Ruff namespace-preamble adapter"
@@ -18,7 +20,7 @@ pub(super) enum LiteralPolicy {
     )]
     TclQuoted,
     #[cfg_attr(
-        not(test),
+        all(not(test), feature = "all-languages"),
         expect(
             dead_code,
             reason = "staged for the Tcl Ruff namespace-preamble adapter"
