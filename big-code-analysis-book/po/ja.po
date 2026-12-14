@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: big-code-analysis Documentation\n"
-"POT-Creation-Date: 2026-12-10T15:04:08-08:00\n"
+"POT-Creation-Date: 2026-12-13T18:00:13-08:00\n"
 "PO-Revision-Date: 2026-07-21\n"
 "Last-Translator: big-code-analysis maintainers\n"
 "Language-Team: Japanese\n"
@@ -357,7 +357,7 @@ msgstr "C"
 msgid "C/C++"
 msgstr "C/C++"
 
-#: src/languages.md:12 src/metrics.md:2182 src/recipes/thresholds.md:106
+#: src/languages.md:12 src/metrics.md:2185 src/recipes/thresholds.md:106
 msgid "C#"
 msgstr "C#"
 
@@ -369,7 +369,7 @@ msgstr "Elixir"
 msgid "Go"
 msgstr "Go"
 
-#: src/languages.md:15 src/metrics.md:2181 src/recipes/thresholds.md:109
+#: src/languages.md:15 src/metrics.md:2184 src/recipes/thresholds.md:109
 msgid "Groovy"
 msgstr "Groovy"
 
@@ -377,7 +377,7 @@ msgstr "Groovy"
 msgid "Irules"
 msgstr "Irules"
 
-#: src/languages.md:17 src/metrics.md:2179 src/recipes/thresholds.md:110
+#: src/languages.md:17 src/metrics.md:2182 src/recipes/thresholds.md:110
 msgid "Java"
 msgstr "Java"
 
@@ -386,7 +386,7 @@ msgid "JavaScript"
 msgstr "JavaScript"
 
 #: src/languages.md:19 src/metrics.md:167 src/metrics.md:169
-#: src/metrics.md:2180 src/recipes/thresholds.md:112
+#: src/metrics.md:2183 src/recipes/thresholds.md:112
 msgid "Kotlin"
 msgstr "Kotlin"
 
@@ -660,9 +660,9 @@ msgstr "`groovydoc`"
 msgid "`Irules`"
 msgstr "`irules`"
 
-#: src/languages.md:125 src/library/cargo-features.md:50
-msgid "`irules`"
-msgstr "`irules`"
+#: src/languages.md:125
+msgid "`bca-irules`"
+msgstr "`bca-irules`"
 
 #: src/languages.md:126
 #, fuzzy
@@ -784,9 +784,13 @@ msgstr "`typescript`"
 msgid "`Ccomment`"
 msgstr "\"comment\""
 
-#: src/languages.md:141 src/languages.md:142
-msgid "`helper`"
-msgstr "`helper`"
+#: src/languages.md:141 src/languages.md:142 src/python/metrics.md:118
+#: src/python/metrics.md:119 src/python/metrics.md:121
+#: src/python/metrics.md:122 src/python/metrics.md:124
+#: src/python/metrics.md:125 src/python/metrics.md:126
+#: src/python/metrics.md:128
+msgid "none"
+msgstr "なし"
 
 #: src/languages.md:141 src/languages.md:142
 msgid "No declaration model"
@@ -798,20 +802,20 @@ msgstr ""
 
 #: src/languages.md:144
 msgid ""
-"The `phpdocumentor` profile for `Php` and `rdoc` for `Ruby` are recognized "
-"alternates that return `CollectionError::AdapterUnavailable`, which does not "
-"mean the source has no documentation. A profile for another language returns "
+"A helper grammar has no profile: its index's `profile()` is `None`. The "
+"phpDocumentor file-first convention for `Php` and RDoc for `Ruby` have no "
+"adapter and no `Profile` yet. A profile for another language returns "
 "`UnsupportedProfile`. The [form inventory](https://github.com/dekobon/big-"
 "code-analysis/blob/main/docs/development/documentation_extraction_cases.md) "
 "lists required forms; it is not a claim that every adapter implements them."
 msgstr ""
-"`Php` の `phpdocumentor` プロファイルと `Ruby` の `rdoc` プロファイルは、認識"
-"される代替プロファイルですが `CollectionError::AdapterUnavailable` を返しま"
-"す。これはソースに文書がないことを意味しません。他の言語のプロファイルを指定"
-"すると `UnsupportedProfile` が返ります。[形式の一覧](https://github.com/"
-"dekobon/big-code-analysis/blob/main/docs/development/"
-"documentation_extraction_cases.md)は必要な形式を列挙したもので、すべてのアダ"
-"プターがそれらを実装しているという意味ではありません。"
+"ヘルパー文法にはプロファイルがなく、そのインデックスの `profile()` は `None` "
+"です。`Php` の phpDocumentor のファイル優先の規約と `Ruby` の RDoc には、まだ"
+"アダプターも `Profile` もありません。他の言語のプロファイルを指定すると "
+"`UnsupportedProfile` が返ります。[形式の一覧](https://github.com/dekobon/big-"
+"code-analysis/blob/main/docs/development/documentation_extraction_cases.md)は"
+"必要な形式を列挙したもので、すべてのアダプターがそれらを実装しているという意"
+"味ではありません。"
 
 #: src/languages.md:150
 #, fuzzy
@@ -1366,7 +1370,7 @@ msgstr ""
 "規則を字義どおり適用すると過剰カウントになる場合に、規則集合を絞り込んでいま"
 "す。"
 
-#: src/metrics.md:154 src/metrics.md:2177 src/recipes/thresholds.md:101
+#: src/metrics.md:154 src/metrics.md:2180 src/recipes/thresholds.md:101
 msgid "Language"
 msgstr "言語"
 
@@ -2179,7 +2183,7 @@ msgstr ""
 "因は、この演算子カウントの選択です。"
 
 #: src/metrics.md:270 src/metrics.md:330 src/metrics.md:525 src/metrics.md:1134
-#: src/metrics.md:1568 src/metrics.md:2264 src/metrics-vcs.md:82
+#: src/metrics.md:1571 src/metrics.md:2267 src/metrics-vcs.md:82
 #: src/metrics-vcs.md:125 src/metrics-vcs.md:188 src/metrics-vcs.md:230
 #: src/metrics-vcs.md:299 src/metrics-vcs.md:339 src/metrics-vcs.md:488
 #: src/metrics-vcs.md:529
@@ -2234,9 +2238,9 @@ msgstr ""
 "とに特殊化されています。"
 
 #: src/metrics.md:291 src/metrics.md:378 src/metrics.md:658 src/metrics.md:1088
-#: src/metrics.md:1419 src/metrics.md:1583 src/metrics.md:1917
-#: src/metrics.md:1961 src/metrics.md:2040 src/metrics.md:2131
-#: src/metrics.md:2193 src/metrics.md:2230 src/metrics.md:2276
+#: src/metrics.md:1422 src/metrics.md:1586 src/metrics.md:1920
+#: src/metrics.md:1964 src/metrics.md:2043 src/metrics.md:2134
+#: src/metrics.md:2196 src/metrics.md:2233 src/metrics.md:2279
 #: src/metrics-vcs.md:98 src/metrics-vcs.md:133 src/metrics-vcs.md:158
 #: src/metrics-vcs.md:199 src/metrics-vcs.md:239 src/metrics-vcs.md:267
 #: src/metrics-vcs.md:310 src/metrics-vcs.md:350 src/metrics-vcs.md:418
@@ -3973,10 +3977,43 @@ msgid ""
 "are its rows. A comment is documentation in Python only in Sphinx's `#:` "
 "form: consecutive `#:` lines directly above one of those attribute "
 "assignments or aliases, or a `#:` after the code on its line (`MAX = 10  #: "
-"in bytes`). A plain `#` line breaks a `#:` block."
+"in bytes`). A plain `#` line breaks a `#:` block. DLOC applies the same top-"
+"level rule to `#:` comments. For `#:` this is a known difference from "
+"Sphinx, which also reads a `#:` comment in an `if`, `with`, loop or `try` "
+"suite, such as `if TYPE_CHECKING:`."
 msgstr ""
+"Python では、裸の文字列文（値が捨てられる文字列）はすべてコメント行ですが、"
+"DLOC になるのは Python が文書として読む位置にあるものだけで、[PEP 257]"
+"(https://peps.python.org/pep-0257/) に従います。対象は、モジュール、クラス、"
+"関数の最初の文（`__doc__` に格納される文字列で、f 文字列やバイト列ではなく "
+"`str` リテラルでなければなりません）、任意の docstring に続く文字列、そして _"
+"属性 docstring_ です。属性 docstring は、モジュールまたはクラスのレベルで名前"
+"または `type` エイリアスへの代入の直後に置かれたもの、あるいはクラスの "
+"`__init__` の先頭で `self.<name>` への代入（単独でもターゲットのタプルの中で"
+"も可）の直後に置かれたもので、[Sphinx autodoc](https://www.sphinx-doc.org/en/"
+"master/usage/extensions/autodoc.html) が読み取ります。Sphinx は `if`、"
+"`with`、ループ、`try` のスイートの中にあるそのような代入も読み取りますが、"
+"PEP 257 が挙げているのはトップレベルだけであり、DLOC はこの点で PEP に従いま"
+"す。[PEP 258](https://peps.python.org/pep-0258/#additional-docstrings) は、属"
+"性 docstring に続く文字列も対象に含めます。それらの間にあるコメントは文として"
+"数えません。それ以外の裸の文字列、たとえば関数の途中でコメントアウトしたコー"
+"ドを囲む三重引用符の文字列は、コメント行のままで、MI では `#` コメントと同様"
+"に計上されます。これは、複数行にわたる裸の文字列をすべて対象とする [radon]"
+"(https://radon.readthedocs.io/) の `multi` より狭い定義です。コードも含む "
+"docstring の行（`def f(): \"\"\"doc\"\"\"`）はコードでもあります。暗黙に連結"
+"されたリテラル（`\"\"\"doc\"\"\" \"more\"`）は 1 つの文字列であり、文字列の裸"
+"のタプルは文字列ではありません。これは、Halstead が裸の文字列の被演算子を除外"
+"するときに使うのと同じ判定です。括弧で囲まれた文字列（`(\"\"\"doc\"\"\")`）は"
+"同じ文字列です。CPython が括弧を取り除くためで、その `(` と `)` の行もその文"
+"字列の行です。Python でコメントが文書になるのは Sphinx の `#:` 形式だけです。"
+"対象は、上記の属性代入またはエイリアスのいずれかの直上に連続する `#:` 行と、"
+"同じ行のコードの後ろに置かれた `#:`（`MAX = 10  #: in bytes`）です。通常の "
+"`#` 行は `#:` ブロックを区切ります。DLOC は `#:` コメントにも同じトップレベル"
+"の規則を適用します。`#:` については、これは Sphinx との既知の差異です。"
+"Sphinx は `if TYPE_CHECKING:` のような `if`、`with`、ループ、`try` のスイート"
+"の中にある `#:` コメントも読み取ります。"
 
-#: src/metrics.md:1342
+#: src/metrics.md:1345
 msgid ""
 "Go, Ruby and Lua have no marker to read, so a comment is documentation by "
 "where it sits, decided once per _run_: the chain of comment siblings on "
@@ -3984,7 +4021,7 @@ msgid ""
 "never joins one, and a blank row ends one):"
 msgstr ""
 
-#: src/metrics.md:1347
+#: src/metrics.md:1350
 msgid ""
 "Go: a run directly above a declaration is [go/doc](https://pkg.go.dev/go/"
 "doc)'s lead comment, where a declaration is the package clause, a `func` or "
@@ -3995,7 +4032,7 @@ msgid ""
 "documentation, and is not counted."
 msgstr ""
 
-#: src/metrics.md:1355
+#: src/metrics.md:1358
 msgid ""
 "Ruby: a run directly above a `def`, `def self.`, `class`, `module`, `class "
 "<< Const`, a constant or class-variable assignment (`MAX = 10`, `Foo::BAR = "
@@ -4020,7 +4057,7 @@ msgid ""
 "in a namespace body but never in a method's."
 msgstr ""
 
-#: src/metrics.md:1379
+#: src/metrics.md:1382
 msgid ""
 "Lua: a run that opens with an [LDoc](https://lunarmodules.github.io/ldoc/) "
 "`---` row (a row of dashes alone opens too; `--- x ---` is LDoc's end marker "
@@ -4048,18 +4085,18 @@ msgid ""
 "instead (LuaLS's `---@type` on a local), as PHP's in-body `@var` does."
 msgstr ""
 
-#: src/metrics.md:1407
+#: src/metrics.md:1410
 msgid ""
 "Nothing else counts: an Elixir `@doc` heredoc is an assignment the compiler "
 "stores and is code, and Bash, Tcl and iRules have no documentation syntax."
 msgstr ""
 
-#: src/metrics.md:1411
+#: src/metrics.md:1414
 #, fuzzy
 msgid "The counts satisfy a few useful identities:"
 msgstr "5 つのカウントは、いくつかの有用な恒等式を満たします。"
 
-#: src/metrics.md:1421
+#: src/metrics.md:1424
 msgid ""
 "**SLOC** is what most people mean colloquially by \"lines of code\". It is "
 "the canonical size proxy, but is sensitive to formatting and not portable "
@@ -4069,7 +4106,7 @@ msgstr ""
 "なサイズの代理指標ですが、フォーマットの影響を受けやすく、言語の慣習をまたい"
 "だ移植性はありません。"
 
-#: src/metrics.md:1424
+#: src/metrics.md:1427
 #, fuzzy
 msgid ""
 "**PLOC** strips away the visual noise. It is the measure to gate file length "
@@ -4078,7 +4115,7 @@ msgstr ""
 "**PLOC** は視覚的なノイズを取り除いたものです。後述の保守容易性指数の公式の内"
 "部で使われるサイズ指標です。"
 
-#: src/metrics.md:1427
+#: src/metrics.md:1430
 msgid ""
 "**LLOC** is the most reliable _statement_ count. It is the right measure if "
 "you are budgeting test cases per statement, or comparing the density of a "
@@ -4087,7 +4124,7 @@ msgstr ""
 "**LLOC** は最も信頼できる _文_ の数です。文ごとのテストケースを見積もる場合"
 "や、Python ファイルと Java ファイルの密度を比較する場合に適した指標です。"
 
-#: src/metrics.md:1430
+#: src/metrics.md:1433
 #, fuzzy
 msgid ""
 "**CLOC**, combined with PLOC, gives you a _comment density_: `CLOC / PLOC` "
@@ -4098,7 +4135,7 @@ msgstr ""
 "PLOC` は、ファイルのどれだけがドキュメントでどれだけが実装かを示す、大まかな"
 "がら有用な代理指標です。"
 
-#: src/metrics.md:1433
+#: src/metrics.md:1436
 #, fuzzy
 msgid ""
 "**BLANK** is mostly diagnostic: a file with a very low BLANK proportion is "
@@ -4107,14 +4144,14 @@ msgstr ""
 "**BLANK** は主に診断用です。BLANK の割合が非常に低いファイルは、読みにくいこ"
 "とが多いためです。"
 
-#: src/metrics.md:1435
+#: src/metrics.md:1438
 msgid ""
 "**DLOC** is the slice of CLOC that is documentation: doc comments, "
 "docstrings, POD. `CLOC − DLOC` is the count of working comments, the "
 "numerator of the Maintainability Index's SEI comment share."
 msgstr ""
 
-#: src/metrics.md:1439
+#: src/metrics.md:1442
 #, fuzzy
 msgid ""
 "LOC variants are used well beyond raw size. They are the most common input "
@@ -4135,11 +4172,11 @@ msgstr ""
 "ディングスタイルの 10 倍の違いが LOC の 2 倍の違いを生み得ること — こそが、こ"
 "の章にこれほど多くの他のメトリクスがある理由です。"
 
-#: src/metrics.md:1450
+#: src/metrics.md:1453
 msgid "Maintainability Index (MI)"
 msgstr "保守容易性指数（MI）"
 
-#: src/metrics.md:1452
+#: src/metrics.md:1455
 #, fuzzy
 msgid ""
 "The **Maintainability Index** is a composite metric that rolls several of "
@@ -4170,7 +4207,7 @@ msgstr ""
 "組み合わせは、Halstead ボリューム、循環的複雑度、コード行数、コメント密度を使"
 "うものでした。"
 
-#: src/metrics.md:1468
+#: src/metrics.md:1471
 #, fuzzy
 msgid ""
 "big-code-analysis reports the three formulas that have stuck in practice. "
@@ -4182,7 +4219,7 @@ msgstr ""
 "キーでネストされます（ドット区切りのしきい値名は `mi.original`、`mi.sei`、"
 "`mi.visual_studio`）。"
 
-#: src/metrics.md:1481
+#: src/metrics.md:1484
 msgid ""
 "`mi.original` is the Coleman–Oman formula. It can be negative for "
 "pathological files."
@@ -4190,7 +4227,7 @@ msgstr ""
 "`mi.original` は Coleman–Oman の公式です。病的なファイルでは負になることがあ"
 "ります。"
 
-#: src/metrics.md:1483
+#: src/metrics.md:1486
 #, fuzzy
 msgid ""
 "`mi.sei` is the Software Engineering Institute's refinement, which adds a "
@@ -4209,7 +4246,7 @@ msgstr ""
 "（`[0, 1]` の比率ではありません）、コードはこのパーセント値をそのまま SEI 項"
 "に与えます（`src/metrics/mi.rs` と issue #241 を参照）。"
 
-#: src/metrics.md:1491
+#: src/metrics.md:1494
 #, fuzzy
 msgid ""
 "`mi.visual_studio` is the linear rescaling Microsoft chose for [Visual "
@@ -4222,7 +4259,7 @@ msgstr ""
 "で、スコアは `[0, 100]` にクランプされ、信号機方式で開発者に表示されます。緑"
 "は 20 以上、黄は 10 以上、赤はそれ未満です。"
 
-#: src/metrics.md:1496
+#: src/metrics.md:1499
 msgid ""
 "The size term is `PLOC`, the rows that carry code (#1607). Comment, "
 "documentation and blank rows never enter it, so a `// TODO`, a commented-out "
@@ -4233,7 +4270,7 @@ msgid ""
 "stays counted."
 msgstr ""
 
-#: src/metrics.md:1504
+#: src/metrics.md:1507
 msgid ""
 "Documentation also leaves both sides of `CM` in every language (#1597), so a "
 "function's `mi.sei` is the same with and without its `///` block, its "
@@ -4244,7 +4281,7 @@ msgid ""
 "is unmoved."
 msgstr ""
 
-#: src/metrics.md:1512
+#: src/metrics.md:1515
 msgid ""
 "Two details differ from some published statements of the SEI formula. Its "
 "`ln` matches `mi.original`'s; releases before #1607 took `log2` of the "
@@ -4253,12 +4290,12 @@ msgid ""
 "several times across ordinary comment densities."
 msgstr ""
 
-#: src/metrics.md:1518
+#: src/metrics.md:1521
 #, fuzzy
 msgid "Charging documentation"
 msgstr "コードドキュメント"
 
-#: src/metrics.md:1520
+#: src/metrics.md:1523
 msgid ""
 "With `mi_charges_docs` on, `mi.sei` counts documentation as comment: it "
 "takes its comment share as `CLOC / SLOC`, the inputs that releases without "
@@ -4270,13 +4307,13 @@ msgid ""
 "It changes no other metric: `loc.dloc` is reported either way."
 msgstr ""
 
-#: src/metrics.md:1530
+#: src/metrics.md:1533
 #, fuzzy
 msgid "Library: `MetricsOptions::default().with_mi_charges_docs(true)`."
 msgstr ""
 "ライブラリ: `MetricsOptions::default().with_count_cyclomatic_try(false)`。"
 
-#: src/metrics.md:1531
+#: src/metrics.md:1534
 #, fuzzy
 msgid ""
 "CLI: `--mi-charges-docs` (or `--mi-charges-docs=false` to say the default "
@@ -4287,19 +4324,19 @@ msgstr ""
 "イリアス）、あるいは `bca.toml` の `cyclomatic_count_try = false`（CLI の値は"
 "どちらの方向でもこのキーを上書きします）。"
 
-#: src/metrics.md:1534
+#: src/metrics.md:1537
 msgid ""
 "Python: `mi_charges_docs=True` on `analyze`, `analyze_source`, "
 "`analyze_batch`, `analyze_paths` and `Ast.metrics`."
 msgstr ""
 
-#: src/metrics.md:1536
+#: src/metrics.md:1539
 msgid ""
 "The REST server has no request field for it; an embedder sets "
 "`WebMetricsCfg::with_mi_charges_docs`."
 msgstr ""
 
-#: src/metrics.md:1539
+#: src/metrics.md:1542
 msgid ""
 "The LOC inputs it reads are the current ones, so a Python file whose "
 "docstring is an implicit concatenation (`\"\"\"doc\"\"\" \"more\"`) or whose "
@@ -4307,7 +4344,7 @@ msgid ""
 "comment share from a release that classified those rows the other way."
 msgstr ""
 
-#: src/metrics.md:1545
+#: src/metrics.md:1548
 msgid ""
 "A baseline records which mode wrote it, and `bca check --baseline` warns "
 "when it reads `mi.*` entries under the other mode. Only `mi.sei` entries can "
@@ -4320,7 +4357,7 @@ msgid ""
 "names the mode in force."
 msgstr ""
 
-#: src/metrics.md:1556
+#: src/metrics.md:1559
 msgid ""
 "A baseline also records the MI formula revision that computed its values "
 "(`mi_formula` in `[provenance]`; revision 2 since #1607, and an unstamped "
@@ -4330,7 +4367,7 @@ msgid ""
 "baseline`."
 msgstr ""
 
-#: src/metrics.md:1563
+#: src/metrics.md:1566
 #, fuzzy
 msgid ""
 "Arie van Deursen's blog post [_Think Twice Before Using the Maintainability "
@@ -4343,7 +4380,7 @@ msgstr ""
 "com/2014/08/29/think-twice-before-using-the-maintainability-index/) にまとめ"
 "られています。"
 
-#: src/metrics.md:1570
+#: src/metrics.md:1573
 #, fuzzy
 msgid ""
 "The implementation is purely arithmetic: `src/metrics/mi.rs` consumes the "
@@ -4363,7 +4400,7 @@ msgstr ""
 "未定義です。big-code-analysis は、SLOC がゼロまたは Halstead ボリュームがゼロ"
 "のファイルに対して `0.0` を返します。"
 
-#: src/metrics.md:1585
+#: src/metrics.md:1588
 #, fuzzy
 msgid ""
 "MI was _originally_ designed as a portfolio-level score: \"how much "
@@ -4376,7 +4413,7 @@ msgstr ""
 "なシステムではリリースをまたいでかなり安定しており、システムが「レガシー」の"
 "象限に入る前に目に見えて低下する傾向があります。"
 
-#: src/metrics.md:1590
+#: src/metrics.md:1593
 #, fuzzy
 msgid ""
 "The common use is the **Visual Studio traffic-light rendering**: Visual "
@@ -4394,11 +4431,11 @@ msgstr ""
 "サーモスタットではなく煙探知機として扱ってください。急激な低下は有用なシグナ"
 "ルですが、絶対値はノイズが多いのです。"
 
-#: src/metrics.md:1597
+#: src/metrics.md:1600
 msgid "NArgs"
 msgstr "NArgs"
 
-#: src/metrics.md:1599
+#: src/metrics.md:1602
 #, fuzzy
 msgid ""
 "**NArgs** counts the number of arguments declared by a function, method, or "
@@ -4419,7 +4456,7 @@ msgstr ""
 "P200000009044/9780136083252)（2008 年）で目立つ形で再度述べられました。同書"
 "は 3 引数を緩やかな上限として提案しています。"
 
-#: src/metrics.md:1608
+#: src/metrics.md:1611
 #, fuzzy
 msgid ""
 "big-code-analysis splits the count by callable kind: every aggregate is "
@@ -4444,11 +4481,11 @@ msgstr ""
 "フォルト引数、可変長引数、キーワード専用引数、分割代入されたパラメータを言語"
 "ごとに一貫して処理します。"
 
-#: src/metrics.md:1622
+#: src/metrics.md:1625
 msgid "Macro-obscured C-family declarators"
 msgstr ""
 
-#: src/metrics.md:1624
+#: src/metrics.md:1627
 msgid ""
 "C, C++, Mozcpp and Objective-C are parsed without running the preprocessor, "
 "so a function-like macro standing where the declared name belongs is still "
@@ -4456,7 +4493,7 @@ msgid ""
 "javase/21/docs/specs/jni/) shim:"
 msgstr ""
 
-#: src/metrics.md:1635
+#: src/metrics.md:1638
 msgid ""
 "Read as written, `RUN_STATS_METHOD(allocate)` is the declarator and `(JNIEnv "
 "*env, jclass clazz)` belongs to the return type: one argument. big-code-"
@@ -4469,7 +4506,7 @@ msgid ""
 "unaffected, as is C++ `operator()`."
 msgstr ""
 
-#: src/metrics.md:1646
+#: src/metrics.md:1649
 msgid ""
 "The space is named for the **macro**, not the function. There is no other "
 "candidate: the real symbol is assembled by `##` token pasting and never "
@@ -4479,11 +4516,11 @@ msgid ""
 "overload set."
 msgstr ""
 
-#: src/metrics.md:1653
+#: src/metrics.md:1656
 msgid "What the threshold gate measures"
 msgstr "しきい値ゲートが測定するもの"
 
-#: src/metrics.md:1655
+#: src/metrics.md:1658
 msgid ""
 "`bca check --threshold nargs=N` gates each callable on **its own** parameter "
 "list, which is what every comparable tool measures: [RuboCop `Metrics/"
@@ -4497,7 +4534,7 @@ msgid ""
 "html) all count one callable at a time."
 msgstr ""
 
-#: src/metrics.md:1666
+#: src/metrics.md:1669
 #, fuzzy
 msgid ""
 "This is _not_ the serialized `total`. The `function_args` and `closure_args` "
@@ -4517,7 +4554,7 @@ msgstr ""
 "示唆する対処であるパラメータ削減は、違反を解消できる対処ではありませんでし"
 "た。"
 
-#: src/metrics.md:1675
+#: src/metrics.md:1678
 msgid ""
 "The number the gate does read is serialized as `value`, added in [\\#1236]"
 "(https://github.com/dekobon/big-code-analysis/issues/1236) so a JSON-"
@@ -4526,7 +4563,7 @@ msgid ""
 "did not."
 msgstr ""
 
-#: src/metrics.md:1681
+#: src/metrics.md:1684
 #, fuzzy
 msgid ""
 "Nothing escapes the narrower rule. In the twelve grammars whose closures "
@@ -4544,13 +4581,13 @@ msgstr ""
 "の引数は外側の関数にしか帰属できません。その場合、違反者行は内訳を表示しま"
 "す。"
 
-#: src/metrics.md:1693
+#: src/metrics.md:1696
 msgid ""
 "The split identifies how many arguments come from the enclosing signature "
 "and how many come from lambdas."
 msgstr ""
 
-#: src/metrics.md:1696
+#: src/metrics.md:1699
 msgid ""
 "Both lists are read from the per-language role tables rather than maintained "
 "by hand: a language is in the first when every kind its `Closure` row owns "
@@ -4560,17 +4597,17 @@ msgid ""
 "Bash, C, Tcl and iRules have no closure at all)."
 msgstr ""
 
-#: src/metrics.md:1703
+#: src/metrics.md:1706
 msgid "Primary constructors"
 msgstr ""
 
-#: src/metrics.md:1705
+#: src/metrics.md:1708
 msgid ""
 "A Kotlin primary constructor and a C# 12 primary constructor — a positional "
 "`record` included — have no body, only a parameter list in the class header:"
 msgstr ""
 
-#: src/metrics.md:1718
+#: src/metrics.md:1721
 msgid ""
 "Each opens a function space of its own, named after its class and spanning "
 "the list, so it is gated like any other callable: the row above reads `D::D: "
@@ -4589,14 +4626,14 @@ msgid ""
 "function's spaceless lambdas add to its own, so the row's split shows them."
 msgstr ""
 
-#: src/metrics.md:1737
+#: src/metrics.md:1740
 msgid ""
 "The space is the list and nothing more, so a [suppression marker](commands/"
 "suppression.md) has to sit _inside_ it — a marker on the line above binds to "
 "no function, as for any other callable:"
 msgstr ""
 
-#: src/metrics.md:1742
+#: src/metrics.md:1745
 msgid ""
 "```kotlin\n"
 "data class Row(\n"
@@ -4606,14 +4643,14 @@ msgid ""
 "```"
 msgstr ""
 
-#: src/metrics.md:1749
+#: src/metrics.md:1752
 msgid ""
 "A parameterless `class G()` opens a space with no code in it, so its `mi.*` "
 "read the `0.0` placeholder that [Maintainability Index](#maintainability-"
 "index-mi) describes and `bca check` and `bca report` skip."
 msgstr ""
 
-#: src/metrics.md:1754
+#: src/metrics.md:1757
 msgid ""
 "Two things a reader of the rows will meet. A classic constructor beside a "
 "primary one shares its name — C#'s `H::H` twice, one per spelling — and `bca "
@@ -4624,18 +4661,18 @@ msgid ""
 "the primary is named after the class."
 msgstr ""
 
-#: src/metrics.md:1763
+#: src/metrics.md:1766
 #, fuzzy
 msgid "Record headers"
 msgstr "header"
 
-#: src/metrics.md:1765
+#: src/metrics.md:1768
 msgid ""
 "A Java or Groovy `record` declares its components in its header and, unless "
 "the body writes one, gets its canonical constructor from the compiler:"
 msgstr ""
 
-#: src/metrics.md:1777
+#: src/metrics.md:1780
 msgid ""
 "The components are the constructor's parameters, and since [\\#1842](https://"
 "github.com/dekobon/big-code-analysis/issues/1842) the header opens a "
@@ -4657,46 +4694,46 @@ msgid ""
 "binds inside the parentheses, as for a primary constructor."
 msgstr ""
 
-#: src/metrics.md:1798
+#: src/metrics.md:1801
 msgid ""
 "The components are counted **once**, on whichever node declares the "
 "canonical constructor:"
 msgstr ""
 
-#: src/metrics.md:1801
+#: src/metrics.md:1804
 msgid "the record's body writes"
 msgstr ""
 
-#: src/metrics.md:1801
+#: src/metrics.md:1804
 msgid "the components belong to"
 msgstr ""
 
-#: src/metrics.md:1803
+#: src/metrics.md:1806
 msgid "nothing, or only non-canonical constructors"
 msgstr ""
 
-#: src/metrics.md:1803
+#: src/metrics.md:1806
 #, fuzzy
 msgid "the header's space"
 msgstr "ゲート対象のスペース"
 
-#: src/metrics.md:1804
+#: src/metrics.md:1807
 msgid "a compact constructor `R { … }`"
 msgstr ""
 
-#: src/metrics.md:1804
+#: src/metrics.md:1807
 msgid "the compact constructor's space"
 msgstr ""
 
-#: src/metrics.md:1805
+#: src/metrics.md:1808
 msgid "a normal canonical constructor `R(int a, int b) { … }`"
 msgstr ""
 
-#: src/metrics.md:1805
+#: src/metrics.md:1808
 msgid "that constructor's space"
 msgstr ""
 
-#: src/metrics.md:1807
+#: src/metrics.md:1810
 msgid ""
 "A non-canonical constructor (`R(int a) { this(a, 0); }`) is a callable of "
 "its own with its own `nargs`, and does not close the header. The normal "
@@ -4719,11 +4756,11 @@ msgid ""
 "the constructor is."
 msgstr ""
 
-#: src/metrics.md:1829
+#: src/metrics.md:1832
 msgid "Three grammar limitations, all Groovy's; Java has none of them."
 msgstr ""
 
-#: src/metrics.md:1831
+#: src/metrics.md:1834
 msgid ""
 "**A compact constructor does not parse** ([tree-sitter-groovy#72](https://"
 "github.com/dekobon/tree-sitter-groovy/issues/72)). In `record R(int a) { R "
@@ -4737,7 +4774,7 @@ msgid ""
 "record does not have."
 msgstr ""
 
-#: src/metrics.md:1842
+#: src/metrics.md:1845
 msgid ""
 "**A variable-arity component** (`String... xs`) parses with its `...` "
 "outside the component's type, so it never matches a written canonical "
@@ -4745,7 +4782,7 @@ msgid ""
 "constructor."
 msgstr ""
 
-#: src/metrics.md:1846
+#: src/metrics.md:1849
 msgid ""
 "**An untyped component list does not parse.** The grammar requires a type on "
 "each component, so `record R(a, b)` recovers as one component (`a` read as "
@@ -4756,18 +4793,18 @@ msgid ""
 "the error node."
 msgstr ""
 
-#: src/metrics.md:1854
+#: src/metrics.md:1857
 msgid "Averages, minimums and maximums"
 msgstr ""
 
-#: src/metrics.md:1856
+#: src/metrics.md:1859
 msgid ""
 "NArgs does not follow the [aggregate population](#aggregate-population) rule "
 "of cyclomatic, cognitive and NExits. Its extrema and its averages count "
 "different things:"
 msgstr ""
 
-#: src/metrics.md:1861
+#: src/metrics.md:1864
 msgid ""
 "`function_args_min` / `function_args_max` and `closure_args_min` / "
 "`closure_args_max` fold each space's own count on that channel, over every "
@@ -4776,14 +4813,14 @@ msgid ""
 "so their `function_args_min` is always 0."
 msgstr ""
 
-#: src/metrics.md:1866
+#: src/metrics.md:1869
 msgid ""
 "`function_args_average` and `closure_args_average` divide the channel's "
 "argument total by the number of functions or closures [NOM](#nom) counts. "
 "`average` divides the combined total by their sum."
 msgstr ""
 
-#: src/metrics.md:1871
+#: src/metrics.md:1874
 msgid ""
 "The two disagree in the languages whose lambdas open no space, the second "
 "list under [What the threshold gate measures](#nargs-gate). There a lambda's "
@@ -4793,18 +4830,18 @@ msgid ""
 "below its `closure_args_min`:"
 msgstr ""
 
-#: src/metrics.md:1886
+#: src/metrics.md:1889
 msgid ""
 "`pick` reports `closure_args_min 4`, `closure_args_max 4` and "
 "`closure_args_average 1.0`: four parameters over four closures, all held by "
 "one space."
 msgstr ""
 
-#: src/metrics.md:1890
+#: src/metrics.md:1893
 msgid "Languages where it reads 0"
 msgstr "0 と表示される言語"
 
-#: src/metrics.md:1892
+#: src/metrics.md:1895
 #, fuzzy
 msgid ""
 "A metric that silently reports 0 reads as \"no offenders\" rather than \"not "
@@ -4813,7 +4850,7 @@ msgstr ""
 "黙って 0 を報告するメトリクスは「測定されていない」ではなく「違反者なし」と読"
 "めてしまうため、カウントが不活性な箇所を知っておく価値があります。"
 
-#: src/metrics.md:1895
+#: src/metrics.md:1898
 #, fuzzy
 msgid ""
 "**Bash**: correct and permanent. The shell has no formal parameter list; "
@@ -4824,7 +4861,7 @@ msgstr ""
 "なく、引数は `$1`、`$2` などとして届きます。すべての関数が 0 と表示される唯一"
 "の言語です。"
 
-#: src/metrics.md:1898
+#: src/metrics.md:1901
 #, fuzzy
 msgid ""
 "**Perl subs without a signature**: correct. Signatures (`sub add($x, $y)`) "
@@ -4835,7 +4872,7 @@ msgstr ""
 "add($x, $y)`）はカウントされます。`@_` から引数を読み取るサブルーチンは、数え"
 "るべき形式パラメータを宣言していません。"
 
-#: src/metrics.md:1901
+#: src/metrics.md:1904
 #, fuzzy
 msgid ""
 "**Perl anonymous subs**: a gap, and an upstream one. The grammar parses an "
@@ -4847,7 +4884,7 @@ msgstr ""
 "`my $f = sub ($x) {…}` はシグネチャを持っているにもかかわらず 0 と表示されま"
 "す。"
 
-#: src/metrics.md:1904
+#: src/metrics.md:1907
 msgid ""
 "**Groovy compact constructors**: a gap, and an upstream one ([tree-sitter-"
 "groovy#72](https://github.com/dekobon/tree-sitter-groovy/issues/72)). The "
@@ -4857,7 +4894,7 @@ msgid ""
 "function of its own."
 msgstr ""
 
-#: src/metrics.md:1912
+#: src/metrics.md:1915
 msgid ""
 "A `nargs` limit is therefore inert on a Bash codebase and sparse on Perl "
 "written before `use v5.36`. Gate it per language rather than repository-"
@@ -4868,7 +4905,7 @@ msgstr ""
 "言語ごとにゲートしてください。[しきい値の選択](recipes/thresholds."
 "md#language-gaps)を参照してください。"
 
-#: src/metrics.md:1919
+#: src/metrics.md:1922
 #, fuzzy
 msgid ""
 "A function with many arguments is hard to call correctly and harder to test "
@@ -4882,7 +4919,7 @@ msgstr ""
 "グの助言は _パラメータオブジェクトの導入_ パターンです。関数が 4 つを超える関"
 "連した引数を取る場合、それらをレコード / 構造体 / データクラスにまとめます。"
 
-#: src/metrics.md:1925
+#: src/metrics.md:1928
 #, fuzzy
 msgid ""
 "The common use is as a **review-blocking lint rule**: most linters (Pylint's "
@@ -4900,11 +4937,11 @@ msgstr ""
 "が時間とともにじわじわ増えている公開 API は、「あともう 1 つだけパラメータ"
 "を」という機能フラグを積み重ねてきた API であることが多いのです。"
 
-#: src/metrics.md:1933
+#: src/metrics.md:1936
 msgid "NExits"
 msgstr "NExits"
 
-#: src/metrics.md:1935
+#: src/metrics.md:1938
 #, fuzzy
 msgid ""
 "**NExits** counts the number of distinct exit points from a function: every "
@@ -4920,7 +4957,7 @@ msgstr ""
 "早期リターンです。関数末尾の暗黙的なフォールスルーのリターンは**数えません"
 "**。明示的な出口のみが対象です（issue #243 を参照）。"
 
-#: src/metrics.md:1943
+#: src/metrics.md:1946
 #, fuzzy
 msgid ""
 "The metric goes back to the [structured-programming](https://en.wikipedia."
@@ -4941,7 +4978,7 @@ msgstr ""
 "ださい。同書は、ネストを減らせる場合の _早期リターン_ を、明確さを高めるパ"
 "ターンとして明示的に推奨しています。"
 
-#: src/metrics.md:1953
+#: src/metrics.md:1956
 #, fuzzy
 msgid ""
 "big-code-analysis walks each function's syntax tree, identifies the language-"
@@ -4957,7 +4994,7 @@ msgstr ""
 "シリアライズされたフィールド名は `nexits` で、本文で使っている略語表記と一致"
 "します。"
 
-#: src/metrics.md:1963
+#: src/metrics.md:1966
 #, fuzzy
 msgid ""
 "Strict SESE coding standards ([DO-178C](https://en.wikipedia.org/wiki/"
@@ -4976,7 +5013,7 @@ msgstr ""
 "候です。ほとんどの場合、その関数がガード節で事前条件を処理し、その後フラット"
 "な本体で処理を進めていることを意味するからです。"
 
-#: src/metrics.md:1971
+#: src/metrics.md:1974
 #, fuzzy
 msgid ""
 "A very high NExits, say above 8, is the warning sign. It usually means the "
@@ -4987,11 +5024,11 @@ msgstr ""
 "の関数は複数の小さな関数に分割されるべきであり、それぞれの「成功する分岐」が"
 "独自のヘルパーになるべきだったことを意味します。"
 
-#: src/metrics.md:1975
+#: src/metrics.md:1978
 msgid "NOM"
 msgstr "NOM"
 
-#: src/metrics.md:1977
+#: src/metrics.md:1980
 #, fuzzy
 msgid ""
 "**NOM** stands for _Number Of Methods_ and counts every function, method, "
@@ -5009,7 +5046,7 @@ msgstr ""
 "Hall、ISBN 0-13-179292-X）で最初期に導入したメトリクスの 1 つであり、同書では"
 "主要なクラスサイズ指標として扱われています。"
 
-#: src/metrics.md:1986
+#: src/metrics.md:1989
 msgid ""
 "big-code-analysis reports the count split by callable kind in `src/metrics/"
 "nom.rs`. The serialised fields are `functions`, `closures`, "
@@ -5023,7 +5060,7 @@ msgstr ""
 "するスペース全体での平均）、および種類ごとの `functions_min`、"
 "`functions_max`、`closures_min`、`closures_max` です。"
 
-#: src/metrics.md:1992
+#: src/metrics.md:1995
 msgid ""
 "The split lets you ask different questions of the same code: a Rust crate "
 "with many closures and few functions is typical of iterator-heavy code; a "
@@ -5034,7 +5071,7 @@ msgstr ""
 "関数が少ない Rust クレートはイテレータ中心のコードに典型的であり、関数が多く"
 "クロージャが少ない Python モジュールはスクリプト風のコードに典型的です。"
 
-#: src/metrics.md:1997
+#: src/metrics.md:2000
 #, fuzzy
 msgid ""
 "Some constructs that carry executable code are deliberately counted by "
@@ -5059,7 +5096,7 @@ msgstr ""
 "まいます。したがって、プロパティアクセサだけからなる Kotlin ファイルは、その"
 "複雑度を報告しつつ `nom.functions == 0` を報告します（#1184）。"
 
-#: src/metrics.md:2009
+#: src/metrics.md:2012
 msgid ""
 "A constructor is counted as a function wherever its parameters are written, "
 "the bodiless kind included: a Kotlin primary constructor, a C# 12 primary "
@@ -5071,7 +5108,7 @@ msgid ""
 "nothing."
 msgstr ""
 
-#: src/metrics.md:2019
+#: src/metrics.md:2022
 msgid ""
 "An annotation type's elements count in Groovy and not in Java. Both "
 "compilers make an element an abstract method, but the two grammars parse it "
@@ -5092,7 +5129,7 @@ msgid ""
 "before another element can drop that element from NOM, NPM and WMC."
 msgstr ""
 
-#: src/metrics.md:2042
+#: src/metrics.md:2045
 #, fuzzy
 msgid ""
 "NOM is the input to several other metrics: WMC sums _cyclomatic_ complexity "
@@ -5113,11 +5150,11 @@ msgstr ""
 "catalog/extractClass.html) に記述されている「コラボレーターの抽出」リファクタ"
 "リングの有力候補です。"
 
-#: src/metrics.md:2052
+#: src/metrics.md:2055
 msgid "NPA"
 msgstr "NPA"
 
-#: src/metrics.md:2054
+#: src/metrics.md:2057
 #, fuzzy
 msgid ""
 "**NPA** counts the **number of public attributes** (also called fields, "
@@ -5137,7 +5174,7 @@ msgstr ""
 "が提案した MOOD（「Metrics for Object-Oriented Design」）スイートに取り込まれ"
 "ました。"
 
-#: src/metrics.md:2062
+#: src/metrics.md:2065
 #, fuzzy
 msgid ""
 "big-code-analysis splits the count by definition-site kind: _classes_ "
@@ -5163,11 +5200,11 @@ msgstr ""
 "C# の `public`、Rust の `pub`、Python の「先頭にアンダースコアを付けない」慣"
 "習など）、そして何を「メソッド」ではなく「属性」と見なすかを決定します。"
 
-#: src/metrics.md:2075
+#: src/metrics.md:2078
 msgid "Which spaces carry NPA, NPM and WMC"
 msgstr ""
 
-#: src/metrics.md:2077
+#: src/metrics.md:2080
 msgid ""
 "NPA and NPM are emitted on **container spaces** (`class`, `struct`, `trait`, "
 "`impl`, `namespace`, `interface`) and on the whole-file `unit` root, which "
@@ -5186,7 +5223,7 @@ msgid ""
 "input, for every language."
 msgstr ""
 
-#: src/metrics.md:2094
+#: src/metrics.md:2097
 msgid ""
 "That rule governs the _block_, not the numbers behind it: the counts roll up "
 "through every enclosing space regardless. So a type declared inside a "
@@ -5194,7 +5231,7 @@ msgid ""
 "root when there is none."
 msgstr ""
 
-#: src/metrics.md:2099
+#: src/metrics.md:2102
 msgid ""
 "Four things read differently. A Go file's NPA and NPM live on the `unit` "
 "root and nowhere else, because Go is the one language that emits them "
@@ -5204,7 +5241,7 @@ msgid ""
 "question does not arise.)"
 msgstr ""
 
-#: src/metrics.md:2106
+#: src/metrics.md:2109
 msgid ""
 "Neither WMC narrowing moves NPA or NPM, which is why the rule above still "
 "holds as stated for those two. The first is language-level: **Go emits no "
@@ -5220,14 +5257,14 @@ msgid ""
 "class _inside_ the namespace carries all three, and so does the file root."
 msgstr ""
 
-#: src/metrics.md:2120
+#: src/metrics.md:2123
 msgid ""
 "Finally, the CSV projection is a fixed-column format: it writes the `npa."
 "*` / `npm.*` columns on **every** row regardless of space kind, carrying the "
 "real accessor values rather than eliding them."
 msgstr ""
 
-#: src/metrics.md:2124
+#: src/metrics.md:2127
 msgid ""
 "Thresholds are narrower still: `bca check` gates `npa` / `npm` on container "
 "spaces only, never the file root (see [Threshold scope](commands/check."
@@ -5236,7 +5273,7 @@ msgid ""
 "root, **no `npa` or `npm` threshold can fire on Go source**."
 msgstr ""
 
-#: src/metrics.md:2133
+#: src/metrics.md:2136
 #, fuzzy
 msgid ""
 "NPA is a _direct_ measure of encapsulation. Every public attribute is a "
@@ -5257,7 +5294,7 @@ msgstr ""
 "す — は、NPA をゼロまたはその近くに保ち、代わりに公開メソッドを通じて状態を公"
 "開することです。"
 
-#: src/metrics.md:2144
+#: src/metrics.md:2147
 #, fuzzy
 msgid ""
 "The common use is **API-stability auditing**: a public library class whose "
@@ -5268,11 +5305,11 @@ msgstr ""
 "イブラリのクラスは、公開メソッドの表面よりも速いペースで破壊的変更の負債を蓄"
 "積します。"
 
-#: src/metrics.md:2148
+#: src/metrics.md:2151
 msgid "NPM"
 msgstr "NPM"
 
-#: src/metrics.md:2150
+#: src/metrics.md:2153
 msgid ""
 "**NPM** counts the **number of public methods** declared by a class or "
 "interface. It is the method-side companion to NPA and was again codified by "
@@ -5282,7 +5319,7 @@ msgstr ""
 "ます。NPA のメソッド側の対になるもので、こちらも Lorenz と Kidd（1994 年）に"
 "よって体系化されました。"
 
-#: src/metrics.md:2154
+#: src/metrics.md:2157
 #, fuzzy
 msgid ""
 "As with NPA, big-code-analysis splits NPM by definition-site kind (classes "
@@ -5308,7 +5345,7 @@ msgstr ""
 "ド、コンストラクタ、演算子オーバーロードを言語に応じて適切にまとめて扱いま"
 "す。"
 
-#: src/metrics.md:2167
+#: src/metrics.md:2170
 msgid ""
 "NPM is also one of the inputs into [Mark Hitz and Behzad Montazeri's _Class "
 "Interface Size_ metric](https://link.springer.com/"
@@ -5320,34 +5357,34 @@ msgstr ""
 "Chidamber と Kemerer の _Response For a Class_（RFC）への入力の 1 つでもあり"
 "ます。"
 
-#: src/metrics.md:2172
+#: src/metrics.md:2175
 #, fuzzy
 msgid "Interface members"
 msgstr "内部の文法"
 
-#: src/metrics.md:2174
+#: src/metrics.md:2177
 msgid ""
 "An interface member is public by default, so NPM counts it unless it narrows "
 "its own access:"
 msgstr ""
 
-#: src/metrics.md:2177
+#: src/metrics.md:2180
 msgid "Not public in an interface"
 msgstr ""
 
-#: src/metrics.md:2179
+#: src/metrics.md:2182
 msgid ""
 "a `private` method ([JLS 9.4](https://docs.oracle.com/javase/specs/jls/se21/"
 "html/jls-9.html#jls-9.4))"
 msgstr ""
 
-#: src/metrics.md:2180
+#: src/metrics.md:2183
 msgid ""
 "a `private` function, the one narrowing the compiler accepts there "
 "(`protected` and `internal`, which it rejects, read the same)"
 msgstr ""
 
-#: src/metrics.md:2181
+#: src/metrics.md:2184
 msgid ""
 "a `private` member of an interface, [trait](https://groovy-lang.org/"
 "objectorientation.html#_private_methods) or annotation type, and a "
@@ -5355,14 +5392,14 @@ msgid ""
 "among them)"
 msgstr ""
 
-#: src/metrics.md:2182
+#: src/metrics.md:2185
 msgid ""
 "a member marked `private`, `protected` or `internal`, alone or paired; the "
 "static constructor; an explicit implementation of another interface's member "
 "(`void IA.M() { }`); a `partial` method that does not say `public`"
 msgstr ""
 
-#: src/metrics.md:2184
+#: src/metrics.md:2187
 msgid ""
 "C# allows these modifiers on an interface member since [C# 8](https://learn."
 "microsoft.com/en-us/dotnet/csharp/language-reference/proposals/csharp-8.0/"
@@ -5374,7 +5411,7 @@ msgid ""
 "interface and trait fields, and C# interface fields."
 msgstr ""
 
-#: src/metrics.md:2195
+#: src/metrics.md:2198
 #, fuzzy
 msgid ""
 "NPM is the **public interface size**. A class with NPM in the dozens is a "
@@ -5393,7 +5430,7 @@ msgstr ""
 "く当てはまります。そこでは契約こそが、クライアントが依存の拠り所とする形その"
 "ものだからです。"
 
-#: src/metrics.md:2204
+#: src/metrics.md:2207
 #, fuzzy
 msgid ""
 "The common use is as a **public-API change tracker** for libraries: "
@@ -5405,11 +5442,11 @@ msgstr ""
 "ケージレベルで NPM を監視すると、NPA が内部フィールドの偶発的な露出を捉えるの"
 "と同じように、ライブラリの表面積の偶発的な拡大を捉えられます。"
 
-#: src/metrics.md:2209
+#: src/metrics.md:2212
 msgid "Tokens"
 msgstr "Tokens"
 
-#: src/metrics.md:2211
+#: src/metrics.md:2214
 #, fuzzy
 msgid ""
 "**Tokens** is a per-function and per-file count of the _tree-sitter leaf "
@@ -5428,7 +5465,7 @@ msgstr ""
 "ンツールでよく知られており、多くの読者がトークンカウントメトリクスを最初に目"
 "にするのはそこでしょう。）"
 
-#: src/metrics.md:2219
+#: src/metrics.md:2222
 #, fuzzy
 msgid ""
 "The implementation lives in `src/metrics/tokens.rs`. Because Tokens counts "
@@ -5450,7 +5487,7 @@ msgstr ""
 "省略可能な波括弧の追加、セミコロンが省略可能な言語でのセミコロンの挿入・削除 "
 "— はカウントを変化させます。"
 
-#: src/metrics.md:2232
+#: src/metrics.md:2235
 #, fuzzy
 msgid ""
 "Tokens is less sensitive to formatting than LOC. It is the right size "
@@ -5463,7 +5500,7 @@ msgstr ""
 "スを正規化する際に使うべきサイズ指標です。`bugs per KSLOC` はフォーマットの影"
 "響を受けますが、`bugs per 1000 tokens` ははるかに受けにくいのです。"
 
-#: src/metrics.md:2238
+#: src/metrics.md:2241
 #, fuzzy
 msgid ""
 "The common use is as the **defect-density denominator of choice** in cross-"
@@ -5478,11 +5515,11 @@ msgstr ""
 "れます。このため Tokens は、多くの言語にまたがって学習する機械学習ベースの"
 "コード品質モデルに特に有用です。"
 
-#: src/metrics.md:2245
+#: src/metrics.md:2248
 msgid "WMC"
 msgstr "WMC"
 
-#: src/metrics.md:2247
+#: src/metrics.md:2250
 #, fuzzy
 msgid ""
 "**WMC** (_Weighted Methods per Class_) is the first metric in the [Chidamber "
@@ -5504,7 +5541,7 @@ msgstr ""
 "（NOM、NPA、NPM）を実装しており、継承ベース・結合ベースのものは今後の課題とし"
 "て追跡されています。"
 
-#: src/metrics.md:2256
+#: src/metrics.md:2259
 #, fuzzy
 msgid ""
 "WMC is the **sum of the cyclomatic complexity of every method defined in a "
@@ -5520,7 +5557,7 @@ msgstr ""
 "と書いています。しかし、その後の経験的な追試文献はほぼ例外なく循環的複雑度を"
 "重みとして採用しており、big-code-analysis もそれを使用します。"
 
-#: src/metrics.md:2266
+#: src/metrics.md:2269
 #, fuzzy
 msgid ""
 "For each class or interface found by the per-language parser, big-code-"
@@ -5543,7 +5580,7 @@ msgstr ""
 "する report サブコマンドを使ってください（[Commands → Report](./commands/"
 "report.md) を参照）。"
 
-#: src/metrics.md:2278
+#: src/metrics.md:2281
 msgid ""
 "Chidamber and Kemerer offered three hypotheses about WMC, all of which have "
 "been validated repeatedly since:"
@@ -5551,7 +5588,7 @@ msgstr ""
 "Chidamber と Kemerer は WMC について 3 つの仮説を提示し、そのすべてがその後繰"
 "り返し検証されてきました。"
 
-#: src/metrics.md:2281
+#: src/metrics.md:2284
 msgid ""
 "**Higher WMC predicts higher maintenance effort.** A class whose methods are "
 "individually complex will resist comprehension."
@@ -5559,7 +5596,7 @@ msgstr ""
 "**WMC が高いほど保守工数の増加を予測します。** 個々のメソッドが複雑なクラス"
 "は、理解しにくくなります。"
 
-#: src/metrics.md:2283
+#: src/metrics.md:2286
 msgid ""
 "**Higher WMC reduces reuse.** Classes that do many complicated things are "
 "hard to drop into a new context."
@@ -5567,7 +5604,7 @@ msgstr ""
 "**WMC が高いほど再利用が減ります。** 多くの複雑なことを行うクラスは、新しいコ"
 "ンテキストに投入しにくいのです。"
 
-#: src/metrics.md:2285
+#: src/metrics.md:2288
 msgid ""
 "**Higher WMC suggests broader application-specific behaviour.** Such classes "
 "tend to be \"main loop\"-style coordinators rather than reusable building "
@@ -5577,7 +5614,7 @@ msgstr ""
 "ようなクラスは、再利用可能な部品ではなく「メインループ」型のコーディネーター"
 "になりがちです。"
 
-#: src/metrics.md:2289
+#: src/metrics.md:2292
 #, fuzzy
 msgid ""
 "The common use is **God-class detection**: combined with NOM, WMC is one of "
@@ -5594,12 +5631,12 @@ msgstr ""
 "割してください）。NOM と WMC の _両方_ が高いクラスが、古典的な God クラスで"
 "す。"
 
-#: src/metrics.md:2299 src/metrics-vcs.md:565 src/python/quick-start.md:95
+#: src/metrics.md:2302 src/metrics-vcs.md:565 src/python/quick-start.md:95
 #: src/python/traversal.md:137
 msgid "Where to go next"
 msgstr "次のステップ"
 
-#: src/metrics.md:2301
+#: src/metrics.md:2304
 msgid ""
 "The [Supported Languages](./languages.md) chapter lists every supported "
 "language and grammar. Metric coverage varies by language because some metric "
@@ -5609,7 +5646,7 @@ msgstr ""
 "います。一部のメトリクス定義（`NPA`、`NPM`、`WMC`）はクラスを持つ言語でしか意"
 "味をなさないため、メトリクスの対応範囲は言語によって異なります。"
 
-#: src/metrics.md:2305
+#: src/metrics.md:2308
 #, fuzzy
 msgid ""
 "The [Supported Change-history (VCS) Metrics](./metrics-vcs.md) chapter "
@@ -5621,7 +5658,7 @@ msgstr ""
 "ではなくバージョン管理履歴から導出される補完的なファミリー — コミット頻度、"
 "チャーン、所有権、複合的なリスクスコアとホットスポットスコア — を扱います。"
 
-#: src/metrics.md:2309
+#: src/metrics.md:2312
 msgid ""
 "The [Commands → Metrics](./commands/metrics.md) page documents how to invoke "
 "`bca metrics` to produce the JSON / YAML / TOML / CBOR output for any of "
@@ -5631,7 +5668,7 @@ msgstr ""
 "JSON / YAML / TOML / CBOR 出力を生成するための `bca metrics` の呼び出し方を説"
 "明しています。"
 
-#: src/metrics.md:2312
+#: src/metrics.md:2315
 msgid ""
 "The [Recipes](./recipes/quality-reports.md) chapter shows end-to-end "
 "examples of producing quality reports from these metrics, including "
@@ -15386,7 +15423,17 @@ msgid ""
 "trips and shell pipelines; its _errors_ still use the uniform JSON error "
 "body above. Kotlin source is the one exception to a byte-faithful round "
 "trip; see _Retrieve the AST_ below."
-msgstr "レスポンスのエンベロープは、`id`、検出された `language`（正規の小文字スラッグです。後述の「メトリクスの計算」を参照）、結果キー `code` を報告します。`code` フィールドは、コメントを除去したソースを保持する**文字列**です。リクエストの `code` は JSON 文字列として届くため、除去後の出力は有効な UTF-8 であることが保証され、リクエストや他のすべての JSON エンドポイントと同様に文字列として返されます。`application/octet-stream` バリアントは、除去後のソースを生のレスポンスボディとして（エンベロープなしで）返します。これはバイナリを忠実に往復させる用途やシェルパイプラインに適しています。ただし、このバリアントでもエラーには上記の統一 JSON エラーボディが使われます。バイト列がそのまま往復しない唯一の例外は Kotlin ソースです。後述の「AST の取得」を参照してください。"
+msgstr ""
+"レスポンスのエンベロープは、`id`、検出された `language`（正規の小文字スラッグ"
+"です。後述の「メトリクスの計算」を参照）、結果キー `code` を報告します。"
+"`code` フィールドは、コメントを除去したソースを保持する**文字列**です。リクエ"
+"ストの `code` は JSON 文字列として届くため、除去後の出力は有効な UTF-8 である"
+"ことが保証され、リクエストや他のすべての JSON エンドポイントと同様に文字列と"
+"して返されます。`application/octet-stream` バリアントは、除去後のソースを生の"
+"レスポンスボディとして（エンベロープなしで）返します。これはバイナリを忠実に"
+"往復させる用途やシェルパイプラインに適しています。ただし、このバリアントでも"
+"エラーには上記の統一 JSON エラーボディが使われます。バイト列がそのまま往復し"
+"ない唯一の例外は Kotlin ソースです。後述の「AST の取得」を参照してください。"
 
 #: src/commands/rest.md:295
 msgid ""
@@ -15568,7 +15615,7 @@ msgid "\"value\""
 msgstr "\"value\""
 
 #: src/commands/rest.md:395 src/commands/rest.md:402
-#: src/library/documentation.md:139
+#: src/library/documentation.md:155
 msgid "\"\""
 msgstr "\"\""
 
@@ -15597,7 +15644,7 @@ msgid "\"children\""
 msgstr "\"children\""
 
 #: src/commands/rest.md:401 src/library/ast-traversal.md:247
-#: src/library/documentation.md:79 src/python/traversal.md:65
+#: src/library/documentation.md:84 src/python/traversal.md:65
 msgid "\"function_item\""
 msgstr "\"function_item\""
 
@@ -15681,7 +15728,14 @@ msgid ""
 "it. The root node, and any node that ends at the end of the input (an "
 "`ERROR` node, say), can then end one byte and one line past the submitted "
 "text, and comment removal returns that byte too."
-msgstr "`/v1/ast` と `/v1/comment` のどちらにも、1 つだけ例外があります。最終行が（空白があればその後に）アノテーションで始まり、バージョンを固定している文法がそのアノテーションを入力の末尾までに読み終えられない Kotlin ソースは、末尾に `\\n` を 1 つ追加してパースされます。この文法は、`\\n` がないとこのような入力のパースを終えられないためです。この場合、ルートノードと、入力の末尾で終わるノード（たとえば `ERROR` ノード）は、送信されたテキストより 1 バイト、1 行後ろで終わることがあり、コメント除去の結果にもそのバイトが含まれます。"
+msgstr ""
+"`/v1/ast` と `/v1/comment` のどちらにも、1 つだけ例外があります。最終行が（空"
+"白があればその後に）アノテーションで始まり、バージョンを固定している文法がそ"
+"のアノテーションを入力の末尾までに読み終えられない Kotlin ソースは、末尾に "
+"`\\n` を 1 つ追加してパースされます。この文法は、`\\n` がないとこのような入力"
+"のパースを終えられないためです。この場合、ルートノードと、入力の末尾で終わる"
+"ノード（たとえば `ERROR` ノード）は、送信されたテキストより 1 バイト、1 行後"
+"ろで終わることがあり、コメント除去の結果にもそのバイトが含まれます。"
 
 #: src/commands/rest.md:454
 msgid "5. Compute metrics"
@@ -26685,9 +26739,9 @@ msgstr ""
 #: src/library/ast-traversal.md:154 src/library/ast-traversal.md:190
 #: src/library/ast-traversal.md:203 src/library/ast-traversal.md:233
 #: src/library/ast-traversal.md:299 src/library/documentation.md:26
-#: src/library/documentation.md:56 src/library/documentation.md:106
-#: src/library/documentation.md:111 src/library/documentation.md:135
-#: src/library/documentation.md:142
+#: src/library/documentation.md:61 src/library/documentation.md:122
+#: src/library/documentation.md:127 src/library/documentation.md:151
+#: src/library/documentation.md:158
 msgid "\"rust feature enabled\""
 msgstr "\"rust feature enabled\""
 
@@ -26727,7 +26781,17 @@ msgid ""
 "after optional whitespace, with an annotation that the pinned grammar cannot "
 "finish reading at the end of input needs one extra step before parsing; see "
 "[the tree-adoption precondition](parse-once.md#adopting-a-caller-built-tree)."
-msgstr "同じ形はどの [`LANG`](https://docs.rs/big-code-analysis/*/big_code_analysis/enum.LANG.html) バリアントでも機能します。対応する文法を（[`LANG::tree_sitter_language`](https://docs.rs/big-code-analysis/*/big_code_analysis/enum.LANG.html#method.tree_sitter_language) 経由で）`tree_sitter::Parser::set_language` に渡せば、メトリクスウォーカーはバイト列から生成した場合と同じ `FuncSpace` を生成します。最終行が（空白があればその後に）アノテーションで始まり、バージョンを固定している文法がそのアノテーションを入力の末尾までに読み終えられない Kotlin ソースは、パースの前に手順が 1 つ余分に必要です。[ツリー取り込みの前提条件](parse-once.md#adopting-a-caller-built-tree)を参照してください。"
+msgstr ""
+"同じ形はどの [`LANG`](https://docs.rs/big-code-analysis/*/big_code_analysis/"
+"enum.LANG.html) バリアントでも機能します。対応する文法を（[`LANG::"
+"tree_sitter_language`](https://docs.rs/big-code-analysis/*/big_code_analysis/"
+"enum.LANG.html#method.tree_sitter_language) 経由で）`tree_sitter::Parser::"
+"set_language` に渡せば、メトリクスウォーカーはバイト列から生成した場合と同じ "
+"`FuncSpace` を生成します。最終行が（空白があればその後に）アノテーションで始"
+"まり、バージョンを固定している文法がそのアノテーションを入力の末尾までに読み"
+"終えられない Kotlin ソースは、パースの前に手順が 1 つ余分に必要です。[ツリー"
+"取り込みの前提条件](parse-once.md#adopting-a-caller-built-tree)を参照してくだ"
+"さい。"
 
 #: src/library/reuse-tree.md:105
 msgid "The single tree-adoption seam"
@@ -26756,7 +26820,7 @@ msgstr ""
 "してください。ライブラリ利用者は `Ast::from_tree_sitter` を通じてツリーを取り"
 "込むべきです。この経路は言語ごとのタグ型やトレイト境界を一切露出しません。"
 
-#: src/library/reuse-tree.md:117 src/library/parse-once.md:194
+#: src/library/reuse-tree.md:117 src/library/parse-once.md:197
 #: src/library/ast-traversal.md:330
 msgid "Out of scope"
 msgstr "対象外"
@@ -27034,14 +27098,26 @@ msgid ""
 "reading at the end of input, and nothing, `ParseCancel` included, can stop "
 "that parse. `Ast::parse` appends a `\\n` to such source for you; a caller "
 "building its own Kotlin tree must append one before calling `parse`. "
-"Trailing spaces are not always enough."
-msgstr "バージョンを固定している Kotlin 文法は、最終行が（空白があればその後に）アノテーションで始まり、そのアノテーションを入力の末尾までに読み終えられないソースのパースを終えられません。`ParseCancel` を含め、このパースを止める手段はありません。`Ast::parse` はこのようなソースに `\\n` を自動で追加します。Kotlin のツリーを自分で構築する呼び出し側は、`parse` を呼ぶ前に `\\n` を追加する必要があります。末尾のスペースだけでは不十分な場合があります。"
+"Trailing spaces are not always enough. With included ranges, the grammar "
+"reads only the included bytes, one range after another, so the rule applies "
+"to those bytes: an excluded byte neither ends an annotation nor separates it "
+"from the start of its line."
+msgstr ""
+"バージョンを固定している Kotlin 文法は、最終行が（空白があればその後に）アノ"
+"テーションで始まり、そのアノテーションを入力の末尾までに読み終えられないソー"
+"スのパースを終えられません。`ParseCancel` を含め、このパースを止める手段はあ"
+"りません。`Ast::parse` はこのようなソースに `\\n` を自動で追加します。Kotlin "
+"のツリーを自分で構築する呼び出し側は、`parse` を呼ぶ前に `\\n` を追加する必要"
+"があります。末尾のスペースだけでは不十分な場合があります。包含範囲（included "
+"ranges）を指定した場合、文法は包含されたバイトだけを範囲ごとに順に読むため、"
+"この規則はそれらのバイトに適用されます。除外されたバイトはアノテーションを終"
+"わらせず、アノテーションとその行頭の間を区切ることもありません。"
 
-#: src/library/parse-once.md:172
+#: src/library/parse-once.md:175
 msgid "C++ preprocessor"
 msgstr "C++ プリプロセッサ"
 
-#: src/library/parse-once.md:174
+#: src/library/parse-once.md:177
 #, fuzzy
 msgid ""
 "When `Ast::parse` is called on a [`Source`](https://docs.rs/big-code-"
@@ -27059,7 +27135,7 @@ msgstr ""
 "sitter` より前にマクロの事前パスが実行されます。そして `Ast::source` は、元の"
 "入力ではなく、パーサーが実際に見た _展開後_ のバイト列を返します。"
 
-#: src/library/parse-once.md:181
+#: src/library/parse-once.md:184
 #, fuzzy
 msgid ""
 "`Ast::from_tree_sitter` is unaffected: it adopts whatever tree the caller "
@@ -27070,11 +27146,11 @@ msgstr ""
 "まま取り込みます。ツリーを構築する前に呼び出し側が適用した展開（あるいは展開"
 "していないこと）が、そのまま `Ast::source` に反映されます。"
 
-#: src/library/parse-once.md:187
+#: src/library/parse-once.md:190
 msgid "Concurrency"
 msgstr "並行性"
 
-#: src/library/parse-once.md:189
+#: src/library/parse-once.md:192
 #, fuzzy
 msgid ""
 "`Ast` is `Send + Sync`. Running `Ast::metrics` from several threads against "
@@ -27087,7 +27163,7 @@ msgstr ""
 "から読み取るだけだからです。（並列メトリクス実行のベンチマークは別途のフォ"
 "ローアップです。）"
 
-#: src/library/parse-once.md:196
+#: src/library/parse-once.md:199
 msgid ""
 "**Incremental reparse via `tree_sitter::InputEdit`.** Caching a stable `Ast` "
 "across an analysis pipeline is in scope; editing the held tree is not."
@@ -27096,7 +27172,7 @@ msgstr ""
 "した `Ast` をキャッシュすることはスコープ内ですが、保持しているツリーを編集す"
 "ることはスコープ外です。"
 
-#: src/library/parse-once.md:199
+#: src/library/parse-once.md:202
 msgid ""
 "**Parallel-by-default APIs.** `Ast::metrics` does not internally parallelize "
 "across the metric set. Callers that want one thread per subset are free to "
@@ -27608,20 +27684,20 @@ msgid ""
 "Default options select the language's profile."
 msgstr ""
 
-#: src/library/documentation.md:25 src/library/documentation.md:110
+#: src/library/documentation.md:25 src/library/documentation.md:126
 #, fuzzy
 msgid "b\"/// audit\\nfn f() {}\""
 msgstr "b\"fn f() {}\""
 
-#: src/library/documentation.md:28 src/library/documentation.md:58
-#: src/library/documentation.md:136 src/library/documentation.md:143
-#: src/library/documentation.md:183
+#: src/library/documentation.md:28 src/library/documentation.md:63
+#: src/library/documentation.md:152 src/library/documentation.md:159
+#: src/library/documentation.md:199
 #, fuzzy
 msgid "\"Rust adapter available\""
 msgstr "\"rust grammar compatible\""
 
-#: src/library/documentation.md:30 src/library/documentation.md:59
-#: src/library/documentation.md:185
+#: src/library/documentation.md:30 src/library/documentation.md:64
+#: src/library/documentation.md:201
 #, fuzzy
 msgid "\"one document\""
 msgstr "コードドキュメント"
@@ -27634,14 +27710,14 @@ msgstr ""
 msgid "b\"/// audit\""
 msgstr ""
 
-#: src/library/documentation.md:33 src/library/documentation.md:61
-#: src/library/documentation.md:76 src/library/documentation.md:139
-#: src/library/documentation.md:146 src/library/documentation.md:188
+#: src/library/documentation.md:33 src/library/documentation.md:66
+#: src/library/documentation.md:81 src/library/documentation.md:155
+#: src/library/documentation.md:162 src/library/documentation.md:204
 #, fuzzy
 msgid "\"same index\""
 msgstr "\"This route index.\""
 
-#: src/library/documentation.md:33 src/library/documentation.md:61
+#: src/library/documentation.md:33 src/library/documentation.md:66
 msgid "\"complete text\""
 msgstr ""
 
@@ -27657,8 +27733,8 @@ msgid ""
 "`complete_text` gives cleaned local text, not rendered markup or generator-"
 "expanded output. `None` does **not** mean no document: inspect `document."
 "get().content()` to tell unavailable content from content pending an "
-"adapter. The `Disabled`, `ExplicitAbsence` and `MetadataOnly` states are "
-"reserved: no adapter produces them yet. No entry in `documents()` means that "
+"adapter. A `Content::Complete` holds a `CompleteContent`, read through "
+"`text()`, `mappings()` and `view()`. No entry in `documents()` means that "
 "collection produced no selected document. Pending assessments remain visible "
 "in `index.assessments()`."
 msgstr ""
@@ -27668,16 +27744,30 @@ msgstr ""
 "を返し、レンダリングしたマークアップや生成ツールが展開した出力は返しません。"
 "`None` はドキュメントがないことを意味する**わけではありません**。`document."
 "get().content()` を調べて、利用できない内容とアダプター待ちの内容を区別してく"
-"ださい。`Disabled`、`ExplicitAbsence`、`MetadataOnly` の状態は予約済みで、ま"
-"だどのアダプターも生成しません。`documents()` にエントリがないことは、収集で"
-"選択されたドキュメントがなかったことを意味します。保留中の評価は `index."
-"assessments()` で引き続き確認できます。"
+"ださい。`Content::Complete` は `CompleteContent` を保持し、その内容は "
+"`text()`、`mappings()`、`view()` で読み取ります。`documents()` にエントリがな"
+"いことは、収集で選択されたドキュメントがなかったことを意味します。保留中の評"
+"価は `index.assessments()` で引き続き確認できます。"
 
 #: src/library/documentation.md:45
+msgid ""
+"Every record is read through methods, not fields: `association.get()."
+"resolution()`, `portion.origin()`, `slot.role()`. The result enums are "
+"`#[non_exhaustive]`, so a match needs a wildcard arm; a state or role that "
+"no adapter produces yet, such as Elixir's `@doc false`, is reported as a "
+"pending assessment rather than as a variant."
+msgstr ""
+"すべてのレコードは、フィールドではなくメソッドで読み取ります（`association."
+"get().resolution()`、`portion.origin()`、`slot.role()`）。結果の列挙型は "
+"`#[non_exhaustive]` なので、マッチにはワイルドカードアームが必要です。Elixir "
+"の `@doc false` のように、まだどのアダプターも生成しない状態や役割は、バリア"
+"ントではなく保留中の評価として報告されます。"
+
+#: src/library/documentation.md:50
 msgid "Find an owner and map text to source"
 msgstr ""
 
-#: src/library/documentation.md:47
+#: src/library/documentation.md:52
 msgid ""
 "This example finds an `@audit` annotation in the cleaned text of a two-"
 "fragment Rust document. The newline inserted between its fragments has no "
@@ -27685,157 +27775,192 @@ msgid ""
 "portions; never assume one continuous source span."
 msgstr ""
 
-#: src/library/documentation.md:55
+#: src/library/documentation.md:60
 msgid "b\"/// @audit\\n#[doc = \\\"detail\\\"]\\nfn f() {}\""
 msgstr ""
 
-#: src/library/documentation.md:62
+#: src/library/documentation.md:67
 msgid "\"@audit\\ndetail\""
 msgstr ""
 
-#: src/library/documentation.md:63 src/library/documentation.md:64
+#: src/library/documentation.md:68 src/library/documentation.md:69
 #, fuzzy
 msgid "\"@audit\""
 msgstr "\"edit\""
 
-#: src/library/documentation.md:63
+#: src/library/documentation.md:68
 #, fuzzy
 msgid "\"annotation\""
 msgstr "\"function\""
 
-#: src/library/documentation.md:65
+#: src/library/documentation.md:70
 msgid "\"valid UTF-8 byte range\""
 msgstr ""
 
-#: src/library/documentation.md:67
+#: src/library/documentation.md:72
 msgid "\"copied annotation\""
 msgstr ""
 
-#: src/library/documentation.md:68
+#: src/library/documentation.md:73
 #, fuzzy
 msgid "b\"@audit\""
 msgstr "\"edit\""
 
-#: src/library/documentation.md:70
+#: src/library/documentation.md:75
 #, fuzzy
 msgid "\"valid range\""
 msgstr "\"value\""
 
-#: src/library/documentation.md:73
+#: src/library/documentation.md:78
 #, fuzzy
 msgid "\"one association\""
 msgstr "\"description\""
 
-#: src/library/documentation.md:77
+#: src/library/documentation.md:82
 msgid "\"resolved owner\""
 msgstr ""
 
-#: src/library/documentation.md:78
+#: src/library/documentation.md:83
 #, fuzzy
 msgid "\"function owner\""
 msgstr "\"function_name\""
 
-#: src/library/documentation.md:80
+#: src/library/documentation.md:85
 #, fuzzy
 msgid "\"canonical node\""
 msgstr "正規名"
 
-#: src/library/documentation.md:84
+#: src/library/documentation.md:89
 msgid ""
 "An association identifies a document, its attachment convention, its "
 "resolution and its publication status. A `Resolved` association names actual "
 "owners; an unresolved association retains candidates, not owner claims. "
-"Owners can be `Owner::Node` for a declaration, `Owner::Slot` for a field or "
-"binding, `Owner::File` for a file, or `Owner::Group` for a multi-piece "
-"declaration. `Owner::Virtual` is reserved for explicitly documented virtual "
-"targets; no adapter produces it yet. A slot can be inspected through `index."
-"slot_enclosing(owner)`; a group has ordered source pieces. Neither a "
-"semantic owner nor a lexical scope is necessarily a metric `FuncSpace`. Use "
-"`index.node_associations(node)` for a node from this exact tree; for "
-"wrappers with multiple owners, use `index.node_owners(node)` instead. Do not "
-"reuse a fact handle from another index, even over the same tree."
+"Owners can be `Owner::Node` for a declaration, `Owner::Slot` for a field, "
+"property or binding, `Owner::File` for a file, or `Owner::Group` for a multi-"
+"piece declaration. A slot's enclosing owner is `index."
+"slot_enclosing(owner)`; a group's `pieces()` are its ordered source pieces. "
+"Neither a semantic owner nor a lexical scope is necessarily a metric "
+"`FuncSpace`. Use `index.node_associations(node)` for a node from this exact "
+"tree; for wrappers with multiple owners, use `index.node_owners(node)` "
+"instead. Both take the crate's `Node`, as `Ast::find` and `Ast::root_node` "
+"return it and as a record's `NodeEvidence::node()` returns it. Wrap a node "
+"from your own tree-sitter walk with `Node::from_tree_sitter`. Two "
+"`NodeEvidence` values compare equal when they name the same node of the same "
+"tree. Do not reuse a fact handle from another index, even over the same tree."
 msgstr ""
 "関連付けは、ドキュメント、その付与の規約、その解決状態、公開状態を示します。"
 "`Resolved` の関連付けは実際の所有者を指し、未解決の関連付けは所有者の主張では"
-"なく候補を保持します。所有者には、宣言を表す `Owner::Node`、フィールドや束縛"
-"を表す `Owner::Slot`、ファイルを表す `Owner::File`、複数の部分からなる宣言を"
-"表す `Owner::Group` があります。`Owner::Virtual` は明示的に文書化された仮想の"
-"対象のために予約されており、まだどのアダプターも生成しません。スロットは "
-"`index.slot_enclosing(owner)` で調べられ、グループは順序付きのソースの部分を"
-"持ちます。意味上の所有者も字句上のスコープも、必ずしもメトリクスの "
-"`FuncSpace` ではありません。まさにこの構文木のノードには `index."
-"node_associations(node)` を使い、複数の所有者を持つラッパーには代わりに "
-"`index.node_owners(node)` を使ってください。同じ構文木に対するものであって"
-"も、別のインデックスのファクトハンドルを再利用しないでください。"
+"なく候補を保持します。所有者には、宣言を表す `Owner::Node`、フィールド、プロ"
+"パティ、束縛を表す `Owner::Slot`、ファイルを表す `Owner::File`、複数の部分か"
+"らなる宣言を表す `Owner::Group` があります。スロットを囲む所有者は `index."
+"slot_enclosing(owner)` で得られ、グループの `pieces()` は順序付きのソースの部"
+"分です。意味上の所有者も字句上のスコープも、必ずしもメトリクスの `FuncSpace` "
+"ではありません。まさにこの構文木のノードには `index.node_associations(node)` "
+"を使い、複数の所有者を持つラッパーには代わりに `index.node_owners(node)` を"
+"使ってください。どちらも本クレートの `Node` を受け取ります。これは `Ast::"
+"find` と `Ast::root_node` が返す型であり、レコードの `NodeEvidence::node()` "
+"が返す型でもあります。自分の tree-sitter 走査で得たノードは `Node::"
+"from_tree_sitter` でラップしてください。2 つの `NodeEvidence` の値は、同じ構"
+"文木の同じノードを指すときに等しいと判定されます。同じ構文木に対するもので"
+"あっても、別のインデックスのファクトハンドルを再利用しないでください。"
 
-#: src/library/documentation.md:95
+#: src/library/documentation.md:102
+msgid ""
+"A resolution describes the relationship; a qualification describes one "
+"subject of it. A Doxygen reference such as `@fn f` can reach a candidate "
+"under a preprocessor conditional or recovered from a syntax error. That "
+"candidate has one qualification per reason, however many references reach "
+"it, and you read it through the association's owners with `index."
+"owner_associations(owner)`. `index.document_qualifications(document)` lists "
+"only the qualifications of the document's own reference, and `index."
+"qualified_document` is `None` for a candidate qualification. An empty "
+"qualification list therefore does not prove that an association resolved: "
+"check its `resolution`."
+msgstr ""
+"解決状態は関係そのものを表し、限定（qualification）はその関係の 1 つの対象を"
+"表します。`@fn f` のような Doxygen の参照は、プリプロセッサの条件分岐の中にあ"
+"る候補や、構文エラーから回復された候補に到達することがあります。その候補は、"
+"到達する参照がいくつあっても理由ごとに 1 つの限定を持ち、関連付けの所有者を通"
+"じて `index.owner_associations(owner)` で読み取ります。`index."
+"document_qualifications(document)` が列挙するのはドキュメント自身の参照の限定"
+"だけで、候補の限定に対する `index.qualified_document` は `None` です。した"
+"がって、限定の一覧が空であっても、関連付けが解決したことの証明にはなりませ"
+"ん。その `resolution` を確認してください。"
+
+#: src/library/documentation.md:111
 msgid "Distinguish empty results from errors"
 msgstr ""
 
-#: src/library/documentation.md:97
+#: src/library/documentation.md:113
 msgid ""
 "An empty source can return a valid empty index. A cancelled collection does "
 "not return an index. Unsupported profiles and unavailable adapters are "
 "errors, not evidence that a file has no documentation."
 msgstr ""
 
-#: src/library/documentation.md:106
+#: src/library/documentation.md:122
 #, fuzzy
 msgid "b\"\""
 msgstr "\"\""
 
-#: src/library/documentation.md:108
+#: src/library/documentation.md:124
 msgid "\"empty but complete\""
 msgstr ""
 
-#: src/library/documentation.md:119
+#: src/library/documentation.md:135
 msgid ""
 "Handle `CollectionError::Cancelled`, `LanguageDisabled`, "
-"`UnsupportedProfile`, `AdapterUnavailable`, `GrammarMismatch`, "
-"`SourceBounds` and `Source` as separate failure conditions. A completed "
-"index may still contain pending assessments or documents whose `Content` is "
-"`Unavailable` or `PendingAdapter`. Inspect these before treating a missing "
-"association as a supported absence."
+"`UnsupportedProfile`, `GrammarMismatch`, `SourceBounds` and `Source` as "
+"separate failure conditions. A completed index may still contain pending "
+"assessments or documents whose `Content` is `Unavailable` or "
+"`PendingAdapter`. Inspect these before treating a missing association as a "
+"supported absence."
 msgstr ""
+"`CollectionError::Cancelled`、`LanguageDisabled`、`UnsupportedProfile`、"
+"`GrammarMismatch`、`SourceBounds`、`Source` は、それぞれ別の失敗条件として"
+"扱ってください。完了したインデックスにも、保留中の評価や、`Content` が "
+"`Unavailable` または `PendingAdapter` のドキュメントが含まれていることがあり"
+"ます。関連付けがないことを対応済みの不在と見なす前に、これらを確認してくださ"
+"い。"
 
-#: src/library/documentation.md:125
+#: src/library/documentation.md:141
 msgid ""
 "A present document with empty complete text differs from no document. A byte-"
 "string attribute retains its raw fragment when its value cannot be decoded "
 "as prose:"
 msgstr ""
 
-#: src/library/documentation.md:134
+#: src/library/documentation.md:150
 #, fuzzy
 msgid "b\"#[doc = \\\"\\\"] fn f() {}\""
 msgstr "b\"fn f() {}\""
 
-#: src/library/documentation.md:138 src/library/documentation.md:144
+#: src/library/documentation.md:154 src/library/documentation.md:160
 msgid "\"present document\""
 msgstr ""
 
-#: src/library/documentation.md:139 src/library/documentation.md:188
+#: src/library/documentation.md:155 src/library/documentation.md:204
 #, fuzzy
 msgid "\"complete\""
 msgstr "\"comment\""
 
-#: src/library/documentation.md:141
+#: src/library/documentation.md:157
 msgid "br#\"#[doc = b\"\\xff\"] fn f() {}\"#"
 msgstr ""
 
-#: src/library/documentation.md:147
+#: src/library/documentation.md:163
 msgid "\"raw fragment\""
 msgstr ""
 
-#: src/library/documentation.md:148
+#: src/library/documentation.md:164
 msgid "b\"#[doc =\""
 msgstr ""
 
-#: src/library/documentation.md:151
+#: src/library/documentation.md:167
 msgid "Choose source coordinates and a profile"
 msgstr ""
 
-#: src/library/documentation.md:153
+#: src/library/documentation.md:169
 msgid ""
 "`Ast::parse` uses the supplied bytes (or, with explicit C-family "
 "preprocessor inputs, the expanded bytes), with one exception: Kotlin source "
@@ -27851,9 +27976,24 @@ msgid ""
 "in-memory `Source` is only a display label: use `DocumentationContext::"
 "default().with_logical_filename(name)` when a profile needs that filename. "
 "The caller's explicit filename takes precedence."
-msgstr "`Ast::parse` は渡されたバイト列（C 系言語のプリプロセッサ入力を明示した場合は展開後のバイト列）を使いますが、1 つだけ例外があります。最終行が（空白があればその後に）アノテーションで始まり、バージョンを固定している文法がそのアノテーションを入力の末尾までに読み終えられない Kotlin ソースには、末尾に `\\n` が追加されます。この文法は、`\\n` がないとこのような入力のパースを終えられないためです。[`Ast::source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct.Ast.html#method.source) を参照してください。`Ast::from_path` はファイルを読み込み、パースの前に改行コードと UTF-8 BOM を正規化します。フラグメントの範囲と起点の範囲は、すべて `index.source()` 内の位置を指します。これは `ast.source()` と同じバッファであり、必ずしもファイルの元のバイト列では**ありません**。パスから作った `Ast` は、パスの最後の要素をデフォルトの論理ファイル名として提供します。メモリ上の `Source` に設定した名前は表示用のラベルにすぎません。プロファイルがそのファイル名を必要とする場合は `DocumentationContext::default().with_logical_filename(name)` を使ってください。呼び出し側が明示したファイル名が優先されます。"
+msgstr ""
+"`Ast::parse` は渡されたバイト列（C 系言語のプリプロセッサ入力を明示した場合は"
+"展開後のバイト列）を使いますが、1 つだけ例外があります。最終行が（空白があれ"
+"ばその後に）アノテーションで始まり、バージョンを固定している文法がそのアノ"
+"テーションを入力の末尾までに読み終えられない Kotlin ソースには、末尾に `\\n` "
+"が追加されます。この文法は、`\\n` がないとこのような入力のパースを終えられな"
+"いためです。[`Ast::source`](https://docs.rs/big-code-analysis/*/"
+"big_code_analysis/struct.Ast.html#method.source) を参照してください。`Ast::"
+"from_path` はファイルを読み込み、パースの前に改行コードと UTF-8 BOM を正規化"
+"します。フラグメントの範囲と起点の範囲は、すべて `index.source()` 内の位置を"
+"指します。これは `ast.source()` と同じバッファであり、必ずしもファイルの元の"
+"バイト列では**ありません**。パスから作った `Ast` は、パスの最後の要素をデフォ"
+"ルトの論理ファイル名として提供します。メモリ上の `Source` に設定した名前は表"
+"示用のラベルにすぎません。プロファイルがそのファイル名を必要とする場合は "
+"`DocumentationContext::default().with_logical_filename(name)` を使ってくださ"
+"い。呼び出し側が明示したファイル名が優先されます。"
 
-#: src/library/documentation.md:165
+#: src/library/documentation.md:181
 msgid ""
 "`Ast::from_tree_sitter` adopts the caller's tree and bytes. For a parse with "
 "included ranges, excluded gaps are not source text: fragments retain "
@@ -27863,63 +28003,73 @@ msgid ""
 "md#adopting-a-caller-built-tree)."
 msgstr ""
 
-#: src/library/documentation.md:170
+#: src/library/documentation.md:186
 msgid ""
 "Check source offsets against the buffer that was parsed, especially for a "
 "path read from a file with CRLF line endings:"
 msgstr ""
 
-#: src/library/documentation.md:177
+#: src/library/documentation.md:193
 #, fuzzy
 msgid "\"temporary directory\""
 msgstr "\"directory:\""
 
-#: src/library/documentation.md:178 src/library/documentation.md:184
+#: src/library/documentation.md:194 src/library/documentation.md:200
 #, fuzzy
 msgid "\"example.rs\""
 msgstr "\"sample.rs\""
 
-#: src/library/documentation.md:179
+#: src/library/documentation.md:195
 msgid "b\"/// a\\r\\n/// b\\r\\nfn f() {}\\r\\n\""
 msgstr ""
 
-#: src/library/documentation.md:179
+#: src/library/documentation.md:195
 #, fuzzy
 msgid "\"write source\""
 msgstr "\"source\""
 
-#: src/library/documentation.md:180
+#: src/library/documentation.md:196
 #, fuzzy
 msgid "\"read Rust source\""
 msgstr "\"source\""
 
-#: src/library/documentation.md:181
+#: src/library/documentation.md:197
 #, fuzzy
 msgid "b\"/// a\\n/// b\\nfn f() {}\\n\""
 msgstr "b\"fn f() {}\""
 
-#: src/library/documentation.md:186
+#: src/library/documentation.md:202
 #, fuzzy
 msgid "\"second fragment\""
 msgstr "\"comment\""
 
-#: src/library/documentation.md:188
+#: src/library/documentation.md:204
 msgid "\"a\\nb\""
 msgstr ""
 
-#: src/library/documentation.md:191
+#: src/library/documentation.md:207
 msgid ""
-"`DocumentationOptions::default()` selects the language's named profile. Use "
-"`with_profile` to choose another profile. The [language-profile table](../"
-"languages.md#documentation-profiles) lists the defaults and current "
-"unavailable adapters. `Ccomment` and `Preproc` are helper grammars: a "
-"successful collection reports `Capability::NoDeclarationModel`, not a set of "
-"declarations. Profile compatibility is checked before collection, and a "
-"valid but unfinished adapter can return `CollectionError::"
-"AdapterUnavailable`."
+"`DocumentationOptions::default()` requests no profile, which selects the "
+"language's own named convention; `options.profile()` is then `None`. "
+"`with_profile` names the convention explicitly; each language has exactly "
+"one, so a profile of another language returns `CollectionError::"
+"UnsupportedProfile`. The [language-profile table](../languages."
+"md#documentation-profiles) lists each language's profile. `Ccomment` and "
+"`Preproc` are helper grammars: a successful collection reports `Capability::"
+"NoDeclarationModel`, not a set of declarations, and `index.profile()` is "
+"`None`. Profile compatibility is checked before collection."
 msgstr ""
+"`DocumentationOptions::default()` はプロファイルを要求せず、その場合は言語自"
+"身の名前付きの規約が選択され、`options.profile()` は `None` になります。"
+"`with_profile` は規約を明示的に指定します。各言語の規約はちょうど 1 つなの"
+"で、他の言語のプロファイルを指定すると `CollectionError::UnsupportedProfile` "
+"が返ります。[言語とプロファイルの表](../languages.md#documentation-profiles)"
+"に各言語のプロファイルを示しています。`Ccomment` と `Preproc` はヘルパー文法"
+"です。収集に成功すると、宣言の集合ではなく `Capability::NoDeclarationModel` "
+"が報告され、`index.profile()` は `None` になります。プロファイルの互換性は収"
+"集の前に検査されます。"
 
-#: src/library/documentation.md:199
+#: src/library/documentation.md:216
 msgid ""
 "Source extraction and [DLOC](../metrics.md#lines-of-code) answer different "
 "questions. DLOC and documentation-aware [MI](../metrics.md#maintainability-"
@@ -27947,7 +28097,7 @@ msgstr ""
 "パッチ](https://github.com/dekobon/big-code-analysis/blob/main/docs/"
 "development/grammar_dispatch.md)を参照してください。"
 
-#: src/library/documentation.md:209
+#: src/library/documentation.md:226
 msgid ""
 "[Runnable copies of these examples](https://github.com/dekobon/big-code-"
 "analysis/blob/main/tests/api/book_documentation_examples.rs) guard the calls "
@@ -28382,6 +28532,10 @@ msgstr "`groovy`"
 #: src/library/cargo-features.md:49
 msgid "`dekobon-tree-sitter-groovy`"
 msgstr "`dekobon-tree-sitter-groovy`"
+
+#: src/library/cargo-features.md:50
+msgid "`irules`"
+msgstr "`irules`"
 
 #: src/library/cargo-features.md:50
 msgid "`tree-sitter-irules` (F5 iRules, a Tcl dialect)"
@@ -29175,12 +29329,12 @@ msgstr ""
 "STABILITY.md#msrv-policy) を参照してください。"
 
 #: src/library/stability.md:31
-#, fuzzy
 msgid ""
 "**Escape hatches.** The [`Node`](https://docs.rs/big-code-analysis/*/"
 "big_code_analysis/struct.Node.html) wrapper exposes its `tree_sitter::Node` "
-"through `Node::as_tree_sitter()`, and the `tree_sitter` crate is re-exported "
-"as `big_code_analysis::tree_sitter`. `Node` also carries the accessors the "
+"through `Node::as_tree_sitter()` and wraps one with `Node::"
+"from_tree_sitter()`, and the `tree_sitter` crate is re-exported as "
+"`big_code_analysis::tree_sitter`. `Node` also carries the accessors the "
 "metric walk itself uses (`kind`, `kind_id`, `child`, `children`, "
 "`child_by_field_name`, `utf8_text`, the position accessors). Their "
 "signatures are shape-stable, but the _values_ they return (node kinds and "
@@ -29191,15 +29345,20 @@ msgid ""
 "STABILITY.md#escape-hatches) before depending on them."
 msgstr ""
 "**エスケープハッチ。** [`Node`](https://docs.rs/big-code-analysis/*/"
-"big_code_analysis/struct.Node.html) ラッパーは `.0` を通じて `tree_sitter::"
-"Node` を公開し、`tree_sitter` クレートは `big_code_analysis::tree_sitter` と"
-"して再エクスポートされています。これらの継ぎ目を通じて到達するものは、本プロ"
-"ジェクト自身の [SemVer](https://semver.org/) ではなく、ピン留めされた `tree-"
-"sitter` バージョンに従います。依存する前に [STABILITY.md § Escape hatches]"
-"(https://github.com/dekobon/big-code-analysis/blob/main/STABILITY.md#escape-"
-"hatches) を参照してください。"
+"big_code_analysis/struct.Node.html) ラッパーは `Node::as_tree_sitter()` を通"
+"じて `tree_sitter::Node` を公開し、`Node::from_tree_sitter()` で "
+"`tree_sitter::Node` をラップします。また、`tree_sitter` クレートは "
+"`big_code_analysis::tree_sitter` として再エクスポートされています。`Node` "
+"は、メトリクスの走査自身が使うアクセサ（`kind`、`kind_id`、`child`、"
+"`children`、`child_by_field_name`、`utf8_text`、位置のアクセサ）も備えていま"
+"す。それらのシグネチャの形状は安定していますが、返す _値_（ノードの種別と "
+"`kind_id` の番号）はピン留めされた文法に属し、文法が変われば変わります。これ"
+"らの継ぎ目を通じて到達するものは、本プロジェクト自身の [SemVer](https://"
+"semver.org/) ではなく、ピン留めされた `tree-sitter` バージョンに従います。依"
+"存する前に [STABILITY.md § Escape hatches](https://github.com/dekobon/big-"
+"code-analysis/blob/main/STABILITY.md#escape-hatches) を参照してください。"
 
-#: src/library/stability.md:43
+#: src/library/stability.md:44
 msgid ""
 "**`big-code-analysis-ast` is not a stability surface.** Since #1376 the "
 "parse and classification layer lives in that separate published crate, which "
@@ -29208,11 +29367,11 @@ msgid ""
 "analysis` and use what it re-exports."
 msgstr ""
 
-#: src/library/stability.md:56
+#: src/library/stability.md:57
 msgid "On the `3.0` horizon"
 msgstr "`3.0` に向けて"
 
-#: src/library/stability.md:58
+#: src/library/stability.md:59
 #, fuzzy
 msgid ""
 "The breaking changes once staged for `2.0` shipped in `2.0.0`: the "
@@ -29244,7 +29403,7 @@ msgstr ""
 "analysis/*/big_code_analysis/struct.Ast.html) が唯一の解析の継ぎ目であり、"
 "`Parser` と言語ごとのパーサー / タグ型は `pub(crate)` に降格されています。"
 
-#: src/library/stability.md:73
+#: src/library/stability.md:74
 #, fuzzy
 msgid ""
 "No `3.0` is scheduled. The `#[non_exhaustive]` markers added at `2.0` keep "
@@ -30680,13 +30839,6 @@ msgstr "LoC"
 #: src/python/metrics.md:118
 msgid "`loc`"
 msgstr "`loc`"
-
-#: src/python/metrics.md:118 src/python/metrics.md:119
-#: src/python/metrics.md:121 src/python/metrics.md:122
-#: src/python/metrics.md:124 src/python/metrics.md:125
-#: src/python/metrics.md:126 src/python/metrics.md:128
-msgid "none"
-msgstr ""
 
 #: src/python/metrics.md:120
 msgid "Cognitive"
@@ -33949,6 +34101,9 @@ msgid ""
 msgstr ""
 "上記スクリプトの実行が完了したら、文法の変更によって発生した失敗テストや問題"
 "があれば、それらをすべて修正する必要があります。"
+
+#~ msgid "`helper`"
+#~ msgstr "`helper`"
 
 #, fuzzy
 #~ msgid "`CsharpXml`"
