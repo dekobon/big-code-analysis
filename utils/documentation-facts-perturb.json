@@ -149,6 +149,15 @@
         "documentation::owner_sets::tests::growing_the_membership_table_is_charged_row_by_row",
         "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
       ]
+    },
+    {
+      "name": "owner-list-bound-checked-in-a-second-pass",
+      "file": "big-code-analysis-ast/src/documentation/owner_sets.rs",
+      "old": "            debug_assert!(\n                !bounded || self.lists_of[owner.0].len() <= 2,\n                \"an owner is in more than two lists\"\n            );\n        }\n        Ok(list)\n",
+      "new": "        }\n        debug_assert!(\n            !bounded || owners.iter().all(|owner| self.lists_of[owner.0].len() <= 2),\n            \"an owner is in more than two lists\"\n        );\n        Ok(list)\n",
+      "expect": [
+        "documentation::owner_sets::tests::an_owner_past_its_bound_is_refused_before_the_next_owner_is_charged"
+      ]
     }
   ]
 }

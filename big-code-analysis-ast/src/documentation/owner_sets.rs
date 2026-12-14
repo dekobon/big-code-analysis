@@ -33,7 +33,8 @@ pub(super) struct OwnerLists {
     /// entry and into either one signature entry or that identifier entry's
     /// complex candidates, and a `NameResolver` stores each entry's two lists
     /// at most once; every other owner is in none. `set_with_budget` checks
-    /// the bound in debug builds to catch a broken lifecycle; correctness
+    /// the bound in debug builds, owner by owner as it records them, to
+    /// catch a broken lifecycle; correctness
     /// does not rest on it. The table only grows, so its rows cost at most
     /// one step per owner over a whole collection.
     lists_of: Vec<Vec<ListId>>,
@@ -65,28 +66,25 @@ impl OwnerLists {
         if let [owner] = owners {
             return Ok(OwnerSet::One(*owner));
         }
-        let list = self.append(owners, budget)?;
-        debug_assert!(
-            owners.iter().all(|owner| self.lists_of(*owner).len() <= 2),
-            "an owner is in more than two lists"
-        );
-        Ok(OwnerSet::Many(list))
+        Ok(OwnerSet::Many(self.append(owners, true, budget)?))
     }
 
     /// Appends a list of `owners`, of any length, with no bound on the
     /// lists an owner is in: only a test can put an owner in a third list.
     #[cfg(test)]
     pub(super) fn set_unchecked_for_tests(&mut self, owners: &[OwnerId]) -> OwnerSet {
-        OwnerSet::Many(infallible(self.append(owners, &NoBudget)))
+        OwnerSet::Many(infallible(self.append(owners, false, &NoBudget)))
     }
 
     /// One step for each owner, and one for each membership row the table
     /// grows by: an owner far past the table's end costs a row per ordinal.
     /// The list grows with its owners, so an append the budget stops leaves
-    /// a shorter list that each owner it holds records.
+    /// a shorter list that each owner it holds records. When `bounded`, a
+    /// debug build checks each owner's bound as it records the membership.
     fn append<B: WorkBudget>(
         &mut self,
         owners: &[OwnerId],
+        bounded: bool,
         budget: &B,
     ) -> Result<ListId, B::Error> {
         let list = ListId(self.lists.len());
@@ -101,6 +99,10 @@ impl OwnerLists {
             self.elements.push(owner);
             self.lists[list.0].end += 1;
             self.lists_of[owner.0].push(list);
+            debug_assert!(
+                !bounded || self.lists_of[owner.0].len() <= 2,
+                "an owner is in more than two lists"
+            );
         }
         Ok(list)
     }
@@ -394,6 +396,33 @@ mod tests {
         ));
         assert_eq!(polls, 1);
         assert!(lists.lists_of(OwnerId(high)).is_empty());
+    }
+
+    /// The bound is checked where each owner's membership is recorded, so
+    /// no pass over the owners runs after the last step is charged: one
+    /// would read the whole list where no poll can stop it.
+    #[cfg(debug_assertions)]
+    #[test]
+    fn an_owner_past_its_bound_is_refused_before_the_next_owner_is_charged() {
+        use crate::documentation::budget::{CollectionBudget, charges};
+        let mut lists = OwnerLists::default();
+        lists.set(&[OwnerId(0), OwnerId(7)]);
+        lists.set(&[OwnerId(0), OwnerId(7)]);
+        let owners: Vec<_> = (0..8).map(OwnerId).collect();
+        let before = charges().steps;
+        let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            lists.set_with_budget(&owners, &CollectionBudget::default())
+        }));
+        let payload = refused.expect_err("a third list of owner 0 is refused");
+        let message = payload
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| payload.downcast_ref::<String>().map(String::as_str));
+        assert_eq!(message, Some("an owner is in more than two lists"));
+        // expected: rows 0 to 7 exist, so owner 0 costs one step and its third
+        // list is refused then; a check after the loop would come only after
+        // all eight owners were charged.
+        assert_eq!(charges().steps - before, 1);
     }
 
     #[test]
