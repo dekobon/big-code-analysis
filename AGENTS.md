@@ -157,6 +157,7 @@ document the routing table names.
 | Task | Read first |
 | --- | --- |
 | Changing a metric, `Checker`, `Getter`, `Alterator`, a role table, or anything under `big-code-analysis-ast/src/` | [`docs/development/grammar_dispatch.md`](docs/development/grammar_dispatch.md) and the module doc of `big-code-analysis-ast/src/roles/mod.rs` |
+| The documentation extraction code (`big-code-analysis-ast/src/documentation/`, `recognition/`) | [`docs/development/documentation_extraction.md`](docs/development/documentation_extraction.md#architecture), "Implementation architecture" |
 | Adding or changing tests, perturbation sweeps, feature gates | [`docs/development/testing.md`](docs/development/testing.md) |
 | A file `make rustfmt-bail` names, or consolidating code into a `macro_rules!` | [`docs/development/formatting.md`](docs/development/formatting.md) |
 | AST traversal, `Checker` / `Getter`, or a metric's `compute` | [`docs/development/benchmarking.md`](docs/development/benchmarking.md) |

@@ -1,4 +1,8 @@
 //! Direct Rust attribute fields, assessed independently of owner projection.
+//!
+//! Cooked and raw literal values share the whole-document cleanup of comments.
+//! Metadata and computed carriers stay pending, whatever their owner and
+//! publication.
 
 use super::*;
 use std::ops::Range;

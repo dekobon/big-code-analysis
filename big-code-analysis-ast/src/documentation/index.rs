@@ -1,4 +1,8 @@
 //! Immutable source-bound facts and prepared owner queries.
+//!
+//! A prepared owner query reads only the associations and assessments filed
+//! on that owner and its lists, and the pending scopes linked above it; it
+//! scans no other owner.
 
 use super::canonical::{CanonicalNodes, Projection};
 use super::owner_sets::{ListId, SetReferrers};

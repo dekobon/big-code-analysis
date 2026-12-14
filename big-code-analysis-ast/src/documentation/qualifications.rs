@@ -1,4 +1,8 @@
 //! Known source qualifications, separate from unfinished adapter assessments.
+//!
+//! The records are immutable and indexed by document and by owner. An ambiguous
+//! association keeps each candidate's conditional and recovery facts here; a
+//! pending assessment describes matching the adapter does not support.
 
 use super::*;
 crate::observation::counter!(

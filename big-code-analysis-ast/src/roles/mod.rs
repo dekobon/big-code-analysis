@@ -627,6 +627,19 @@
 //! `grammar-dispatch.md` §7 and §11: one input per independent path,
 //! verified by revert.
 //!
+//! **A hand-written budgeted twin of a row.** The source documentation
+//! view asks a `DocTarget` row under a work budget, and a row's
+//! predicates take none, so some languages restate the row's gated
+//! owners in a `*_with_budget` function (`roles/go.rs`, `roles/lua.rs`,
+//! `roles/php.rs`, `roles/js_family.rs`, `roles::rust::doc_marker_with_budget`,
+//! and the Lua and Ruby source targets in `checker/`). No gate here
+//! reads such a twin: a gate or an owner added to the row leaves it
+//! answering the old row, silently. The check is a parity test that
+//! asks the twin and the row (or the function the twin restates) on
+//! every node of a fixture: `doc_tests/budget_twins.rs`, and
+//! `doc_tests/doxygen.rs` for the Doxygen target. A new twin needs one,
+//! and a fixture that holds both answers.
+//!
 //! **What the bypass lint does not scan.** A restatement outside the
 //! boundary, or in a `#[cfg(test)]` module; a kind reached through a
 //! helper function in `lang_helpers` or any other call; a `kind_id()`

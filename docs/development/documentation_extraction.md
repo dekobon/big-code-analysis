@@ -628,6 +628,150 @@ The Rust attribute-value pruning behavior in
 retained limitation. Do not treat its closed issue as a code fix or erase the
 corrected outer-attribute pruning baseline.
 
+## Implementation architecture {#architecture}
+
+This section describes the code that implements this contract, for a contributor
+about to change it. The rest of the contract states required outcomes; this
+section states what exists. Paths are under `big-code-analysis-ast/src/` unless
+stated otherwise.
+
+### Layers and dependency direction
+
+The table lists the layers from the lowest up.
+
+| Layer | Modules | Role |
+| --- | --- | --- |
+| Work kernel | `work.rs`, `work/` | `WorkBudget`, `NoBudget`, `SourceError`, and the budgeted byte scans |
+| Source vocabulary | `source.rs` | `SourceContext`, `SourcePieces` and `NodeEvidence`: included ranges and canonical node evidence |
+| Parse side | `node.rs`, `node/`, `roles/`, `checker.rs`, `checker/`, `lang_helpers.rs`, `lang_helpers/` | Nodes, ancestor chains, role tables, the `Checker` trait and byte-level helpers, shared with the released metrics |
+| Recognition | `recognition.rs`, `recognition/` | The two rule sets, the candidate view and the shared vocabulary such as `UnresolvedReason` |
+| Documentation | `documentation.rs`, `documentation/` | The collector, the index, text and the legacy event stream |
+
+`documentation` is the top layer: it may use every other layer, and no other
+layer names it. The two lowest layers have short allow-lists: `work` uses only
+`observation`, and `source` uses only `work`, `observation` and `node`. The parse
+side and recognition use each other: the rule sets read the `Checker` hooks and
+role rows, while the `Checker` trait names the recognition vocabulary, and the
+binding kernels in `lang_helpers/doc_comment.rs` take a rule set as a type
+parameter. [`utils/check-layering.py`](../../utils/check-layering.py)
+(`make check-layering`) enforces two rules. First, no file of `node`, `roles`,
+`checker`, `lang_helpers`, `work`, `source` or `recognition`, test modules
+included, names the `documentation` module. Second, outside their test modules,
+`work` and `source` name only the modules of their allow-lists (and themselves).
+Rust compiles a module cycle without a warning, so this script is the only check
+of the direction. The files `documentation/budget.rs`, `byte_scan.rs`,
+`recognition.rs` and `source.rs` re-export lower layers inside the
+`documentation` module.
+
+### Two consumers and two rule sets
+
+The comment streams serve two consumers. The released DLOC metric
+(`src/metrics/loc/` in the root crate) reads `documentation::streaming::{marker_comment,
+positional_comment}`. These emit `LegacyEvent`s in the order of the original
+callbacks, build no index and render no text. The documentation index reads the
+same binding kernels (`lang_helpers/doc_comment.rs`) through
+`streaming::{markers, positional}::source_comment_with_budget`, with a source
+`CandidateView` (which reads included ranges) and a collection budget.
+
+`recognition.rs` holds the two implementations of the `SourceRules` trait. Each
+answers what a comment's marker, target, binding direction, run opener and run end
+are. `PublicRules` reads the `Checker` trait's public hooks, and serves only the
+released DLOC path. `NativeRules` is what the collector runs: it answers from
+per-language source rules (Doxygen, Go, Ruby, Lua, Bash, PHP, the JavaScript
+family, Python) and falls back to `PublicRules` for the rest. The stream tests
+call `NativeRules` too. A change to a `NativeRules` arm cannot move DLOC; a change
+to a `Checker` hook moves both consumers where `NativeRules` falls back.
+
+### The work budget
+
+`WorkBudget` (`work/budget.rs`) charges steps and bytes and polls cancellation at
+bounded intervals. `NoBudget` charges nothing, and its error type is
+`Infallible`. The collector uses `CollectionBudget` (`documentation/budget.rs`),
+whose checkpoint reads the cancellation flag. A `_with_budget` function is the one
+kernel of a scan: it takes `&B` where `B: WorkBudget`, charges each step and
+propagates the budget's error. The unbudgeted spelling is a wrapper:
+`infallible(f_with_budget(.., &NoBudget))`. Write that wrapper, not a second copy
+of the logic.
+
+Some budgeted functions restate a role-table row by hand, because the row's
+predicates cannot take a budget: the `DocTarget` twins in `roles/{go,lua,php}.rs`
+and `roles/js_family.rs`, `checker::lua::target_with_budget`,
+`checker::ruby::source_target_with_budget` and `roles::rust::doc_marker_with_budget`.
+Such a twin drifts when a gate is added to the row. Each has a test that compares
+it with the row, or with the function it restates, on every node of a fixture:
+`roles/doc_tests/budget_twins.rs`, and `roles/doc_tests/doxygen.rs` for the
+Doxygen target. Add a new hand-written twin to one of them.
+
+### The collector
+
+`documentation/collector.rs` builds an index in one walk. `collect_typed` resolves
+the profile, prepares the `SourceContext`, and hands a `Builder` the
+`DocumentationIndex` under construction. The walk (`Builder::walk`) is an
+explicit stack of enter and exit visits over the tree. On enter it registers the
+node as an owner candidate (`register`), recognizes a comment (`recognize`, which
+runs the marker and positional streams and turns each run into a draft), and
+records the node's children. On exit it finishes the node's owner projection
+(`collector/projections.rs`). Tcl, iRules, Bash, Perl, Python, Rust and Doxygen
+add their own hooks to these steps.
+
+Every visited node gets one entry in the canonical arena
+(`documentation/canonical.rs`): its evidence, parent, child batch, projection and
+pending assessments. A node query looks a node up by its tree-sitter id and
+validates it against the stored evidence, without a parent walk.
+
+Owners are stored once. A node or an association names its owners through an
+`OwnerSet` (`documentation/owner_sets.rs`): one owner inline, or a list in the
+`OwnerLists` arena that every node with the same owners shares. An association's
+owners are an `AssociationOwners` of at most two sets. `SetReferrers` records each
+association and each assessment once, on the set it names. An owner's view
+(`OwnerAssociations` in `index.rs`) merges the owner's own records with those of
+each list it is in only when it is read.
+
+Doxygen `@fn`-style references resolve by name (`documentation/names.rs`).
+`Names` inserts candidates during the walk. `NameResolver` takes the index whole
+once the walk ends and resolves each reference; an entry stores its candidate set
+on its first resolution, so a later resolution visits no candidate.
+
+Elixir attributes are read after the walk, from the recorded tree
+(`collector/elixir.rs`). `Builder::finish` then publishes the results in this order:
+
+1. the iRules unbound evidence, and the POD and recovery-search work that waits
+   for the end of the file;
+2. Rust comment and attribute drafts merged per target, Rust attribute fragments
+   added to them;
+3. one document per draft and, where it has owners or a reason, one association
+   (`collector/assembly.rs`), in draft order;
+4. the qualifications of named candidates;
+5. the links from each node to the pending scope above it;
+6. the source order of documents, associations and qualifications
+   (`order_results`), which also files each association on the owner sets it names.
+
+### Where per-language code lives
+
+| Place | Holds |
+| --- | --- |
+| `roles/<lang>.rs` | Kind membership, including the `DocComment` and `DocTarget` rows, and the budgeted target twins |
+| `checker/<lang>.rs` | The legacy doc-run hooks of `Checker`, the source hooks (`is_source_doc_comment`, `SOURCE_POSITIONAL`, `source_doc_run_opener`), and some source-only rules (Ruby, Lua, PHP) |
+| `lang_helpers/` | Byte and token scans shared by the checkers and the collector, such as `doc_text.rs`, `doxygen.rs`, `shdoc.rs` and `tcl_scan.rs` |
+| `recognition.rs` | The `NativeRules` dispatch over `T::lang()` |
+| `documentation/forms.rs` | Per-profile tables of carriers and owner kinds that stay pending |
+| `documentation/collector/projections.rs`, `assembly.rs` | Owner projection and document assembly for every profile |
+| `documentation/collector/<lang>.rs` | Adapters large enough for their own file: Elixir, iRules, Perl (`pod*.rs`), Python, Rust, Bash (`shdoc.rs`) and Tcl |
+| `documentation/text/` | Comment cleanup per profile (`comments.rs`) and literal decoding (`literals.rs`, `python.rs`, `rust.rs`) |
+
+### Gates
+
+| Gate | What it checks |
+| --- | --- |
+| `make check-layering` | The dependency rules above |
+| `make check-doc-kinds` ([`utils/check-doc-kinds.py`](../../utils/check-doc-kinds.py)) | Every kind string that the documentation code compares with `kind()` is a kind of a pinned grammar; a file the scan reaches must be listed with its languages |
+| `make role-bypass` ([`utils/check-role-bypass.py`](../../utils/check-role-bypass.py)) | Inside `checker/`, `getter/` and the metric dispatchers, a kind that a role row claims is not restated; `documentation/` is outside its boundary |
+| Perturbation manifests (`utils/*-perturb.json`, `fuzz/*perturb*.json`, `big-code-analysis-bench/perturbations/*.json`) | Each case replaces one exact text with a deliberate bug and names the tests that must fail; [`utils/perturb.py`](../../utils/perturb.py) runs them ([testing guide](testing.md)) |
+| `every_perturbation_manifest_anchor_matches_uniquely` (`tests/api/documentation_variants.rs`) | Every manifest case's `old` text occurs exactly once in its file |
+| `make fuzz-producers-anchors` ([`fuzz/check_documentation_producers.py`](../../fuzz/check_documentation_producers.py)) | The fuzz producer cases still anchor; the full producer run is manual ([fuzzing guide](fuzzing.md)) |
+| `make bench-source`, `make bench-scaling` | The scaling probes of the source registry fit their complexity bounds ([benchmarking guide](benchmarking.md#source-documentation)) |
+| `documentation/collector/cost_tests.rs` | Exact work counters for products a timing probe cannot see, such as owner fanout and named references |
+
 ## Worked acceptance cases {#acceptance-cases}
 
 These are required extraction outcomes, written from the source and the named

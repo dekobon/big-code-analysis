@@ -1,4 +1,9 @@
 //! The collection budget and its test hooks, over the kernel re-exported from `crate::work`.
+//!
+//! The budget bounds the work between two cancellation polls in the scans this
+//! crate owns. A single tree-sitter call or allocation is not interrupted, and
+//! dropping the partial state of a cancelled collection still costs the
+//! storage it holds.
 
 pub(crate) use crate::node::child;
 pub(crate) use crate::work::budget::*;

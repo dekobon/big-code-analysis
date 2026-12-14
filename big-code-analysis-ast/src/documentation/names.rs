@@ -1,4 +1,10 @@
 //! Bounded same-file exact structural names and signatures.
+//!
+//! Keys are hashed and compared byte by byte as they are built, and keep
+//! the lexical token boundaries of the spelling. An entry is keyed by the
+//! canonical scope of its declaration, and equal spellings in one scope
+//! share it. A candidate whose header the narrow grammar cannot key is
+//! complex: a name reference that reaches one stays pending.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher, RandomState};

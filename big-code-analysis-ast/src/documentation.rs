@@ -1,34 +1,31 @@
 //! Source-backed documentation records, independent of metric policy.
 //!
-//! Role/context predicates recognize candidates; they do not supply semantic
-//! owners. Fragments add included source spelling, documents add composition
-//! and content state, and associations add profile-qualified attachment.
-//! Collection retains immutable source facts, local text and prepared owner queries.
-//! The root crate re-exports the public result model through its documentation facade;
-//! collector plumbing remains an unstable direct-AST interface.
+//! A [`Fragment`] is one physical occurrence of documentation in the source, a
+//! [`Document`] composes fragments and holds their local text, and an
+//! [`Association`] attaches a document to its owners under a [`Profile`]. One walk
+//! collects them into an immutable [`DocumentationIndex`] that borrows the parse.
+//! Role and context predicates recognize candidates; they do not supply owners.
+//! The root crate re-exports the result model as `big_code_analysis::documentation`;
+//! [`collect`] and `streaming` are an unstable direct-AST interface.
 //!
-//! The collector stores flat node, occurrence and membership arenas. Text and
-//! maps are materialized once per document. Structural work is linear in visits,
-//! contributing bytes and memberships, with separate range lookups
-//! `O((N + F) log(R + 1) + I)`, cached sibling-position searches, and dependency
-//! field-lookup costs. Numeric document/association/fragment ordering adds its
-//! respective `O(M log M)` terms. Name indexing hashes and compares spelling bytes
-//! incrementally; equal spellings share a bucket entry. Prepared owner queries
-//! inspect only their indexed associations and linked pending scopes. Individual
-//! dependency calls and allocation are not internally interruptible; crate-owned
-//! scans use the collection work budget.
-//! Complex C-family headers retain pending named matching; simple keys preserve
-//! lexical token boundaries and stay within the canonical source scope. Conditional
-//! and recovery provenance qualifies named candidates. Comment rendering clips the
-//! fragment's retained intersections monotonically rather than searching global
-//! included ranges for each emitted segment. Cancellation checks bound work between
-//! polls; releasing accumulated partial state still costs its retained storage.
-//! Known candidate/reference qualifications are separate immutable records, indexed
-//! by document and owner. Ambiguity preserves each candidate's conditional/recovery
-//! facts; pending assessments describe unsupported matching rather than those facts.
-//! Rust direct cooked/raw doc attributes share whole-document cleanup with comments.
-//! Decoded-coordinate cleanup composes retained escape origins; metadata and computed
-//! carriers remain pending, independently of existing owner projections and publication.
+//! The modules, by concern:
+//!
+//! - result model: this file (fragments, documents, [`Facts`], [`FactRef`]),
+//!   `owners`, `content` (text states and maps), `qualifications` and `options`
+//!   (profiles, context and errors);
+//! - index and queries: `index`, over `canonical` (the node arena) and
+//!   `owner_sets` (owner lists stored once);
+//! - collection: `collector` (the walk and the per-profile adapters), `names`
+//!   (same-file name references), `forms` (forms that stay pending), `ordering`
+//!   (source order) and `budget` (the collection budget);
+//! - text: `text` (comment cleanup and literal decoding, with forward maps);
+//! - comment streams: `streaming`, shared by the index and the released DLOC metric.
+//!
+//! `budget`, `byte_scan`, `recognition` and `source` re-export lower layers of the
+//! crate under these paths. Before changing this code, read the "Implementation
+//! architecture" section of `docs/development/documentation_extraction.md`: it
+//! describes the layers, the two rule sets, the work budget, the collector and the
+//! gates. The rest of that document is the contract the code meets.
 
 pub(crate) mod budget;
 pub(crate) mod byte_scan;
