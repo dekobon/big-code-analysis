@@ -204,7 +204,13 @@ pub fn collect<'s>(
     crate::langs::collect_documentation(language, tree, source, context, options)
 }
 
-/// One physical occurrence, whose spelling may be narrower than its syntax node.
+/// One physical occurrence and its spelling.
+///
+/// The spelling usually lies inside the syntax node, and can be narrower: a
+/// line comment's spelling ends before its LF or CRLF even where the grammar
+/// puts that terminator in the node. A line comment's spelling may also
+/// extend one byte past the node, to keep a lone CR that the grammar left
+/// outside the node.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Fragment<'s> {
@@ -221,6 +227,8 @@ impl<'s> Fragment<'s> {
     }
 
     /// Exact syntax evidence, not necessarily the fragment's spelling range.
+    /// The spelling usually lies inside the node; a line comment's spelling may
+    /// extend one byte past it to keep a lone CR the grammar left outside.
     #[must_use]
     pub fn node(&self) -> Option<NodeEvidence<'s>> {
         self.node
@@ -429,7 +437,9 @@ impl std::fmt::Debug for DocumentOrder {
 
 /// An index-local borrowed occurrence. Equality is identity, never text equality.
 /// Moving storage before borrowing it is valid. No persistent ID or pointer
-/// ordering is exposed, and two stores over one tree have distinct identities.
+/// ordering is exposed, and two live stores over one tree have distinct
+/// identities. A handle that passes its store's scope check indexes a record of
+/// the arena it was taken from.
 pub struct FactRef<'i, T> {
     scope: &'i u8,
     ordinal: usize,
