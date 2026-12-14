@@ -1,0 +1,35 @@
+{
+  "cwd": ".",
+  "runner": "cargo",
+  "cargo": ["cargo", "test", "-p", "big-code-analysis-ast", "--all-features", "--lib", "--no-fail-fast", "node::ancestors::tests::"],
+  "cases": [
+    {
+      "name": "a-parent-of-exactly-wide-parent-children-is-recorded",
+      "file": "big-code-analysis-ast/src/node/ancestors/siblings.rs",
+      "old": "        if node.child_count() <= WIDE_PARENT {\n            return Ok(());",
+      "new": "        if node.child_count() < WIDE_PARENT {\n            return Ok(());",
+      "expect": ["node::ancestors::tests::parents_either_side_of_the_wide_threshold_answer_the_raw_child_order"]
+    },
+    {
+      "name": "a-recorded-slot-is-read-for-any-parent",
+      "file": "big-code-analysis-ast/src/node/ancestors/siblings.rs",
+      "old": "            .filter(|(id, _)| *id == parent.id())",
+      "new": "            .filter(|(id, _)| *id != 0)",
+      "expect": ["node::ancestors::tests::parents_either_side_of_the_wide_threshold_answer_the_raw_child_order"]
+    },
+    {
+      "name": "a-replaced-sibling-slot-keeps-its-id-while-refilled",
+      "file": "big-code-analysis-ast/src/node/ancestors/siblings.rs",
+      "old": "        let (id, recorded) = &mut self.0[depth];\n        *id = 0;",
+      "new": "        let (id, recorded) = &mut self.0[depth];\n        *id = node.id();",
+      "expect": ["node::ancestors::tests::an_interrupted_sibling_record_leaves_no_record_and_a_retry_answers"]
+    },
+    {
+      "name": "a-fold-state-is-stored-before-its-step-runs",
+      "file": "big-code-analysis-ast/src/node/ancestors/folds.rs",
+      "old": "        while depth < memo_end {\n            budget.step()?;",
+      "new": "        while depth < memo_end {\n            slots[depth + 1] = (chain[depth + 1].id(), state);\n            budget.step()?;",
+      "expect": ["node::ancestors::tests::an_interrupted_fold_stores_only_exact_states_and_a_retry_answers"]
+    }
+  ]
+}

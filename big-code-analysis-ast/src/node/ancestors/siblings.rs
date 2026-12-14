@@ -339,6 +339,14 @@ impl<'tree> SiblingCache<'tree> {
         self.0.is_empty()
     }
 
+    /// `parent`'s children, when recorded at `depth`. Test-only: a lookup
+    /// under a wide parent with no record trips the walk assertion
+    /// instead of answering.
+    #[cfg(test)]
+    pub(super) fn recorded(&self, parent: &Node<'tree>, depth: usize) -> Option<&[Node<'tree>]> {
+        self.children(parent, depth)
+    }
+
     // `parent`'s children, when the walk recorded them at `depth`.
     fn children(&self, parent: &Node<'tree>, depth: usize) -> Option<&[Node<'tree>]> {
         self.0

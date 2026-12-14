@@ -867,14 +867,14 @@ mod tests {
     }
 
     // The ids of `nodes`, so a failing comparison prints which differ.
-    #[cfg(feature = "perl")]
+    #[cfg(any(feature = "perl", feature = "rust"))]
     fn ids<'a>(nodes: impl Iterator<Item = Node<'a>>) -> Vec<usize> {
         nodes.map(|node| node.id()).collect()
     }
 
     // `parent`'s children through `child(i)`, the raw walk that neither
     // the seek nor the recorded array is built on.
-    #[cfg(feature = "perl")]
+    #[cfg(any(feature = "perl", feature = "rust"))]
     fn raw_children(parent: &Node) -> Vec<usize> {
         let raw = parent.as_tree_sitter();
         (0..raw.child_count() as u32)
@@ -1265,6 +1265,300 @@ mod tests {
             Ancestors::known(&chain).lookup(&first),
             Lookup::Narrow(Some(_))
         ));
+    }
+
+    /// `n` Rust modules, the `declaration_list` of module `i` holding
+    /// `widths[i] - 2` empty functions between its braces: `widths[i]`
+    /// children, every list at depth 2 (under the root and its module).
+    #[cfg(feature = "rust")]
+    fn rust_modules_of_widths(widths: &[usize]) -> String {
+        let mut source = String::new();
+        for width in widths {
+            source.push_str("mod m { ");
+            source.push_str(&"fn f() {} ".repeat(width - 2));
+            source.push_str("}\n");
+        }
+        source
+    }
+
+    /// Lists of exactly [`WIDE_PARENT`] and `WIDE_PARENT + 1` children,
+    /// visited one after the other at the same depth by the production
+    /// walk: every child's siblings after and before it and its previous
+    /// sibling are the raw child order's, a list of `WIDE_PARENT` is
+    /// sought and one of `WIDE_PARENT + 1` is read from the walk's record.
+    /// The order narrow, wide, wide, narrow puts a wide record in place of
+    /// a narrow parent's absent one and of another wide parent's at the
+    /// same depth, so a record read for the wrong parent changes an
+    /// answer or a path.
+    #[cfg(feature = "rust")]
+    #[test]
+    fn parents_either_side_of_the_wide_threshold_answer_the_raw_child_order() {
+        let widths = [WIDE_PARENT, WIDE_PARENT + 1, WIDE_PARENT + 1, WIDE_PARENT];
+        let source = rust_modules_of_widths(&widths);
+        // Per child asked about: its parent's ordinal and width, its index,
+        // and the cache reads and seeks its three asks took.
+        let mut seen = Vec::new();
+        let mut parents: Vec<usize> = Vec::new();
+        crate::test_support::for_each_node_with_sibling_cache::<crate::langs::RustCode>(
+            source.as_bytes(),
+            |node, ancestors| {
+                let Some(parent) = ancestors.parent(node) else {
+                    return;
+                };
+                if parent.kind() != "declaration_list" {
+                    return;
+                }
+                if parents.last() != Some(&parent.id()) {
+                    parents.push(parent.id());
+                }
+                let raw = raw_children(&parent);
+                let index = raw
+                    .iter()
+                    .position(|&id| id == node.id())
+                    .expect("a child of its parent");
+                let (reads, seeks) = (sibling_cache_reads::observed(), sibling_seeks::observed());
+                let after = ids(ancestors.siblings_after(node));
+                let before = ids(ancestors.siblings_before(node));
+                let previous = ancestors.previous_sibling(node).map(|n| n.id());
+                assert_eq!(after, raw[index + 1..], "after child {index}");
+                assert!(
+                    before.iter().eq(raw[..index].iter().rev()),
+                    "before child {index}"
+                );
+                assert_eq!(
+                    previous,
+                    index.checked_sub(1).map(|at| raw[at]),
+                    "previous of child {index}"
+                );
+                seen.push((
+                    parents.len() - 1,
+                    parent.child_count(),
+                    index,
+                    sibling_cache_reads::observed() - reads,
+                    sibling_seeks::observed() - seeks,
+                ));
+            },
+        );
+        // expected: each list's children in order; three asks per child,
+        // all three read from the record under a wide list and all three
+        // sought under a narrow one.
+        let expected: Vec<_> = widths
+            .iter()
+            .enumerate()
+            .flat_map(|(ordinal, &width)| {
+                let (reads, seeks) = if width > WIDE_PARENT { (3, 0) } else { (0, 3) };
+                (0..width).map(move |index| (ordinal, width, index, reads, seeks))
+            })
+            .collect();
+        assert_eq!(seen, expected);
+    }
+
+    /// A budget that allows `allowed` steps, cancels every later one, and
+    /// counts every step asked of it.
+    // test-lang-gates: hand-written(rust) — only the Rust tests below use
+    //     it, through the `use` after it
+    #[cfg(feature = "rust")]
+    mod stop_after {
+        use crate::work::SourceError;
+        use crate::work::budget::WorkBudget;
+        use std::cell::Cell;
+
+        pub(super) struct StopAfter {
+            allowed: usize,
+            pub(super) taken: Cell<usize>,
+        }
+
+        impl StopAfter {
+            pub(super) fn allowing(allowed: usize) -> Self {
+                Self {
+                    allowed,
+                    taken: Cell::new(0),
+                }
+            }
+        }
+
+        impl WorkBudget for StopAfter {
+            type Error = SourceError;
+
+            fn checkpoint(&self) -> Result<(), SourceError> {
+                Ok(())
+            }
+
+            fn step(&self) -> Result<(), SourceError> {
+                let taken = self.taken.get() + 1;
+                self.taken.set(taken);
+                if taken > self.allowed {
+                    Err(SourceError::Cancelled)
+                } else {
+                    Ok(())
+                }
+            }
+
+            fn bytes(&self, _: usize) -> Result<(), SourceError> {
+                self.step()
+            }
+        }
+    }
+
+    #[cfg(feature = "rust")]
+    use stop_after::StopAfter;
+
+    /// Replacing a populated sibling slot with another wide parent's
+    /// children, cancelled after each number of children in turn: the
+    /// cancellation comes back, neither the replaced record nor the
+    /// partial one is readable, and a retry under a budget that does not
+    /// stop records the whole batch, whose answers are the raw child
+    /// order's.
+    #[cfg(feature = "rust")]
+    #[test]
+    fn an_interrupted_sibling_record_leaves_no_record_and_a_retry_answers() {
+        let width = WIDE_PARENT + 8;
+        let source = rust_modules_of_widths(&[width, width]);
+        let tree = Tree::new::<crate::langs::RustCode>(source.as_bytes());
+        let root = tree.get_root();
+        let modules: Vec<_> = root.children().collect();
+        let [first, second] = [0, 1].map(|at| {
+            modules[at]
+                .child_by_field_name("body")
+                .expect("a module body")
+        });
+        assert_eq!((first.child_count(), second.child_count()), (width, width));
+        let raw = raw_children(&second);
+        for allowed in 0..width {
+            let mut cache = SiblingCache::default();
+            cache.record(&first, 2, first.children());
+            assert!(cache.recorded(&first, 2).is_some(), "{allowed}");
+            let budget = StopAfter::allowing(allowed);
+            assert_eq!(
+                cache.record_with_budget(&second, 2, second.children(), &budget),
+                Err(crate::work::SourceError::Cancelled),
+                "{allowed}"
+            );
+            // expected: the slot at depth 2 exists, so no step grows the
+            // record; one step per child pushed, and the refused one.
+            assert_eq!(budget.taken.get(), allowed + 1);
+            assert!(cache.recorded(&first, 2).is_none(), "{allowed}: replaced");
+            assert!(cache.recorded(&second, 2).is_none(), "{allowed}: partial");
+
+            let retry = StopAfter::allowing(usize::MAX);
+            assert_eq!(
+                cache.record_with_budget(&second, 2, second.children(), &retry),
+                Ok(())
+            );
+            // expected: one step per child.
+            assert_eq!(retry.taken.get(), width);
+            // `second`'s children sit at depth 3, under the root, the
+            // module and the list recorded at depth 2.
+            let chain = [root, modules[1], second];
+            let ancestors = Ancestors::known(&chain).with_siblings(&cache);
+            for (index, child) in second.children().enumerate() {
+                assert!(
+                    matches!(ancestors.lookup(&child), Lookup::Wide(_, Some(at)) if at == index),
+                    "{allowed}: child {index}"
+                );
+                assert_eq!(
+                    ids(ancestors.siblings_after(&child)),
+                    raw[index + 1..],
+                    "{allowed}: child {index}"
+                );
+                assert!(
+                    ids(ancestors.siblings_before(&child))
+                        .iter()
+                        .eq(raw[..index].iter().rev()),
+                    "{allowed}: child {index}"
+                );
+            }
+        }
+    }
+
+    /// A memoised fold cancelled at each of its budget steps in turn, on
+    /// a fresh cache and on one that a successful fold for an ancestor
+    /// has filled: the cancellation comes back, and a retry answers what
+    /// an uncached fold does. The cancelled fold stores only exact
+    /// states, so over the three folds each state below the root is
+    /// stored exactly once: a partial state stored where the retry reads
+    /// it back would change its answer, and one stored where it does not
+    /// would be stored twice.
+    #[cfg(feature = "rust")]
+    #[test]
+    fn an_interrupted_fold_stores_only_exact_states_and_a_retry_answers() {
+        let tree = Tree::new::<crate::langs::RustCode>(
+            b"mod a { mod b { mod c { fn f() { let x = (1 + 2) * 3; } } } }\n",
+        );
+        let node = tree
+            .get_root()
+            .preorder()
+            .find(|node| node.kind() == "integer_literal")
+            .expect("the fixture holds `1`");
+        let chain = climbed_chain(&node);
+        let depth = chain.len();
+        // The module `b`: its ancestry is a prefix of the node's.
+        let middle = chain
+            .iter()
+            .enumerate()
+            .filter(|(_, ancestor)| ancestor.kind() == "mod_item")
+            .nth(1)
+            .map(|(at, _)| at)
+            .expect("the fixture nests modules");
+        let lane = FoldLane::DocInBody;
+        let plain = |state: u8, ancestor: &Node, _: Ancestors, below: &Node| {
+            state
+                .wrapping_mul(31)
+                .wrapping_add(ancestor.kind_id().to_le_bytes()[0])
+                .wrapping_add(below.kind_id().to_le_bytes()[0].rotate_left(3))
+        };
+        let uncached = Ancestors::known(&chain).fold_down(&node, 0, lane, 7, plain);
+        // A fresh cache, or one the fold for `b` has filled with the
+        // states of its ancestry, `middle - 1` of them.
+        let prepared = |primed: bool| {
+            let cache = FoldCache::default();
+            if primed {
+                Ancestors::known(&chain[..middle])
+                    .with_folds(&cache)
+                    .fold_down(&chain[middle], 0, lane, 7, plain);
+            }
+            cache
+        };
+        let fold = |cache: &FoldCache, budget: &StopAfter| {
+            Ancestors::known(&chain)
+                .with_folds(cache)
+                .fold_down_with_budget(
+                    &node,
+                    0,
+                    lane,
+                    7,
+                    |state, ancestor, outer, below| Ok(plain(state, ancestor, outer, below)),
+                    budget,
+                )
+        };
+        // expected, fresh: one step per slot grown (`depth`), one per slot
+        // probed from `depth - 1` up to 1 with no match (`depth - 1`), one
+        // per state folded and stored (`depth - 1`) and one for the state
+        // at the node. Primed: `depth - middle` slots grown, the probes
+        // from `depth - 1` up to the match at `middle - 1`
+        // (`depth - middle + 1`), `depth - middle` states and the node's.
+        for (primed, steps) in [(false, 3 * depth - 1), (true, 3 * (depth - middle) + 2)] {
+            let unlimited = StopAfter::allowing(usize::MAX);
+            assert_eq!(fold(&prepared(primed), &unlimited), Ok(uncached));
+            assert_eq!(unlimited.taken.get(), steps, "primed {primed}");
+            for allowed in 0..steps {
+                let before = fold_steps::observed();
+                let cache = prepared(primed);
+                let interrupted = fold(&cache, &StopAfter::allowing(allowed));
+                let retried = Ancestors::known(&chain)
+                    .with_folds(&cache)
+                    .fold_down(&node, 0, lane, 7, plain);
+                let label = format!("primed {primed}, {allowed} steps");
+                assert_eq!(
+                    interrupted,
+                    Err(crate::work::SourceError::Cancelled),
+                    "{label}"
+                );
+                assert_eq!(retried, uncached, "{label}");
+                // expected: the `depth - 1` states below the root.
+                assert_eq!(fold_steps::observed() - before, depth - 1, "{label}");
+            }
+        }
     }
 
     /// A walk that lends a cache but did not record a wide node on its
