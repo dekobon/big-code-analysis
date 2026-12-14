@@ -708,6 +708,125 @@ fn irules_included_gap_before_owner_blocks_leading_attachment() {
     assert_eq!(index.evidence().len(), 1);
 }
 
+/// A raw parse of the included byte ranges only.
+#[cfg(feature = "irules")]
+fn restricted(source: &[u8], ranges: &[Range<usize>]) -> tree_sitter::Tree {
+    let point = |offset: usize| {
+        let mut rows = source[..offset].rsplit(|byte| *byte == b'\n');
+        let column = rows.next().map_or(0, <[u8]>::len);
+        tree_sitter::Point::new(rows.count(), column)
+    };
+    let ranges: Vec<_> = ranges
+        .iter()
+        .map(|range| tree_sitter::Range {
+            start_byte: range.start,
+            end_byte: range.end,
+            start_point: point(range.start),
+            end_point: point(range.end),
+        })
+        .collect();
+    let mut parser = tree_sitter::Parser::new();
+    parser
+        .set_language(&LANG::Irules.tree_sitter_language().unwrap())
+        .unwrap();
+    parser.set_included_ranges(&ranges).unwrap();
+    parser.parse(source, None).unwrap()
+}
+
+/// The view without the mappings of the text, which split where two included ranges meet.
+#[cfg(feature = "irules")]
+fn unmapped(mut view: View) -> View {
+    for document in &mut view.documents {
+        document.mappings.clear();
+    }
+    view
+}
+
+/// Two included ranges that meet exclude no byte. Each source here parses whole as a run of
+/// two rows above a handler, and every split of it into two such ranges gives the same view:
+/// whether the upper row continues is read from the whole comment, not from the piece of it
+/// before the split.
+#[cfg(feature = "irules")]
+#[test]
+fn irules_adjacent_ranges_read_the_end_of_the_whole_comment() {
+    let cases: [(&[u8], Option<&str>); 3] = [
+        // expected: `# a \` (0..5) ends in one backslash, so Tcl reads `# b` as its rest.
+        (b"# a \\\n# b\nwhen HTTP_REQUEST {}\n", None),
+        // expected: `# a \ b` (0..7) holds a backslash and ends in `b`.
+        (b"# a \\ b\n# c\nwhen HTTP_REQUEST {}\n", Some("a \\ b\nc")),
+        // expected: `# a \\` (0..6) ends in an even run, which escapes itself.
+        (b"# a \\\\\n# b\nwhen HTTP_REQUEST {}\n", Some("a \\\\\nb")),
+    ];
+    let context = DocumentationContext::default();
+    for (source, text) in cases {
+        let name = source.escape_ascii();
+        let whole = view(source, false);
+        assert_eq!(whole.documents.len(), 1, "{name}");
+        assert_eq!(whole.documents[0].fragments.len(), 2, "{name}");
+        assert_eq!(whole.documents[0].text.as_deref(), text, "{name}");
+        assert_eq!(
+            whole.documents[0].unavailable,
+            text.is_none().then_some(UnavailableReason::GrammarBoundary),
+            "{name}"
+        );
+        let whole = unmapped(whole);
+        for split in 1..source.len() {
+            let tree = restricted(source, &[0..split, split..source.len()]);
+            let index = collect(
+                LANG::Irules,
+                &tree,
+                source,
+                &context,
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+            assert_eq!(unmapped(published(&index)), whole, "{name} at {split}");
+        }
+    }
+}
+
+/// An excluded byte in the upper row is not joined over: that row is no row of a run, and
+/// the lower row may be the rest of it, so neither is a document.
+#[cfg(feature = "irules")]
+#[test]
+fn irules_excluded_byte_in_a_continued_row_joins_nothing() {
+    let source = b"# a \\\n# b\nwhen HTTP_REQUEST {}\n";
+    let pending = |node: Range<usize>| AssessmentView {
+        axis: AssessmentAxis::Selection,
+        reason: "Excluded bytes prevent complete native-carrier assessment",
+        node: Some(("comment", node)),
+        document: None,
+    };
+    // expected: with `a` (2) excluded the grammar's comment is 0..5 and holds the gap, so
+    // it is pending; with the backslash (4) excluded the comment ends at 4, and the gap
+    // 4..6 before `# b` is not included.
+    for (ranges, assessments) in [
+        ([0..2, 3..source.len()], vec![pending(0..5)]),
+        ([0..4, 5..source.len()], vec![]),
+    ] {
+        let tree = restricted(source, &ranges);
+        let index = collect(
+            LANG::Irules,
+            &tree,
+            source,
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            published(&index),
+            View {
+                owners: vec![("source_file", 0..31), ("when_event", 10..30)],
+                documents: vec![],
+                associations: vec![],
+                assessments,
+                evidence: vec![],
+            },
+            "{ranges:?}"
+        );
+    }
+}
+
 #[cfg(feature = "irules")]
 #[test]
 fn irules_body_comment_in_a_nested_braced_command_remains_evidence() {

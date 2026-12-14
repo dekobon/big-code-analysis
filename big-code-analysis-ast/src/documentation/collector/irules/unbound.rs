@@ -8,11 +8,14 @@ impl<'s> Builder<'s> {
     ) -> Result<bool, CollectionError> {
         for id in &draft.fragments[..draft.fragments.len().saturating_sub(1)] {
             budget.step()?;
-            let fragment = &self.index.facts.fragments[id.0];
-            let Some(piece) = fragment.source.pieces().first() else {
+            let source = &self.index.facts.fragments[id.0].source;
+            // Adjacent included ranges split a comment and exclude no byte, so
+            // its end is read whole. A row with an excluded byte is no member
+            // of a run (`row_after`).
+            let Some(span) = source.span().filter(|_| !source.has_excluded_gap()) else {
                 continue;
             };
-            if line_continues(piece.bytes(), budget)? {
+            if line_continues(&self.index.source.bytes()[span], budget)? {
                 return Ok(true);
             }
         }

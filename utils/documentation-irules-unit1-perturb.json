@@ -547,10 +547,19 @@
     {
       "name": "kernel-unbound-22",
       "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
-      "old": "line_continues(piece.bytes(), budget)?",
-      "new": "line_continues(piece.bytes(), &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
+      "old": "line_continues(&self.index.source.bytes()[span], budget)?",
+      "new": "line_continues(&self.index.source.bytes()[span], &crate::documentation::budget::NoBudget).map_err(|_: std::convert::Infallible| crate::documentation::SourceError::Cancelled)?",
       "expect": [
         "documentation::collector::irules_tests::irules_collection_charges_every_boundary_shape"
+      ]
+    },
+    {
+      "name": "continuation-read-from-the-first-piece",
+      "file": "big-code-analysis-ast/src/documentation/collector/irules/unbound.rs",
+      "old": "            if line_continues(&self.index.source.bytes()[span], budget)? {\n",
+      "new": "            if line_continues(source.pieces()[0].bytes(), budget)? && span.start < span.end {\n",
+      "expect": [
+        "documentation::collector::irules_tests::irules_adjacent_ranges_read_the_end_of_the_whole_comment"
       ]
     },
     {
