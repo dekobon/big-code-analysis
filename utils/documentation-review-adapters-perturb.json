@@ -376,6 +376,13 @@
       "expect": ["documentation::collector::tcl_tests::tcl_ruff_row_of_an_inner_procedure_leaves_the_outer_incomplete"]
     },
     {
+      "name": "ruff-resumed-search-keeps-stale-rows",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl/nested.rs",
+      "old": "            search.read = open.searched;\n            search.rows = NestedRows::default();\n",
+      "new": "            search.read = open.searched;\n",
+      "expect": ["documentation::collector::tcl_tests::tcl_ruff_search_reads_rows_anew_behind_text_another_search_took"]
+    },
+    {
       "name": "ldoc-earlier-block-read-raw",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
       "old": "            doc_text::ldoc_read_spelling(spelling, budget)?\n        } else {",
