@@ -84,6 +84,9 @@ pub(super) fn reference<'s, B: WorkBudget>(
     Ok(
         super::grammar::parameter_key(&tokens[open + 1..close], budget)?.map(|parameters| {
             key.extend([name, tokens[open]]);
+            // Not charged again: `parameter_key` pushed each element after the
+            // step it charged for its token (a deferred qualifier, after the
+            // step for that qualifier), so this moves a counted buffer.
             key.extend(parameters);
             key.push(tokens[close]);
             Reference { name, key }
