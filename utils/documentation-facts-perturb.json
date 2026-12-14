@@ -128,6 +128,27 @@
       "old": "            Self::Kdoc => \"kdoc\",",
       "new": "            Self::Kdoc => \"KDoc\",",
       "expect": ["documentation::tests::profile_names_are_lowercase_hyphenated_words"]
+    },
+    {
+      "name": "owner-list-building-charges-nothing",
+      "file": "big-code-analysis-ast/src/documentation/owner_sets.rs",
+      "old": "        for &owner in owners {\n            budget.step()?;\n            while self.lists_of.len() <= owner.0 {\n                budget.step()?;\n                self.lists_of.push(Vec::new());\n            }\n",
+      "new": "        let _ = budget;\n        for &owner in owners {\n            while self.lists_of.len() <= owner.0 {\n                self.lists_of.push(Vec::new());\n            }\n",
+      "expect": [
+        "documentation::owner_sets::tests::a_long_list_observes_cancellation_while_it_records_memberships",
+        "documentation::owner_sets::tests::growing_the_membership_table_is_charged_row_by_row",
+        "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
+      ]
+    },
+    {
+      "name": "owner-list-membership-rows-grow-uncharged",
+      "file": "big-code-analysis-ast/src/documentation/owner_sets.rs",
+      "old": "            while self.lists_of.len() <= owner.0 {\n                budget.step()?;\n                self.lists_of.push(Vec::new());\n            }\n",
+      "new": "            if self.lists_of.len() <= owner.0 {\n                self.lists_of.resize_with(owner.0 + 1, Vec::new);\n            }\n",
+      "expect": [
+        "documentation::owner_sets::tests::growing_the_membership_table_is_charged_row_by_row",
+        "documentation::collector::ruby_tests::ruby_projection_charges_exact_steps_and_bytes"
+      ]
     }
   ]
 }

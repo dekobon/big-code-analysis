@@ -3,6 +3,9 @@
 use std::ops::Range;
 
 use super::OwnerId;
+use super::budget::WorkBudget;
+#[cfg(test)]
+use super::budget::{NoBudget, infallible};
 
 #[derive(Clone, Copy)]
 pub(super) struct ListId(usize);
@@ -29,9 +32,10 @@ pub(super) struct OwnerLists {
     /// candidate; a name candidate is inserted once, into one identifier
     /// entry and into either one signature entry or that identifier entry's
     /// complex candidates, and a `NameResolver` stores each entry's two lists
-    /// at most once; every other owner is in none. `set` checks the bound in
-    /// debug builds to catch a broken lifecycle; correctness does not rest on
-    /// it.
+    /// at most once; every other owner is in none. `set_with_budget` checks
+    /// the bound in debug builds to catch a broken lifecycle; correctness
+    /// does not rest on it. The table only grows, so its rows cost at most
+    /// one step per owner over a whole collection.
     lists_of: Vec<Vec<ListId>>,
 }
 
@@ -47,38 +51,58 @@ impl std::fmt::Debug for OwnerLists {
 }
 
 impl OwnerLists {
-    /// One owner is held inline; any other count, zero included, appends a list.
+    #[cfg(test)]
     pub(super) fn set(&mut self, owners: &[OwnerId]) -> OwnerSet {
+        infallible(self.set_with_budget(owners, &NoBudget))
+    }
+
+    /// One owner is held inline; any other count, zero included, appends a list.
+    pub(super) fn set_with_budget<B: WorkBudget>(
+        &mut self,
+        owners: &[OwnerId],
+        budget: &B,
+    ) -> Result<OwnerSet, B::Error> {
         if let [owner] = owners {
-            return OwnerSet::One(*owner);
+            return Ok(OwnerSet::One(*owner));
         }
-        let list = self.append(owners);
+        let list = self.append(owners, budget)?;
         debug_assert!(
             owners.iter().all(|owner| self.lists_of(*owner).len() <= 2),
             "an owner is in more than two lists"
         );
-        OwnerSet::Many(list)
+        Ok(OwnerSet::Many(list))
     }
 
     /// Appends a list of `owners`, of any length, with no bound on the
     /// lists an owner is in: only a test can put an owner in a third list.
     #[cfg(test)]
     pub(super) fn set_unchecked_for_tests(&mut self, owners: &[OwnerId]) -> OwnerSet {
-        OwnerSet::Many(self.append(owners))
+        OwnerSet::Many(infallible(self.append(owners, &NoBudget)))
     }
 
-    fn append(&mut self, owners: &[OwnerId]) -> ListId {
+    /// One step for each owner, and one for each membership row the table
+    /// grows by: an owner far past the table's end costs a row per ordinal.
+    /// The list grows with its owners, so an append the budget stops leaves
+    /// a shorter list that each owner it holds records.
+    fn append<B: WorkBudget>(
+        &mut self,
+        owners: &[OwnerId],
+        budget: &B,
+    ) -> Result<ListId, B::Error> {
         let list = ListId(self.lists.len());
         let start = self.elements.len();
-        self.elements.extend_from_slice(owners);
-        self.lists.push(start..self.elements.len());
-        for owner in owners {
-            if self.lists_of.len() <= owner.0 {
-                self.lists_of.resize_with(owner.0 + 1, Vec::new);
+        self.lists.push(start..start);
+        for &owner in owners {
+            budget.step()?;
+            while self.lists_of.len() <= owner.0 {
+                budget.step()?;
+                self.lists_of.push(Vec::new());
             }
+            self.elements.push(owner);
+            self.lists[list.0].end += 1;
             self.lists_of[owner.0].push(list);
         }
-        list
+        Ok(list)
     }
 
     /// The lists `owner` is in, in creation order.
@@ -298,6 +322,78 @@ mod tests {
         lists.set(&[OwnerId(0), OwnerId(1)]);
         lists.set(&[OwnerId(0), OwnerId(2)]);
         lists.set(&[OwnerId(0), OwnerId(3)]);
+    }
+
+    /// Builds `owners` under a collection budget, with a cancelled flag
+    /// installed when `cancelled`: the answer and the polls it made.
+    fn build_polling(
+        lists: &mut OwnerLists,
+        owners: &[OwnerId],
+        cancelled: bool,
+    ) -> (Result<OwnerSet, crate::documentation::SourceError>, usize) {
+        use crate::documentation::budget::{CollectionBudget, polls};
+        let flag = crate::cancel::ParseCancel::new();
+        if cancelled {
+            flag.cancel();
+        }
+        let before = polls::observed();
+        let built = flag.run(|| lists.set_with_budget(owners, &CollectionBudget::default()));
+        (built, polls::observed() - before)
+    }
+
+    #[test]
+    fn a_long_list_observes_cancellation_while_it_records_memberships() {
+        use crate::documentation::budget::STEP_INTERVAL;
+        let mut lists = OwnerLists::default();
+        let last = OwnerId(STEP_INTERVAL);
+        // Rows for every owner below exist already, so only the owners of
+        // the long list are charged.
+        let earlier = lists.set(&[last, OwnerId(0)]);
+        let owners: Vec<_> = (0..=STEP_INTERVAL).map(OwnerId).collect();
+        let (built, polls) = build_polling(&mut lists, &owners, true);
+        // expected: one step per owner, so the poll after STEP_INTERVAL steps
+        // sees the flag before the last of the STEP_INTERVAL + 1 owners is
+        // recorded.
+        assert!(matches!(
+            built,
+            Err(crate::documentation::SourceError::Cancelled)
+        ));
+        assert_eq!(polls, 1);
+        let OwnerSet::Many(earlier) = earlier else {
+            panic!("two owners make a list");
+        };
+        assert_eq!(
+            lists
+                .lists_of(last)
+                .iter()
+                .map(|list| list.0)
+                .collect::<Vec<_>>(),
+            [earlier.0]
+        );
+    }
+
+    #[test]
+    fn growing_the_membership_table_is_charged_row_by_row() {
+        use crate::documentation::budget::{STEP_INTERVAL, charges};
+        let high = 4 * STEP_INTERVAL;
+        let owners = [OwnerId(high), OwnerId(high + 1)];
+        let before = charges().steps;
+        let mut lists = OwnerLists::default();
+        let (built, _) = build_polling(&mut lists, &owners, false);
+        assert!(built.is_ok());
+        // expected: one step for each of the two owners, and one for each row
+        // the empty table grows by, high + 2 of them.
+        assert_eq!(charges().steps - before, 2 + (high + 2));
+        let mut lists = OwnerLists::default();
+        let (built, polls) = build_polling(&mut lists, &owners, true);
+        // expected: the first poll, after STEP_INTERVAL steps, falls inside
+        // the growth for the first owner, which is then in no list.
+        assert!(matches!(
+            built,
+            Err(crate::documentation::SourceError::Cancelled)
+        ));
+        assert_eq!(polls, 1);
+        assert!(lists.lists_of(OwnerId(high)).is_empty());
     }
 
     #[test]

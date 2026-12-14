@@ -119,8 +119,8 @@
     {
       "name": "slot-declaration-node-is-the-only-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        let set = self.index.facts.owner_lists.set(&slots);\n        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n        Ok(())\n    }\n\n    fn java_field_slots(",
-      "new": "        let set = self.index.facts.owner_lists.set(&[enclosing]);\n        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n        Ok(())\n    }\n\n    fn java_field_slots(",
+      "old": "        let set = self\n            .index\n            .facts\n            .owner_lists\n            .set_with_budget(&slots, budget)?;\n        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n        Ok(())\n    }\n\n    fn java_field_slots(",
+      "new": "        let set = self.index.facts.owner_lists.set_with_budget(&[enclosing], budget)?;\n        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);\n        Ok(())\n    }\n\n    fn java_field_slots(",
       "expect": [
         "documentation::collector::c_family_tests::c_each_variable_declarator_owns_one_slot",
         "documentation::collector::c_family_tests::cpp_each_variable_declarator_owns_one_slot",

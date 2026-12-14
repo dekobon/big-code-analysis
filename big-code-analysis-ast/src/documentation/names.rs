@@ -243,7 +243,7 @@ fn read_candidates<B: WorkBudget>(
         _ => None,
     };
     *cached = Some(StoredSet {
-        set: lists.set(&built),
+        set: lists.set_with_budget(&built, budget)?,
         headline,
     });
     Ok(*cached)

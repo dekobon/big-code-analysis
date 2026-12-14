@@ -505,7 +505,11 @@ impl Builder<'_> {
                 slots.push(slot);
             }
         }
-        let set = self.index.facts.owner_lists.set(&slots);
+        let set = self
+            .index
+            .facts
+            .owner_lists
+            .set_with_budget(&slots, budget)?;
         self.index.canonical.nodes[id.0].projection = Projection::Ready(set);
         Ok(())
     }
@@ -573,7 +577,11 @@ impl Builder<'_> {
             );
             fields.push(field);
         }
-        let set = self.index.facts.owner_lists.set(&fields);
+        let set = self
+            .index
+            .facts
+            .owner_lists
+            .set_with_budget(&fields, budget)?;
         self.index.canonical.nodes[id.0].projection = Projection::Ready(set);
         Ok(())
     }

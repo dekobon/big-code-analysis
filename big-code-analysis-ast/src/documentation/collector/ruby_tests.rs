@@ -1456,8 +1456,11 @@ fn ruby_projection_charges_exact_steps_and_bytes() {
         // copied as one value, with no step per owner; "private" = 7 bytes.
         (b"# d\nprivate def f; end".as_slice(), 3, 7, 1),
         // expected: 2 call children, 3 argument children, 2 slots ×
-        // (1 loop + 2 range-search steps); "attr_accessor" = 13 bytes.
-        (b"# d\nattr_accessor :a, :b".as_slice(), 11, 13, 2),
+        // (1 loop + 2 range-search steps), then the list of the 2 slots: one
+        // step per owner, and one per membership row it adds. Collection left
+        // 4 rows (file, call and its 2 slots); this rerun's call and slots
+        // are owners 4 to 6, so 3 rows: 11 + 2 + 3. "attr_accessor" = 13 bytes.
+        (b"# d\nattr_accessor :a, :b".as_slice(), 16, 13, 2),
         // expected: 2 call children, 1 argument, 3 string children, 1 slot +
         // 2 range-search steps; "attr_reader" = 11 bytes.
         (b"# d\nattr_reader \"x\"".as_slice(), 9, 11, 1),

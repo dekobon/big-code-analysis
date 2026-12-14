@@ -121,7 +121,7 @@
     {
       "name": "java-declaration-node-stays-the-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "        let set = self.index.facts.owner_lists.set(&fields);\n        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);",
+      "old": "        let set = self\n            .index\n            .facts\n            .owner_lists\n            .set_with_budget(&fields, budget)?;\n        self.index.canonical.nodes[id.0].projection = Projection::Ready(set);",
       "new": "        let _ = fields;",
       "expect": [
         "documentation::collector::java_tests::java_field_declarators_each_own_a_field_slot",
