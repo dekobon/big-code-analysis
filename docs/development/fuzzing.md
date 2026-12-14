@@ -365,17 +365,20 @@ optional node evidence, slot roles and enclosure, association binding/scope, sou
 maps, context, and options. These are API-consistency checks. The registered seeds separately
 assert independent semantic outcomes, including ambiguous/conditional resolutions and field slots.
 
-Every complete document gets one map validation. Runs must cover its output;
-copied origins match source bytes, transformed queries retain all responsible
-token pieces, and synthetic output has no source. Stored runs may divide a
-UTF-8 scalar when adjacent included pieces divide it. Query endpoints must
-still be scalar boundaries. The query set includes reversed, out-of-bounds,
-scalar-splitting, valid, late, and empty-EOF ranges. Unavailable, pending,
-metadata, disabled, and explicit-absence content never becomes empty text.
-Registered positives reach copied origins, synthetic comment joins, and decoded
-CRLF tokens across included pieces. Expanded origins and source-produced metadata,
-disabled, and explicit-absence states await their later adapters; defensive match
-arms do not establish positive coverage of those forms.
+Every complete document, and its source-cleaned text when there is one, gets
+one map validation. The runs must partition the output. A copied origin
+matches its source bytes, a decoded or expanded origin's pieces lie in
+included source, every origin piece lies inside one of the document's
+fragments, and synthetic output has no source. No stored run divides a UTF-8
+scalar: a scalar whose bytes adjacent included pieces divide is one decoded
+run. The query set includes reversed, out-of-bounds, scalar-splitting, valid,
+late, and empty-EOF ranges. A document whose content is not complete
+(`Content::Unavailable` or `Content::PendingAdapter`) never has complete text.
+Registered positives reach copied origins, synthetic comment joins, decoded
+escapes, a decoded scalar divided across included pieces, and decoded CRLF
+tokens across included pieces. No registered seed reaches an expanded origin
+(the tab expansion of Python docstrings); the match arm that checks one does
+not establish positive coverage of it.
 
 The resource limits are harness policy:
 
@@ -383,9 +386,13 @@ The resource limits are harness policy:
   Ordinary walk targets skip only documentation and continue their other checks.
   Neither path truncates source.
 - Perform at most two ordinary collections over the same parse.
-- Select at most eight owner/node subjects and eight map ranges per input, including late
-  positions. Cross-checking the selected subjects uses up to 20 ordinary owner/node API calls.
-  Explicit identity modes add three rejection queries; cross-index handle checks are separate.
+- Select at most eight owner/node subjects (four owners and four nodes) and eight map ranges
+  per input, including late positions. Cross-checking the selected subjects uses at most 24
+  ordinary owner/node API calls. Each owner subject takes up to two: its association query,
+  and, for a node owner with an association, a query of its node's owners. Each node subject
+  takes up to four: its projection, owners and associations, and, for a projection with one
+  owner, that owner's association query. Explicit identity modes add three rejection queries;
+  cross-index handle checks are separate.
 - Limit structured included-range inputs to 256 ranges. Each non-NUL payload
   byte becomes one included range, so adjacent ranges can divide a scalar.
   NUL bytes create excluded gaps. Zero included bytes, including empty and all-NUL payloads,
