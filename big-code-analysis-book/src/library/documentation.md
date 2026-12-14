@@ -111,8 +111,9 @@ association resolved: check its `resolution`.
 ## Distinguish empty results from errors {#empty-and-errors}
 
 An empty source can return a valid empty index. A cancelled collection does not return an
-index. Unsupported profiles and unavailable adapters are errors, not evidence that a file
-has no documentation.
+index. An unsupported profile request is an error, not evidence that a file has no
+documentation. A form that the profile's adapter cannot resolve is not an error: the index
+records it as a pending assessment.
 
 ```rust,ignore
 use big_code_analysis::{Ast, LANG, Source};
@@ -167,9 +168,13 @@ assert!(fragment.get().source().pieces()[0].bytes().starts_with(b"#[doc ="));
 ## Choose source coordinates and a profile {#source-and-profiles}
 
 `Ast::parse` uses the supplied bytes (or, with explicit C-family preprocessor inputs, the
-expanded bytes), with one exception: Kotlin source whose last line begins, after optional
-whitespace, with an annotation that the pinned grammar cannot finish reading at the end of input
-gains a final `\n`, because the grammar never finishes such input without it. See
+expanded bytes), with one exception: Kotlin source can gain a final `\n`, because the pinned
+grammar never finishes some input without it. The parser appends one when the last line
+begins, after optional whitespace, with an annotation that the grammar cannot finish reading
+at the end of input. It decides this by simulating the grammar's annotation scanner on the
+bytes of that line. When the last line holds both an `@` and a byte outside ASCII, as in
+`val s = "é@x"`, the parser appends the `\n` without simulating, because C libraries differ
+on which non-ASCII characters the scanner treats as whitespace. See
 [`Ast::source`](https://docs.rs/big-code-analysis/*/big_code_analysis/struct.Ast.html#method.source). `Ast::from_path` reads a file and normalizes its end-of-line characters and
 UTF-8 BOM before parsing. Every fragment and origin range indexes `index.source()`, which is
 the same buffer as `ast.source()`, **not** necessarily the file's original bytes. A path-backed
