@@ -1877,7 +1877,7 @@ value = 910.0
 path = "big-code-analysis-ast/src/roles/mod.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 2342.0
+value = 2355.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/tools.rs"
