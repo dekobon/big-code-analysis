@@ -10,7 +10,8 @@ with the project's [grammar dispatch](grammar_dispatch.md) and
 The direct-AST collector and a public root `Ast::documentation` method are available;
 adapter support remains partial. This contract describes required outcomes, not a
 claim that every form is implemented. The current stable public surface is listed in
-[STABILITY.md](../../STABILITY.md). Track per-adapter status and review evidence in
+[STABILITY.md](../../STABILITY.md). The [worked acceptance cases](#acceptance-cases)
+mark which outcomes the implementation meets. Track review evidence in
 [#1654](https://github.com/dekobon/big-code-analysis/issues/1654), not in this contract.
 
 ## Recognition serves two consumers {#recognition}
@@ -228,7 +229,7 @@ that a generator was run.
 | Go | [go/doc](https://pkg.go.dev/go/doc) source groups | Package, declaration group, spec, field and interface docs; directive evidence separate |
 | Ruby | [YARD](https://yardoc.org/); required selectable [RDoc](https://ruby.github.io/rdoc/) (not implemented, no `Profile` yet) | Separate scope, virtual and visibility rules; no union of incompatible results |
 | Lua | [LDoc](https://lunarmodules.github.io/ldoc/) | Marked runs/long comments, module, supported assignment/function/table targets |
-| Perl | [POD](https://perldoc.perl.org/perlpod), optional unique-heading inference | File/package docs by default; unique same-file subroutine association only when selected |
+| Perl | [POD](https://perldoc.perl.org/perlpod), optional unique-heading inference (not implemented, no `Profile` yet) | File/package docs by default; unique same-file subroutine association only when selected |
 | Elixir | [Compiler source documentation](https://hexdocs.pm/elixir/writing-documentation.html) | Module/function/macro/type/callback attributes and explicit heads/clauses |
 | Bash | [shdoc](https://github.com/reconquest/shdoc) | File/function marked comments; generic adjacency opt-in |
 | Tcl | [Static Ruff! 3.0.4](https://ruff.magicsplat.com/v3.0/ruff-ruff.html) | Procedure/method/constructor body docs and literal namespace preambles |
@@ -378,6 +379,7 @@ body selection. A recovery node outside every handler or procedure body starts
 the same search as for Tcl, for rows that start with `when` or `proc`.
 
 Generic leading-comment inference is opt-in only for Bash, Tcl, Lua and Perl.
+No option selects it yet.
 A contiguous ordinary run must immediately precede a statically named supported
 same-scope declaration, with no blank source row, command or excluded-range gap.
 It cannot override native attachment and carries BCA-inferred provenance.
@@ -628,50 +630,61 @@ corrected outer-attribute pruning baseline.
 
 ## Worked acceptance cases {#acceptance-cases}
 
-These are required extraction outcomes, not results from an implementation.
-In escaped source examples, `\n`, `\r`, `\t` and `\\` denote LF, CR, tab and
-one literal backslash. Other characters are literal UTF-8. Each primary source
+These are required extraction outcomes, written from the source and the named
+tools, not taken from the implementation's results. In escaped source examples,
+`\n`, `\r`, `\t` and `\\` denote LF, CR, tab and one literal backslash. Other
+characters are literal UTF-8. Each primary source
 cell ends exactly where shown, without a final newline. Ranges are half-open
 bytes. The primary roster has one document and one resolved declaration
 association per row; Perl selects its explicit unique-heading profile.
 `audit` is arbitrary prose, not a structural tag. The source spelling
 independently fixes the ranges and content.
 
-| LANG | Exact source | Fragment range | Owner and range | Local text |
-| --- | --- | --- | --- | --- |
-| Rust | `///audit\nfn f() {}` | `0..8` | f, `9..18` | `audit` |
-| Python | `def f():\n    "audit"\n    pass` | `13..20` | f, `0..29`, primary role | `audit` |
-| Java | `///audit\nclass C {}` | `0..8` | C, `9..19` | `audit` |
-| Kotlin | `/**audit*/\nfun f() {}` | `0..10` | f, `11..21` | `audit` |
-| Groovy | `/**audit*/\nclass C {}` | `0..10` | C, `11..21` | `audit` |
-| Csharp | `///<summary>audit</summary>\nclass C {}` | `0..27` | C, `28..38` | `<summary>audit</summary>` |
-| Php | `<?php\n/** audit */\nfunction f() {}` | `6..18` | f, `19..34` | `audit` |
-| Javascript | `/**audit*/\nfunction f() {}` | `0..10` | f, `11..26` | `audit` |
-| Mozjs | `/**audit*/\nfunction f() {}` | `0..10` | f, `11..26` | `audit` |
-| Typescript | `/**audit*/\nfunction f(): void {}` | `0..10` | f, `11..32` | `audit` |
-| Tsx | `/**audit*/\nfunction f() { return <div/>; }` | `0..10` | f, `11..42` | `audit` |
-| C | `/**audit*/\nvoid f(void) {}` | `0..10` | f, `11..26` | `audit` |
-| Cpp | `/**audit*/\nvoid f() {}` | `0..10` | f, `11..22` | `audit` |
-| Mozcpp | `/**audit*/\nvoid f() {}` | `0..10` | f, `11..22` | `audit` |
-| Objc | `/**audit*/\nvoid f(void) {}` | `0..10` | f, `11..26` | `audit` |
-| Go | `package p\n// audit\nfunc F() {}` | `10..18` | F, `19..30` | `audit` |
-| Ruby | `# audit\ndef f\nend` | `0..7` | f, `8..17` | `audit` |
-| Lua | `module("m")\n---audit\nfunction f() end` | `12..20` | f, `21..37` | `audit` |
-| Perl | `=head2 f\n\nAudit\n\n=cut\n\nsub f {}` | `0..21` | f, `23..31`, inferred role | `=head2 f\n\nAudit` |
-| Elixir | `defmodule M do\n  @doc "audit"\n  def f(), do: :ok\nend` | `17..29` | M/def/f/0, `32..48` | `audit` |
-| Bash | `# @description audit\nf() { :; }` | `0..20` | f, `21..31` | `@description audit` |
-| Tcl | `proc f {} {\n# audit\nreturn\n}` | `12..19` | f, `0..28` | `audit` |
-| Irules | `# audit\nwhen HTTP_REQUEST {\n}` | `0..7` | HTTP_REQUEST occurrence, `8..29` | `audit` |
+Each case states whether the current implementation produces its outcome. The
+tables have a Status column, and each case in prose ends with a status. The values
+are:
+
+- **met**: the implementation produces the whole outcome.
+- **partial**: it produces part of the outcome; the entry names what is missing.
+- **unmet**: it does not produce the outcome; the entry names what is missing.
+
+A status does not change the required outcome: an unmet case stays a requirement.
+
+| LANG | Exact source | Fragment range | Owner and range | Local text | Status |
+| --- | --- | --- | --- | --- | --- |
+| Rust | `///audit\nfn f() {}` | `0..8` | f, `9..18` | `audit` | met |
+| Python | `def f():\n    "audit"\n    pass` | `13..20` | f, `0..29`, primary role | `audit` | met |
+| Java | `///audit\nclass C {}` | `0..8` | C, `9..19` | `audit` | met |
+| Kotlin | `/**audit*/\nfun f() {}` | `0..10` | f, `11..21` | `audit` | met |
+| Groovy | `/**audit*/\nclass C {}` | `0..10` | C, `11..21` | `audit` | met |
+| Csharp | `///<summary>audit</summary>\nclass C {}` | `0..27` | C, `28..38` | `<summary>audit</summary>` | met |
+| Php | `<?php\n/** audit */\nfunction f() {}` | `6..18` | f, `19..34` | `audit` | met |
+| Javascript | `/**audit*/\nfunction f() {}` | `0..10` | f, `11..26` | `audit` | met |
+| Mozjs | `/**audit*/\nfunction f() {}` | `0..10` | f, `11..26` | `audit` | met |
+| Typescript | `/**audit*/\nfunction f(): void {}` | `0..10` | f, `11..32` | `audit` | met |
+| Tsx | `/**audit*/\nfunction f() { return <div/>; }` | `0..10` | f, `11..42` | `audit` | met |
+| C | `/**audit*/\nvoid f(void) {}` | `0..10` | f, `11..26` | `audit` | met |
+| Cpp | `/**audit*/\nvoid f() {}` | `0..10` | f, `11..22` | `audit` | met |
+| Mozcpp | `/**audit*/\nvoid f() {}` | `0..10` | f, `11..22` | `audit` | met |
+| Objc | `/**audit*/\nvoid f(void) {}` | `0..10` | f, `11..26` | `audit` | met |
+| Go | `package p\n// audit\nfunc F() {}` | `10..18` | F, `19..30` | `audit` | met |
+| Ruby | `# audit\ndef f\nend` | `0..7` | f, `8..17` | `audit` | met |
+| Lua | `module("m")\n---audit\nfunction f() end` | `12..20` | f, `21..37` | `audit` | met |
+| Perl | `=head2 f\n\nAudit\n\n=cut\n\nsub f {}` | `0..21` | f, `23..31`, inferred role | `=head2 f\n\nAudit` | unmet: no unique-heading profile and no inferred role; the default profile gives the file document only |
+| Elixir | `defmodule M do\n  @doc "audit"\n  def f(), do: :ok\nend` | `17..29` | M/def/f/0, `32..48` | `audit` | met |
+| Bash | `# @description audit\nf() { :; }` | `0..20` | f, `21..31` | `@description audit` | met |
+| Tcl | `proc f {} {\n# audit\nreturn\n}` | `12..19` | f, `0..28` | `audit` | met |
+| Irules | `# audit\nwhen HTTP_REQUEST {\n}` | `0..7` | HTTP_REQUEST occurrence, `8..29` | `audit` | met |
 
 For Ccomment input `/**audit*/` and Preproc input `#define X 1\n`, collection
 reports `NoDeclarationModel`, no profile and no documents/associations. A disabled feature
 instead returns language-disabled before collection. Neither helper case can
-satisfy a source language's positive requirement.
+satisfy a source language's positive requirement. Status: met.
 
 Lua's original first-file input `---audit\nfunction f() end` is a separate
 module-document control, with no f association. A preceding `module("m")` makes
 the roster's later block declaration documentation. An undocumented `module()`
-call does not create a synthetic prose document.
+call does not create a synthetic prose document. Status: met.
 
 ### Independent source and legacy readings
 
@@ -693,18 +706,19 @@ fourth. At the pre-implementation base, `bca metrics --no-config --no-ignore
 unit `(sloc, ploc, lloc, cloc, blank, dloc) = (5, 1, 0, 4, 0, 3)` and C's
 `dloc = 0`. The empty-block-only twin has unit `dloc = 0` and `cloc = 1`.
 The independently specified row set discriminates a wrong three-row selection
-that would have the same count.
+that would have the same count. Status: met.
 
 For `function f() {\n    /** note */\n    return 1;\n}\n`, legacy DLOC is one
 in f and the unit. The comment at `19..30` does not describe a declaration
 under the source JSDoc profile; retain it only as unattached evidence when
-requested. Legacy coverage is not evidence of a semantic owner.
+requested. Legacy coverage is not evidence of a semantic owner. Status: met.
 
 For `/*!*/\nfn f() {}\n`, the fragment `0..5` describes the file/root and has
 empty local text. Legacy unit DLOC is one, while f's DLOC is zero. For
 `/// outer\n#[test]\nfn test_f() {}\n\n/// kept\nfn f() {}\n`, source docs describe
 both functions. Legacy default DLOC is two; `--exclude-tests` leaves only f
 and DLOC one. Source collection does not inherit the metric pruning option.
+Status: met.
 
 For exact Rust input `m! { ///audit\nfn f() {} }\n`, the comment fragment is
 `5..13`, with text `audit` copied from `8..13`. Retain an unresolved macro-expansion
@@ -712,13 +726,14 @@ association and unknown publication; the token-tree spelling does not establish
 a concrete f owner. On the baseline, unit
 `(sloc, ploc, lloc, cloc, blank, dloc) = (2, 2, 0, 1, 0, 1)` and there are no
 nested metric spaces. This source uncertainty does not erase its legacy DLOC.
+Status: met.
 
 For `/** Record doc */\nrecord R(int a) {}\n`, the doc belongs to type R,
 not its synthesized header function space. Adding `R {}` inside the record
 replaces that synthesized metric space with the explicit compact constructor;
 the doc owner remains R. Both baseline unit DLOC values are one, and both
 type/function DLOC values are zero. Check the constructor node span, not just
-the unchanged number of spaces.
+the unchanged number of spaces. Status: met.
 
 ### Composition, slots and mapping
 
@@ -726,13 +741,13 @@ Python `def f():\n    ""\n    "extra"\n    return 1\n` has primary fragment
 `13..15` and additional fragment `20..27`. They form two documents with texts
 `""` and `"extra"`, both associated with f. Legacy f/unit DLOC is two; runtime
 `__doc__` remains empty. A b/f/t-prefixed second expression does not become
-an additional docstring.
+an additional docstring. Status: met.
 
 Python `def f():\n    ("@au" # ordinary\n     "dit")\n` has fragments `14..19`
 and `36..41`. Complete text is `@audit`. Output `0..3` maps to `15..18`, and
 `3..6` to `37..40`. The full `0..6` query returns both copied ranges and no
 separator; the intervening ordinary comment is not text. This lets a consumer
-find `@audit` while preserving its two physical origins.
+find `@audit` while preserving its two physical origins. Status: met.
 
 For an escaped source example `"a\\x40b"`, the decoded value is `a@b`:
 output `1..2` maps to complete escape token `2..6`. For `"é"`, output `0..2`
@@ -740,64 +755,69 @@ maps to source `1..3`; output query `0..1` fails because it splits the UTF-8
 scalar. For `"\\N{COMMERCIAL AT}audit"`, raw bytes survive and complete text is
 unsupported; an opaque escape followed by known `audit` is not a complete tag.
 For `"\\ud800"`, the state is non-scalar/unrepresentable rather than replacement
-character text.
+character text. Status: met.
 
 For `///a\n///b\nfn f() {}`, the logical text `a\nb` maps `0..1` to source
 `3..4`, `1..2` to a synthetic separator, and `2..3` to `8..9`. Removed `///`
 prefixes emit nothing. An empty query at `0`, `1`, `2` or `3` returns no origins;
 `3..4`, `2..1` and an out-of-bounds empty query fail. A query of only `1..2`
-still returns its synthetic origin.
+still returns its synthetic origin. Status: met.
 
 In `struct S(///first\n u32, ///second\n u32);`, each doc belongs to a tuple
 field slot identified by parent S and its ordinal, even when no dedicated
 field node exists. For `/**both*/\nint a, b;`, one document associates with
 both qualifying declarators. Python receiver assignments enumerate only
 qualifying receiver targets: in an `__init__` body, docs after
-`self.x, other.y = values` associate with self.x, not other.y.
+`self.x, other.y = values` associate with self.x, not other.y. Status: partial.
+The C declarators are met. The Rust tuple-field documents and the Python receiver
+documents are unmet: there is no tuple-field slot and no binding owner, and each
+is a pending assessment.
 
 For Doxygen docs before `#if A\nvoid f();\n#else\nvoid g();\n#endif`, preserve
 the conditional alternatives and an unresolved association. Do not claim that
 the single document resolves simultaneously to f and g. A forward explicit
 name resolves only under the adapter's same-file key; two matching overloads
-without a disambiguating signature remain ambiguous.
+without a disambiguating signature remain ambiguous. Status: partial. The
+association is unresolved as conditional, but it lists neither branch
+declaration as a candidate. Named resolution and ambiguity are met.
 
 ### Query, context and state controls
 
-| Input or operation | Required result |
-| --- | --- |
-| Rust `fn f() {}` queried for f | Supported owner, successful empty document list |
-| Its `fn` keyword token queried as owner | Unsupported owner kind, not a successful empty list |
-| Another parse of the same bytes, or `tree.clone()` | Foreign-tree error for its nodes |
-| Two indices over the same tree | Equal source nodes may be queried in both; a handle from one index cannot be used in the other |
-| Offset root or edited node value from the held tree | Noncanonical-node error when context no longer matches the indexed node |
-| Rust profile requested for Python | Unsupported-profile error |
-| Python feature disabled, even with empty input | Language-disabled error |
-| Typed parse of a long input whose progress callback demonstrably aborts | Retained cancelled provenance; documentation query returns Cancelled outside the cancellation scope too |
-| Complete parse of empty Rust input | Successful empty index |
-| Elixir `@doc false` before f | Retained disabled state for f, no successful empty prose |
-| Elixir `@doc nil` before f | Retained explicit-absence occurrence for f |
-| Elixir `@doc ""` before f | Present-empty prose for f |
-| Elixir `@doc since: "1"` before f | Metadata-only document for f |
-| Elixir `@doc "text"` and `@doc since: "1"` before f | One document with text `text` and metadata, in either attribute order |
-| Elixir `@doc "old"` then `@doc "new"` before f | Selected text `new`; old occurrence available as superseded evidence |
-| Elixir `@doc "a#{x}b"` before f | Full text unavailable; known `a` and `b` separated by opaque interpolation |
-| Elixir `@impl true` before f without `@doc` | No document; retain owner evidence with ineligible publication |
-| Elixir `@impl true` and explicit `@doc "text"` before f | Present text `text`; impl fallback does not replace it |
-| Elixir `@deprecated "old"` before f without `@doc` | Separate owner metadata evidence, no prose document |
+| Input or operation | Required result | Status |
+| --- | --- | --- |
+| Rust `fn f() {}` queried for f | Supported owner, successful empty document list | met |
+| Its `fn` keyword token queried as owner | Unsupported owner kind, not a successful empty list | met |
+| Another parse of the same bytes, or `tree.clone()` | Foreign-tree error for its nodes | met |
+| Two indices over the same tree | Equal source nodes may be queried in both; a handle from one index cannot be used in the other | met |
+| Offset root or edited node value from the held tree | Noncanonical-node error when context no longer matches the indexed node | met |
+| Rust profile requested for Python | Unsupported-profile error | met |
+| Python feature disabled, even with empty input | Language-disabled error | met |
+| Typed parse of a long input whose progress callback demonstrably aborts | Retained cancelled provenance; documentation query returns Cancelled outside the cancellation scope too | met |
+| Complete parse of empty Rust input | Successful empty index | met |
+| Elixir `@doc false` before f | Retained disabled state for f, no successful empty prose | unmet: no disabled state; the document's text is pending |
+| Elixir `@doc nil` before f | Retained explicit-absence occurrence for f | unmet: no explicit-absence state; the document's text is pending |
+| Elixir `@doc ""` before f | Present-empty prose for f | met |
+| Elixir `@doc since: "1"` before f | Metadata-only document for f | unmet: no metadata state; the document's text is pending |
+| Elixir `@doc "text"` and `@doc since: "1"` before f | One document with text `text` and metadata, in either attribute order | unmet: no attribute selection; one document with pending text |
+| Elixir `@doc "old"` then `@doc "new"` before f | Selected text `new`; old occurrence available as superseded evidence | unmet: no attribute selection; one document with pending text |
+| Elixir `@doc "a#{x}b"` before f | Full text unavailable; known `a` and `b` separated by opaque interpolation | partial: no complete text, but the text is pending rather than unavailable, and there is no segmented view |
+| Elixir `@impl true` before f without `@doc` | No document; retain owner evidence with ineligible publication | partial: no document, but no `@impl` evidence and no publication |
+| Elixir `@impl true` and explicit `@doc "text"` before f | Present text `text`; impl fallback does not replace it | met |
+| Elixir `@deprecated "old"` before f without `@doc` | Separate owner metadata evidence, no prose document | partial: no document, but no `@deprecated` evidence |
 
 For retained-abort tests, use the existing long-input cancellation fixture or a
 deterministic progress hook and assert that parsing actually aborted. A short
 parse can finish before tree-sitter calls its progress callback. An installed
 cancelled flag alone is not retained-abort provenance. Collection invoked while
 that flag is active returns Cancelled on either entry point; a genuinely
-completed parse queried after the flag is removed remains complete.
+completed parse queried after the flag is removed remains complete. Status: met.
 
 For Java `/**pkg*/\npackage p;\nclass C {}`, the comment `0..8` has a source
 association to package p. Explicit logical filename `package-info.java` permits
 package-doc eligibility under the profile; another filename is ineligible and
 missing filename is unknown. Merely setting the display label to
 `package-info.java` does not change unknown into eligible. Attachment and raw
-text do not disappear because publication eligibility is unavailable.
+text do not disappear because publication eligibility is unavailable. Status: met.
 
 For the exact Rust source `///x\n\nfn f() {}`, supply included ranges `0..4`
 and `6..15` with their corresponding tree-sitter points. The excluded `4..6`
@@ -805,7 +825,7 @@ gap prevents attaching the first range's comment to f. Preserve the comment as
 unattached/uncertain evidence when requested, and never reparse to bridge the
 gap. For a token envelope spanning such a gap, return only included source
 pieces and unavailable complete text. An ordinary document wholly in a later
-included range must still work.
+included range must still work. Status: met.
 
 For `# before\nwhen HTTP_REQUEST {\n# inside\n}\n`, iRules returns a leading
 document `before` and a body document `inside`, in that order, both associated
@@ -813,13 +833,16 @@ with the same handler occurrence. Their fragments and roles remain distinct.
 For `proc f {} {\n# first\nset x 1\n#ruff\n# later\n}`, Tcl returns one logical
 body document `first\n\nlater`, composed from the lead block and marked block.
 Replacing `#ruff` with an ordinary comment does not append the later block.
+Status: partial. The Tcl cases are met. iRules returns the leading document only:
+the body comment is a pending assessment, not a document.
 
 For Ruby `# @!method generated\n#   audit\n`, the YARD profile retains a
 virtual method named generated. RDoc does not synthesize that YARD virtual
 method. For `# audit\ndef f; end # :nodoc:\n`, RDoc retains the source document
 for f with ineligible publication. A virtual document and a later concrete
 method of the same name remain separate unless a profile explicitly defines
-that named resolution.
+that named resolution. Status: unmet: there is no virtual owner and no RDoc
+profile. Under YARD the `@!method` block is a document that waits for an owner.
 
 ### Required additional forms
 
@@ -831,39 +854,39 @@ of implementation results. The families below track coverage ownership; they
 do not let adapters choose between incompatible outcomes. A documented limitation
 has a named unavailable or unresolved result, not an omitted promised form.
 
-| Adapter | Required forms | Exact outcome rule |
-| --- | --- | --- |
-| [Rust #1664](https://github.com/dekobon/big-code-analysis/issues/1664) | `//!`, `/*!...*/`, `///`, `/**...*/`; cooked/raw `#[doc]` and `#![doc]`; mixtures | Inner docs describe the enclosing item/root; outer docs describe the following item/field/variant/slot; ordered mixed fragments form one document |
-| Rust | Empty `/*!*/`, literal `#[doc = ""]`, `#[doc(hidden)]`, aliases and computed/cfg attributes | First two are present-empty; hidden/alias are metadata, not prose; computed/cfg-dependent content is unavailable or conditional evidence, never evaluated |
-| Rust | Macro token trees, docs across attributes/plain comments, pruned test runs | Preserve macro/source uncertainty and original legacy coverage; source docs are independent of metric pruning |
-| [Python #1665](https://github.com/dekobon/big-code-analysis/issues/1665) | Module/class/function/method first strings, additional strings, attribute assignments/type aliases, `#:` blocks | Distinct primary/additional/attribute/Sphinx roles; same-line/leading comments resolve qualifying target subsets |
-| Python | Parentheses, implicit concatenation, comments/continuations between literals, raw strings, named escapes and surrogates | Parentheses/trivia are coverage only; literals compose without separators; named/non-scalar unavailability follows the decoder boundary |
-| [JVM #1666](https://github.com/dekobon/big-code-analysis/issues/1666) | Java traditional/Markdown/package/module/record docs; Kotlin KDoc and split annotations; Groovy types/members/constructors | Preserve per-language nearest/last selection and normalized declaration owners; synthetic metric constructors do not steal type docs |
-| JVM | Empty/new Java docs, `////`, blank source lines, annotations/body placements, package-info filename and Unicode escapes | Source marker rules differ from legacy; blank source lines split Markdown runs; filename eligibility requires explicit context; prelexing uncertainty remains explicit |
-| [Csharp #1667](https://github.com/dekobon/big-code-analysis/issues/1667) | Types/delegates; methods/constructors/destructors/operators; fields/events/properties/indexers/enum members | XML stays literal; owners normalize expression-bodied/signature forms and preserve attributes/directive evidence |
-| Csharp | Primary constructors, getter/setter trivia, function-body comments and `#if` members | Type docs remain type docs; excluded accessor/body placements remain unattached; uncertain branches remain alternatives |
-| [Php #1668](https://github.com/dekobon/big-code-analysis/issues/1668) | File preambles, one/two/three blocks, native declarations, attributes, promoted properties, enum/define | Apply the explicit selected profile precedence; promoted-property docs belong to the property slot, not automatically the constructor |
-| Php | `define`, `\\define`, grouping/uppercase, qualified/imported aliases, in-body calls | Static supported builtin forms have declared provenance; imported/dynamic identities remain unresolved rather than guessed |
-| [JS #1669](https://github.com/dekobon/big-code-analysis/issues/1669) | Both dialects; functions/classes/members/variables/assignments/exports; nested bound callables | Normalize semantic binding owner and retain wrapper; do not attach to every declarator in a multi-declaration |
-| JS | In-body comments, @file/@module/@name, duplicate or forward names, line-versus-block trivia | Unattached legacy DLOC has no fabricated owner; file/virtual docs preserve roles; collisions remain unresolved |
-| [TS #1670](https://github.com/dekobon/big-code-analysis/issues/1670) | Both variants; export/declare/decorators, anonymous defaults, overloads, namespaces/interfaces/types/enums, supported parameters | Distinct source overload owners; declaration wrapper normalization and parameter-only after-code subset remain explicit |
-| TS | @module/@packageDocumentation, assignment/destructuring exclusions, TSX JSX neighbors | Structural file blocks take precedence; excluded assignment/destructuring blocks remain unattached evidence, with no resolved binding edge |
-| [C-family #1671](https://github.com/dekobon/big-code-analysis/issues/1671) | Every dialect; leading/trailing/member/signature/in-body docs, multi-declarators, ObjC methods/properties/protocols | Resolve qualifying concrete owners or source slots, with shared documents rather than copied text |
-| C-family | @file gathering, page/group/explicit names, recovery/conditionals, masked names, quoted/CDATA tags | Preserve gatherer once; bounded structural keys finalize; ambiguity/masked original names remain unresolved; quoted/CDATA text does not create structural targets |
-| [Go #1672](https://github.com/dekobon/big-code-analysis/issues/1672) | Package/function/method, type/var/const groups/specs, multi-name fields and interface elements | Group docs stay group docs; member docs remain separate; one field document can serve several named slots |
-| Go | Build/generate/other directives, blank comment rows versus source rows, local/trailing placements | Retain directives as evidence but exclude them from prose as specified; source blank rows detach; excluded local/trailing placements do not get inferred owners |
-| [Ruby #1673](https://github.com/dekobon/big-code-analysis/issues/1673) | Both profiles; methods/classes/modules/singletons/constants/aliases/attributes/visibility wrappers; body/modifier wrappers | Source attachment follows selected scope/call policy; later visibility changes affect eligibility, not occurrence identity |
-| Ruby | `##`, `@!method`, `@!attribute`, `:nodoc:`, shebang/magic comments and named collisions | RDoc/YARD differences stay profile-qualified; virtual docs remain virtual; directives/magic comments are not arbitrary prose |
-| [Lua #1674](https://github.com/dekobon/big-code-analysis/issues/1674) | `---`, long comments, first-file/module contexts, functions/assignments/returns/table fields, structural tags | Opener content and context determine attachment; blank source rows between a block and its item do not detach it, since LDoc skips them, while an intervening comment does; standalone ordinary leading runs require inference; native comments on documented table fields/function parameters retain LDoc provenance |
-| [Perl #1675](https://github.com/dekobon/big-code-analysis/issues/1675) | Direct POD, multiple opaque-node/data-section blocks, headings, comment-only and mixed regions, EOF/CRLF | Preserve physical subranges and POD markup; comment-only regions are not prose; default file/package docs do not attach to the nearest sub |
-| Perl | Unique/forward/duplicate local headings, missing symbols | Explicit heading profile resolves only one qualifying local sub; duplicate/missing cases remain unresolved, with default file docs still available |
-| [Elixir #1676](https://github.com/dekobon/big-code-analysis/issues/1676) | Module/function/macro/type/callback docs, explicit heads/clauses, distinct arities and visibility | Group source-written definitions by module/kind/name/arity; no synthesized default-argument arities or quote-template concrete owners |
-| Elixir | Static/raw/cooked strings/heredocs/sigils; interpolation/computed; false/nil/empty/metadata; repeated attributes | Preserve per-attribute source evidence and selected compiler-style value/metadata composition; dynamic content unavailable; false/nil/empty/metadata remain distinct |
-| [Bash #1677](https://github.com/dekobon/big-code-analysis/issues/1677) | Both function spellings, shdoc file/description blocks, opt-in leading inference, lexical continuation boundaries | Associate static same-scope functions/file, a function only where its body opens with `{` as shdoc requires; intervening commands detach; shebang/tool directives and heredoc/string look-alikes are not prose |
-| [Tcl #1678](https://github.com/dekobon/big-code-analysis/issues/1678) | Static proc/TclOO method/constructor, lead/later #ruff blocks, literal namespace preamble | One logical body document per declaration with ordered block fragments; namespace preamble has namespace owner |
-| Tcl | Dynamic names/hooks/preambles, later ordinary comments, continuations/recovery | Dynamic owner/content remains explicit; later unmarked comments excluded; #1802 affected boundaries/phantom declarations remain uncertain |
-| [Irules #1679](https://github.com/dekobon/big-code-analysis/issues/1679) | proc/when, priority/modifiers, neighboring equal-name handlers, leading and body docs | Each handler occurrence has independent identity; both roles remain separate; exact same-scope/row adjacency |
-| Irules | Nested control comments, quoted text, blank/intervening commands, continuations/recovery | No inferred nested control owner; continuation-affected apparent handlers remain uncertain; unrelated positive docs survive |
+| Adapter | Required forms | Exact outcome rule | Status |
+| --- | --- | --- | --- |
+| [Rust #1664](https://github.com/dekobon/big-code-analysis/issues/1664) | `//!`, `/*!...*/`, `///`, `/**...*/`; cooked/raw `#[doc]` and `#![doc]`; mixtures | Inner docs describe the enclosing item/root; outer docs describe the following item/field/variant/slot; ordered mixed fragments form one document | partial: no field, variant or tuple-slot owner, and an inner doc in an `impl` is pending |
+| Rust | Empty `/*!*/`, literal `#[doc = ""]`, `#[doc(hidden)]`, aliases and computed/cfg attributes | First two are present-empty; hidden/alias are metadata, not prose; computed/cfg-dependent content is unavailable or conditional evidence, never evaluated | partial: the two present-empty forms are met; hidden, alias, computed and `cfg_attr` carriers are pending |
+| Rust | Macro token trees, docs across attributes/plain comments, pruned test runs | Preserve macro/source uncertainty and original legacy coverage; source docs are independent of metric pruning | partial: a `#[doc]` inside a macro token tree is not read |
+| [Python #1665](https://github.com/dekobon/big-code-analysis/issues/1665) | Module/class/function/method first strings, additional strings, attribute assignments/type aliases, `#:` blocks | Distinct primary/additional/attribute/Sphinx roles; same-line/leading comments resolve qualifying target subsets | partial: no attribute or Sphinx role and no binding owner; those runs are pending assessments |
+| Python | Parentheses, implicit concatenation, comments/continuations between literals, raw strings, named escapes and surrogates | Parentheses/trivia are coverage only; literals compose without separators; named/non-scalar unavailability follows the decoder boundary | met |
+| [JVM #1666](https://github.com/dekobon/big-code-analysis/issues/1666) | Java traditional/Markdown/package/module/record docs; Kotlin KDoc and split annotations; Groovy types/members/constructors | Preserve per-language nearest/last selection and normalized declaration owners; synthetic metric constructors do not steal type docs | partial: Kotlin parameter slots and a Groovy block on its declaration's row are pending |
+| JVM | Empty/new Java docs, `////`, blank source lines, annotations/body placements, package-info filename and Unicode escapes | Source marker rules differ from legacy; blank source lines split Markdown runs; filename eligibility requires explicit context; prelexing uncertainty remains explicit | met |
+| [Csharp #1667](https://github.com/dekobon/big-code-analysis/issues/1667) | Types/delegates; methods/constructors/destructors/operators; fields/events/properties/indexers/enum members | XML stays literal; owners normalize expression-bodied/signature forms and preserve attributes/directive evidence | met |
+| Csharp | Primary constructors, getter/setter trivia, function-body comments and `#if` members | Type docs remain type docs; excluded accessor/body placements remain unattached; uncertain branches remain alternatives | met |
+| [Php #1668](https://github.com/dekobon/big-code-analysis/issues/1668) | File preambles, one/two/three blocks, native declarations, attributes, promoted properties, enum/define | Apply the explicit selected profile precedence; promoted-property docs belong to the property slot, not automatically the constructor | partial: promoted-property slots and `define` owners are pending; no phpDocumentor profile |
+| Php | `define`, `\\define`, grouping/uppercase, qualified/imported aliases, in-body calls | Static supported builtin forms have declared provenance; imported/dynamic identities remain unresolved rather than guessed | unmet: no `define` owner; each form is a pending assessment |
+| [JS #1669](https://github.com/dekobon/big-code-analysis/issues/1669) | Both dialects; functions/classes/members/variables/assignments/exports; nested bound callables | Normalize semantic binding owner and retain wrapper; do not attach to every declarator in a multi-declaration | partial: an assignment target is a pending assessment |
+| JS | In-body comments, @file/@module/@name, duplicate or forward names, line-versus-block trivia | Unattached legacy DLOC has no fabricated owner; file/virtual docs preserve roles; collisions remain unresolved | partial: no virtual owner; an `@name` block is pending |
+| [TS #1670](https://github.com/dekobon/big-code-analysis/issues/1670) | Both variants; export/declare/decorators, anonymous defaults, overloads, namespaces/interfaces/types/enums, supported parameters | Distinct source overload owners; declaration wrapper normalization and parameter-only after-code subset remain explicit | partial: parameter owners are pending |
+| TS | @module/@packageDocumentation, assignment/destructuring exclusions, TSX JSX neighbors | Structural file blocks take precedence; excluded assignment/destructuring blocks remain unattached evidence, with no resolved binding edge | met |
+| [C-family #1671](https://github.com/dekobon/big-code-analysis/issues/1671) | Every dialect; leading/trailing/member/signature/in-body docs, multi-declarators, ObjC methods/properties/protocols | Resolve qualifying concrete owners or source slots, with shared documents rather than copied text | partial: signature (parameter) and in-body documents are pending |
+| C-family | @file gathering, page/group/explicit names, recovery/conditionals, masked names, quoted/CDATA tags | Preserve gatherer once; bounded structural keys finalize; ambiguity/masked original names remain unresolved; quoted/CDATA text does not create structural targets | partial: `@page` and `@defgroup` blocks are pending; a conditional lists no branch candidate |
+| [Go #1672](https://github.com/dekobon/big-code-analysis/issues/1672) | Package/function/method, type/var/const groups/specs, multi-name fields and interface elements | Group docs stay group docs; member docs remain separate; one field document can serve several named slots | partial: the role of a package document is not decided, and a var or const spec of several names is one owner, not one per name |
+| Go | Build/generate/other directives, blank comment rows versus source rows, local/trailing placements | Retain directives as evidence but exclude them from prose as specified; source blank rows detach; excluded local/trailing placements do not get inferred owners | met |
+| [Ruby #1673](https://github.com/dekobon/big-code-analysis/issues/1673) | Both profiles; methods/classes/modules/singletons/constants/aliases/attributes/visibility wrappers; body/modifier wrappers | Source attachment follows selected scope/call policy; later visibility changes affect eligibility, not occurrence identity | partial: no RDoc profile; constant and alias owners are pending |
+| Ruby | `##`, `@!method`, `@!attribute`, `:nodoc:`, shebang/magic comments and named collisions | RDoc/YARD differences stay profile-qualified; virtual docs remain virtual; directives/magic comments are not arbitrary prose | partial: no RDoc profile and no virtual owner; `@!method` and `@!attribute` blocks are pending |
+| [Lua #1674](https://github.com/dekobon/big-code-analysis/issues/1674) | `---`, long comments, first-file/module contexts, functions/assignments/returns/table fields, structural tags | Opener content and context determine attachment; blank source rows between a block and its item do not detach it, since LDoc skips them, while an intervening comment does; standalone ordinary leading runs require inference; native comments on documented table fields/function parameters retain LDoc provenance | partial: native table-field and parameter comments and an explicit virtual function are pending |
+| [Perl #1675](https://github.com/dekobon/big-code-analysis/issues/1675) | Direct POD, multiple opaque-node/data-section blocks, headings, comment-only and mixed regions, EOF/CRLF | Preserve physical subranges and POD markup; comment-only regions are not prose; default file/package docs do not attach to the nearest sub | partial: POD in the data section and the text of a mixed region are pending |
+| Perl | Unique/forward/duplicate local headings, missing symbols | Explicit heading profile resolves only one qualifying local sub; duplicate/missing cases remain unresolved, with default file docs still available | unmet: no unique-heading profile |
+| [Elixir #1676](https://github.com/dekobon/big-code-analysis/issues/1676) | Module/function/macro/type/callback docs, explicit heads/clauses, distinct arities and visibility | Group source-written definitions by module/kind/name/arity; no synthesized default-argument arities or quote-template concrete owners | partial: `@typedoc` and callback owners are pending |
+| Elixir | Static/raw/cooked strings/heredocs/sigils; interpolation/computed; false/nil/empty/metadata; repeated attributes | Preserve per-attribute source evidence and selected compiler-style value/metadata composition; dynamic content unavailable; false/nil/empty/metadata remain distinct | partial: only a plain string has text; heredocs, sigils, `false`, `nil`, metadata and repeated attributes are pending |
+| [Bash #1677](https://github.com/dekobon/big-code-analysis/issues/1677) | Both function spellings, shdoc file/description blocks, opt-in leading inference, lexical continuation boundaries | Associate static same-scope functions/file, a function only where its body opens with `{` as shdoc requires; intervening commands detach; shebang/tool directives and heredoc/string look-alikes are not prose | partial: file documents are pending; no leading-inference option |
+| [Tcl #1678](https://github.com/dekobon/big-code-analysis/issues/1678) | Static proc/TclOO method/constructor, lead/later #ruff blocks, literal namespace preamble | One logical body document per declaration with ordered block fragments; namespace preamble has namespace owner | partial: TclOO methods and namespace preambles are pending |
+| Tcl | Dynamic names/hooks/preambles, later ordinary comments, continuations/recovery | Dynamic owner/content remains explicit; later unmarked comments excluded; #1802 affected boundaries/phantom declarations remain uncertain | partial: a dynamic preamble is a pending assessment, not unavailable content |
+| [Irules #1679](https://github.com/dekobon/big-code-analysis/issues/1679) | proc/when, priority/modifiers, neighboring equal-name handlers, leading and body docs | Each handler occurrence has independent identity; both roles remain separate; exact same-scope/row adjacency | partial: body documents are pending |
+| Irules | Nested control comments, quoted text, blank/intervening commands, continuations/recovery | No inferred nested control owner; continuation-affected apparent handlers remain uncertain; unrelated positive docs survive | met |
 
 Sphinx, RDoc block and Go block mapping examples are in
 [comment cleanup cases](documentation_extraction_cases.md#comment-cleanup).
