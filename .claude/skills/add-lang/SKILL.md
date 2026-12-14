@@ -386,7 +386,10 @@ cargo check -p big-code-analysis
 ```
 
 Expect missing-impl errors for `Checker`/`Getter`/`Alterator` and the
-metric traits — those are the next steps.
+metric traits — those are the next steps. `Profile::resolve` in
+`big-code-analysis-ast/src/documentation/options.rs` is an exhaustive
+`match LANG` too: it fails until Step 3e gives the language a profile
+or `None`.
 
 ---
 
@@ -692,7 +695,110 @@ Only `Preproc` and `Ccomment` — whose dump is not a user surface —
 carry a bare `impl Alterator for XCode {}`; every extension-owning
 grammar flattens its `StringLit` row.
 
-### 3e: Compile-check again
+### 3e: Documentation adapter (`Ast::documentation`)
+
+The doc-run family of 3b feeds `dloc`. Source documentation extraction
+(`Ast::documentation`) is a second consumer with its own adapter. Read
+the "Implementation architecture" section of
+`docs/development/documentation_extraction.md` first: it names the
+layers, the two rule sets (`PublicRules` for `dloc`, `NativeRules` for
+the index), the work budget and the collector this step touches.
+
+**Decide the convention first.** Either the language has a
+documentation tool whose attachment rules the adapter follows (a
+named convention, such as Groovydoc or shdoc), or it has none. With
+none, the language resolves to no profile, as the helper grammars do:
+collection reports `Capability::NoDeclarationModel` and nothing below
+applies except the profile line, the tests that pin the helper outcome
+and the book row. With a convention, write down which version of the
+tool and which forms the first unit covers; everything else is a
+pending assessment, never a silent absence.
+
+The smallest existing adapter is Groovy's (`git show 4bb96330
+e67e1cba`): it reuses the Java-family binding through `DOC_BINDING`,
+adds no file under `documentation/collector/`, and touches only the
+places below that a comment-before-declaration convention needs. A
+convention with its own selection or text rules adds a collector file,
+as Bash does (`git show 13745aba`: `documentation/collector/shdoc.rs`
+and `lang_helpers/shdoc.rs`).
+
+Where each piece goes:
+
+- **`Profile`** (`big-code-analysis-ast/src/documentation/options.rs`):
+  a variant, its `name()` (ASCII lowercase words joined by `-`, with a
+  `bca-` prefix only for a convention BCA defines itself; the string
+  is shape-stable, `STABILITY.md`), and its arm in `Profile::resolve`
+  (`None` for no convention). The other exhaustive profile tables
+  follow: `fuzz/src/documentation/header.rs` (`LANGUAGES`,
+  `PROFILES` with a new selector, `expected_profile`),
+  `fuzz/generate_documentation_seeds.py`, and the profile list in
+  `named_profiles_distinguish_deferred_incompatible_and_available`
+  (`documentation/collector/tests.rs`).
+- **Checker source hooks** (`checker/<lang>.rs`): the defaults read the
+  legacy hooks of 3b. Override only where the convention differs from
+  the `dloc` reading: `is_source_doc_comment`, `source_doc_binding` /
+  `DOC_BINDING`, `source_doc_binds_forward`, `is_source_doc_target`,
+  `SOURCE_LOCAL_DOCS`, `SOURCE_POSITIONAL` and `source_doc_run_opener`
+  (`checker.rs` documents each). A rule that needs a budget or that
+  must not move `dloc` goes in a `NativeRules` arm in
+  `big-code-analysis-ast/src/recognition.rs` instead.
+- **Collector hooks and forms** (`big-code-analysis-ast/src/documentation/`):
+  owner projection in `collector/projections.rs` (`is_wrapper`,
+  `transparent_doc_context` and `fields_needed` in `collector.rs` where
+  the grammar wraps declarations); the forms that stay pending in
+  `forms.rs` (`assess`, `owner_pending`, `slot_candidate`); the comment
+  cleanup in `text/comments.rs` when the marker or margin rule differs
+  from the existing ones. An adapter with its own selection, text or
+  state gets `collector/<lang>.rs`, registered in `collector.rs`.
+- **Kind strings** (`utils/check-doc-kinds.py`): every new file under
+  `documentation/` must be listed, in `LANGUAGE_FILES` with the `LANG`
+  variants it serves or in `SHARED_FILES`; an unlisted file fails the
+  gate. A kind compared through a helper parameter needs a
+  `KIND_PARAMETERS` row.
+- **Budgeted twins**: a `*_with_budget` function that restates a role
+  row by hand needs a parity test in
+  `big-code-analysis-ast/src/roles/doc_tests/budget_twins.rs`
+  (`roles/mod.rs`, "What the mechanism cannot see").
+- **Provenance record**:
+  `tests/fixtures/documentation/<lang>-unit1-provenance.json` with the
+  scope, the base commit, the grammar pin, the production and legacy
+  oracles, the mutation manifests, the reference tool and the
+  `pending` list; follow `groovy-unit2-provenance.json` or
+  `bash-unit1-provenance.json`.
+- **Fixtures and inventory**: the primary roster row of the contract
+  (`docs/development/documentation_extraction.md`, "Worked acceptance
+  cases", with a Status entry), its fixture in
+  `tests/fixtures/documentation/sources/`, the `inventory.json` row,
+  `primary` and `requirement` in
+  `big-code-analysis-ast/src/test_support/documentation.rs`, and the
+  `match` in `every_language_variant_meets_its_documentation_policy_through_the_root_ast`
+  (`tests/api/documentation_variants.rs`); run
+  `python3 fuzz/generate_documentation_seeds.py` for the fuzz seed.
+- **Tests**: `documentation/collector/<lang>_tests.rs` (owners,
+  detachment, text and maps, pending forms, excluded ranges, cost and
+  cancellation), a `<lang>_production_positive` row in
+  `documentation/collector/tests.rs`, a legacy guard in
+  `src/metrics/loc/documentation_tests.rs` showing that `dloc` did not
+  move, and perturbation manifests
+  `utils/documentation-<lang>-unit1-perturb.json` and
+  `-legacy-perturb.json` whose cases name the tests that catch them.
+- **Scaling probe**: a source-registry entry under
+  `big-code-analysis-bench/src/documentation/` for each scan the
+  adapter adds over siblings or bytes (`docs/development/benchmarking.md`,
+  "Source-documentation measurements").
+- **Book and changelog**: the row in
+  `big-code-analysis-book/src/languages.md` ("Documentation profiles")
+  and the unreleased "Source documentation extraction" entry of
+  `CHANGELOG.md`.
+
+Gates that then run: `make check-layering` (no lower layer names
+`documentation`), `make check-doc-kinds`, `make role-bypass`, the
+anchor test `every_perturbation_manifest_anchor_matches_uniquely`,
+each new manifest with `python3 utils/perturb.py <manifest>` (every
+case `caught`), `make fuzz-seeds-check`, and `make bench-source` for
+the new probes. All but the last two sweeps run in `make pre-commit`.
+
+### 3f: Compile-check again
 
 ```bash
 cargo check -p big-code-analysis
