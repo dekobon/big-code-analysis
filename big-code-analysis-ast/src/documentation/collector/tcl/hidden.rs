@@ -132,11 +132,14 @@ fn command_row(
         pieces => pieces?,
     };
     let mut rows = Rows {
+        code: source.bytes(),
+        words,
         start: row_starts_at(source, span.start, budget)?,
         next: span.start,
     };
-    for piece in pieces.pieces() {
-        if rows.read(piece, words, budget)? {
+    let pieces = pieces.pieces();
+    for (at, piece) in pieces.iter().enumerate() {
+        if rows.read(piece, &pieces[at + 1..], budget)? {
             return Ok(true);
         }
     }
@@ -160,7 +163,9 @@ fn row_starts_at(
 }
 
 // The rows of the included pieces of a span, read in order.
-struct Rows {
+struct Rows<'a> {
+    code: &'a [u8],
+    words: &'a [&'a [u8]],
     // A row starts at the next non-blank byte.
     start: bool,
     // Where the piece read last ends: an excluded byte lies between it and a
@@ -168,25 +173,27 @@ struct Rows {
     next: usize,
 }
 
-impl Rows {
+impl Rows<'_> {
     // Whether a row of this piece starts with one of `words` and a blank.
+    // `later` are the pieces after it.
     fn read(
         &mut self,
         piece: &SourcePiece<'_>,
-        words: &[&[u8]],
+        later: &[SourcePiece<'_>],
         budget: &CollectionBudget,
     ) -> Result<bool, CollectionError> {
         self.start |= piece.range().start > self.next;
         self.next = piece.range().end;
-        let bytes = piece.bytes();
-        for (at, &byte) in bytes.iter().enumerate() {
+        for (at, &byte) in piece.bytes().iter().enumerate() {
             crate::documentation::byte_scan::one(budget)?;
             match byte {
                 b'\n' | b'\r' => self.start = true,
                 _ if tcl_blank(byte) => {}
                 _ if std::mem::take(&mut self.start) => {
-                    budget.bytes(ROW_PROBE.min(bytes.len() - at))?;
-                    if starts_command(&bytes[at..], words) {
+                    let start = piece.range().start + at;
+                    let end = probe_end(start, piece, later);
+                    budget.bytes(end - start)?;
+                    if starts_command(&self.code[start..end], self.words) {
                         return Ok(true);
                     }
                 }
@@ -195,6 +202,22 @@ impl Rows {
         }
         Ok(false)
     }
+}
+
+// The end of what a row that starts at `start` in `piece` reads: at most
+// `ROW_PROBE` bytes, on through the `later` pieces that meet it, since
+// included ranges that meet exclude no byte. A piece holds at least one
+// byte, so at most `ROW_PROBE` pieces are joined.
+fn probe_end(start: usize, piece: &SourcePiece<'_>, later: &[SourcePiece<'_>]) -> usize {
+    let limit = start + ROW_PROBE;
+    let mut end = piece.range().end;
+    for next in later {
+        if end >= limit || next.range().start != end {
+            break;
+        }
+        end = next.range().end;
+    }
+    end.min(limit)
 }
 
 fn starts_command(row: &[u8], words: &[&[u8]]) -> bool {

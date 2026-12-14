@@ -4531,6 +4531,79 @@ fn tcl_excluded_bytes_that_open_a_word_are_a_named_limit() {
     assert_eq!(published(&index), expected);
 }
 
+/// Included ranges that meet exclude no byte, so a split anywhere in the row of a hidden
+/// command, the blank after its first word included, leaves the search's answer as it is
+/// for the whole source.
+#[cfg(feature = "tcl")]
+#[test]
+fn tcl_hidden_command_split_by_adjacent_ranges_is_found() {
+    let context = DocumentationContext::default();
+    // expected: as `tcl_quoted_parameter_list_is_deferred` and the namespace preamble of
+    // `tcl_procedure_behind_a_recovery_node_is_pending_evidence`: the recovery node is
+    // 0..20 and 0..66, and its own bytes are searched.
+    for (source, node) in [
+        (b"proc f \"x\" {\n# doc\n}\n".as_slice(), 0..20),
+        (
+            b"namespace eval n { variable _ruff_preamble {# Heading\\n  detail} }".as_slice(),
+            0..66,
+        ),
+    ] {
+        let name = source.escape_ascii();
+        let expected = with_hidden(View::default(), node);
+        assert_eq!(view(source), expected, "{name}");
+        // Every split inside the first word and just after the blank behind it.
+        let word = source.iter().position(|&byte| byte == b' ').unwrap();
+        for split in 1..=word + 1 {
+            let tree = restricted(source, &[0..split, split..source.len()]);
+            let index = collect(
+                LANG::Tcl,
+                &tree,
+                source,
+                &context,
+                &options(Retain::Nothing),
+            );
+            assert_eq!(published(&index.unwrap()), expected, "{name} at {split}");
+        }
+        // Every byte its own range.
+        let bytes: Vec<_> = (0..source.len()).map(|at| at..at + 1).collect();
+        let tree = restricted(source, &bytes);
+        let index = collect(
+            LANG::Tcl,
+            &tree,
+            source,
+            &context,
+            &options(Retain::Nothing),
+        );
+        assert_eq!(published(&index.unwrap()), expected, "{name} bytewise");
+    }
+    // An excluded byte inside the keyword, or where the blank after it stands, joins
+    // nothing, though the buffer spells `namespace ` there. The recovery node stays and
+    // its bytes are searched, but `name` and `space` are no keyword, and `namespace`
+    // before an unknown byte starts no command. The node is pending as an owner, and so
+    // is its first word, which reaches over the excluded byte. expected: the recovery
+    // node is 0..66, and the word 0..9 and 0..14.
+    let source: &[u8] = b"namespace eval n { variable _ruff_preamble {# Heading\\n  detail} }";
+    for (ranges, word) in [([0..4, 5..66], 0..9), ([0..9, 10..66], 0..14)] {
+        let tree = restricted(source, &ranges);
+        let index = collect(
+            LANG::Tcl,
+            &tree,
+            source,
+            &context,
+            &options(Retain::Nothing),
+        );
+        let owner = |node| pending(AssessmentAxis::Owner, PENDING_OWNER, Some(node), None);
+        assert_eq!(
+            published(&index.unwrap()),
+            View {
+                assessments: in_order(vec![owner(("ERROR", 0..66)), owner(("simple_word", word))]),
+                ..View::default()
+            },
+            "{ranges:?}"
+        );
+    }
+}
+
 #[cfg(feature = "tcl")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Charge {

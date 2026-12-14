@@ -971,6 +971,79 @@ fn irules_handler_behind_a_recovery_node_is_pending_evidence() {
     }
 }
 
+/// Included ranges that meet exclude no byte, so a split anywhere in the row of a hidden
+/// handler or procedure, the blank after its first word included, leaves the search's
+/// answer as it is for the whole source.
+#[cfg(feature = "irules")]
+#[test]
+fn irules_hidden_command_split_by_adjacent_ranges_is_found() {
+    let context = DocumentationContext::default();
+    let options = DocumentationOptions::default();
+    let hidden = |node: Range<usize>| View {
+        owners: vec![("source_file", 0..node.end + 1)],
+        documents: vec![],
+        associations: vec![],
+        assessments: vec![AssessmentView {
+            axis: AssessmentAxis::Occurrence,
+            reason: HIDDEN,
+            node: Some(("ERROR", node)),
+            document: None,
+        }],
+        evidence: vec![],
+    };
+    // expected: `{#*}` turns the handler into one recovery node, 0..59, whose own row is
+    // searched; a quoted parameter list does the same for the procedure, 0..20.
+    for (source, node) in [
+        (
+            b"when HTTP_REQUEST {\nset m [string match {#*} [HTTP::uri]]\n}\n".as_slice(),
+            0..59,
+        ),
+        (b"proc f \"x\" {\n# doc\n}\n".as_slice(), 0..20),
+    ] {
+        let name = source.escape_ascii();
+        let expected = hidden(node);
+        assert_eq!(view(source, false), expected, "{name}");
+        // Every split inside the first word and just after the blank behind it.
+        let word = source.iter().position(|&byte| byte == b' ').unwrap();
+        for split in 1..=word + 1 {
+            let tree = restricted(source, &[0..split, split..source.len()]);
+            let index = collect(LANG::Irules, &tree, source, &context, &options).unwrap();
+            assert_eq!(published(&index), expected, "{name} at {split}");
+        }
+        // Every byte its own range.
+        let bytes: Vec<_> = (0..source.len()).map(|at| at..at + 1).collect();
+        let tree = restricted(source, &bytes);
+        let index = collect(LANG::Irules, &tree, source, &context, &options).unwrap();
+        assert_eq!(published(&index), expected, "{name} bytewise");
+    }
+    // An excluded byte inside the keyword, or where the blank after it stands, joins
+    // nothing, though the buffer spells `when ` there: the recovery node is pending as an
+    // owner, and so is its first word, which reaches over the excluded byte; no hidden
+    // command is found. expected: the recovery node is 0..59, the word 0..4 and 0..17.
+    let source: &[u8] = b"when HTTP_REQUEST {\nset m [string match {#*} [HTTP::uri]]\n}\n";
+    for (ranges, word) in [([0..2, 3..60], 0..4), ([0..4, 5..60], 0..17)] {
+        let tree = restricted(source, &ranges);
+        let index = collect(LANG::Irules, &tree, source, &context, &options).unwrap();
+        let owner = |node| AssessmentView {
+            axis: AssessmentAxis::Owner,
+            reason: "Recognized declaration requires a semantic projection",
+            node: Some(node),
+            document: None,
+        };
+        assert_eq!(
+            published(&index),
+            View {
+                owners: vec![("source_file", 0..60)],
+                documents: vec![],
+                associations: vec![],
+                assessments: vec![owner(("ERROR", 0..59)), owner(("simple_word", word))],
+                evidence: vec![],
+            },
+            "{ranges:?}"
+        );
+    }
+}
+
 #[cfg(feature = "irules")]
 #[test]
 fn irules_continued_top_row_does_not_detach_middle_or_lower_rows() {

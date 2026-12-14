@@ -1582,6 +1582,26 @@
       "expect": [
         "documentation::collector::tcl_tests::tcl_collection_observes_cancellation_in_its_loops"
       ]
+    },
+    {
+      "name": "tcl-hidden-row-probe-stops-at-the-piece-end",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl/hidden.rs",
+      "old": "    for next in later {\n",
+      "new": "    for next in &later[..0] {\n",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_hidden_command_split_by_adjacent_ranges_is_found",
+        "documentation::collector::irules_tests::irules_hidden_command_split_by_adjacent_ranges_is_found"
+      ]
+    },
+    {
+      "name": "tcl-hidden-row-probe-joins-over-an-excluded-byte",
+      "file": "big-code-analysis-ast/src/documentation/collector/tcl/hidden.rs",
+      "old": "        if end >= limit || next.range().start != end {\n",
+      "new": "        if end >= limit {\n",
+      "expect": [
+        "documentation::collector::tcl_tests::tcl_hidden_command_split_by_adjacent_ranges_is_found",
+        "documentation::collector::irules_tests::irules_hidden_command_split_by_adjacent_ranges_is_found"
+      ]
     }
   ]
 }
