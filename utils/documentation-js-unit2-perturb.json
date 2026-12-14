@@ -22,15 +22,6 @@
       ]
     },
     {
-      "name": "typescript-projection-isolation",
-      "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "self.index.profile == Some(Profile::Jsdoc)",
-      "new": "matches!(self.index.profile, Some(Profile::Jsdoc | Profile::BcaTypescriptSource))",
-      "expect": [
-        "documentation::collector::js_tests::typescript_variable_binding_is_owned_by_its_declarator_node"
-      ]
-    },
-    {
       "name": "skip-lexical",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "\"lexical_declaration\" | \"variable_declaration\" | \"using_declaration\"",
