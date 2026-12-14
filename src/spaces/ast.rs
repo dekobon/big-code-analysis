@@ -149,8 +149,9 @@ impl Ast {
     /// read this `Ast` from. An `Ast` built any other way has no such path, and
     /// its display name is never used in its place.
     ///
-    /// Excluded parse ranges are not part of the returned source spelling. The
-    /// selected profile may report pending assessments or an unavailable adapter.
+    /// Excluded parse ranges are not part of the returned source spelling. A
+    /// form the selected profile's adapter cannot resolve is reported as a
+    /// pending assessment in the returned index, not as an error.
     ///
     /// # Examples
     ///

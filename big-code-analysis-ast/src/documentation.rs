@@ -189,8 +189,10 @@ pub fn observations() -> Observations {
 /// calls cannot be interrupted internally.
 ///
 /// # Errors
-/// Returns cancellation, disabled-language, profile/adapter availability, grammar
-/// mismatch and detectable source-context failures before publishing an index.
+/// Returns cancellation, disabled-language, unsupported-profile, grammar mismatch
+/// and detectable source-context failures before publishing an index. A form the
+/// profile's adapter cannot resolve is a pending assessment in the index, not an
+/// error.
 pub fn collect<'s>(
     language: crate::LANG,
     tree: &'s tree_sitter::Tree,
