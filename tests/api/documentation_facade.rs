@@ -614,6 +614,9 @@ fn node_queries_take_the_nodes_ast_find_returns() {
         functions.iter().map(Node::byte_range).collect::<Vec<_>>(),
         [5..14, 20..29]
     );
+    // The zip below pairs each function with a document; equal lengths keep it
+    // from stopping early.
+    assert_eq!(index.documents().len(), functions.len());
     let owners: Vec<_> = index.facts().owners().collect();
     for (function, document) in functions.iter().zip(index.documents()) {
         let query = index.node_associations(*function).unwrap();
