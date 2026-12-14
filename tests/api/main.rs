@@ -32,14 +32,15 @@ mod book_ast_traversal_examples;
 //     to read; the grammar is named inside the file it points at
 #[cfg(feature = "rust")]
 mod book_documentation_examples;
-// test-lang-gates: hand-written(rust) — a `mod` declaration has no body
-//     to read; the grammar is named inside the file it points at
-#[cfg(feature = "rust")]
+// test-lang-gates: hand-written(rust, python) — a `mod` declaration has
+//     no body to read; every item of the file but one Python example
+//     needs Rust
+#[cfg(any(feature = "rust", feature = "python"))]
 mod book_library_examples;
 mod derive_eq_hash_ord;
-// test-lang-gates: hand-written(rust) — a `mod` declaration has no body
-//     to read; the grammar is named inside the file it points at
-#[cfg(feature = "rust")]
+// test-lang-gates: hand-written(rust, java) — a `mod` declaration has no
+//     body to read; every item of the file but one Java test needs Rust
+#[cfg(any(feature = "rust", feature = "java"))]
 mod documentation_facade;
 mod documentation_variants;
 // The feature gate moved here from the `mod parser_reuse` wrapper the
