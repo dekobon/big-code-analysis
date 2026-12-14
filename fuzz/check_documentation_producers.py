@@ -7,7 +7,10 @@ The AST substitutions are temporary verification inputs, never shipped changes.
 With --check-anchors it builds, mutates and records nothing: it checks that every
 case's file is tracked, that `old != new`, and that `old` occurs exactly once, and
 exits non-zero naming each case that fails. --out is not needed and a dirty tree is
-allowed.
+allowed. Both modes refuse an empty case list.
+
+Self-tested by `fuzz/check_documentation_producers-test.py`
+(`python3 -B -m unittest -q fuzz/check_documentation_producers-test.py`).
 """
 
 import argparse
@@ -122,11 +125,11 @@ def require(condition, *context):
         raise SystemExit(f"producer check failed: {context!r}")
 
 
-def anchor_failures(root):
-    """One line per case whose file is untracked or whose anchor would not
-    perturb exactly one site."""
+def anchor_failures(root, checked):
+    """One line per case of `checked` whose file is untracked or whose
+    anchor would not perturb exactly one site."""
     failures = []
-    for name, filename, old, new, _message in cases():
+    for name, filename, old, new, _message in checked:
         tracked = subprocess.run(
             ["git", "ls-files", "--error-unmatch", "--", filename],
             cwd=root,
@@ -150,15 +153,18 @@ def main():
     parser.add_argument("--out", type=Path)
     parser.add_argument("--check-anchors", action="store_true")
     args = parser.parse_args()
+    checked = list(cases())
+    if not checked:
+        raise SystemExit("producer anchors: no cases to check")
     if args.check_anchors:
         # The case paths are repository-relative; `make` may run this from
         # another directory.
-        failures = anchor_failures(Path(__file__).resolve().parent.parent)
+        failures = anchor_failures(Path(__file__).resolve().parent.parent, checked)
         for line in failures:
             print(line)
         if failures:
             raise SystemExit(f"producer anchors: {len(failures)} case(s) failed")
-        print(f"producer anchors: all {sum(1 for _ in cases())} cases match exactly once")
+        print(f"producer anchors: all {len(checked)} cases match exactly once")
         return
     if args.out is None:
         parser.error("--out is required unless --check-anchors is given")
@@ -169,7 +175,7 @@ def main():
     head = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
     prefix = "documentation::tests::remediation::"
     records = []
-    for name, filename, old, new, message in cases():
+    for name, filename, old, new, message in checked:
         path = Path(filename)
         subprocess.run(
             ["git", "ls-files", "--error-unmatch", filename],
