@@ -334,6 +334,120 @@ fn unsupported_declared_signature_keeps_owner_and_blocks_false_unique_match() {
     assert_eq!(index.qualifications().len(), 0);
 }
 
+/// A function that a declaration of several declarators names has no owner,
+/// and the declaration's projection stays pending; the name still competes.
+/// `first` declares `f` alone; `same` is a redeclaration of it in the
+/// language, which needs no signature grammar.
+#[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
+fn multi_declarator_function_blocks_a_unique_match(language: LANG, first: &str, same: &str) {
+    // A signature reference that matches `first` exactly still meets the
+    // declaration without an owner, as it meets a complex candidate.
+    let signature = first.trim_end_matches(';');
+    for (declaration, reference, recovered) in [
+        (format!("int a, {same};"), "f", false),
+        (format!("int a, {same};"), signature, false),
+        ("int a, f(int x = );".to_owned(), "f", true),
+        (format!("int {same}, (*p)(void);"), "f", false),
+    ] {
+        let source = format!("{first}\n{declaration}\n/** @fn {reference} */\n");
+        let parser = AnyParser::parse(language, source.as_bytes().to_vec(), None, None).unwrap();
+        assert_eq!(parser.root_node().has_error(), recovered, "{source}");
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let associations: Vec<_> = index.associations().collect();
+        assert_eq!(associations.len(), 1, "{source}");
+        // expected: `f` has two declarations, the first with an owner and the
+        // second with none, so the reference is ambiguous and lists the one
+        // owner; the declaration without an owner counts as a complex
+        // candidate does and leaves the reference pending.
+        assert_eq!(
+            associations[0].get().resolution,
+            Resolution::Unresolved(UnresolvedReason::Ambiguous),
+            "{source}"
+        );
+        assert_eq!(associations[0].get().owner_count(), 1, "{source}");
+        let Owner::Node(owner) = index
+            .facts()
+            .associated_owner(associations[0], 0)
+            .unwrap()
+            .get()
+        else {
+            panic!("a declaration owns {source}")
+        };
+        assert_eq!(owner.node().byte_range(), 0..first.len(), "{source}");
+        let document = index.facts().associated_document(associations[0]).unwrap();
+        assert!(
+            index
+                .assessments()
+                .any(|a| index.assessed_document(a).unwrap() == Some(document)),
+            "{source}"
+        );
+        // expected: the declaration's own results are those it has without
+        // the reference: a pending projection, no owner of its own, no
+        // association, and only its own projection assessment.
+        assert_eq!(index.facts().owners().len(), 2, "{source}");
+        let query = index
+            .node_associations(parser.root_node().child(1).unwrap())
+            .unwrap();
+        assert!(query.projection_pending(), "{source}");
+        assert_eq!(query.associations().count(), 0, "{source}");
+        assert_eq!(
+            query
+                .assessments()
+                .map(|a| a.get().reason)
+                .collect::<Vec<_>>(),
+            ["Recognized declaration requires a semantic projection"],
+            "{source}"
+        );
+    }
+    // expected: with no other declaration of `f`, the reference reaches one
+    // declaration without an owner: pending, as a lone complex candidate
+    // leaves it, and not a missing name.
+    for declaration in [format!("int a, {same};"), "int a, f(int x = );".to_owned()] {
+        let source = format!("int g(void);\n{declaration}\n/** @fn f */\n");
+        let parser = AnyParser::parse(language, source.as_bytes().to_vec(), None, None).unwrap();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        assert_eq!(index.associations().len(), 0, "{source}");
+        let document = index.documents().next().unwrap();
+        assert!(
+            index.assessments().any(|a| {
+                index.assessed_document(a).unwrap() == Some(document)
+                    && a.get().axis == AssessmentAxis::Owner
+            }),
+            "{source}"
+        );
+    }
+}
+#[cfg(feature = "c")]
+#[test]
+fn c_multi_declarator_function_blocks_a_unique_match() {
+    multi_declarator_function_blocks_a_unique_match(LANG::C, "int f(void);", "f(void)");
+}
+#[cfg(feature = "cpp")]
+#[test]
+fn cpp_multi_declarator_function_blocks_a_unique_match() {
+    multi_declarator_function_blocks_a_unique_match(LANG::Cpp, "int f(int);", "f(double)");
+}
+#[cfg(feature = "mozcpp")]
+#[test]
+fn mozcpp_multi_declarator_function_blocks_a_unique_match() {
+    multi_declarator_function_blocks_a_unique_match(LANG::Mozcpp, "int f(int);", "f(double)");
+}
+#[cfg(feature = "objc")]
+#[test]
+fn objc_multi_declarator_function_blocks_a_unique_match() {
+    multi_declarator_function_blocks_a_unique_match(LANG::Objc, "int f(void);", "f(void)");
+}
+
 #[cfg(feature = "cpp")]
 #[test]
 #[allow(clippy::too_many_lines)] // Candidate and reference matrices pin independent qualification axes.

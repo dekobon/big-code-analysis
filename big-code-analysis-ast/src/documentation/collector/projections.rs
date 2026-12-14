@@ -449,25 +449,27 @@ impl Builder<'_> {
 
     fn c_slots(&mut self, id: NodeId, budget: &CollectionBudget) -> Result<(), CollectionError> {
         let mut work = Vec::new();
+        let mut named = true;
         for &child in self.index.canonical.children_of(id) {
             budget.step()?;
             if self.index.canonical.nodes[child.0].field == Some("declarator") {
                 let Some(declared) = self.declared_name(child, budget)? else {
-                    return Ok(());
+                    named = false;
+                    continue;
                 };
                 work.push(declared);
             }
         }
+        // The declaration stays pending when a declarator has no name, or
+        // when it declares a function beside other names.
+        if !named || work.len() > 1 {
+            let function = self.unowned_functions(id, work.iter().copied(), budget)?;
+            if !named || function {
+                return Ok(());
+            }
+        }
         if work.is_empty() {
             return Ok(());
-        }
-        if work.len() > 1 {
-            for &(_, function) in &work {
-                budget.step()?;
-                if function {
-                    return Ok(());
-                }
-            }
         }
         let enclosing = self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
         let mut slots = Vec::new();
@@ -686,15 +688,55 @@ impl Builder<'_> {
         }
     }
 
+    /// Records each function among the `declared` names of `id`, which gives
+    /// them no owner, in the name index, so that a reference to one of
+    /// them cannot be unique; whether there was one.
+    fn unowned_functions(
+        &mut self,
+        id: NodeId,
+        declared: impl IntoIterator<Item = (NodeId, bool)>,
+        budget: &CollectionBudget,
+    ) -> Result<bool, CollectionError> {
+        let mut function = false;
+        for (name, declares) in declared {
+            budget.step()?;
+            if !declares {
+                continue;
+            }
+            function = true;
+            let spelled = self.index.canonical.node(name);
+            if !spelled.is_missing()
+                && self
+                    .index
+                    .source
+                    .covers_with_budget(spelled.byte_range(), budget)?
+            {
+                self.names.insert_unowned(
+                    &self.index.source.bytes()[spelled.byte_range()],
+                    self.index.canonical.nodes[id.0].name_scope,
+                    budget,
+                )?;
+            }
+        }
+        Ok(function)
+    }
+
+    // The first declarator's function is a candidate of its own; a function
+    // a later declarator names has no owner, but is not lost.
     fn index_recovered_name(
         &mut self,
         id: NodeId,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let Some(declarator) = self.declarator_child(id, budget)? else {
-            return Ok(());
-        };
-        let Some((name, true)) = self.declared_name(declarator, budget)? else {
+        let mut declared = Vec::new();
+        for &child in self.index.canonical.children_of(id) {
+            budget.step()?;
+            if self.index.canonical.nodes[child.0].field == Some("declarator") {
+                declared.push(self.declared_name(child, budget)?);
+            }
+        }
+        self.unowned_functions(id, declared.iter().skip(1).flatten().copied(), budget)?;
+        let Some(&Some((name, true))) = declared.first() else {
             return Ok(());
         };
         let name_node = self.index.canonical.node(name);

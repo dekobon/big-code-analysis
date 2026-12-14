@@ -4,7 +4,9 @@
 //! the lexical token boundaries of the spelling. An entry is keyed by the
 //! canonical scope of its declaration, and equal spellings in one scope
 //! share it. A candidate whose header the narrow grammar cannot key is
-//! complex: a name reference that reaches one stays pending.
+//! complex: a name reference that reaches one stays pending. So does one
+//! that reaches a declaration with no owner to list, such as a function
+//! among several declarators, which counts as one more candidate.
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher, RandomState};
@@ -46,6 +48,10 @@ struct NameEntry {
     spelling: Vec<u8>,
     owners: Vec<CandidateId>,
     complex: Vec<CandidateId>,
+    /// Declarations of the name that have no owner to list: each counts as
+    /// a complex candidate, so a reference that reaches the entry stays
+    /// pending and is not unique.
+    unowned: usize,
     /// The set of `owners`, built by the first resolution that reads it.
     owner_set: Option<StoredSet>,
     /// The set of `complex`, built by the first resolution that reads it.
@@ -179,14 +185,26 @@ fn insert_entry<B: WorkBudget>(
     complex: bool,
     budget: &B,
 ) -> Result<(), B::Error> {
-    for entry in bucket.iter_mut() {
+    let at = entry_at(bucket, spelling, budget)?;
+    let entry = &mut bucket[at];
+    entry.owners.push(owner);
+    if complex {
+        entry.complex.push(owner);
+    }
+    Ok(())
+}
+
+/// Where `spelling`'s entry stands in `bucket`, added without a candidate
+/// when there is none.
+fn entry_at<B: WorkBudget>(
+    bucket: &mut Vec<NameEntry>,
+    spelling: Vec<u8>,
+    budget: &B,
+) -> Result<usize, B::Error> {
+    for (at, entry) in bucket.iter().enumerate() {
         budget.step()?;
         if same_spelling(&entry.spelling, &spelling, budget)? {
-            entry.owners.push(owner);
-            if complex {
-                entry.complex.push(owner);
-            }
-            return Ok(());
+            return Ok(at);
         }
     }
     for _ in &spelling {
@@ -195,12 +213,13 @@ fn insert_entry<B: WorkBudget>(
     key_bytes_stored::record_n(spelling.len());
     bucket.push(NameEntry {
         spelling,
-        owners: vec![owner],
-        complex: if complex { vec![owner] } else { Vec::new() },
+        owners: Vec::new(),
+        complex: Vec::new(),
+        unowned: 0,
         owner_set: None,
         complex_set: None,
     });
-    Ok(())
+    Ok(bucket.len() - 1)
 }
 
 fn lookup<'a, B: WorkBudget>(
@@ -309,6 +328,21 @@ impl Names {
         Ok(())
     }
 
+    /// Records a declaration of `name` in `scope` that has no owner to
+    /// list. A reference to the name counts it as a complex candidate.
+    pub(super) fn insert_unowned<B: WorkBudget>(
+        &mut self,
+        name: &[u8],
+        scope: NodeId,
+        budget: &B,
+    ) -> Result<(), B::Error> {
+        let (hash, name) = key(name, &self.hasher, budget)?;
+        let bucket = self.identifiers.entry((scope, hash)).or_default();
+        let at = entry_at(bucket, name, budget)?;
+        bucket[at].unowned += 1;
+        Ok(())
+    }
+
     /// Ends insertion: the index can only resolve from now on.
     pub(super) fn into_resolver(self) -> NameResolver {
         let reached = vec![false; self.candidates.len()];
@@ -368,9 +402,11 @@ impl NameResolver {
         let mut first = None;
         let mut second = None;
         let mut pending = false;
+        let mut unowned = 0;
         if let Some(entry) = lookup(index.get_mut(&(scope, hash)), &spelling, budget)? {
             if !signatures {
                 pending = !entry.complex.is_empty();
+                unowned = entry.unowned;
             }
             first = read_candidates(
                 &names.candidates,
@@ -389,6 +425,7 @@ impl NameResolver {
                 budget,
             )? {
                 pending = !entry.complex.is_empty();
+                unowned = entry.unowned;
                 second = read_candidates(
                     &names.candidates,
                     reached,
@@ -403,11 +440,13 @@ impl NameResolver {
             .iter()
             .flatten()
             .map(|stored| lists.owners(&stored.set).len())
-            .sum();
+            .sum::<usize>()
+            + unowned;
         let reason = match count {
             0 => Some(UnresolvedReason::MissingName),
             // A set is stored only for a candidate, so the one owner is the
-            // one candidate of whichever set is present.
+            // one candidate of whichever set is present; a lone unowned
+            // declaration has neither, and stays pending.
             1 => first.or(second).and_then(|stored| stored.headline),
             _ => Some(UnresolvedReason::Ambiguous),
         };
@@ -415,7 +454,7 @@ impl NameResolver {
             first: first.map(|stored| stored.set),
             second: second.map(|stored| stored.set),
             reason,
-            pending,
+            pending: pending || unowned != 0,
         })
     }
 }
@@ -469,6 +508,7 @@ mod tests {
                     spelling: b"g".to_vec(),
                     owners: vec![CandidateId(0)],
                     complex: Vec::new(),
+                    unowned: 0,
                     owner_set: None,
                     complex_set: None,
                 },
@@ -476,6 +516,7 @@ mod tests {
                     spelling: b"f".to_vec(),
                     owners: vec![CandidateId(1)],
                     complex: Vec::new(),
+                    unowned: 0,
                     owner_set: None,
                     complex_set: None,
                 },

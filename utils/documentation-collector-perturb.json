@@ -6,7 +6,7 @@
     {
       "name": "partial-c-declarator-projection-is-not-complete",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
-      "old": "let Some(declared) = self.declared_name(child, budget)? else {\n                    return Ok(());",
+      "old": "let Some(declared) = self.declared_name(child, budget)? else {\n                    named = false;\n                    continue;",
       "new": "let Some(declared) = self.declared_name(child, budget)? else {\n                    continue;",
       "expect": ["documentation::collector::projection_tests::c_incomplete_declarators_and_gathered_names", "documentation::collector::projection_tests::cpp_incomplete_declarators_and_gathered_names", "documentation::collector::projection_tests::mozcpp_incomplete_declarators_and_gathered_names", "documentation::collector::projection_tests::objc_incomplete_declarators_and_gathered_names"]
     },
