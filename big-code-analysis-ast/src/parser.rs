@@ -430,7 +430,7 @@ mod tests {
     /// Each source and whether `kotlin_needs_final_newline` pads it, worked
     /// by hand from `scanner.c:110-176` and `:315-351`: `true` where the
     /// `@` loop, run from an `@` that opens a line, reaches the end of input.
-    const KOTLIN_FINAL_NEWLINE_ROWS: [(&str, bool); 27] = [
+    const KOTLIN_FINAL_NEWLINE_ROWS: [(&str, bool); 28] = [
         ("class C", false),
         ("class C\n@Ann\n", false),
         ("@file:JvmName(\"A\")\nclass C", false),
@@ -463,6 +463,8 @@ mod tests {
         // Non-ASCII beside an `@` pads: `iswspace` differs between C libraries.
         ("class C\n@Ann\u{a0}", true),
         ("class C\n\"é\" @Ann ", true),
+        // A valid string literal whose `@` opens no annotation pads too.
+        ("val s = \"é@x\"", true),
     ];
 
     #[test]
