@@ -62,7 +62,7 @@ impl<'s> Builder<'s> {
         });
         self.index
             .assessment_referrers
-            .push(OwnerSet::One(OwnerId(0)), assessment);
+            .push_on_owner(OwnerId(0), assessment);
     }
 
     /// Ends the search for what the grammar may hide at a find, with one

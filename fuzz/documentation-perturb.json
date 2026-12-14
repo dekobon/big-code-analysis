@@ -183,8 +183,8 @@
     {
       "name": "owner-assessment-attached-twice",
       "file": "big-code-analysis-ast/src/documentation/collector/assembly.rs",
-      "old": "            self.index.assessment_referrers.push(set, assessment);\n",
-      "new": "            self.index.assessment_referrers.push(set, assessment);\n            self.index.assessment_referrers.push(set, assessment);\n",
+      "old": "            self.index\n                .assessment_referrers\n                .push(set, assessment, budget)?;\n",
+      "new": "            self.index\n                .assessment_referrers\n                .push(set, assessment, budget)?;\n            self.index\n                .assessment_referrers\n                .push(set, assessment, budget)?;\n",
       "expect": ["documentation::tests::registry_executes_every_dispatch_and_edge_assertion"]
     },
     {

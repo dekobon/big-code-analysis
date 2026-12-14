@@ -1131,7 +1131,7 @@ impl<'s> Builder<'s> {
             budget.step()?;
             for set in self.index.facts.associations[id.0].owners.sets() {
                 budget.step()?;
-                self.index.association_referrers.push(set, id);
+                self.index.association_referrers.push(set, id, budget)?;
             }
         }
         self.order_qualifications(&ranks, budget)

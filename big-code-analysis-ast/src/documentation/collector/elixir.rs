@@ -454,7 +454,7 @@ impl Builder<'_> {
             });
             self.index
                 .assessment_referrers
-                .push(OwnerSet::One(owner), assessment);
+                .push_on_owner(owner, assessment);
         }
         self.elixir_associate(document, owner, first, attachment);
         Ok(())

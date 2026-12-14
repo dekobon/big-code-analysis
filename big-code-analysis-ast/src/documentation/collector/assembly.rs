@@ -263,7 +263,9 @@ impl<'s> Builder<'s> {
         }
         for set in owners.sets() {
             budget.step()?;
-            self.index.assessment_referrers.push(set, assessment);
+            self.index
+                .assessment_referrers
+                .push(set, assessment, budget)?;
         }
         Ok(())
     }

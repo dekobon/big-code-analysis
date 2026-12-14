@@ -507,6 +507,71 @@ fn named_references_are_recorded_once_per_owner_set() {
     }
 }
 
+/// What collecting `lists` undocumented declarations of two names (one slot
+/// list each), then [`two_list_source`] with one signature reference when
+/// `reference`, cost: the steps without those of the sibling cache's
+/// position searches, and the rows of the association and the assessment
+/// referrer tables.
+#[cfg(feature = "c")]
+fn referrer_rows(lists: usize, reference: bool) -> (usize, usize, usize) {
+    use std::fmt::Write as _;
+    let mut source = String::new();
+    for at in 0..lists {
+        writeln!(source, "int a{at}, b{at};").unwrap();
+    }
+    source.push_str(&two_list_source(if reference {
+        "/**@fn int f(int x)*/\n"
+    } else {
+        ""
+    }));
+    let parser = AnyParser::parse(LANG::C, source.into_bytes(), None, None).unwrap();
+    assert!(!parser.root_node().has_error());
+    assert!(parser.root_node().child_count() > crate::node::WIDE_PARENT);
+    let steps = crate::documentation::budget::charges().steps;
+    let before = observations();
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let after = observations();
+    assert_eq!(index.associations().len(), usize::from(reference));
+    (
+        crate::documentation::budget::charges().steps
+            - steps
+            - (after.sibling_slot_probes - before.sibling_slot_probes),
+        index.association_referrers.list_rows(),
+        index.assessment_referrers.list_rows(),
+    )
+}
+
+#[cfg(feature = "c")]
+#[test]
+fn referrer_tables_charge_each_row_they_grow_by() {
+    use crate::documentation::budget::STEP_INTERVAL;
+    let few = 70;
+    let many = few + STEP_INTERVAL + 1;
+    let [with_few, with_many, without_few, without_many] =
+        [(few, true), (many, true), (few, false), (many, false)]
+            .map(|(lists, reference)| referrer_rows(lists, reference));
+    let all = [with_few, with_many, without_few, without_many];
+    // expected: the declarations' slot lists are lists 0 to n - 1, and the
+    // reference's exact matches and complex candidates lists n and n + 1.
+    // Its association names both, and so does its pending assessment, so
+    // each table grows to n + 2 rows; without it neither grows.
+    assert_eq!((with_few.1, with_few.2), (few + 2, few + 2), "{all:?}");
+    assert_eq!((with_many.1, with_many.2), (many + 2, many + 2), "{all:?}");
+    assert_eq!((without_many.1, without_many.2), (0, 0), "{all:?}");
+    // expected: the reference adds the same work at either size, except
+    // one step for each row of each table: 2 (many - few) more at `many`.
+    assert_eq!(
+        (with_many.0 - with_few.0) - (without_many.0 - without_few.0),
+        2 * (many - few),
+        "{all:?}"
+    );
+}
+
 // The union of the languages the fixtures' extensions name, as for
 // `every_fixture_source_matches_a_scan`: the walk routes each fixture by its
 // extension and skips a disabled language.
@@ -795,6 +860,7 @@ fn an_owner_view_follows_index_order_not_creation_order() {
 #[cfg(feature = "c")]
 #[test]
 fn an_owner_view_reads_every_list_it_is_in() {
+    use crate::documentation::budget::{NoBudget, infallible};
     use crate::documentation::owner_sets::{OwnerSet, SetReferrers};
     // `f(int x)` (owner 1) and `f(int values[2])` (owner 2); each of the
     // eight signature references makes one association, in index order, and
@@ -835,8 +901,12 @@ fn an_owner_view_reads_every_list_it_is_in() {
     // owner, then 0 and 4, 1 and 5, 2 and 6 on the lists; assessments the
     // same way, rotated by one source.
     for ordinal in 0..8 {
-        associations.push(sources[(ordinal + 1) % 4], AssociationId(ordinal));
-        assessments.push(sources[(ordinal + 2) % 4], AssessmentId(ordinal));
+        infallible(associations.push(
+            sources[(ordinal + 1) % 4],
+            AssociationId(ordinal),
+            &NoBudget,
+        ));
+        infallible(assessments.push(sources[(ordinal + 2) % 4], AssessmentId(ordinal), &NoBudget));
     }
     index.association_referrers = associations;
     index.assessment_referrers = assessments;

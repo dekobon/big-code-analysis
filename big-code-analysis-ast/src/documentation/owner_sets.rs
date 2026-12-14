@@ -222,16 +222,38 @@ impl<T> SetReferrers<T> {
         self.by_list.get(list.0).map_or(&[], Vec::as_slice)
     }
 
-    pub(super) fn push(&mut self, set: OwnerSet, referrer: T) {
+    /// Files `referrer` on `owner` itself, whose row `add_owner` made.
+    pub(super) fn push_on_owner(&mut self, owner: OwnerId, referrer: T) {
+        self.by_owner[owner.0].push(referrer);
+    }
+
+    /// Files `referrer` on `set`. The list table starts empty and grows to
+    /// the list a referrer first names, one step for each row it adds, so
+    /// each list's row costs one step over a whole collection.
+    pub(super) fn push<B: WorkBudget>(
+        &mut self,
+        set: OwnerSet,
+        referrer: T,
+        budget: &B,
+    ) -> Result<(), B::Error> {
         match set {
-            OwnerSet::One(owner) => self.by_owner[owner.0].push(referrer),
+            OwnerSet::One(owner) => self.push_on_owner(owner, referrer),
             OwnerSet::Many(list) => {
-                if self.by_list.len() <= list.0 {
-                    self.by_list.resize_with(list.0 + 1, Vec::new);
+                while self.by_list.len() <= list.0 {
+                    budget.step()?;
+                    self.by_list.push(Vec::new());
                 }
                 self.by_list[list.0].push(referrer);
             }
         }
+        Ok(())
+    }
+
+    /// The rows of the list table: one for each list id up to the highest
+    /// that has had a referrer.
+    #[cfg(test)]
+    pub(super) fn list_rows(&self) -> usize {
+        self.by_list.len()
     }
 
     /// Every recorded referrer, summed over all sets.
@@ -423,6 +445,72 @@ mod tests {
         // list is refused then; a check after the loop would come only after
         // all eight owners were charged.
         assert_eq!(charges().steps - before, 1);
+    }
+
+    /// Files `referrer` on list `list` of an empty table under a collection
+    /// budget, with a cancelled flag installed when `cancelled`: the answer,
+    /// the steps charged and the polls made.
+    fn file_on_list<T>(
+        referrers: &mut SetReferrers<T>,
+        list: usize,
+        referrer: T,
+        cancelled: bool,
+    ) -> (Result<(), crate::documentation::SourceError>, usize, usize) {
+        use crate::documentation::budget::{CollectionBudget, charges, polls};
+        let flag = crate::cancel::ParseCancel::new();
+        if cancelled {
+            flag.cancel();
+        }
+        let (steps, before) = (charges().steps, polls::observed());
+        let filed = flag.run(|| {
+            referrers.push(
+                OwnerSet::Many(ListId(list)),
+                referrer,
+                &CollectionBudget::default(),
+            )
+        });
+        (filed, charges().steps - steps, polls::observed() - before)
+    }
+
+    /// The first referrer of list `last`, past `last` lists with none, on a
+    /// table of `T`: the steps and polls of the growth, and that a stop is
+    /// observed inside it.
+    fn referrer_table_growth<T>(referrer: impl Fn() -> T) {
+        use crate::documentation::budget::STEP_INTERVAL;
+        let last = 4 * STEP_INTERVAL;
+        let mut referrers = SetReferrers::default();
+        let (filed, steps, _) = file_on_list(&mut referrers, last, referrer(), false);
+        assert!(filed.is_ok());
+        // expected: one step for each of the last + 1 rows the empty table
+        // grows by, and none for the referrer itself.
+        assert_eq!(steps, last + 1);
+        assert_eq!(referrers.list_rows(), last + 1);
+        assert_eq!(referrers.list(ListId(last)).len(), 1);
+        // expected: a referrer on a list whose row exists charges nothing.
+        let (filed, steps, _) = file_on_list(&mut referrers, last, referrer(), false);
+        assert!(filed.is_ok());
+        assert_eq!((steps, referrers.list(ListId(last)).len()), (0, 2));
+        let mut referrers = SetReferrers::default();
+        let (filed, steps, polls) = file_on_list(&mut referrers, last, referrer(), true);
+        // expected: the first poll, after STEP_INTERVAL steps, falls inside
+        // the growth, which ends there without the referrer.
+        assert!(matches!(
+            filed,
+            Err(crate::documentation::SourceError::Cancelled)
+        ));
+        assert_eq!((steps, polls), (STEP_INTERVAL, 1));
+        assert_eq!(referrers.list_rows(), STEP_INTERVAL - 1);
+        assert_eq!(referrers.entries(), 0);
+    }
+
+    #[test]
+    fn growing_the_association_referrer_table_is_charged_row_by_row() {
+        referrer_table_growth(|| crate::documentation::AssociationId(7));
+    }
+
+    #[test]
+    fn growing_the_assessment_referrer_table_is_charged_row_by_row() {
+        referrer_table_growth(|| crate::documentation::AssessmentId(7));
     }
 
     #[test]

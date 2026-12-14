@@ -158,6 +158,17 @@
       "expect": [
         "documentation::owner_sets::tests::an_owner_past_its_bound_is_refused_before_the_next_owner_is_charged"
       ]
+    },
+    {
+      "name": "referrer-list-rows-grow-uncharged",
+      "file": "big-code-analysis-ast/src/documentation/owner_sets.rs",
+      "old": "                while self.by_list.len() <= list.0 {\n                    budget.step()?;\n                    self.by_list.push(Vec::new());\n                }\n",
+      "new": "                if self.by_list.len() <= list.0 {\n                    self.by_list.resize_with(list.0 + 1, Vec::new);\n                }\n",
+      "expect": [
+        "documentation::owner_sets::tests::growing_the_association_referrer_table_is_charged_row_by_row",
+        "documentation::owner_sets::tests::growing_the_assessment_referrer_table_is_charged_row_by_row",
+        "documentation::collector::cost_tests::referrer_tables_charge_each_row_they_grow_by"
+      ]
     }
   ]
 }

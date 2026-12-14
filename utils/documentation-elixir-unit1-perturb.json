@@ -475,7 +475,7 @@
     {
       "name": "elixir-pending-value-is-not-surfaced-by-its-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
-      "old": "            self.index\n                .assessment_referrers\n                .push(OwnerSet::One(owner), assessment);\n",
+      "old": "            self.index\n                .assessment_referrers\n                .push_on_owner(owner, assessment);\n",
       "new": "            let _ = (owner, assessment);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
     },
