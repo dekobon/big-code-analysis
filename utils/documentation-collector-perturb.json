@@ -152,6 +152,13 @@
       "old": ".push(piece.slice(head..head + end - piece_start));",
       "new": ".push(piece.clone());",
       "expect": ["documentation::text::tests::divided_scalars_map_as_whole_runs_and_copied_bytes_around_them_stay_copied"]
+    },
+    {
+      "name": "multi-piece-copy-maps-from-the-start-of-the-text",
+      "file": "big-code-analysis-ast/src/documentation/text.rs",
+      "old": "        let mut output = self.text.len();",
+      "new": "        let mut output = 0;",
+      "expect": ["documentation::text::tests::a_scalar_across_a_chunk_and_pieces_is_one_run_after_a_prefix"]
     }
   ]
 }

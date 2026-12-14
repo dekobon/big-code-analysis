@@ -532,3 +532,112 @@ fn rust_comment_inputs_are_charged_one_step_each_before_preparation() {
         }
     }
 }
+
+/// After a prefix the builder already holds, a copy whose first piece is
+/// longer than one copy chunk and whose four-byte scalar starts on the last
+/// byte of that chunk and runs on over two more pieces.
+#[cfg(feature = "rust")]
+#[test]
+#[allow(clippy::single_range_in_vec_init)] // A run's pieces, one piece for a copied run.
+fn a_scalar_across_a_chunk_and_pieces_is_one_run_after_a_prefix() {
+    let scalar = COPY_CHUNK - 1;
+    let source = format!("{}\u{1f600}b", "a".repeat(scalar));
+    let bytes = source.as_bytes();
+    // Piece 0 ends after the scalar's second byte, so its chunk boundary at
+    // COPY_CHUNK falls between the scalar's first and second bytes; pieces 1
+    // and 2 hold its third byte, and its fourth with the `b`.
+    let included = [
+        0..scalar + 2,
+        scalar + 2..scalar + 3,
+        scalar + 3..bytes.len(),
+    ];
+    assert!(included[0].len() > COPY_CHUNK);
+    let ranges: Vec<_> = included
+        .iter()
+        .map(|range| tree_sitter::Range {
+            start_byte: range.start,
+            end_byte: range.end,
+            start_point: tree_sitter::Point::new(0, range.start),
+            end_point: tree_sitter::Point::new(0, range.end),
+        })
+        .collect();
+    let mut parser = tree_sitter::Parser::new();
+    parser
+        .set_language(&LANG::Rust.tree_sitter_language().unwrap())
+        .unwrap();
+    parser.set_included_ranges(&ranges).unwrap();
+    let tree = parser.parse(bytes, None).unwrap();
+    let context = SourceContext::new(&tree, bytes);
+    let pieces = context.pieces(0..bytes.len()).unwrap();
+    assert_eq!(pieces.pieces().len(), 3);
+    let mut builder = TextBuilder::default();
+    builder
+        .transformed("pré", Origin::Synthetic, &NoBudget)
+        .unwrap();
+    let prefix = "pré".len();
+    let appends = copy_chunks::observed();
+    builder.copied(&pieces, &NoBudget).unwrap();
+    // expected: the first chunk appends the `a` run and carries the scalar's
+    // first byte; the second chunk and piece 1 complete nothing; piece 2
+    // appends the scalar and the `b`: two appends.
+    assert_eq!(copy_chunks::observed() - appends, 2);
+    let content = builder.finish();
+    let view = complete(&content);
+    assert_eq!(view.text(), format!("pré{source}"));
+    let runs: Vec<_> = view
+        .mappings()
+        .iter()
+        .map(|mapping| {
+            let (kind, pieces) = match &mapping.origin {
+                Origin::Copied(piece) => ("copied", vec![piece.range()]),
+                Origin::Decoded(pieces) => (
+                    "decoded",
+                    pieces.pieces().iter().map(SourcePiece::range).collect(),
+                ),
+                Origin::Synthetic => ("synthetic", Vec::new()),
+                Origin::Expanded(_) => panic!("no expansion"),
+            };
+            (mapping.output.range(), kind, pieces)
+        })
+        .collect();
+    // expected: the prefix; the `a` run copied from piece 0; the scalar as
+    // one decoded run naming the slice of each piece that holds its bytes
+    // (two bytes of piece 0, piece 1, one byte of piece 2); the `b` copied
+    // from the rest of piece 2. Output is the source shifted by the prefix.
+    let at = |offset: usize| prefix + offset;
+    assert_eq!(
+        runs,
+        [
+            (0..prefix, "synthetic", vec![]),
+            (at(0)..at(scalar), "copied", vec![0..scalar]),
+            (
+                at(scalar)..at(scalar + 4),
+                "decoded",
+                vec![
+                    scalar..scalar + 2,
+                    scalar + 2..scalar + 3,
+                    scalar + 3..scalar + 4
+                ],
+            ),
+            (
+                at(scalar + 4)..at(scalar + 5),
+                "copied",
+                vec![scalar + 4..scalar + 5],
+            ),
+        ]
+    );
+    // expected: the runs partition the text, each starts and ends on a
+    // scalar boundary, and each copied run spells its source bytes.
+    let mut end = 0;
+    for mapping in view.mappings() {
+        let range = mapping.output.range();
+        assert_eq!(range.start, end);
+        assert!(view.text().is_char_boundary(range.start));
+        assert!(view.text().is_char_boundary(range.end));
+        if let Origin::Copied(piece) = &mapping.origin {
+            assert_eq!(piece.bytes(), &view.text().as_bytes()[range.clone()]);
+        }
+        end = range.end;
+    }
+    assert_eq!(end, view.text().len());
+}
