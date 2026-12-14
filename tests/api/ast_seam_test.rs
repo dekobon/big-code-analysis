@@ -916,3 +916,31 @@ fn count_string_agrees_with_find_on_tcl_family_bodies() {
         "neither tcl nor irules is enabled; this test asserted nothing"
     );
 }
+
+/// `Ast::source` returns the bytes the parser read. For Kotlin those can
+/// end in one `\n` the parser appended, by the rule of
+/// `kotlin_needs_final_newline`; every other input comes back unchanged.
+#[cfg(feature = "kotlin")]
+#[test]
+fn kotlin_source_gains_one_final_newline_only_where_the_guard_asks() {
+    use big_code_analysis::{LANG, Source};
+
+    for (code, padded) in [
+        // An `@` and a byte outside ASCII after the last `\n`: padded
+        // without simulating the scanner, though the string is valid.
+        ("val s = \"é@x\"", true),
+        // The same line in ASCII: no `@` leads a line, so nothing is added.
+        ("val s = \"a@b\"", false),
+        // A line-leading annotation the grammar cannot finish at the end.
+        ("class C\n@Ann", true),
+    ] {
+        let ast =
+            Ast::parse(Source::new(LANG::Kotlin, code.as_bytes())).expect("kotlin feature enabled");
+        let expected = if padded {
+            format!("{code}\n")
+        } else {
+            code.to_owned()
+        };
+        assert_eq!(ast.source(), expected.as_bytes(), "{code:?}");
+    }
+}
