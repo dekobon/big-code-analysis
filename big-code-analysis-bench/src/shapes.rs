@@ -5742,30 +5742,94 @@ mod tests {
                 .unwrap_or_else(|| panic!("{name} is a probe"));
             for size in [3, probe.sizes[0]] {
                 let ast = parse(probe, size);
-                let root = ast.as_tree_sitter().root_node();
-                assert!(!root.has_error(), "{name} at {size}");
-                let parameters = root
-                    .child(0)
-                    .and_then(|class| class.child_by_field_name("body"))
-                    .and_then(|body| body.child(0))
-                    .and_then(|init| init.child_by_field_name("parameters"))
-                    .expect("the class's first member is `__init__`, with parameters");
-                let mut cursor = parameters.walk();
-                let kinds: Vec<&str> = parameters.children(&mut cursor).map(|c| c.kind()).collect();
-                let mut expected = vec!["("];
-                expected.extend(std::iter::repeat_n("comment", size));
-                expected.extend(["identifier", ")"]);
-                assert_eq!(kinds, expected, "{name} at {size}");
-                let reading = probe
-                    .workload
-                    .walk(&ast, probe.workload.options())
-                    .expect("metrics walk");
-                assert_eq!(
-                    reading,
-                    (reading_per_unit * size) as u64,
-                    "{name} at {size}"
-                );
+                init_commented_params_shape(probe, &ast, size, reading_per_unit)
+                    .unwrap_or_else(|error| panic!("{name} at {size}: {error}"));
             }
+        }
+    }
+
+    /// The `__init__` of a `loc/python-init-commented-params*` probe at
+    /// `size`: its parameter list holds the `size` comments before `self`,
+    /// and the reading is `reading_per_unit` rows per unit.
+    fn init_commented_params_shape(
+        probe: &Probe,
+        ast: &Ast,
+        size: usize,
+        reading_per_unit: usize,
+    ) -> Result<(), String> {
+        let root = ast.as_tree_sitter().root_node();
+        if root.has_error() {
+            return Err("the shape does not parse cleanly".to_owned());
+        }
+        let init = root
+            .child(0)
+            .and_then(|class| class.child_by_field_name("body"))
+            .and_then(|body| body.child(0))
+            .ok_or("the class has no first member")?;
+        let parameters = init
+            .child_by_field_name("parameters")
+            .ok_or("the class's first member is not `__init__` with parameters")?;
+        let mut cursor = parameters.walk();
+        let kinds: Vec<&str> = parameters.children(&mut cursor).map(|c| c.kind()).collect();
+        let mut expected = vec!["("];
+        expected.extend(std::iter::repeat_n("comment", size));
+        expected.extend(["identifier", ")"]);
+        if kinds != expected {
+            return Err(format!("parameters {kinds:?}"));
+        }
+        if probe.name == "loc/python-init-commented-params" {
+            // Each string is a run of its own only with the `1` after it.
+            let body = init
+                .child_by_field_name("body")
+                .ok_or("`__init__` has no body")?;
+            let mut cursor = body.walk();
+            let statements: Vec<&str> = body
+                .named_children(&mut cursor)
+                .map(|statement| match statement.named_child(0) {
+                    Some(expression) if statement.kind() == "expression_statement" => {
+                        expression.kind()
+                    }
+                    _ => statement.kind(),
+                })
+                .collect();
+            let alternating: Vec<&str> = ["string", "integer"].repeat(size);
+            if statements != alternating {
+                return Err(format!("body {statements:?}"));
+            }
+        }
+        let reading = probe
+            .workload
+            .walk(ast, probe.workload.options())
+            .map_err(|error| format!("metrics walk: {error}"))?;
+        if reading != (reading_per_unit * size) as u64 {
+            return Err(format!("reading {reading}"));
+        }
+        Ok(())
+    }
+
+    /// Without the `1` between them the strings of
+    /// `loc/python-init-commented-params` are one docstring run, which asks
+    /// for the receiver once: the probe would time no receiver search per
+    /// unit. The shape check rejects that body.
+    #[test]
+    fn python_init_commented_params_shape_rejects_one_string_run() {
+        let probe = PROBES
+            .iter()
+            .find(|p| p.name == "loc/python-init-commented-params")
+            .expect("the docstring probe");
+        for size in [3, probe.sizes[0]] {
+            let source = format!(
+                "class C:\n def __init__({}self):\n{}",
+                "#c\n".repeat(size),
+                "  \"\"\"d\"\"\"\n".repeat(size)
+            );
+            let ast = Ast::parse(Source::new(probe.lang, source.as_bytes()))
+                .expect("the separator-free body parses");
+            assert_eq!(
+                init_commented_params_shape(probe, &ast, size, 2),
+                Err(format!("body {:?}", vec!["string"; size])),
+                "at {size}"
+            );
         }
     }
 
