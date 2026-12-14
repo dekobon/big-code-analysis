@@ -1873,6 +1873,178 @@ fn test_web_ast_kotlin_ending_in_an_annotation_line_answers() {
     }
 }
 
+/// A span as `/v1/ast` renders it: 1-based rows and columns, then bytes.
+fn ast_span(start: (u64, u64), end: (u64, u64), bytes: (u64, u64)) -> Value {
+    json!({
+        "start_line": start.0, "start_col": start.1, "end_line": end.0, "end_col": end.1,
+        "start_byte": bytes.0, "end_byte": bytes.1
+    })
+}
+
+/// A node as `/v1/ast` renders it.
+fn ast_node_with(kind: &str, value: &str, span: Value, children: Vec<Value>) -> Value {
+    Value::Object(serde_json::Map::from_iter([
+        ("type".to_owned(), json!(kind)),
+        ("value".to_owned(), json!(value)),
+        ("span".to_owned(), span),
+        ("field_name".to_owned(), Value::Null),
+        ("children".to_owned(), Value::Array(children)),
+    ]))
+}
+
+/// A leaf node as `/v1/ast` renders it.
+fn ast_leaf(kind: &str, value: &str, span: Value) -> Value {
+    ast_node_with(kind, value, span, Vec::new())
+}
+
+/// A node with children as `/v1/ast` renders it.
+fn ast_node(kind: &str, span: Value, children: Vec<Value>) -> Value {
+    ast_node_with(kind, "", span, children)
+}
+
+/// The Kotlin final newline through every byte-faithful endpoint: `/v1/ast`
+/// with spans, and `/v1/comment` as JSON and as an octet stream. Each answers
+/// over the bytes the parser read, so where the guard pads, the root and the
+/// stripped code end one `\n` after the request's bytes, and where it does
+/// not, they end with them. The server runs on a thread of its own, as in
+/// the test above, so a parse that never ends fails this test instead of
+/// hanging it.
+#[core::prelude::v1::test]
+fn test_web_kotlin_ending_in_an_annotation_line_pins_spans_and_comment_bytes() {
+    const PARSE_DEADLINE: Duration = Duration::from_secs(10);
+    const ANSWER_DEADLINE: Duration = Duration::from_secs(20);
+    // `// c\n@Ann` ends in a line-leading annotation the scanner cannot
+    // finish, so the guard pads it; in `// c\n@Ann x` a space ends the
+    // annotation, so it does not.
+    let codes = ["// c\n@Ann", "// c\n@Ann x"];
+    let (sender, answers) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        actix_rt::System::new().block_on(async move {
+            let app = test::init_service(
+                App::new()
+                    .app_data(test_config_with_timeout(PARSE_DEADLINE))
+                    .configure(configure_routes),
+            )
+            .await;
+            for code in codes {
+                let ast = json!({"id": "kt", "file_name": "a.kt", "code": code, "comment": false, "span": true});
+                let comment = json!({"id": "kt", "file_name": "a.kt", "code": code});
+                let requests = [
+                    test::TestRequest::post()
+                        .uri("/v1/ast")
+                        .insert_header(ContentType::json())
+                        .set_payload(ast.to_string()),
+                    test::TestRequest::post()
+                        .uri("/v1/comment")
+                        .insert_header(ContentType::json())
+                        .set_payload(comment.to_string()),
+                    test::TestRequest::post()
+                        .uri("/v1/comment?file_name=a.kt")
+                        .insert_header(("content-type", "application/octet-stream"))
+                        .set_payload(code),
+                ];
+                for request in requests {
+                    let resp = test::call_service(&app, request.to_request()).await;
+                    let status = resp.status();
+                    if sender.send((status, test::read_body(resp).await)).is_err() {
+                        return;
+                    }
+                }
+            }
+        });
+    });
+    let answer = |what: &str| {
+        let (status, body) = answers
+            .recv_timeout(ANSWER_DEADLINE)
+            .unwrap_or_else(|error| panic!("{what}: the server did not answer: {error}"));
+        assert_eq!(status, StatusCode::OK, "{what}");
+        body
+    };
+    let comment_node = ast_leaf("line_comment", "// c", ast_span((1, 1), (1, 5), (0, 4)));
+    let annotation = ast_node(
+        "annotation",
+        ast_span((2, 1), (2, 5), (5, 9)),
+        vec![
+            ast_leaf("@", "@", ast_span((2, 1), (2, 2), (5, 6))),
+            ast_node(
+                "user_type",
+                ast_span((2, 2), (2, 5), (6, 9)),
+                vec![ast_leaf(
+                    "identifier",
+                    "Ann",
+                    ast_span((2, 2), (2, 5), (6, 9)),
+                )],
+            ),
+        ],
+    );
+
+    // Padded: the parser read `// c\n@Ann\n`, 10 bytes. expected: the root
+    // ends after that `\n`, at row 3 column 1 and byte 10, one past the
+    // request's 9 bytes; the unfinished annotation is recovered into an
+    // `ERROR` that ends with it at byte 9; comment removal returns the bytes
+    // after `// c` with the appended `\n`.
+    let padded: Value = serde_json::from_slice(&answer("padded /v1/ast")).unwrap();
+    assert_eq!(
+        padded,
+        json!({
+            "id": "kt",
+            "language": "kotlin",
+            "root": ast_node(
+                "source_file",
+                ast_span((1, 1), (3, 1), (0, 10)),
+                vec![
+                    comment_node.clone(),
+                    ast_node("ERROR", ast_span((2, 1), (2, 5), (5, 9)), vec![annotation.clone()]),
+                ],
+            ),
+        })
+    );
+    assert_eq!(
+        answer("padded /v1/comment json"),
+        Bytes::from_static(br#"{"id":"kt","language":"kotlin","code":"\n@Ann\n"}"#)
+    );
+    assert_eq!(
+        answer("padded /v1/comment octet-stream"),
+        Bytes::from_static(b"\n@Ann\n")
+    );
+
+    // Unpadded: the parser read the request's 11 bytes. expected: the root
+    // ends with them, at row 2 column 7 and byte 11; `@Ann x` is an
+    // annotated expression; comment removal returns the bytes after `// c`
+    // and nothing more.
+    let unpadded: Value = serde_json::from_slice(&answer("unpadded /v1/ast")).unwrap();
+    assert_eq!(
+        unpadded,
+        json!({
+            "id": "kt",
+            "language": "kotlin",
+            "root": ast_node(
+                "source_file",
+                ast_span((1, 1), (2, 7), (0, 11)),
+                vec![
+                    comment_node,
+                    ast_node(
+                        "annotated_expression",
+                        ast_span((2, 1), (2, 7), (5, 11)),
+                        vec![
+                            annotation,
+                            ast_leaf("identifier", "x", ast_span((2, 6), (2, 7), (10, 11))),
+                        ],
+                    ),
+                ],
+            ),
+        })
+    );
+    assert_eq!(
+        answer("unpadded /v1/comment json"),
+        Bytes::from_static(br#"{"id":"kt","language":"kotlin","code":"\n@Ann x"}"#)
+    );
+    assert_eq!(
+        answer("unpadded /v1/comment octet-stream"),
+        Bytes::from_static(b"\n@Ann x")
+    );
+}
+
 #[actix_rt::test]
 async fn test_web_ast_accepts_uppercase_content_type() {
     let app = test::init_service(

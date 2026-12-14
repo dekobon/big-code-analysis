@@ -10,7 +10,8 @@
       "new": "",
       "expect": [
         "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
-        "web::server::tests::test_web_ast_kotlin_ending_in_an_annotation_line_answers"
+        "web::server::tests::test_web_ast_kotlin_ending_in_an_annotation_line_answers",
+        "web::server::tests::test_web_kotlin_ending_in_an_annotation_line_pins_spans_and_comment_bytes"
       ]
     },
     {
@@ -30,7 +31,8 @@
       "old": "    if !tail.is_ascii() {",
       "new": "    if !tail.is_empty() {",
       "expect": [
-        "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline"
+        "parser::tests::kotlin_source_ending_in_an_annotation_line_is_parsed_with_a_final_newline",
+        "web::server::tests::test_web_kotlin_ending_in_an_annotation_line_pins_spans_and_comment_bytes"
       ]
     },
     {
