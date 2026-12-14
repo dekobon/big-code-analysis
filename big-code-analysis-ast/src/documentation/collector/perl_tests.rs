@@ -4348,10 +4348,12 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
     // here-document its opener, the rest of the opener's row, and the lines of its body
     // up to perl's last line or to the grammar's end tag; for a literal the bytes before
     // it too: one before a single-quoted string, up to 32 before a pattern. After the
-    // first place that makes every later block doubtful, nothing is read. Second row:
-    // two searches; ` S`, `STDOUT `, ` =` and the line feed twice (13), then the eight
-    // lines of the body up to the dot line (21). The identifier `STDOUT` lies in the
-    // format and is not looked at.
+    // first place that makes every later block doubtful, nothing is read. And one step
+    // per child of the body of a here-document whose opener the grammar read, on the way
+    // to its end tag, the last child: one for the end tag, and one more for each
+    // interpolation or escape before it. Second row: two searches; ` S`, `STDOUT `, ` =`
+    // and the line feed twice (13), then the eight lines of the body up to the dot line
+    // (21). The identifier `STDOUT` lies in the format and is not looked at.
     let cases: [(&[u8], Doubts, Charged); 38] = [
         (
             b"%%%% (\n=pod\n\nx\n\n=cut\n",
@@ -4411,52 +4413,56 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
             (2, 24),
         ),
         // `<<EOT` (5), `;` and the line feed (2), `lit` and its line feed (4), the string
-        // (6).
+        // (6). Steps: the two searches, and the body's one child, its end tag.
         (
             b"my $s = <<EOT;\nlit\nEOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
             vec![(24, None)],
-            (2, 17),
+            (3, 17),
         ),
         // The first opener (5), the rest of the row (10) and `a` (2); the second opener (5)
-        // and `b` (2): its body starts behind the first; the string (6).
+        // and `b` (2): its body starts behind the first; the string (6). Steps: three
+        // searches, and one end tag in each of the two bodies.
         (
             b"my @s = (<<EOT, <<EOU);\na\nEOT\nb\nEOU\n\n=pod\n\nd\n\n=cut\nprint \"MARK\"\
           ;\n",
             vec![(37, None)],
-            (3, 30),
+            (5, 30),
         ),
         // A body that the grammar starts late is read: the opener (5), `; ` and the line
-        // feed (3), and the five lines before the end tag (14).
+        // feed (3), and the five lines before the end tag (14). Steps: one search and the
+        // end tag.
         (
             b"my $s = <<EOT; \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
             vec![(16, Some(HEREDOC))],
-            (1, 22),
+            (2, 22),
         ),
         // An end tag with a blank behind it is not perl's: the rest of the input is
         // searched too, and perl's last line is read: the opener (5), `;` and the line
-        // feed (2), the eight lines up to and with `EOT` (27).
+        // feed (2), the eight lines up to and with `EOT` (27). Steps: two searches and the
+        // end tag.
         (
             b"my $s = <<EOT;\nlit\nEOT \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
             vec![(24, Some(HEREDOC))],
-            (2, 34),
+            (3, 34),
         ),
         // The grammar runs past perl's last line, which is read: the opener (5), `;` and
-        // the line feed (2), `foo \` and `EOT` with their line feeds (10).
+        // the line feed (2), `foo \` and `EOT` with their line feeds (10). Steps: one
+        // search, and the body's two children: an interpolation, then the end tag.
         (
             b"my $a = <<EOT;\nfoo \\\nEOT\n\n=head1 NAME\n\nReal docs\n\n=cut\n\nmy $b = <<E\
           OT;\nbar\nEOT\nprint \"MARK\";\n",
             vec![],
-            (1, 17),
+            (3, 17),
         ),
         // The second body ends in a missing tag at the end of the input. The first: `<<A`
         // (3), `;` and the line feed (2), `x` (2). The second: `<<~B` (4), `;` and the
         // line feed (2), and its two lines (12). The rest behind the missing tag is empty
-        // and costs no search.
+        // and costs no search. Steps: two searches and one end tag in each body.
         (
             b"my $a = <<A;\nx\nA\nmy $b = <<~B;\n    y\n    B\n\n=head1 NAME\n\nReal docs\n\
           \n=cut\n\nprint \"MARK\";\n",
             vec![],
-            (2, 25),
+            (4, 25),
         ),
         (
             b"my $s = q!a\\!;\n=pod\n\nd\n\n=cut\n!;\nprint \"MARK\";\n",
@@ -4473,11 +4479,12 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
             vec![(18, None)],
             (2, 13),
         ),
-        // The opener (5), `;` and the line feed (2), the body (14), the string (6).
+        // The opener (5), `;` and the line feed (2), the body (14), the string (6). Steps:
+        // three searches and the end tag.
         (
             b"print STDOUT <<EOT;\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
             vec![],
-            (3, 27),
+            (4, 27),
         ),
         (
             b"format F =\n@x;\nqq{@{[ <<TAG ]}};\n1\n.\n2;\n=pod\n\nd\n\n=cut\nTAG\n.\n2;\
@@ -4633,12 +4640,14 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
             vec![(16, Some(LITERAL))],
             (2, 0),
         ),
+        // Steps: two probes of one search, and the body's end tag, which is reached
+        // before the excluded byte stops the rule.
         (
             b"my $s = <<EOT;\nlit\nEOT\n\nmy $k = 3;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\
           \n",
             &[0..23, 24..64],
             vec![(36, Some(HEREDOC))],
-            (2, 0),
+            (3, 0),
         ),
         (
             b"my $s = q{a{b}c};\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
@@ -4688,6 +4697,66 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
             "{ranges:?}"
         );
         assert_eq!(charged_totals(&budget), charged, "{ranges:?}");
+    }
+}
+
+/// A here-document with `rows` lines of an interpolation and an escape, `$x\n`, then a
+/// block. Each line stays short: the pinned grammar aborts on a body line of 1000
+/// characters or more without white space (#2003).
+#[cfg(feature = "perl")]
+fn interpolated(rows: usize) -> String {
+    format!(
+        "my $s = <<EOT;\n{}EOT\n\n=pod\n\nd\n\n=cut\n",
+        "$x\\n\n".repeat(rows)
+    )
+}
+
+#[cfg(feature = "perl")]
+#[test]
+fn pod_doubt_heredoc_body_children_are_charged_one_step_each() {
+    for rows in [0, 1, 64, 2048] {
+        let source = interpolated(rows);
+        let parser = parsed(source.as_bytes());
+        let context = SourceContext::new(parser.ts_tree(), parser.code());
+        let root = parser.ts_tree().root_node();
+        // expected: `my $s = <<EOT;` is 0..14, and the body runs from the line feed at 14
+        // to the end of `EOT`, behind `rows` lines of 5 bytes each.
+        let body = node_at(root, "heredoc_body_statement", 14..5 * rows + 18);
+        // expected: an interpolation and an escape for each line, and the end tag.
+        assert_eq!(body.child_count(), 2 * rows + 1);
+        let budget = Counting::default();
+        // expected: the block stands behind `EOT` and an empty line, at 5 * rows + 20,
+        // and perl ends the body where the grammar does: nothing withholds the block.
+        assert_eq!(
+            doubt_walk(&context, root, &budget).unwrap(),
+            vec![(5 * rows + 20, None)]
+        );
+        // expected: one step for each child of the body on the way to the end tag,
+        // 2 * rows + 1, and one coverage search of the here-document from its opener to
+        // two bytes behind the end tag. Bytes: the opener `<<EOT` (5), `;` and the line
+        // feed (2), each line of the body with its line feed (5).
+        assert_eq!(
+            charged_totals(&budget),
+            (2 * rows + 2, 7 + 5 * rows),
+            "{rows}"
+        );
+    }
+    // expected: the steps of the children are the walk's first charges, so a charge
+    // that fails at any of them, the last included, ends the walk before any byte is
+    // read.
+    let rows = 2048;
+    let source = interpolated(rows);
+    let parser = parsed(source.as_bytes());
+    let context = SourceContext::new(parser.ts_tree(), parser.code());
+    let root = parser.ts_tree().root_node();
+    for fail_at in [1, rows, 2 * rows + 1] {
+        let budget = failing_at(fail_at);
+        assert_eq!(
+            doubt_walk(&context, root, &budget),
+            Err(SourceError::Cancelled),
+            "{fail_at}"
+        );
+        assert_eq!(charged_totals(&budget), (fail_at, 0), "{fail_at}");
     }
 }
 

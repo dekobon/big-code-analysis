@@ -240,9 +240,9 @@ impl Doubt {
         body: tree_sitter::Node<'_>,
         budget: &B,
     ) -> Result<Body, B::Error> {
+        // bca: suppress(nexits) -- the two unread outcomes and one exit for each charged scan.
         let code = source.bytes();
-        let last = body.children(&mut body.walk()).last();
-        let Some(end_tag) = last
+        let Some(end_tag) = last_child(body, budget)?
             .filter(|tag| tag.kind() == "heredoc_end_identifier" && opener.end <= tag.start_byte())
         else {
             return Ok(Body::Unread);
@@ -394,6 +394,21 @@ fn tag_word(rest: &[u8]) -> Option<&[u8]> {
         }
         _ => None,
     }
+}
+
+/// The last child of `node`, one step for each child: tree-sitter reaches it
+/// only past the others, and a here-document body has one child for each
+/// interpolation and escape before its end tag.
+fn last_child<'t, B: WorkBudget>(
+    node: tree_sitter::Node<'t>,
+    budget: &B,
+) -> Result<Option<tree_sitter::Node<'t>>, B::Error> {
+    let mut last = None;
+    for child in node.children(&mut node.walk()) {
+        budget.step()?;
+        last = Some(child);
+    }
+    Ok(last)
 }
 
 /// Where the next line starts if a line feed, or a carriage return and a

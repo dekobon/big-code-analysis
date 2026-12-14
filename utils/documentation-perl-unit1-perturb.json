@@ -1917,6 +1917,13 @@
       "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
+      "name": "perl-heredoc-body-children-are-not-charged",
+      "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
+      "old": "        budget.step()?;\n        last = Some(child);",
+      "new": "        last = Some(child);",
+      "expect": ["documentation::collector::perl_tests::pod_doubt_heredoc_body_children_are_charged_one_step_each", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
+    },
+    {
       "name": "perl-white-space-before-a-format-name-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_format.rs",
       "old": "    let name = space(after, budget)?;",
