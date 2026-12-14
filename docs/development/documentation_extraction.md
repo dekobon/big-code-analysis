@@ -601,7 +601,7 @@ I emitted source intersections, and K query-result records or pieces.
 
 | Operation | Required bound |
 | --- | --- |
-| Collection before sorting | Amortized `O(N + B + F + E + R + I)` structural work; indexed intersections may add `O(F log(R + 1))` instead of a monotone sweep |
+| Collection before sorting | Amortized `O(N + B + F + E + R + I)` structural work, plus `O(N log(R + 1))` for the included-range searches of the node visits and `O(F log(R + 1))` for the fragment intersections |
 | Prepared owner/node query | Expected `O(1 + K)` indexed lookup, or `O(log(N + F + E + 1) + K)` ordered lookup; no full association/file rescan |
 | Mapping range query | `O(log(S + 1) + K)` including returned source pieces; valid empty-range handling is `O(1)` |
 | Text/map construction | Linear in contributing input bytes, T, S and I; no repeated copying of a growing prefix |
@@ -609,8 +609,11 @@ I emitted source intersections, and K query-result records or pieces.
 | Retained storage | Borrow source bytes; index `O(N + F + E + R + I)`; rendered T/S storage once per document, not multiplied by owner fanout |
 
 State index-building and deterministic sorting terms separately, including name
-bytes compared and queued references. A full included-range scan per fragment
-is not permitted. Probe small queries near the last owner/map segment, many
+bytes compared and queued references. The walk binary-searches the included
+ranges twice per node visit, when it registers the node and when it finishes the
+node's projection; with a single included range, as after every `Ast::parse`, each
+search is one probe. A full included-range scan per fragment or per node is not
+permitted. Probe small queries near the last owner/map segment, many
 included ranges, a many-fragment document, and independently growing text size
 and owner fanout. Count index comparisons, range intersections and copied bytes
 where output cannot reveal a quadratic regression. Retained-result access must
