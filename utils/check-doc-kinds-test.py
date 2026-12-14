@@ -424,6 +424,81 @@ class DocKindsGate(unittest.TestCase):
             [f'{SRC}/doc/alpha.rs:2: "nowhere": tier 1: not a kind of Alpha, Beta'],
         )
 
+    def test_28_a_pattern_binding_is_followed_into_its_guard_and_body(self) -> None:
+        cases = {
+            "matches! guard": (
+                'fn f(n: N) -> bool { matches!(n.kind(), k if k == "nowhere") }\n',
+                'doc/shared.rs:1: "nowhere": tier 2',
+            ),
+            "Option binding in a matches! guard": (
+                "fn f(n: N, a: A) -> bool {\n"
+                "    let parent = a.parent(n).map(|node| node.kind());\n"
+                '    matches!(parent, Some(k) if k.ends_with("nowhere"))\n'
+                "}\n",
+                'doc/shared.rs:3: "nowhere": tier 2: no kind ends with it',
+            ),
+            "match arm guard": (
+                'fn f(n: N) -> u8 {\n    match n.kind() {\n        k if k == "nowhere" => 1,\n        _ => 0,\n    }\n}\n',
+                'doc/shared.rs:3: "nowhere": tier 2',
+            ),
+            "match arm body": (
+                'fn f(n: N) -> bool {\n    match n.kind() {\n        "call" => true,\n        other => other == "nowhere",\n    }\n}\n',
+                'doc/shared.rs:4: "nowhere": tier 2',
+            ),
+            "match arm body passing it on": (
+                'fn f(n: N) -> u8 {\n    match n.kind() {\n        "call" => 1,\n        other => {\n            g(other)\n        }\n    }\n}\n',
+                "doc/shared.rs:5: unresolved",
+            ),
+            "binding with a subpattern": (
+                'fn f(n: N) -> bool { matches!(n.kind(), k @ ("call" | "block") if k != "nowhere") }\n',
+                'doc/shared.rs:1: "nowhere": tier 2',
+            ),
+            "tuple element": (
+                'fn f(n: N, s: &str) -> u8 {\n    match (s, n.kind()) {\n        ("x", k) if k == "nowhere" => 1,\n        _ => 0,\n    }\n}\n',
+                'doc/shared.rs:3: "nowhere": tier 2',
+            ),
+        }
+        for name, (text, expected) in cases.items():
+            with self.subTest(case=name):
+                self._assert_fails({"doc/shared.rs": text}, expected)
+
+    def test_29_a_binding_that_is_not_the_kind_is_not_followed(self) -> None:
+        # Element 0 of the tuple is not the kind value, so `x` is not one
+        # either; a binding the arm never uses has nothing to check.
+        text = (
+            "fn f(n: N, s: &str) -> u8 {\n"
+            "    match (s, n.kind()) {\n"
+            '        (x, "call") if x == "not_a_kind" => 1,\n'
+            "        _ => 0,\n"
+            "    }\n"
+            "}\n"
+            'fn g(n: N) -> u8 { match n.kind() { "call" => 1, unused => 0 } }\n'
+        )
+        self._assert_passes({"doc/shared.rs": text})
+
+    def test_30_a_renamed_import_of_a_kind_function_is_a_kind_value(self) -> None:
+        cfg = config(
+            language_files={"doc/alpha.rs": ("Alpha",), "doc/alpha_user.rs": ("Alpha",)},
+            functions=(GATE.KindFunction("doc/alpha.rs", "kind"),),
+        )
+        definition = "pub fn kind(c: &C, id: Id) -> &'static str {\n    c.node(id).kind()\n}\n"
+        cases = {
+            "function alias": "use super::alpha::kind as node_kind;\n",
+            "alias in a group": "use super::alpha::{self, kind as node_kind};\n",
+            "module alias": "use super::alpha as syntax;\n",
+            "glob import": "use super::alpha::*;\n",
+        }
+        for name, header in cases.items():
+            call = {"module alias": "syntax::kind", "glob import": "kind"}.get(name, "node_kind")
+            with self.subTest(case=name):
+                files = {
+                    "doc/alpha.rs": definition,
+                    "doc/alpha_user.rs": (
+                        f'{header}fn f(c: &C, id: Id) -> bool {{ {call}(c, id) == "beta_only" }}\n'
+                    ),
+                }
+                self._assert_fails(files, 'doc/alpha_user.rs:2: "beta_only": tier 1', cfg=cfg)
+
 
 class RealRepository(unittest.TestCase):
     def test_gate_passes_on_this_repository(self) -> None:

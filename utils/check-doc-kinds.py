@@ -42,8 +42,12 @@ is an inline test module. Comments and string and char literals are
 masked before the scan, so a ``kind()`` inside one is not read.
 
 Kind values. Each ``.kind()`` call, and each call of a function that
-``KIND_FUNCTIONS`` lists, is a kind value. A kind value is resolved when
-it is:
+``KIND_FUNCTIONS`` lists, is a kind value. A call of such a function is
+read under its own name in its file, under any name a ``use`` binds to
+it (``kind as node_kind``, a glob of its module), and through its
+module's name or any name a ``use`` binds to the module
+(``syntax::kind``, ``elixir_syntax::kind``). A kind value is resolved
+when it is:
 
 - compared with ``==`` or ``!=``, in either operand order, to a string
   literal;
@@ -65,16 +69,22 @@ it is:
 - compared with a local that ``KIND_TUPLES`` lists: the strings that the
   tuple binding gives the local are checked at the binding.
 
-A guard (``if …``) of a pattern is dropped. Any other use is reported as
-unresolved and fails the gate. The three tables name a file and a
-function, never a string.
+A name that the pattern of ``matches!`` or of a ``match`` arm binds
+(``k``, ``Some(k)``, ``k @ (…)``, the kind's element of a tuple arm) is
+the kind value too: each use of it in the guard (``if …``) and the arm
+body must resolve in turn, as a ``let`` local's does. A tuple arm that
+binds the whole tuple to one name is reported as unresolved. Any other
+use is reported as unresolved and fails the gate. The three tables name
+a file and a function, never a string.
 
 Limits. The scan reads text, not types: it treats every ``.kind()`` as
-a node kind. A local is tracked through ``let`` bindings only, so a
-local shadowed by a pattern binding (``|kind|``, ``Some(kind)``) is
-still read as the kind value. A kind that reaches a comparison by any
-other path (a struct field, a collection, a return value) is reported as
-unresolved, not followed.
+a node kind. A pattern name is read as a binding unless it starts with a
+capital letter, so a lower-case constant in a pattern is followed as if
+it were one. A local is tracked through ``let`` bindings and pattern
+bindings only, so a local shadowed by a closure parameter (``|kind|``)
+or an ``if let`` binding is still read as the kind value. A kind that
+reaches a comparison by any other path (a struct field, a collection, a
+return value) is reported as unresolved, not followed.
 
 Output: one line per offence, ``path:line: "string": tier N: …`` with
 the languages checked, and one line per unresolved value, unclassified
@@ -464,8 +474,9 @@ def guard_start(m: str, a: int, b: int) -> int:
     return b
 
 
-def match_arms(m: str, a: int, b: int) -> list[tuple[int, int]]:
-    """The pattern span of each arm of the ``match`` body ``m[a:b]``."""
+def match_arms(m: str, a: int, b: int) -> list[tuple[int, int, int]]:
+    """``(pattern start, pattern end, body end)`` of each arm of the
+    ``match`` body ``m[a:b]``. The pattern span holds the guard."""
     arms = []
     arm_start = skip_ws(m, a)
     depth = 0
@@ -477,7 +488,6 @@ def match_arms(m: str, a: int, b: int) -> list[tuple[int, int]]:
         elif c in CLOSE:
             depth -= 1
         elif depth == 0 and m.startswith("=>", i):
-            arms.append((arm_start, i))
             j = skip_ws(m, i + 2)
             if j < b and m[j] == "{":
                 j = close_of(m, j)
@@ -491,12 +501,59 @@ def match_arms(m: str, a: int, b: int) -> list[tuple[int, int]]:
                     elif m[j] == "," and d == 0:
                         break
                     j += 1
+            arms.append((arm_start, i, j))
             while j < b and (m[j].isspace() or m[j] == ","):
                 j += 1
             arm_start = i = j
             continue
         i += 1
     return arms
+
+
+PATTERN_WORDS = frozenset({"_", "ref", "mut", "box", "true", "false"})
+BINDING_RE = re.compile(r"(?<![\w$'.:])[a-z_][A-Za-z0-9_]*\b")
+
+
+def pattern_bindings(m: str, a: int, b: int) -> list[tuple[int, int]]:
+    """Spans of the names the pattern ``m[a:b]`` binds. A name is taken
+    as a binding unless it starts with a capital (a constant or a unit
+    variant, by Rust's naming convention), is a path segment, a field
+    name, a tuple-struct name or a literal's prefix (``b"…"``,
+    ``r#"…"#``), or is ``_``, ``ref``, ``mut`` or the like."""
+    out = []
+    for bm in BINDING_RE.finditer(m, a, b):
+        if bm.group(0) in PATTERN_WORDS or m[bm.end() : bm.end() + 1] in ("~", "#"):
+            continue
+        nxt = skip_ws(m, bm.end())
+        if nxt < len(m) and m[nxt] in "({!:":
+            continue
+        out.append(bm.span())
+    return out
+
+
+USE_RE = re.compile(r"\buse\s+([^;]*);")
+
+
+def use_leaves(tree: str, prefix: tuple[str, ...] = ()) -> list[tuple[tuple[str, ...], str]]:
+    """``(path, bound name)`` of each leaf of the use tree ``tree``: for
+    ``a::{self, b as c, d::*}``, ``(a, a)``, ``(a::b, c)`` and
+    ``(a::d::*, *)``."""
+    leaves = []
+    for a, b in split_top(tree, 0, len(tree), ","):
+        item = tree[a:b].strip()
+        brace = item.find("{")
+        if brace != -1 and item.endswith("}"):
+            head = tuple(s.strip() for s in item[:brace].split("::") if s.strip())
+            leaves.extend(use_leaves(item[brace + 1 : -1], (*prefix, *head)))
+            continue
+        renamed = re.fullmatch(r"(.*?)\s+as\s+(" + IDENT + r")", item, re.S)
+        if renamed:
+            item = renamed.group(1)
+        segments = tuple(s.strip() for s in item.split("::") if s.strip())
+        path = prefix if segments == ("self",) else (*prefix, *segments)
+        if path:
+            leaves.append((path, renamed.group(2) if renamed else path[-1]))
+    return leaves
 
 
 def statement_end(m: str, i: int) -> int:
@@ -858,7 +915,8 @@ class Analyzer:
             return f"unresolved: {affix.group(1)} of something other than a string literal"
         if MATCHES_RE.search(left) and m.startswith(",", after):
             close = close_of(m, before) - 1
-            self.literals(src, after + 1, guard_start(m, after + 1, close), "matches!")
+            guard = guard_start(m, after + 1, close)
+            self.pattern(src, [(after + 1, guard)], guard, close, "matches!")
             return "matches!"
         if MATCH_RE.search(left) and m.startswith("{", after):
             return self.arms(src, after, None)
@@ -912,23 +970,42 @@ class Analyzer:
             return f"{op} {name.group(0)}"
         return f"unresolved: {op} with something other than a string literal"
 
+    def pattern(
+        self, src: Source, spans: list[tuple[int, int]], guard: int, end: int, shape: str
+    ) -> None:
+        """Checks the strings of the pattern ``spans`` of a kind value,
+        and follows each name they bind through ``m[guard:end]``: the
+        guard and the arm body."""
+        seen = set()
+        for a, b in spans:
+            self.literals(src, a, b, shape)
+            for start, stop in pattern_bindings(src.masked, a, b):
+                name = src.masked[start:stop]
+                if name not in seen:
+                    seen.add(name)
+                    self.local(src, name, start, guard, "binding", end)
+
     def arms(self, src: Source, brace: int, index: int | None) -> str:
         m = src.masked
-        for a, b in match_arms(m, brace + 1, close_of(m, brace) - 1):
+        for a, b, end in match_arms(m, brace + 1, close_of(m, brace) - 1):
             b = guard_start(m, a, b)
             if index is None:
-                self.literals(src, a, b, "match")
+                self.pattern(src, [(a, b)], b, end, "match")
                 continue
+            spans = []
             for alt_a, alt_b in split_top(m, a, b, "|"):
                 alt_a = skip_ws(m, alt_a)
                 alt_b = skip_ws_back(m, alt_b - 1) + 1
                 if alt_a < alt_b and m[alt_a] == "(" and close_of(m, alt_a) == alt_b:
                     elements = split_top(m, alt_a + 1, alt_b - 1, ",")
                     if index < len(elements):
-                        self.literals(src, *elements[index], "match")
+                        spans.append(elements[index])
                         continue
                 if src.literals_in(alt_a, alt_b):
                     return "unresolved: a tuple arm whose pattern the gate cannot split"
+                if pattern_bindings(m, alt_a, alt_b):
+                    return "unresolved: a tuple arm that binds the whole tuple"
+            self.pattern(src, spans, b, end, "match")
         return "match" if index is None else "match (tuple)"
 
     def const(self, src: Source, name: str) -> str:
@@ -958,10 +1035,20 @@ class Analyzer:
                 return f"unresolved: argument {index} of `{path}`, not its kind parameter"
         return f"unresolved: passed to `{path}`, which KIND_PARAMETERS does not list"
 
-    def local(self, src: Source, name: str, decl: int, binding_end: int, how: str) -> str:
-        """Resolves each use of a local bound at ``decl`` in its block."""
+    def local(
+        self,
+        src: Source,
+        name: str,
+        decl: int,
+        binding_end: int,
+        how: str,
+        scope_end: int | None = None,
+    ) -> str:
+        """Resolves each use of a local bound at ``decl``, up to
+        ``scope_end`` or else to the end of its block."""
         m = src.masked
-        scope_end = src.block_end(decl)
+        if scope_end is None:
+            scope_end = src.block_end(decl)
         fn = src.function_at(decl)
         lo, hi = (fn.body[0], fn.body[1]) if fn and fn.body else (decl, scope_end)
         lets = [(decl, binding_end, scope_end)]
@@ -1063,16 +1150,27 @@ class Analyzer:
         m = src.masked
         for km in KIND_CALL_RE.finditer(m):
             self.value(src, chain_start(m, km.start()), km.end())
+        leaves = [leaf for um in USE_RE.finditer(m) for leaf in use_leaves(um.group(1))]
         for entry in self.config.functions:
+            module = pathlib.PurePosixPath(entry.file).stem
+            # The names a bare call can use, and the names a call can
+            # qualify it with: the defining module's own name anywhere,
+            # and what each `use` of the function or its module binds.
+            bare = {entry.function} if rel == entry.file else set()
+            modules = {module}
+            for path, bound in leaves:
+                if path[-1] == entry.function:
+                    bare.add(bound)
+                elif path[-1] == module:
+                    modules.add(bound)
+                elif path[-1] == "*" and path[-2:-1] == (module,):
+                    bare.add(entry.function)
+            qualified = r"\b(?:" + "|".join(map(re.escape, sorted(modules))) + r")\s*::\s*"
             name = re.escape(entry.function)
-            module = re.escape(pathlib.PurePosixPath(entry.file).stem)
-            bare = rel == entry.file or re.search(r"\buse\b[^;]*\b" + name + r"\b[^;]*;", m)
-            # A bare call where the name is in scope, and a call through
-            # the defining module's name anywhere.
-            qualified = r"\b" + module + r"\s*::\s*"
-            call = re.compile(
-                (f"(?:{qualified}|(?<![\\w.:$]))" if bare else qualified) + name + r"\s*\("
-            )
+            calls = [qualified + name]
+            if bare:
+                calls.append(r"(?<![\w.:$])(?:" + "|".join(map(re.escape, sorted(bare))) + r")")
+            call = re.compile(r"(?:" + "|".join(calls) + r")\s*\(")
             for cm in call.finditer(m):
                 if re.search(r"\bfn\s+\Z", m[max(0, cm.start() - 10) : cm.start()]):
                     continue
