@@ -499,6 +499,107 @@ class DocKindsGate(unittest.TestCase):
                 }
                 self._assert_fails(files, 'doc/alpha_user.rs:2: "beta_only": tier 1', cfg=cfg)
 
+    def test_31_contains_reads_the_array_in_scope_at_the_use(self) -> None:
+        def two_modules(first: str, second: str, first_use: str = "n.kind()") -> str:
+            return (
+                "mod first {\n"
+                f'    const KINDS: [&str; 1] = ["{first}"];\n'
+                f"    fn f(n: N, s: &str) -> bool {{ KINDS.contains(&{first_use}) }}\n"
+                "}\n"
+                "mod second {\n"
+                f'    const KINDS: [&str; 1] = ["{second}"];\n'
+                "    fn f(n: N) -> bool { KINDS.contains(&n.kind()) }\n"
+                "}\n"
+            )
+
+        self._assert_fails(
+            {"doc/shared.rs": two_modules("comment", "no_such_kind")},
+            'doc/shared.rs:6: "no_such_kind": tier 2',
+        )
+        reverse = two_modules("no_such_kind", "comment")
+        self._assert_fails({"doc/shared.rs": reverse}, 'doc/shared.rs:2: "no_such_kind": tier 2')
+        self.assertEqual(
+            self._sites({"doc/shared.rs": reverse}),
+            [
+                'doc/shared.rs:2: "no_such_kind" (contains KINDS)',
+                'doc/shared.rs:6: "comment" (contains KINDS)',
+            ],
+        )
+        # The first array is no kind array at all: only the second is read.
+        self._assert_passes({"doc/shared.rs": two_modules("not_a_kind", "comment", "s")})
+
+    def test_32_contains_on_an_array_it_cannot_place_is_unresolved(self) -> None:
+        # An inline module does not see its parent's items without a
+        # `use`, which the gate does not follow; a block's item is not
+        # seen outside the block.
+        none = "no const or static array of this name declared around the use"
+        cases = {
+            "the parent module's array": (
+                'const KINDS: [&str; 1] = ["comment"];\n'
+                "mod inner {\n"
+                "    use super::KINDS;\n"
+                "    fn f(n: N) -> bool { KINDS.contains(&n.kind()) }\n"
+                "}\n",
+                4,
+                none,
+            ),
+            "another function's array": (
+                'fn g() { const KINDS: [&str; 1] = ["comment"]; }\n'
+                "fn f(n: N) -> bool { KINDS.contains(&n.kind()) }\n",
+                2,
+                none,
+            ),
+            "an associated array": (
+                "impl S {\n"
+                '    const KINDS: [&str; 1] = ["comment"];\n'
+                "    fn f(n: N) -> bool { KINDS.contains(&n.kind()) }\n"
+                "}\n",
+                3,
+                none,
+            ),
+            "a qualified path": (
+                'const KINDS: [&str; 1] = ["comment"];\n'
+                "fn f(n: N) -> bool { other::KINDS.contains(&n.kind()) }\n",
+                2,
+                "a qualified path the gate does not follow",
+            ),
+        }
+        for name, (text, line, reason) in cases.items():
+            with self.subTest(case=name):
+                self._assert_fails(
+                    {"doc/shared.rs": text},
+                    f"doc/shared.rs:{line}: unresolved: contains on `KINDS`, {reason}",
+                )
+
+    def test_33_an_inner_scope_array_shadows_an_outer_one(self) -> None:
+        text = (
+            'const KINDS: [&str; 1] = ["no_such_kind"];\n'
+            "fn f(n: N) -> bool {\n"
+            '    const KINDS: [&str; 1] = ["comment"];\n'
+            "    KINDS.contains(&n.kind())\n"
+            "}\n"
+            "fn g(n: N) -> bool {\n"
+            "    if n.flag() { KINDS.contains(&n.kind()) } else { false }\n"
+            "}\n"
+        )
+        self.assertEqual(
+            self._sites({"doc/shared.rs": text}),
+            [
+                'doc/shared.rs:1: "no_such_kind" (contains KINDS)',
+                'doc/shared.rs:3: "comment" (contains KINDS)',
+            ],
+        )
+
+    def test_34_cfg_alternatives_of_one_array_are_each_read(self) -> None:
+        text = (
+            '#[cfg(feature = "x")]\n'
+            'const KINDS: [&str; 1] = ["comment"];\n'
+            '#[cfg(not(feature = "x"))]\n'
+            'const KINDS: [&str; 1] = ["no_such_kind"];\n'
+            "fn f(n: N) -> bool { KINDS.contains(&n.kind()) }\n"
+        )
+        self._assert_fails({"doc/shared.rs": text}, 'doc/shared.rs:4: "no_such_kind": tier 2')
+
 
 class RealRepository(unittest.TestCase):
     def test_gate_passes_on_this_repository(self) -> None:

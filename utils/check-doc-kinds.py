@@ -56,7 +56,11 @@ when it is:
   strings of each arm's pattern, or of that tuple element, over any
   number of lines and ``|`` alternatives;
 - the argument of ``NAME.contains(&…)``, where ``NAME`` is a ``const`` or
-  ``static`` array of the same file: the strings of the array;
+  ``static`` array that the innermost block or module around the use
+  declares, searched outwards up to the enclosing inline ``mod`` or the
+  file: the strings of the array, and of each ``cfg`` alternative
+  declared beside it. An imported, qualified or associated name is
+  reported as unresolved;
 - the receiver of ``ends_with`` or ``starts_with`` with a string
   literal: some kind must end or start with it;
 - bound by ``let`` to a local, or through ``.map(|n| n.kind())`` to an
@@ -556,6 +560,19 @@ def use_leaves(tree: str, prefix: tuple[str, ...] = ()) -> list[tuple[tuple[str,
     return leaves
 
 
+BLOCK_OWNER_RE = re.compile(r"\b(mod|impl|trait|fn)\b")
+
+
+def block_owner(m: str, brace: int) -> str | None:
+    """``mod``, ``impl``, ``trait`` or ``fn`` when the ``{`` at ``brace``
+    opens the body of that item, else ``None``: the first of these
+    keywords in the text since the previous ``;``, ``{`` or ``}``, so
+    ``fn f() -> impl T {`` is a function."""
+    start = max(m.rfind(c, 0, brace) for c in ";{}") + 1
+    owner = BLOCK_OWNER_RE.search(m, start, brace)
+    return owner.group(1) if owner else None
+
+
 def statement_end(m: str, i: int) -> int:
     """Index just after the ``;`` at bracket depth 0 from ``i``."""
     depth = 0
@@ -612,6 +629,13 @@ class Source:
             if a <= idx < b and b - a < best[1] - best[0]:
                 best = (a, b)
         return best[1]
+
+    def enclosing_blocks(self, idx: int) -> list[tuple[int, int]]:
+        """Every ``{ … }`` holding ``idx``, innermost first."""
+        return sorted(
+            ((a, b) for a, b in self.blocks if a < idx < b - 1),
+            key=lambda block: block[1] - block[0],
+        )
 
     def function_at(self, idx: int) -> Function | None:
         best = None
@@ -928,7 +952,7 @@ class Analyzer:
                 return self.arms(src, c, index)
         contains = CONTAINS_RE.search(left)
         if contains and m.startswith(")", after):
-            return self.const(src, contains.group(1))
+            return self.const(src, lo + contains.start(1), contains.group(1))
         let = LET_RE.search(left)
         if let and m.startswith(";", after):
             return self.local(src, let.group(1), lo + let.start(), after + 1, "let")
@@ -1008,14 +1032,32 @@ class Analyzer:
             self.pattern(src, spans, b, end, "match")
         return "match" if index is None else "match (tuple)"
 
-    def const(self, src: Source, name: str) -> str:
+    def const(self, src: Source, at: int, name: str) -> str:
+        """Resolves ``name`` at ``at`` to the arrays that the innermost
+        block or module around the use declares under that name, as Rust
+        resolves an item, without crossing an inline ``mod``. Several in
+        one scope are ``cfg`` alternatives, and each is read. An
+        associated item of an ``impl`` or ``trait`` is never in scope
+        under its bare name, and an import is not followed."""
         m = src.masked
-        found = re.search(r"\b(?:const|static)\s+" + re.escape(name) + r"\s*:[^=\n]*=\s*&?\s*\[", m)
-        if found is None:
-            return f"unresolved: contains on `{name}`, no const or static array of this file"
-        bracket = found.end() - 1
-        self.literals(src, bracket + 1, close_of(m, bracket) - 1, f"contains {name}")
-        return f"contains {name}"
+        unresolved = f"unresolved: contains on `{name}`, "
+        prv = skip_ws_back(m, at - 1)
+        if prv >= 0 and (m[prv] == "." or (prv >= 1 and m[prv - 1 : prv + 1] == "::")):
+            return unresolved + "a qualified path the gate does not follow"
+        declared: dict[tuple[int, int] | None, list[int]] = {}
+        pattern = r"\b(?:const|static)\s+" + re.escape(name) + r"\s*:[^=\n]*=\s*&?\s*\["
+        for found in re.finditer(pattern, m):
+            scope = next(iter(src.enclosing_blocks(found.start())), None)
+            if scope is None or block_owner(m, scope[0]) not in ("impl", "trait"):
+                declared.setdefault(scope, []).append(found.end() - 1)
+        for scope in [*src.enclosing_blocks(at), None]:
+            if scope in declared:
+                for bracket in declared[scope]:
+                    self.literals(src, bracket + 1, close_of(m, bracket) - 1, f"contains {name}")
+                return f"contains {name}"
+            if scope is not None and block_owner(m, scope[0]) == "mod":
+                break
+        return unresolved + "no const or static array of this name declared around the use"
 
     def argument(self, src: Source, paren: int, index: int) -> str:
         m = src.masked
