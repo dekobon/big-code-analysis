@@ -213,9 +213,18 @@ for `bca` and `bca-web`. A build that selects packages
 (`-p big-code-analysis-cli -p big-code-analysis-web`) does not enable it. Release artefacts
 are therefore built per package: `make build-release` and the release workflow select the two
 binary packages, and `make check-release-features` fails if that selection ever enables
-`test-support`. Production counter recording remains unconditional; only readers and the
-prepared seam are feature-gated. Match and record the actual feature sets for base/candidate
-legacy comparisons.
+`test-support`.
+
+Counter call sites are unconditional: a counted path calls `record()` in every build. What
+the call does depends on how its counter is declared
+(`big-code-analysis-ast/src/observation.rs`). A counter declared without a `cfg` argument
+counts in every build and gates only its reader. A counter declared with one keeps its count
+and its reader only under that gate, and its `record()` compiles to nothing elsewhere. Every
+counter on a per-unit path (per byte, per comparison, per search probe) is declared with a
+gate. The AST crate gates most of them on `cfg(any(test, feature = "test-support"))`, so they
+count in test builds and in builds with `test-support`, such as the benchmark build, and not
+in a release build; a few are gated on `cfg(test)` alone. The prepared seam is feature-gated
+too. Match and record the actual feature sets for base/candidate legacy comparisons.
 
 To add a source workload, register it in
 `big-code-analysis-bench/src/documentation/fixtures.rs`. Declare the operation, size ladder,
