@@ -167,7 +167,7 @@
       "name": "metrics-run-the-collector",
       "file": "src/spaces/ast.rs",
       "old": "    pub fn metrics(&self, options: MetricsOptions) -> Result<FuncSpace, MetricsError> {\n",
-      "new": "    pub fn metrics(&self, options: MetricsOptions) -> Result<FuncSpace, MetricsError> {\n        let _ = self.documentation(\n            &DocumentationContext::default(),\n            &DocumentationOptions::default(),\n        );\n",
+      "new": "    pub fn metrics(&self, options: MetricsOptions) -> Result<FuncSpace, MetricsError> {\n        let _ = self.documentation(\n            DocumentationContext::default(),\n            DocumentationOptions::default(),\n        );\n",
       "expect": [
         "documentation_facade::the_other_ast_operations_neither_collect_nor_change_what_is_collected"
       ]
@@ -360,7 +360,7 @@
       "name": "from-path-runs-the-collector",
       "file": "src/spaces/ast.rs",
       "old": "        ast.provenance = provenance;\n",
-      "new": "        ast.provenance = provenance;\n        let _ = ast.documentation(\n            &DocumentationContext::default(),\n            &DocumentationOptions::default(),\n        );\n",
+      "new": "        ast.provenance = provenance;\n        let _ = ast.documentation(\n            DocumentationContext::default(),\n            DocumentationOptions::default(),\n        );\n",
       "expect": [
         "documentation_facade::the_other_ast_operations_neither_collect_nor_change_what_is_collected"
       ]

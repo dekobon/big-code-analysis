@@ -25,7 +25,7 @@
       "name": "java-facade-display-label-used",
       "file": "src/spaces/ast.rs",
       "old": "            _ => context,",
-      "new": "            _ => &DocumentationContext { logical_filename: Some(\"package-info.java\".to_owned()) },",
+      "new": "            _ => match self.name.as_deref() {\n                Some(label) if context.logical_filename().is_none() => context.with_logical_filename(label),\n                _ => context,\n            },",
       "expect": [
         "documentation_facade::java_path_provenance_decides_package_publication_but_display_labels_do_not"
       ]
