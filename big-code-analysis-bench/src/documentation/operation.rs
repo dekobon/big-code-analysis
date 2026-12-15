@@ -10,9 +10,7 @@ use big_code_analysis_ast::documentation::{
 };
 use big_code_analysis_ast::{LANG, Node, tree_sitter};
 
-use super::fixtures::{
-    AdditionalFixture, Fixture, Operation, OriginalFixture, RustFixture, WIDTH_DOC, WIDTH_UNIT,
-};
+use super::fixtures::{Fixture, Operation, RustLiteralFixture, WIDTH_DOC, WIDTH_UNIT};
 use super::{HarnessError, SourceProbe, failure, require};
 
 /// Owned parse storage. Restricted cells retain their exact tree and source.
@@ -46,7 +44,7 @@ impl Parsed {
         parser
             .set_language(&probe.language.tree_sitter_language().map_err(failure)?)
             .map_err(failure)?;
-        let unit = if probe.fixture == Fixture::Additional(AdditionalFixture::Ranges) {
+        let unit = if probe.fixture == Fixture::Ranges {
             WIDTH_UNIT.len()
         } else {
             1
@@ -340,11 +338,9 @@ impl<'i, 's> Prepared<'i, 's> {
             Handle::Collect | Handle::EvidencePair | Handle::Pending(_) => {}
             Handle::Owner(node) => {
                 let expected = match self.probe.fixture {
-                    Fixture::Original(OriginalFixture::Width) => {
-                        (size - 1) * WIDTH_UNIT.len() + WIDTH_DOC.len()
-                    }
-                    Fixture::Rust(RustFixture::Mixed) => 30 * size,
-                    Fixture::Additional(AdditionalFixture::Prepared) => 5 * size,
+                    Fixture::Width => (size - 1) * WIDTH_UNIT.len() + WIDTH_DOC.len(),
+                    Fixture::RustLiteral(RustLiteralFixture::Mixed) => 30 * size,
+                    Fixture::RustLineFragments => 5 * size,
                     fixture => {
                         return Err(HarnessError(format!(
                             "no prepared owner anchor for {fixture:?}"

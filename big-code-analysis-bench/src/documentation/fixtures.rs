@@ -31,16 +31,9 @@ pub(super) enum Operation {
     EvidencePair,
 }
 
-/// A workload's source generator, grouped by the validator that checks it.
+/// Source shapes generated for documentation scaling probes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Fixture {
-    Original(OriginalFixture),
-    Additional(AdditionalFixture),
-    Rust(RustFixture),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum OriginalFixture {
     Depth,
     Width,
     Fragments,
@@ -59,11 +52,7 @@ pub(super) enum OriginalFixture {
     RubyModifiers,
     JavaUndocumented,
     PendingScope,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum AdditionalFixture {
-    Prepared,
+    RustLineFragments,
     Ranges,
     InlineSpans,
     GatheredDisposition,
@@ -90,10 +79,12 @@ pub(super) enum AdditionalFixture {
     TemplateSlotsDiagonal,
     ModifierSlotsDiagonal,
     TrailingMembersAfterComma,
+    RustLiteral(RustLiteralFixture),
 }
 
+/// Rust fixtures built on `#[doc = ...]` literals, checked by `rust_validation`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum RustFixture {
+pub(super) enum RustLiteralFixture {
     Mixed,
     Cooked,
     Raw,
@@ -109,64 +100,15 @@ impl Fixture {
     pub(super) fn restricted_parse(self) -> bool {
         matches!(
             self,
-            Self::Additional(
-                AdditionalFixture::Ranges | AdditionalFixture::MultilineAdjacentRanges
-            ) | Self::Rust(RustFixture::EscapesSplit)
+            Self::Ranges
+                | Self::MultilineAdjacentRanges
+                | Self::RustLiteral(RustLiteralFixture::EscapesSplit)
         )
     }
 
     /// The registry key each fixture had as a string, which the frozen
     /// registry manifest still hashes.
     #[cfg(test)]
-    pub(super) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Original(fixture) => fixture.as_str(),
-            Self::Additional(fixture) => match fixture {
-                AdditionalFixture::Prepared => "prepared",
-                AdditionalFixture::Ranges => "ranges",
-                AdditionalFixture::InlineSpans => "inline-spans",
-                AdditionalFixture::GatheredDisposition => "gathered-disposition",
-                AdditionalFixture::ComplexSignatures => "complex-signatures",
-                AdditionalFixture::TextBudgetBoundary => "text-budget-boundary",
-                AdditionalFixture::GoFold => "go-fold",
-                AdditionalFixture::RubyFold => "ruby-fold",
-                AdditionalFixture::MultilineAdjacentRanges => "multiline-adjacent-ranges",
-                AdditionalFixture::QualifiedCandidates => "qualified-candidates",
-                AdditionalFixture::QualifiedReferences => "qualified-references",
-                AdditionalFixture::QualifiedUnrelated => "qualified-unrelated",
-                AdditionalFixture::QualifiedPairs => "qualified-pairs",
-                AdditionalFixture::PendingAncestry => "pending-ancestry",
-                AdditionalFixture::PendingLate => "pending-late",
-                AdditionalFixture::WideDepth => "wide-depth",
-                AdditionalFixture::RecoveryDepth => "recovery-depth",
-                AdditionalFixture::CommentRunDepth => "comment-run-depth",
-                AdditionalFixture::ConditionalDepth => "conditional-depth",
-                // The key is frozen by
-                // `infrastructure_registry_preserves_every_original_cell_and_policy`.
-                AdditionalFixture::NoMatchingTarget => "missing-name",
-                AdditionalFixture::Rejected => "rejected",
-                AdditionalFixture::Directives => "directives",
-                AdditionalFixture::TrailingEnumerators => "trailing-enumerators",
-                AdditionalFixture::ReferenceDiagonal => "reference-diagonal",
-                AdditionalFixture::TemplateSlotsDiagonal => "template-slots-diagonal",
-                AdditionalFixture::ModifierSlotsDiagonal => "modifier-slots-diagonal",
-                AdditionalFixture::TrailingMembersAfterComma => "trailing-members-after-comma",
-            },
-            Self::Rust(fixture) => match fixture {
-                RustFixture::Mixed => "rust-mixed",
-                RustFixture::Cooked => "rust-cooked",
-                RustFixture::Raw => "rust-raw",
-                RustFixture::AttributeWidth => "rust-attribute-width",
-                RustFixture::AttributeDepth => "rust-attribute-depth",
-                RustFixture::AttributeDepthWidth => "rust-attribute-depth-width",
-                RustFixture::EscapesContiguous => "rust-escapes-contiguous",
-                RustFixture::EscapesSplit => "rust-escapes-split",
-            },
-        }
-    }
-}
-
-impl OriginalFixture {
     pub(super) const fn as_str(self) -> &'static str {
         match self {
             Self::Depth => "depth",
@@ -187,6 +129,47 @@ impl OriginalFixture {
             Self::RubyModifiers => "ruby-modifiers",
             Self::JavaUndocumented => "java-undocumented",
             Self::PendingScope => "pending-scope",
+            // The key is frozen by
+            // `infrastructure_registry_preserves_every_original_cell_and_policy`.
+            Self::RustLineFragments => "prepared",
+            Self::Ranges => "ranges",
+            Self::InlineSpans => "inline-spans",
+            Self::GatheredDisposition => "gathered-disposition",
+            Self::ComplexSignatures => "complex-signatures",
+            Self::TextBudgetBoundary => "text-budget-boundary",
+            Self::GoFold => "go-fold",
+            Self::RubyFold => "ruby-fold",
+            Self::MultilineAdjacentRanges => "multiline-adjacent-ranges",
+            Self::QualifiedCandidates => "qualified-candidates",
+            Self::QualifiedReferences => "qualified-references",
+            Self::QualifiedUnrelated => "qualified-unrelated",
+            Self::QualifiedPairs => "qualified-pairs",
+            Self::PendingAncestry => "pending-ancestry",
+            Self::PendingLate => "pending-late",
+            Self::WideDepth => "wide-depth",
+            Self::RecoveryDepth => "recovery-depth",
+            Self::CommentRunDepth => "comment-run-depth",
+            Self::ConditionalDepth => "conditional-depth",
+            // The key is frozen by
+            // `infrastructure_registry_preserves_every_original_cell_and_policy`.
+            Self::NoMatchingTarget => "missing-name",
+            Self::Rejected => "rejected",
+            Self::Directives => "directives",
+            Self::TrailingEnumerators => "trailing-enumerators",
+            Self::ReferenceDiagonal => "reference-diagonal",
+            Self::TemplateSlotsDiagonal => "template-slots-diagonal",
+            Self::ModifierSlotsDiagonal => "modifier-slots-diagonal",
+            Self::TrailingMembersAfterComma => "trailing-members-after-comma",
+            Self::RustLiteral(fixture) => match fixture {
+                RustLiteralFixture::Mixed => "rust-mixed",
+                RustLiteralFixture::Cooked => "rust-cooked",
+                RustLiteralFixture::Raw => "rust-raw",
+                RustLiteralFixture::AttributeWidth => "rust-attribute-width",
+                RustLiteralFixture::AttributeDepth => "rust-attribute-depth",
+                RustLiteralFixture::AttributeDepthWidth => "rust-attribute-depth-width",
+                RustLiteralFixture::EscapesContiguous => "rust-escapes-contiguous",
+                RustLiteralFixture::EscapesSplit => "rust-escapes-split",
+            },
         }
     }
 }
@@ -290,7 +273,7 @@ pub(super) const WIDTH_DOC: &str = "///audit\n";
 pub const REGISTRY: &[SourceProbe] = &[
     probe(
         "documentation/cold/depth",
-        Fixture::Original(OriginalFixture::Depth),
+        Fixture::Depth,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -298,7 +281,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/cold/width",
-        Fixture::Original(OriginalFixture::Width),
+        Fixture::Width,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -306,7 +289,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/cold/fragments",
-        Fixture::Original(OriginalFixture::Fragments),
+        Fixture::Fragments,
         LANG::Go,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -314,7 +297,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/cold/single-line-lua",
-        Fixture::Original(OriginalFixture::SingleLineLua),
+        Fixture::SingleLineLua,
         LANG::Lua,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -322,7 +305,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/cold/single-line-jsdoc",
-        Fixture::Original(OriginalFixture::SingleLineJsdoc),
+        Fixture::SingleLineJsdoc,
         LANG::Javascript,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -330,7 +313,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/cold/c-slots",
-        Fixture::Original(OriginalFixture::CSlots),
+        Fixture::CSlots,
         LANG::C,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -338,7 +321,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/cold/wide-error",
-        Fixture::Original(OriginalFixture::WideError),
+        Fixture::WideError,
         LANG::C,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -346,7 +329,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/cold/missing",
-        Fixture::Original(OriginalFixture::Missing),
+        Fixture::Missing,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -354,7 +337,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/cold/names",
-        Fixture::Original(OriginalFixture::Names),
+        Fixture::Names,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -364,7 +347,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/single-line-php",
-        Fixture::Original(OriginalFixture::SingleLinePhp),
+        Fixture::SingleLinePhp,
         LANG::Php,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -372,7 +355,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/single-line-ruby",
-        Fixture::Original(OriginalFixture::SingleLineRuby),
+        Fixture::SingleLineRuby,
         LANG::Ruby,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -380,7 +363,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/single-line-doxygen",
-        Fixture::Original(OriginalFixture::SingleLineDoxygen),
+        Fixture::SingleLineDoxygen,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -388,7 +371,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/text-fixed-fanout",
-        Fixture::Original(OriginalFixture::TextFixedFanout),
+        Fixture::TextFixedFanout,
         LANG::C,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -396,7 +379,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/fanout-fixed-text",
-        Fixture::Original(OriginalFixture::FanoutFixedText),
+        Fixture::FanoutFixedText,
         LANG::C,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -404,7 +387,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/visible-declarator-depth",
-        Fixture::Original(OriginalFixture::VisibleDeclaratorDepth),
+        Fixture::VisibleDeclaratorDepth,
         LANG::C,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -412,7 +395,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/ruby-modifiers",
-        Fixture::Original(OriginalFixture::RubyModifiers),
+        Fixture::RubyModifiers,
         LANG::Ruby,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -420,7 +403,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/java-undocumented",
-        Fixture::Original(OriginalFixture::JavaUndocumented),
+        Fixture::JavaUndocumented,
         LANG::Java,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -428,7 +411,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/secondary/pending-scope",
-        Fixture::Original(OriginalFixture::PendingScope),
+        Fixture::PendingScope,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -436,7 +419,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/prepared/owner",
-        Fixture::Additional(AdditionalFixture::Prepared),
+        Fixture::RustLineFragments,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Owner,
@@ -444,7 +427,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/prepared/late-map",
-        Fixture::Additional(AdditionalFixture::Prepared),
+        Fixture::RustLineFragments,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Map,
@@ -452,7 +435,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/prepared/retained",
-        Fixture::Additional(AdditionalFixture::Prepared),
+        Fixture::RustLineFragments,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Retained,
@@ -460,7 +443,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/prepared/late-owner",
-        Fixture::Original(OriginalFixture::Width),
+        Fixture::Width,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Owner,
@@ -468,7 +451,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/ranges/cold",
-        Fixture::Additional(AdditionalFixture::Ranges),
+        Fixture::Ranges,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -476,7 +459,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/inline-spans",
-        Fixture::Additional(AdditionalFixture::InlineSpans),
+        Fixture::InlineSpans,
         LANG::Cpp,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -484,7 +467,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/gathered-disposition",
-        Fixture::Additional(AdditionalFixture::GatheredDisposition),
+        Fixture::GatheredDisposition,
         LANG::Cpp,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -492,7 +475,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/complex-signatures",
-        Fixture::Additional(AdditionalFixture::ComplexSignatures),
+        Fixture::ComplexSignatures,
         LANG::Cpp,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -500,7 +483,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/order-multiple-chunks",
-        Fixture::Original(OriginalFixture::Width),
+        Fixture::Width,
         LANG::Rust,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -508,7 +491,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/text-budget-boundary",
-        Fixture::Additional(AdditionalFixture::TextBudgetBoundary),
+        Fixture::TextBudgetBoundary,
         LANG::Rust,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -516,7 +499,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/go-fold",
-        Fixture::Additional(AdditionalFixture::GoFold),
+        Fixture::GoFold,
         LANG::Go,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -524,7 +507,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/ruby-fold",
-        Fixture::Additional(AdditionalFixture::RubyFold),
+        Fixture::RubyFold,
         LANG::Ruby,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -532,7 +515,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/multiline-adjacent-ranges",
-        Fixture::Additional(AdditionalFixture::MultilineAdjacentRanges),
+        Fixture::MultilineAdjacentRanges,
         LANG::Java,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -544,7 +527,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     // `infrastructure_registry_preserves_every_original_cell_and_policy`.
     probe(
         "documentation/qualifications/candidates",
-        Fixture::Additional(AdditionalFixture::QualifiedCandidates),
+        Fixture::QualifiedCandidates,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -555,7 +538,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     // digest in `infrastructure_registry_preserves_every_original_cell_and_policy`.
     probe(
         "documentation/qualifications/references",
-        Fixture::Additional(AdditionalFixture::QualifiedReferences),
+        Fixture::QualifiedReferences,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -563,7 +546,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/qualifications/late-owner",
-        Fixture::Additional(AdditionalFixture::QualifiedUnrelated),
+        Fixture::QualifiedUnrelated,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::OwnerQualifications,
@@ -576,7 +559,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     // `infrastructure_registry_preserves_every_original_cell_and_policy`.
     probe(
         "documentation/qualifications/late-document",
-        Fixture::Additional(AdditionalFixture::QualifiedUnrelated),
+        Fixture::QualifiedUnrelated,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::DocumentQualifications,
@@ -586,7 +569,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         class: StatisticClass::Exponent,
         ..probe(
             "documentation/pending/ancestry",
-            Fixture::Additional(AdditionalFixture::PendingAncestry),
+            Fixture::PendingAncestry,
             LANG::Rust,
             SIZES_256_TO_1024,
             Operation::Pending,
@@ -595,7 +578,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     },
     probe(
         "documentation/pending/late",
-        Fixture::Additional(AdditionalFixture::PendingLate),
+        Fixture::PendingLate,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Pending,
@@ -603,7 +586,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/structure/wide-depth",
-        Fixture::Additional(AdditionalFixture::WideDepth),
+        Fixture::WideDepth,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -611,7 +594,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/structure/recovery-depth",
-        Fixture::Additional(AdditionalFixture::RecoveryDepth),
+        Fixture::RecoveryDepth,
         LANG::C,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -619,7 +602,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/structure/comment-run-depth",
-        Fixture::Additional(AdditionalFixture::CommentRunDepth),
+        Fixture::CommentRunDepth,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -627,7 +610,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/structure/conditional-depth",
-        Fixture::Additional(AdditionalFixture::ConditionalDepth),
+        Fixture::ConditionalDepth,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -635,7 +618,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/names/missing",
-        Fixture::Additional(AdditionalFixture::NoMatchingTarget),
+        Fixture::NoMatchingTarget,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -643,7 +626,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/evidence/rejected",
-        Fixture::Additional(AdditionalFixture::Rejected),
+        Fixture::Rejected,
         LANG::Java,
         SIZES_256_TO_1024,
         Operation::EvidencePair,
@@ -651,7 +634,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/evidence/directives",
-        Fixture::Additional(AdditionalFixture::Directives),
+        Fixture::Directives,
         LANG::Go,
         SIZES_256_TO_1024,
         Operation::EvidencePair,
@@ -659,7 +642,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/render/bytes",
-        Fixture::Original(OriginalFixture::TextFixedFanout),
+        Fixture::TextFixedFanout,
         LANG::C,
         SIZES_4096_TO_16384,
         Operation::Render,
@@ -667,7 +650,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/render/fragments",
-        Fixture::Additional(AdditionalFixture::Prepared),
+        Fixture::RustLineFragments,
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Render,
@@ -675,7 +658,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/mixed-fragments",
-        Fixture::Rust(RustFixture::Mixed),
+        Fixture::RustLiteral(RustLiteralFixture::Mixed),
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -683,7 +666,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/cooked-large",
-        Fixture::Rust(RustFixture::Cooked),
+        Fixture::RustLiteral(RustLiteralFixture::Cooked),
         LANG::Rust,
         SIZES_4096_TO_16384,
         Operation::Collect,
@@ -691,7 +674,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/raw-large",
-        Fixture::Rust(RustFixture::Raw),
+        Fixture::RustLiteral(RustLiteralFixture::Raw),
         LANG::Rust,
         SIZES_4096_TO_16384,
         Operation::Collect,
@@ -699,7 +682,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/attribute-width",
-        Fixture::Rust(RustFixture::AttributeWidth),
+        Fixture::RustLiteral(RustLiteralFixture::AttributeWidth),
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -707,7 +690,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/attribute-depth",
-        Fixture::Rust(RustFixture::AttributeDepth),
+        Fixture::RustLiteral(RustLiteralFixture::AttributeDepth),
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -715,7 +698,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/attribute-depth-width",
-        Fixture::Rust(RustFixture::AttributeDepthWidth),
+        Fixture::RustLiteral(RustLiteralFixture::AttributeDepthWidth),
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Collect,
@@ -723,7 +706,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/escapes-contiguous",
-        Fixture::Rust(RustFixture::EscapesContiguous),
+        Fixture::RustLiteral(RustLiteralFixture::EscapesContiguous),
         LANG::Rust,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -731,7 +714,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/escapes-split",
-        Fixture::Rust(RustFixture::EscapesSplit),
+        Fixture::RustLiteral(RustLiteralFixture::EscapesSplit),
         LANG::Rust,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -739,7 +722,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/mixed-retained",
-        Fixture::Rust(RustFixture::Mixed),
+        Fixture::RustLiteral(RustLiteralFixture::Mixed),
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Retained,
@@ -747,7 +730,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/mixed-owner",
-        Fixture::Rust(RustFixture::Mixed),
+        Fixture::RustLiteral(RustLiteralFixture::Mixed),
         LANG::Rust,
         SIZES_256_TO_1024,
         Operation::Owner,
@@ -755,7 +738,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/rust-unit1/split-late-map",
-        Fixture::Rust(RustFixture::EscapesSplit),
+        Fixture::RustLiteral(RustLiteralFixture::EscapesSplit),
         LANG::Rust,
         SIZES_1024_TO_4096,
         Operation::MapPieces,
@@ -763,7 +746,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/doxygen-trailing-enumerators",
-        Fixture::Additional(AdditionalFixture::TrailingEnumerators),
+        Fixture::TrailingEnumerators,
         LANG::C,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -771,7 +754,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/qualifications/pair-document",
-        Fixture::Additional(AdditionalFixture::QualifiedPairs),
+        Fixture::QualifiedPairs,
         LANG::Cpp,
         SIZES_256_TO_1024,
         Operation::DocumentQualifications,
@@ -783,7 +766,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     // cost tests in the AST crate guard a cheaper product term.
     probe(
         "documentation/qualifications/diagonal",
-        Fixture::Additional(AdditionalFixture::ReferenceDiagonal),
+        Fixture::ReferenceDiagonal,
         LANG::Cpp,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -791,7 +774,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/structure/template-slots-diagonal",
-        Fixture::Additional(AdditionalFixture::TemplateSlotsDiagonal),
+        Fixture::TemplateSlotsDiagonal,
         LANG::Cpp,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -799,7 +782,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/structure/modifier-slots-diagonal",
-        Fixture::Additional(AdditionalFixture::ModifierSlotsDiagonal),
+        Fixture::ModifierSlotsDiagonal,
         LANG::Ruby,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -807,7 +790,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/remediation/doxygen-trailing-members",
-        Fixture::Additional(AdditionalFixture::TrailingMembersAfterComma),
+        Fixture::TrailingMembersAfterComma,
         LANG::C,
         SIZES_1024_TO_4096,
         Operation::Collect,
@@ -825,10 +808,8 @@ impl SourceProbe {
     #[must_use]
     pub fn options(&self) -> DocumentationOptions {
         DocumentationOptions::default()
-            .with_unbound_evidence(self.fixture == Fixture::Additional(AdditionalFixture::Rejected))
-            .with_directive_evidence(
-                self.fixture == Fixture::Additional(AdditionalFixture::Directives),
-            )
+            .with_unbound_evidence(self.fixture == Fixture::Rejected)
+            .with_directive_evidence(self.fixture == Fixture::Directives)
     }
 
     /// Generate the exact source for a positive size, without newline normalization.
@@ -837,7 +818,7 @@ impl SourceProbe {
     /// Rejects sizes outside 1..=2^20.
     #[allow(clippy::too_many_lines)] // One explicit spelling per registered fixture keeps byte preservation reviewable.
     pub fn source(&self, size: usize) -> Result<Vec<u8>, HarnessError> {
-        use {AdditionalFixture as A, OriginalFixture as O, RustFixture as R};
+        use RustLiteralFixture as R;
 
         require(
             size > 0 && size <= MAX_FIXTURE_SIZE,
@@ -845,183 +826,181 @@ impl SourceProbe {
         )?;
         let depth = size / 16;
         let source = match self.fixture {
-            Fixture::Original(O::Depth) => format!(
+            Fixture::Depth => format!(
                 "{}///audit\nfn leaf() {{}}{}",
                 "mod m {".repeat(size),
                 "}".repeat(size)
             ),
-            Fixture::Original(O::Width) | Fixture::Additional(A::Ranges) => WIDTH_UNIT.repeat(size),
-            Fixture::Original(O::Fragments) => {
+            Fixture::Width | Fixture::Ranges => WIDTH_UNIT.repeat(size),
+            Fixture::Fragments => {
                 format!("package p\n{}func F() {{}}", "// audit\n".repeat(size))
             }
-            Fixture::Original(O::SingleLineLua) => format!(
+            Fixture::SingleLineLua => format!(
                 "module(\"m\")\n---{}\nfunction f() end",
                 "audit ".repeat(size)
             ),
-            Fixture::Original(O::SingleLineJsdoc) => {
+            Fixture::SingleLineJsdoc => {
                 format!("/**{}*/\nfunction f() {{}}", "audit ".repeat(size))
             }
-            Fixture::Original(O::CSlots) => format!("/**audit*/\nint {};", slots(size)),
-            Fixture::Original(O::WideError) => {
+            Fixture::CSlots => format!("/**audit*/\nint {};", slots(size)),
+            Fixture::WideError => {
                 format!("/**audit*/\nstruct {{\n{}", "int x;\n".repeat(size))
             }
-            Fixture::Original(O::Missing) => format!(
+            Fixture::Missing => format!(
                 "fn f() {{ {}0{}; }}",
                 "(".repeat(size),
                 ")".repeat(size - 1)
             ),
-            Fixture::Original(O::Names) => (0..size).fold(String::new(), |mut source, at| {
+            Fixture::Names => (0..size).fold(String::new(), |mut source, at| {
                 let _ = writeln!(source, "/** @fn void f{at}() */\nvoid f{at}() {{}}");
                 source
             }),
-            Fixture::Original(O::SingleLinePhp) => {
+            Fixture::SingleLinePhp => {
                 format!("<?php\n/** {}*/\nfunction f() {{}}", "audit ".repeat(size))
             }
-            Fixture::Original(O::SingleLineRuby) => {
+            Fixture::SingleLineRuby => {
                 format!("# {}\ndef f\nend", "audit ".repeat(size))
             }
-            Fixture::Original(O::SingleLineDoxygen) => {
+            Fixture::SingleLineDoxygen => {
                 format!("/**{}*/\nvoid f() {{}}", "audit ".repeat(size))
             }
-            Fixture::Original(O::TextFixedFanout) => {
+            Fixture::TextFixedFanout => {
                 format!("/**{}*/\nint a,b;", "audit ".repeat(size))
             }
-            Fixture::Original(O::FanoutFixedText) => format!(
+            Fixture::FanoutFixedText => format!(
                 "/**{}*/\nint {};",
                 "audit ".repeat(FANOUT_TEXT_WORDS),
                 slots(size)
             ),
-            Fixture::Original(O::VisibleDeclaratorDepth) => {
+            Fixture::VisibleDeclaratorDepth => {
                 format!("/**audit*/\nint a{};", "[1]".repeat(size))
             }
-            Fixture::Original(O::RubyModifiers) => {
+            Fixture::RubyModifiers => {
                 format!("# audit\ndef f; end{}", " if true".repeat(size))
             }
-            Fixture::Original(O::JavaUndocumented) => format!(
+            Fixture::JavaUndocumented => format!(
                 "{}void f() {{}}{}",
                 "class C {".repeat(size),
                 "}".repeat(size)
             ),
-            Fixture::Original(O::PendingScope) => {
+            Fixture::PendingScope => {
                 format!("#![doc(hidden)]\n{}", "fn f() {}\n".repeat(size))
             }
-            Fixture::Additional(A::Prepared) => format!("{}fn f() {{}}", "///a\n".repeat(size)),
-            Fixture::Additional(A::InlineSpans) => {
+            Fixture::RustLineFragments => format!("{}fn f() {{}}", "///a\n".repeat(size)),
+            Fixture::InlineSpans => {
                 format!("/**{}*/\nvoid f() {{}}", "`x` ".repeat(size))
             }
-            Fixture::Additional(A::GatheredDisposition) => {
+            Fixture::GatheredDisposition => {
                 format!("{}/**{}@file*/", "/**a*/\n".repeat(size), "x ".repeat(size))
             }
-            Fixture::Additional(A::ComplexSignatures) => format!(
+            Fixture::ComplexSignatures => format!(
                 "{}void leaf();{}",
                 "void f(int x = [] { ".repeat(depth),
                 " return 1; }());".repeat(depth)
             ),
-            Fixture::Additional(A::TextBudgetBoundary) => {
+            Fixture::TextBudgetBoundary => {
                 format!("///{}\nfn f() {{}}", "abcd".repeat(size * 2))
             }
-            Fixture::Additional(A::GoFold) => format!(
+            Fixture::GoFold => format!(
                 "package p\ntype S struct {{\n{}X int\n{} }}\n",
                 "X struct {\n".repeat(depth),
                 "}\n".repeat(depth)
             ),
-            Fixture::Additional(A::RubyFold) => format!(
+            Fixture::RubyFold => format!(
                 "{}# audit\ndef f; end\n{}",
                 "class C\n".repeat(depth),
                 "end\n".repeat(depth)
             ),
-            Fixture::Additional(A::MultilineAdjacentRanges) => {
+            Fixture::MultilineAdjacentRanges => {
                 format!("/**\n{}*/\nclass C {{}}", " * audit\n".repeat(size))
             }
-            Fixture::Additional(A::QualifiedCandidates) => format!(
+            Fixture::QualifiedCandidates => format!(
                 "#if FLAG\n{}#endif\n/**@fn f*/",
                 "void f(void);\n".repeat(size)
             ),
-            Fixture::Additional(A::QualifiedReferences) => format!(
+            Fixture::QualifiedReferences => format!(
                 "#if FLAG\nvoid f(void);\nvoid f(void);\n#endif\n{}",
                 "/**@fn f*/\nint separator;\n".repeat(size)
             ),
-            Fixture::Additional(A::QualifiedUnrelated) => {
-                (0..size).fold(String::new(), |mut source, at| {
-                    let _ = writeln!(
-                        source,
-                        "#if FLAG\nvoid f{at:08}(void);\n#endif\n/**@fn f{at:08}*/\nint separator;"
-                    );
-                    source
-                })
-            }
-            Fixture::Additional(A::QualifiedPairs) => {
-                (0..size).fold(String::new(), |mut source, at| {
-                    let _ = writeln!(
-                        source,
-                        "#if FLAG\nvoid f{at:08}(void);\n/**@fn f{at:08}*/\n#endif\nint separator;"
-                    );
-                    source
-                })
-            }
-            Fixture::Additional(A::PendingAncestry) => format!(
+            Fixture::QualifiedUnrelated => (0..size).fold(String::new(), |mut source, at| {
+                let _ = writeln!(
+                    source,
+                    "#if FLAG\nvoid f{at:08}(void);\n#endif\n/**@fn f{at:08}*/\nint separator;"
+                );
+                source
+            }),
+            Fixture::QualifiedPairs => (0..size).fold(String::new(), |mut source, at| {
+                let _ = writeln!(
+                    source,
+                    "#if FLAG\nvoid f{at:08}(void);\n/**@fn f{at:08}*/\n#endif\nint separator;"
+                );
+                source
+            }),
+            Fixture::PendingAncestry => format!(
                 "{}fn leaf() {{}}{}",
                 "mod m {\n#![doc(hidden)]\n".repeat(size),
                 "}\n".repeat(size)
             ),
-            Fixture::Additional(A::PendingLate) => format!(
+            Fixture::PendingLate => format!(
                 "#![doc(hidden)]\n{}{}fn leaf() {{}}{}",
                 "fn f() {}\n".repeat(size),
                 "mod m {".repeat(size),
                 "}".repeat(size)
             ),
-            Fixture::Additional(A::WideDepth) => format!(
+            Fixture::WideDepth => format!(
                 "{}{}{}",
                 "mod m {".repeat(size),
                 WIDTH_UNIT.repeat(INNER_WIDTH),
                 "}".repeat(size)
             ),
-            Fixture::Additional(A::RecoveryDepth) => format!(
+            Fixture::RecoveryDepth => format!(
                 "{}@ {}{}",
                 "struct S {\n".repeat(size),
                 "/**audit*/\nint x;\n".repeat(INNER_WIDTH),
                 "};\n".repeat(size)
             ),
-            Fixture::Additional(A::CommentRunDepth) => format!(
+            Fixture::CommentRunDepth => format!(
                 "{}{}fn f() {{}}{}",
                 "mod m {".repeat(size),
                 "///a\n".repeat(size),
                 "}".repeat(size)
             ),
-            Fixture::Additional(A::ConditionalDepth) => format!(
+            Fixture::ConditionalDepth => format!(
                 "{}/**audit*/\nvoid f();\n{}",
                 "struct S {\n#if FLAG\n".repeat(size),
                 "#endif\n};\n".repeat(size)
             ),
-            Fixture::Additional(A::NoMatchingTarget) => format!(
+            Fixture::NoMatchingTarget => format!(
                 "{}/**@fn absent*/",
                 (0..size).fold(String::new(), |mut source, at| {
                     let _ = writeln!(source, "void f{at:08}(void);");
                     source
                 })
             ),
-            Fixture::Additional(A::Rejected) => {
+            Fixture::Rejected => {
                 format!("{}class C {{}}", "/**audit*/\n".repeat(size))
             }
-            Fixture::Additional(A::Directives) => format!(
+            Fixture::Directives => format!(
                 "package p\n{}func F() {{}}",
                 "//go:generate command\n".repeat(size)
             ),
-            Fixture::Rust(R::Mixed) => format!(
+            Fixture::RustLiteral(R::Mixed) => format!(
                 "{}fn f() {{ //!inner\n}}",
                 "/**\u{2003}* a\n * b*/\n#[doc = \"z\"]\n".repeat(size)
             ),
-            Fixture::Rust(R::Cooked) => {
+            Fixture::RustLiteral(R::Cooked) => {
                 format!("#[doc = \"\\n{}b\"] fn f() {{}}", "a\\r\\r\\n".repeat(size))
             }
-            Fixture::Rust(R::Raw) => format!(
+            Fixture::RustLiteral(R::Raw) => format!(
                 "#[doc = r###\"{}b\"###] fn f() {{}}",
                 "a\\x42\r\n".repeat(size)
             ),
-            Fixture::Rust(R::AttributeWidth | R::AttributeDepth | R::AttributeDepthWidth) => {
+            Fixture::RustLiteral(
+                R::AttributeWidth | R::AttributeDepth | R::AttributeDepthWidth,
+            ) => {
                 let (d, w) = match self.fixture {
-                    Fixture::Rust(R::AttributeWidth) => (0, size),
-                    Fixture::Rust(R::AttributeDepth) => (size, 1),
+                    Fixture::RustLiteral(R::AttributeWidth) => (0, size),
+                    Fixture::RustLiteral(R::AttributeDepth) => (size, 1),
                     _ => (size, size),
                 };
                 format!(
@@ -1031,10 +1010,10 @@ impl SourceProbe {
                     "}".repeat(d)
                 )
             }
-            Fixture::Rust(R::EscapesContiguous | R::EscapesSplit) => {
+            Fixture::RustLiteral(R::EscapesContiguous | R::EscapesSplit) => {
                 format!("#[doc = \"{}\"] fn f() {{}}", "\\x41".repeat(size))
             }
-            Fixture::Additional(A::TrailingEnumerators) => {
+            Fixture::TrailingEnumerators => {
                 let mut source = String::from("enum E {\n");
                 for at in 0..size {
                     let _ = writeln!(source, "A{at}, ///< audit");
@@ -1042,22 +1021,22 @@ impl SourceProbe {
                 source.push_str("};\n");
                 source
             }
-            Fixture::Additional(A::ReferenceDiagonal) => format!(
+            Fixture::ReferenceDiagonal => format!(
                 "#if FLAG\n{}#endif\n{}",
                 "void f(int a);\n".repeat(size),
                 "/**@fn f*/\n".repeat(size)
             ),
-            Fixture::Additional(A::TemplateSlotsDiagonal) => format!(
+            Fixture::TemplateSlotsDiagonal => format!(
                 "{}int {};",
                 "template <typename T>\n".repeat(size),
                 names("a", size)
             ),
-            Fixture::Additional(A::ModifierSlotsDiagonal) => format!(
+            Fixture::ModifierSlotsDiagonal => format!(
                 "class C\n  attr_reader {}{}\nend\n",
                 names(":a", size),
                 " if x".repeat(size)
             ),
-            Fixture::Additional(A::TrailingMembersAfterComma) => format!(
+            Fixture::TrailingMembersAfterComma => format!(
                 "enum E {{ {}, X, {}A, {}B }};",
                 names("P", 32),
                 "/**/ ".repeat(size),

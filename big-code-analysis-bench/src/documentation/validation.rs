@@ -3,9 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use super::fixtures::{
-    AdditionalFixture, FANOUT_TEXT_WORDS, Fixture, INNER_WIDTH, OriginalFixture as O, WIDTH_UNIT,
-};
+use super::fixtures::{FANOUT_TEXT_WORDS, Fixture, INNER_WIDTH, WIDTH_UNIT};
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 use big_code_analysis_ast::documentation::{
     AssessmentAxis, Content, DocumentationIndex, DocumentationOptions, OriginView, Owner,
@@ -99,7 +97,7 @@ pub(super) fn documents(
 /// Records the pending query on the last function returns: two per
 /// populated ancestor scope for the ancestry ladder, two otherwise.
 pub(super) fn pending_output(fixture: Fixture, size: usize) -> usize {
-    if fixture == Fixture::Additional(AdditionalFixture::PendingAncestry) {
+    if fixture == Fixture::PendingAncestry {
         2 * size
     } else {
         2
@@ -109,9 +107,12 @@ pub(super) fn pending_output(fixture: Fixture, size: usize) -> usize {
 /// The records the last document's qualification query yields: its
 /// reference's, of which only a reference inside the conditional has one.
 pub(super) fn document_qualification_output(fixture: Fixture) -> usize {
-    usize::from(fixture == Fixture::Additional(AdditionalFixture::QualifiedPairs))
+    usize::from(fixture == Fixture::QualifiedPairs)
 }
 
+/// Checks a fixture's parse tree and collected documentation against values
+/// derived from its generator.
+#[allow(clippy::too_many_lines)] // One explicit expected outcome per fixture.
 pub(super) fn fixture(
     probe: &SourceProbe,
     size: usize,
@@ -119,37 +120,181 @@ pub(super) fn fixture(
     nodes: &[(Node<'_>, usize)],
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
-    match probe.fixture {
-        Fixture::Rust(_) => super::rust_validation::validate(probe, size, parsed, nodes, index),
-        Fixture::Original(fixture) => original_fixture(fixture, size, parsed, nodes, index),
-        Fixture::Additional(fixture) => {
-            additional_fixture(probe, fixture, size, parsed, nodes, index)
-        }
-    }
-}
-
-#[allow(clippy::too_many_lines)] // Explicit independent expected outcomes for the finite fixture inventory.
-fn additional_fixture(
-    probe: &SourceProbe,
-    fixture: AdditionalFixture,
-    size: usize,
-    parsed: &Parsed,
-    nodes: &[(Node<'_>, usize)],
-    index: &DocumentationIndex<'_>,
-) -> Result<(), HarnessError> {
-    use AdditionalFixture as A;
-
+    let fixture = probe.fixture;
+    let root = parsed.tree().root_node();
+    let maximum = || nodes.iter().map(|(_, depth)| *depth).max().unwrap_or(0);
     let count = |kind| nodes.iter().filter(|(node, _)| node.kind() == kind).count();
-    require(
-        parsed.tree().root_node().has_error() == (fixture == A::RecoveryDepth),
-        format!("{}: parse shape", probe.id),
-    )?;
+    // The Rust literal oracle checks its own parse shape.
+    if !matches!(fixture, Fixture::RustLiteral(_)) {
+        require(
+            root.has_error()
+                == matches!(
+                    fixture,
+                    Fixture::WideError | Fixture::Missing | Fixture::RecoveryDepth
+                ),
+            format!("{}: parse shape", probe.id),
+        )?;
+    }
     match fixture {
-        A::Ranges => {
+        Fixture::Depth => {
+            require(
+                count("mod_item") == size && maximum() >= 2 * size,
+                "module depth",
+            )?;
+            documents(index, 1, 1, 1, "audit")?;
+        }
+        Fixture::Width => {
+            require(root.child_count() == size * 2, "sibling width")?;
+            documents(index, size, 1, 1, "audit")?;
+        }
+        Fixture::Fragments => {
+            require(count("comment") == size, "comment fragments")?;
+            documents(index, 1, size, 1, &vec!["audit"; size].join("\n"))?;
+        }
+        Fixture::SingleLineLua | Fixture::SingleLineRuby => {
+            documents(index, 1, 1, 1, &"audit ".repeat(size))?;
+        }
+        Fixture::SingleLineJsdoc | Fixture::SingleLinePhp | Fixture::SingleLineDoxygen => {
+            documents(index, 1, 1, 1, &vec!["audit"; size].join(" "))?;
+        }
+        Fixture::CSlots => {
+            require(count("identifier") == size, "declaration slots")?;
+            documents(index, 1, 1, size, "audit")?;
+        }
+        Fixture::WideError => {
+            let error = nodes
+                .iter()
+                .map(|&(node, _)| node)
+                .find(Node::is_error)
+                .ok_or("wide ERROR absent")?;
+            require(
+                error.child_count() >= size && count("field_declaration") == size,
+                "wide recovery fields",
+            )?;
+            require(index.documents().len() == 1, "recovery document count")?;
+            let association = index
+                .associations()
+                .next()
+                .ok_or("recovery association absent")?;
+            require(
+                association.get().resolution()
+                    == Resolution::Unresolved(UnresolvedReason::GrammarBoundary)
+                    && association.get().owner_count() == 0,
+                "recovery association state",
+            )?;
+        }
+        Fixture::Missing => {
+            require(
+                nodes.iter().filter(|(node, _)| node.is_missing()).count() == 1
+                    && maximum() >= size,
+                "missing token depth",
+            )?;
+            require(
+                index.documents().len() == 0 && index.associations().len() == 0,
+                "missing token output",
+            )?;
+        }
+        Fixture::Names => {
+            require(count("function_definition") == size, "named functions")?;
+            require(
+                index.documents().len() == size && index.associations().len() == size,
+                "named D/A counts",
+            )?;
+            for (ordinal, association) in index.associations().enumerate() {
+                require(
+                    association.get().resolution() == Resolution::Resolved
+                        && association.get().owner_count() == 1,
+                    "named resolution",
+                )?;
+                let owner = index.associated_owner(association, 0).map_err(failure)?;
+                let Owner::Node(node) = owner.get() else {
+                    return Err("named owner is not a node".into());
+                };
+                require(
+                    &parsed.source()[node.node().byte_range()]
+                        == format!("void f{ordinal}() {{}}").as_bytes(),
+                    "named owner spelling",
+                )?;
+                let document = index.associated_document(association).map_err(failure)?;
+                require(
+                    index
+                        .complete_text(document)
+                        .map_err(failure)?
+                        .ok_or("named text absent")?
+                        .text()
+                        == format!("@fn void f{ordinal}()"),
+                    "named reference spelling",
+                )?;
+            }
+        }
+        Fixture::TextFixedFanout => {
+            documents(index, 1, 1, 2, &vec!["audit"; size].join(" "))?;
+        }
+        Fixture::FanoutFixedText => {
+            require(count("identifier") == size, "declaration slots")?;
+            documents(
+                index,
+                1,
+                1,
+                size,
+                &vec!["audit"; FANOUT_TEXT_WORDS].join(" "),
+            )?;
+        }
+        Fixture::VisibleDeclaratorDepth => {
+            require(
+                count("array_declarator") == size && maximum() >= size,
+                "array depth",
+            )?;
+            documents(index, 1, 1, 1, "audit")?;
+        }
+        Fixture::RubyModifiers => {
+            require(
+                count("if_modifier") == size && maximum() >= size,
+                "modifier depth",
+            )?;
+            documents(index, 1, 1, 1, "audit")?;
+        }
+        Fixture::JavaUndocumented => {
+            require(
+                count("class_declaration") == size && maximum() >= 2 * size,
+                "class depth",
+            )?;
+            require(
+                index.documents().len() == 0 && index.facts().owners().len() == size + 2,
+                "undocumented owner count",
+            )?;
+        }
+        Fixture::PendingScope => {
+            require(count("function_item") == size, "pending scope functions")?;
+            require(index.documents().len() == 1, "pending document count")?;
+            let document = index.documents().next().ok_or("pending attribute absent")?;
+            require(
+                matches!(document.get().content(), Content::PendingAdapter)
+                    && index.assessments().len() == 3,
+                "pending state",
+            )?;
+            let last = last_function(nodes).ok_or("last function absent")?;
+            let query = index
+                .node_associations(big_code_analysis_ast::Node::from_tree_sitter(last))
+                .map_err(failure)?;
+            require(
+                query.associations().len() == 0,
+                "pending owner associations",
+            )?;
+            require(
+                query
+                    .assessments()
+                    .map(|assessment| assessment.get().axis())
+                    .collect::<Vec<_>>()
+                    == [AssessmentAxis::Occurrence, AssessmentAxis::Publication],
+                "pending assessment axes",
+            )?;
+        }
+        Fixture::Ranges => {
             documents(index, size, 1, 1, "audit")?;
             width_unit_ranges(size, parsed, index)?;
         }
-        A::Prepared => {
+        Fixture::RustLineFragments => {
             documents(index, 1, size, 1, &vec!["a"; size].join("\n"))?;
             let doc = index.documents().next().ok_or("document absent")?;
             let text = index
@@ -176,8 +321,8 @@ fn additional_fixture(
                 "prepared function anchor",
             )?;
         }
-        A::InlineSpans => documents(index, 1, 1, 1, &vec!["`x`"; size].join(" "))?,
-        A::GatheredDisposition => {
+        Fixture::InlineSpans => documents(index, 1, 1, 1, &vec!["`x`"; size].join(" "))?,
+        Fixture::GatheredDisposition => {
             require(index.documents().len() == 1, "gathered document count")?;
             require(
                 index
@@ -187,7 +332,7 @@ fn additional_fixture(
                 "gathered fragment count",
             )?;
         }
-        A::ComplexSignatures => {
+        Fixture::ComplexSignatures => {
             require(
                 index.documents().len() == 0 && count("declaration") == size / 16 + 1,
                 "complex declaration shape",
@@ -201,13 +346,13 @@ fn additional_fixture(
                 "complex signature pending count",
             )?;
         }
-        A::GoFold => require(
+        Fixture::GoFold => require(
             index.documents().len() == 0 && count("field_declaration") == size / 16 + 1,
             "go fold shape",
         )?,
-        A::TextBudgetBoundary => documents(index, 1, 1, 1, &"abcd".repeat(size * 2))?,
-        A::RubyFold => documents(index, 1, 1, 1, "audit")?,
-        A::TrailingEnumerators => {
+        Fixture::TextBudgetBoundary => documents(index, 1, 1, 1, &"abcd".repeat(size * 2))?,
+        Fixture::RubyFold => documents(index, 1, 1, 1, "audit")?,
+        Fixture::TrailingEnumerators => {
             documents(index, size, 1, 1, "audit")?;
             require(count("enumerator") == size, "trailing enumerator width")?;
             for association in index.associations() {
@@ -218,29 +363,29 @@ fn additional_fixture(
                 )?;
             }
         }
-        A::MultilineAdjacentRanges => {
+        Fixture::MultilineAdjacentRanges => {
             documents(index, 1, 1, 1, &vec!["audit"; size].join("\n"))?;
             bytewise_ranges(size, parsed, index)?;
         }
-        A::QualifiedCandidates
-        | A::QualifiedReferences
-        | A::QualifiedUnrelated
-        | A::QualifiedPairs => {
+        Fixture::QualifiedCandidates
+        | Fixture::QualifiedReferences
+        | Fixture::QualifiedUnrelated
+        | Fixture::QualifiedPairs => {
             qualifications(fixture, size, index)?;
         }
-        A::PendingAncestry | A::PendingLate => {
+        Fixture::PendingAncestry | Fixture::PendingLate => {
             let leaf = last_function(nodes).ok_or("pending query leaf absent")?;
             let query = index
                 .node_associations(big_code_analysis_ast::Node::from_tree_sitter(leaf))
                 .map_err(failure)?;
             require(
-                query.assessments().count() == pending_output(Fixture::Additional(fixture), size),
+                query.assessments().count() == pending_output(fixture, size),
                 "pending output K",
             )?;
             require(count("mod_item") == size, "pending lexical depth")?;
             require(
                 index.assessments().len()
-                    == if fixture == A::PendingAncestry {
+                    == if fixture == Fixture::PendingAncestry {
                         3 * size
                     } else {
                         3
@@ -248,18 +393,18 @@ fn additional_fixture(
                 "pending retained count",
             )?;
         }
-        A::WideDepth => {
+        Fixture::WideDepth => {
             documents(index, INNER_WIDTH, 1, 1, "audit")?;
             require(
                 count("mod_item") == size && count("function_item") == INNER_WIDTH,
                 "wide-depth shape",
             )?;
         }
-        A::CommentRunDepth => {
+        Fixture::CommentRunDepth => {
             documents(index, 1, size, 1, &vec!["a"; size].join("\n"))?;
             require(count("mod_item") == size, "comment-run depth")?;
         }
-        A::RecoveryDepth => {
+        Fixture::RecoveryDepth => {
             require(
                 count("field_declaration") == size + INNER_WIDTH - 1,
                 "nested struct fields plus recovery sibling width",
@@ -280,7 +425,7 @@ fn additional_fixture(
             )?;
             super::attachment_validation::validate(fixture, size, parsed, nodes, index)?;
         }
-        A::ConditionalDepth => {
+        Fixture::ConditionalDepth => {
             require(
                 count("struct_specifier") == size && count("preproc_if") == size,
                 "conditional structure depth",
@@ -288,7 +433,7 @@ fn additional_fixture(
             require(index.documents().len() == 1, "conditional document count")?;
             super::attachment_validation::validate(fixture, size, parsed, nodes, index)?;
         }
-        A::NoMatchingTarget => {
+        Fixture::NoMatchingTarget => {
             require(count("declaration") == size, "unrelated named declarations")?;
             require(
                 index.associations().len() == 1,
@@ -303,11 +448,16 @@ fn additional_fixture(
                 "valid NoMatchingTarget outcome",
             )?;
         }
-        A::Rejected | A::Directives => evidence(fixture, size, parsed, index)?,
-        A::ReferenceDiagonal => reference_diagonal(size, index)?,
-        A::TemplateSlotsDiagonal => wrapper_diagonal(size, nodes, index, "template_declaration")?,
-        A::ModifierSlotsDiagonal => wrapper_diagonal(size, nodes, index, "if_modifier")?,
-        A::TrailingMembersAfterComma => trailing_members(size, nodes, index)?,
+        Fixture::Rejected | Fixture::Directives => evidence(fixture, size, parsed, index)?,
+        Fixture::ReferenceDiagonal => reference_diagonal(size, index)?,
+        Fixture::TemplateSlotsDiagonal => {
+            wrapper_diagonal(size, nodes, index, "template_declaration")?;
+        }
+        Fixture::ModifierSlotsDiagonal => wrapper_diagonal(size, nodes, index, "if_modifier")?,
+        Fixture::TrailingMembersAfterComma => trailing_members(size, nodes, index)?,
+        Fixture::RustLiteral(_) => {
+            super::rust_validation::validate(probe, size, parsed, nodes, index)?;
+        }
     }
     Ok(())
 }
@@ -577,7 +727,7 @@ fn wrapper_diagonal(
 }
 
 fn qualifications(
-    fixture: AdditionalFixture,
+    fixture: Fixture,
     size: usize,
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
@@ -586,10 +736,10 @@ fn qualifications(
     // records. A candidate has one record however many references reach
     // it, and only a reference inside the conditional has one of its own.
     let (documents, owners, candidates, references) = match fixture {
-        AdditionalFixture::QualifiedCandidates => (1, size, size, 0),
-        AdditionalFixture::QualifiedReferences => (size, 2, 2, 0),
-        AdditionalFixture::QualifiedUnrelated => (size, 1, size, 0),
-        AdditionalFixture::QualifiedPairs => (size, 1, size, size),
+        Fixture::QualifiedCandidates => (1, size, size, 0),
+        Fixture::QualifiedReferences => (size, 2, 2, 0),
+        Fixture::QualifiedUnrelated => (size, 1, size, 0),
+        Fixture::QualifiedPairs => (size, 1, size, size),
         _ => {
             return Err(HarnessError(format!(
                 "{fixture:?} is not a qualification fixture"
@@ -672,13 +822,13 @@ fn qualifications(
 }
 
 fn evidence(
-    fixture: AdditionalFixture,
+    fixture: Fixture,
     size: usize,
     parsed: &Parsed,
     index: &DocumentationIndex<'_>,
 ) -> Result<(), HarnessError> {
     use big_code_analysis_ast::documentation::{CandidateDisposition, DocumentationContext};
-    let rejected = fixture == AdditionalFixture::Rejected;
+    let rejected = fixture == Fixture::Rejected;
     let control = parsed.collect_with(
         &DocumentationContext::default(),
         &DocumentationOptions::default(),
@@ -696,7 +846,7 @@ fn evidence(
         index.documents().len() == usize::from(rejected),
         "evidence document count",
     )?;
-    if fixture == AdditionalFixture::Directives {
+    if fixture == Fixture::Directives {
         require(
             index
                 .evidence()
@@ -716,190 +866,5 @@ fn evidence(
         control.documents().len() == index.documents().len(),
         "retention changed selected documents",
     )?;
-    Ok(())
-}
-
-fn shape(
-    fixture: O,
-    size: usize,
-    parser: &Parsed,
-    walk: &[(Node<'_>, usize)],
-) -> Result<(), HarnessError> {
-    let root = parser.tree().root_node();
-    require(
-        root.has_error() == matches!(fixture, O::WideError | O::Missing),
-        format!("{}: parse error shape", fixture.as_str()),
-    )?;
-    let maximum = walk.iter().map(|(_, depth)| *depth).max().unwrap_or(0);
-    let nodes = || walk.iter().map(|&(node, _)| node);
-    let count = |kind| nodes().filter(|node| node.kind() == kind).count();
-    match fixture {
-        O::Depth => {
-            require(
-                count("mod_item") == size && maximum >= 2 * size,
-                "module depth",
-            )?;
-        }
-        O::Width => require(root.child_count() == size * 2, "sibling width")?,
-        O::Fragments => require(count("comment") == size, "comment fragments")?,
-        O::CSlots | O::FanoutFixedText => {
-            require(count("identifier") == size, "declaration slots")?;
-        }
-        O::VisibleDeclaratorDepth => {
-            require(
-                count("array_declarator") == size && maximum >= size,
-                "array depth",
-            )?;
-        }
-        O::RubyModifiers => {
-            require(
-                count("if_modifier") == size && maximum >= size,
-                "modifier depth",
-            )?;
-        }
-        O::JavaUndocumented => {
-            require(
-                count("class_declaration") == size && maximum >= 2 * size,
-                "class depth",
-            )?;
-        }
-        O::PendingScope => require(count("function_item") == size, "pending scope functions")?,
-        O::Names => require(count("function_definition") == size, "named functions")?,
-        O::Missing => {
-            require(
-                nodes().filter(Node::is_missing).count() == 1 && maximum >= size,
-                "missing token depth",
-            )?;
-        }
-        O::WideError => {
-            let error = nodes().find(Node::is_error).ok_or("wide ERROR absent")?;
-            require(
-                error.child_count() >= size && count("field_declaration") == size,
-                "wide recovery fields",
-            )?;
-        }
-        O::SingleLineLua
-        | O::SingleLineJsdoc
-        | O::SingleLinePhp
-        | O::SingleLineRuby
-        | O::SingleLineDoxygen
-        | O::TextFixedFanout => {}
-    }
-    Ok(())
-}
-
-#[allow(clippy::too_many_lines)] // One explicit expected outcome per benchmark workload.
-fn original_fixture(
-    fixture: O,
-    size: usize,
-    parser: &Parsed,
-    nodes: &[(Node<'_>, usize)],
-    index: &DocumentationIndex<'_>,
-) -> Result<(), HarnessError> {
-    shape(fixture, size, parser, nodes)?;
-    match fixture {
-        O::Depth | O::RubyModifiers | O::VisibleDeclaratorDepth => {
-            documents(index, 1, 1, 1, "audit")?;
-        }
-        O::Width => documents(index, size, 1, 1, "audit")?,
-        O::Fragments => documents(index, 1, size, 1, &vec!["audit"; size].join("\n"))?,
-        O::CSlots => documents(index, 1, 1, size, "audit")?,
-        O::SingleLineLua | O::SingleLineRuby => {
-            documents(index, 1, 1, 1, &"audit ".repeat(size))?;
-        }
-        O::SingleLineJsdoc | O::SingleLinePhp | O::SingleLineDoxygen => {
-            documents(index, 1, 1, 1, &vec!["audit"; size].join(" "))?;
-        }
-        O::TextFixedFanout => documents(index, 1, 1, 2, &vec!["audit"; size].join(" "))?,
-        O::FanoutFixedText => documents(
-            index,
-            1,
-            1,
-            size,
-            &vec!["audit"; FANOUT_TEXT_WORDS].join(" "),
-        )?,
-        O::JavaUndocumented => {
-            require(
-                index.documents().len() == 0 && index.facts().owners().len() == size + 2,
-                "undocumented owner count",
-            )?;
-        }
-        O::Missing => {
-            require(
-                index.documents().len() == 0 && index.associations().len() == 0,
-                "missing token output",
-            )?;
-        }
-        O::WideError => {
-            require(index.documents().len() == 1, "recovery document count")?;
-            let association = index
-                .associations()
-                .next()
-                .ok_or("recovery association absent")?;
-            require(
-                association.get().resolution()
-                    == Resolution::Unresolved(UnresolvedReason::GrammarBoundary)
-                    && association.get().owner_count() == 0,
-                "recovery association state",
-            )?;
-        }
-        O::PendingScope => {
-            require(index.documents().len() == 1, "pending document count")?;
-            let document = index.documents().next().ok_or("pending attribute absent")?;
-            require(
-                matches!(document.get().content(), Content::PendingAdapter)
-                    && index.assessments().len() == 3,
-                "pending state",
-            )?;
-            let last = last_function(nodes).ok_or("last function absent")?;
-            let query = index
-                .node_associations(big_code_analysis_ast::Node::from_tree_sitter(last))
-                .map_err(failure)?;
-            require(
-                query.associations().len() == 0,
-                "pending owner associations",
-            )?;
-            require(
-                query
-                    .assessments()
-                    .map(|assessment| assessment.get().axis())
-                    .collect::<Vec<_>>()
-                    == [AssessmentAxis::Occurrence, AssessmentAxis::Publication],
-                "pending assessment axes",
-            )?;
-        }
-        O::Names => {
-            require(
-                index.documents().len() == size && index.associations().len() == size,
-                "named D/A counts",
-            )?;
-            for (ordinal, association) in index.associations().enumerate() {
-                require(
-                    association.get().resolution() == Resolution::Resolved
-                        && association.get().owner_count() == 1,
-                    "named resolution",
-                )?;
-                let owner = index.associated_owner(association, 0).map_err(failure)?;
-                let Owner::Node(node) = owner.get() else {
-                    return Err("named owner is not a node".into());
-                };
-                require(
-                    &parser.source()[node.node().byte_range()]
-                        == format!("void f{ordinal}() {{}}").as_bytes(),
-                    "named owner spelling",
-                )?;
-                let document = index.associated_document(association).map_err(failure)?;
-                require(
-                    index
-                        .complete_text(document)
-                        .map_err(failure)?
-                        .ok_or("named text absent")?
-                        .text()
-                        == format!("@fn void f{ordinal}()"),
-                    "named reference spelling",
-                )?;
-            }
-        }
-    }
     Ok(())
 }

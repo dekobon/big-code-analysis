@@ -10,7 +10,7 @@ use big_code_analysis_ast::documentation::{
 };
 use big_code_analysis_ast::tree_sitter::{Node, Point};
 
-use super::fixtures::{Fixture, RustFixture};
+use super::fixtures::{Fixture, RustLiteralFixture};
 use super::validation::{Nodes, index_nodes, node_at};
 use super::{HarnessError, Parsed, SourceProbe, failure, require};
 
@@ -33,7 +33,7 @@ struct Expected {
 
 impl Expected {
     #[allow(clippy::too_many_lines)] // Keep each independent source family's bytes and map formulas together.
-    fn new(fixture: RustFixture, n: usize) -> Self {
+    fn new(fixture: RustLiteralFixture, n: usize) -> Self {
         let mut expected = Self {
             source: Vec::new(),
             text: String::new(),
@@ -41,10 +41,10 @@ impl Expected {
             fragments: Vec::new(),
             function: 0..0,
             depth: 0,
-            split: fixture == RustFixture::EscapesSplit,
+            split: fixture == RustLiteralFixture::EscapesSplit,
         };
         match fixture {
-            RustFixture::Mixed => {
+            RustLiteralFixture::Mixed => {
                 expected.source = b"/**\xe2\x80\x83* a\n * b*/\n#[doc = \"z\"]\n".repeat(n);
                 expected.source.extend_from_slice(b"fn f() { //!inner\n}");
                 expected.text = format!("{}inner", "\u{2003}* a\n * b\nz\n".repeat(n));
@@ -73,8 +73,8 @@ impl Expected {
                 ));
                 expected.function = 30 * n..30 * n + 19;
             }
-            RustFixture::Cooked | RustFixture::Raw => {
-                let raw = fixture == RustFixture::Raw;
+            RustLiteralFixture::Cooked | RustLiteralFixture::Raw => {
+                let raw = fixture == RustLiteralFixture::Raw;
                 expected.source.extend_from_slice(if raw {
                     b"#[doc = r###\""
                 } else {
@@ -108,12 +108,12 @@ impl Expected {
                 ));
                 expected.function = 7 * n + end + 1..7 * n + end + 10;
             }
-            RustFixture::AttributeWidth
-            | RustFixture::AttributeDepth
-            | RustFixture::AttributeDepthWidth => {
+            RustLiteralFixture::AttributeWidth
+            | RustLiteralFixture::AttributeDepth
+            | RustLiteralFixture::AttributeDepthWidth => {
                 let (d, w) = match fixture {
-                    RustFixture::AttributeWidth => (0, n),
-                    RustFixture::AttributeDepth => (n, 1),
+                    RustLiteralFixture::AttributeWidth => (0, n),
+                    RustLiteralFixture::AttributeDepth => (n, 1),
                     _ => (n, n),
                 };
                 expected.depth = d;
@@ -140,7 +140,7 @@ impl Expected {
                 }
                 expected.function = 7 * d + 13 * w..7 * d + 13 * w + 9;
             }
-            RustFixture::EscapesContiguous | RustFixture::EscapesSplit => {
+            RustLiteralFixture::EscapesContiguous | RustLiteralFixture::EscapesSplit => {
                 expected.source.extend_from_slice(b"#[doc = \"");
                 expected.source.extend_from_slice(&b"\\x41".repeat(n));
                 expected.source.extend_from_slice(b"\"] fn f() {}");
@@ -499,7 +499,7 @@ fn validate_with<'s>(
     index: &DocumentationIndex<'s>,
     evidence: &EvidenceCheck<impl Fn(EvidenceRole, NodeEvidence<'s>) -> NodeEvidence<'s>>,
 ) -> Result<(), HarnessError> {
-    let Fixture::Rust(fixture) = probe.fixture else {
+    let Fixture::RustLiteral(fixture) = probe.fixture else {
         return Err(HarnessError(format!("{} has no Rust oracle", probe.id)));
     };
     let expected = Expected::new(fixture, n);
