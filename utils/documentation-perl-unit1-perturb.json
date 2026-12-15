@@ -502,8 +502,8 @@
     {
       "name": "perl-recovery-node-does-not-withhold",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        } else if node.is_error() || node.is_missing() {\n            self.settled = Some(RECOVERY);\n",
-      "new": "        } else if false {\n            self.settled = Some(RECOVERY);\n",
+      "old": "        } else if node.is_error() || node.is_missing() {\n            self.remaining_blocks_reason = Some(RECOVERY);\n",
+      "new": "        } else if false {\n            self.remaining_blocks_reason = Some(RECOVERY);\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_recovery_node_is_withheld", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
     {
@@ -528,9 +528,9 @@
       "expect": ["documentation::collector::perl_tests::perl_pod_before_the_first_recovery_node_is_read"]
     },
     {
-      "name": "perl-settled-doubt-is-forgotten",
+      "name": "perl-remaining-blocks-reason-is-forgotten",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        if self.settled.is_some() {\n            // Every later block is withheld: nothing more is read.\n",
+      "old": "        if self.remaining_blocks_reason.is_some() {\n            // Every later block is withheld: nothing more is read.\n",
       "new": "        if false {\n            // Every later block is withheld: nothing more is read.\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_recovery_node_is_withheld", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans", "documentation::collector::perl_tests::perl_many_literals_cost_linear_work"]
     },
@@ -635,8 +635,8 @@
     {
       "name": "perl-misread-format-is-trusted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        } else if self.last_line.take().is_some() {\n            self.settled = Some(FORMAT);\n",
-      "new": "        } else if self.last_line.take().is_some() && false {\n            self.settled = Some(FORMAT);\n",
+      "old": "        } else if self.last_line.take().is_some() {\n            self.remaining_blocks_reason = Some(FORMAT);\n",
+      "new": "        } else if self.last_line.take().is_some() && false {\n            self.remaining_blocks_reason = Some(FORMAT);\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_in_a_format_is_withheld"]
     },
     {

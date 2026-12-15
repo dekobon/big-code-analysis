@@ -41,8 +41,9 @@ const HIDDEN_LITERAL: &str = "POD may stand after a quote-like literal that perl
 /// What the walk has entered so far that makes a later block doubtful.
 #[derive(Debug, Default)]
 pub(super) struct Doubt {
-    /// Why every later block is doubtful: the first such place in the tree.
-    settled: Option<&'static str>,
+    /// The latched reason every remaining POD block is withheld: the first
+    /// such place in the tree.
+    remaining_blocks_reason: Option<&'static str>,
     /// The last format, from its keyword to the end of its last line.
     format: Range<usize>,
     /// The `.` that ends that format, until the walk enters a node there.
@@ -88,8 +89,8 @@ impl Doubt {
 
     /// Why a block that starts at `start` is not read.
     pub(super) fn reason(&self, start: usize) -> Option<&'static str> {
-        if self.settled.is_some() {
-            self.settled
+        if self.remaining_blocks_reason.is_some() {
+            self.remaining_blocks_reason
         } else if start < self.format.end {
             Some(FORMAT)
         } else {
@@ -104,10 +105,10 @@ impl Doubt {
         budget: &B,
     ) -> Result<(), B::Error> {
         let start = node.start_byte();
-        if self.settled.is_some() {
+        if self.remaining_blocks_reason.is_some() {
             // Every later block is withheld: nothing more is read.
         } else if node.is_error() || node.is_missing() {
-            self.settled = Some(RECOVERY);
+            self.remaining_blocks_reason = Some(RECOVERY);
         } else if start < self.format.end {
             // Picture text: the grammar's reading of it says nothing, except
             // whether a node starts at the dot of the format's last line.
@@ -115,9 +116,9 @@ impl Doubt {
                 self.last_line = None;
             }
         } else if self.last_line.take().is_some() {
-            self.settled = Some(FORMAT);
+            self.remaining_blocks_reason = Some(FORMAT);
         } else {
-            self.settled = self.code(source, node, budget)?;
+            self.remaining_blocks_reason = self.code(source, node, budget)?;
         }
         Ok(())
     }
