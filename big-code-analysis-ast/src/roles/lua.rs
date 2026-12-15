@@ -10,7 +10,7 @@ use crate::lang_helpers::doc_comment::{
 };
 use crate::lang_helpers::doc_text::ldoc_opener_with_budget;
 use crate::node::child;
-use crate::recognition::NativeRules;
+use crate::recognition::SourceProfileRules;
 use crate::role_table;
 use crate::work::budget::{NoBudget, WorkBudget, infallible};
 use crate::{Ancestors, Lua, LuaCode, Node};
@@ -189,7 +189,7 @@ pub(crate) fn opens_with_budget<'a, B: WorkBudget>(
     }
     if let Some(head) = ancestors.siblings_before_with_budget(node, budget)?.next()
         && LuaCode::is_comment(&head)
-        && run_continues_with_budget::<NativeRules<LuaCode>, _>(&head, node, code, budget)?
+        && run_continues_with_budget::<SourceProfileRules<LuaCode>, _>(&head, node, code, budget)?
     {
         return ldoc_opener_with_budget(node_bytes(&head, code), budget);
     }

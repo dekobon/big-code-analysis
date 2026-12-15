@@ -64,7 +64,7 @@ fn compare<T: Checker>(lang: LANG, name: &str, source: &[u8], recovery: &Recover
             return;
         }
         let old = range(run_first_member::<T>(node, source, ancestors));
-        let scanned = infallible(collect_positional_prefix::<PublicRules<T>, _>(
+        let scanned = infallible(collect_positional_prefix::<CheckerRules<T>, _>(
             node,
             source,
             ancestors,

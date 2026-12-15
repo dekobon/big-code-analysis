@@ -1,6 +1,6 @@
 //! The candidate view, LOC or source, through which the rules read a comment.
 
-use super::{PublicRules, SourceRules};
+use super::{CheckerRules, RecognitionRules};
 use crate::node::WordSlot;
 use crate::source::SourceContext;
 use crate::work::budget::{NoBudget, WorkBudget, infallible};
@@ -18,7 +18,7 @@ pub(crate) enum CandidateView<'s> {
 }
 
 impl CandidateView<'_> {
-    pub(crate) fn marker_with_budget<R: SourceRules, B: WorkBudget>(
+    pub(crate) fn marker_with_budget<R: RecognitionRules, B: WorkBudget>(
         self,
         node: &Node,
         code: &[u8],
@@ -52,7 +52,7 @@ impl CandidateView<'_> {
     }
 
     pub(crate) fn marker<T: Checker>(self, node: &Node, code: &[u8], ancestors: Ancestors) -> bool {
-        infallible(self.marker_with_budget::<PublicRules<T>, _>(node, code, ancestors, &NoBudget))
+        infallible(self.marker_with_budget::<CheckerRules<T>, _>(node, code, ancestors, &NoBudget))
     }
 }
 

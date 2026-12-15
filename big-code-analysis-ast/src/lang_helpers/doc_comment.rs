@@ -13,7 +13,7 @@ use crate::checker::Checker;
 use crate::node::{Ancestors, FoldLane, Node};
 use crate::recognition::RunEnd;
 use crate::recognition::{CandidateView, loc_marker};
-use crate::recognition::{PublicRules, SourceRules, source_target};
+use crate::recognition::{CheckerRules, RecognitionRules, candidate_target_with_budget};
 use crate::work::budget::{self as work, NoBudget, WorkBudget, infallible};
 
 /// How a language's tool attaches a doc comment to the declaration after
@@ -472,7 +472,7 @@ fn stretch_end<'a, T: Checker>(
     ancestors: Ancestors<'a, '_>,
     skips: for<'b> fn(&Node<'a>, Ancestors<'a, 'b>) -> bool,
 ) -> StretchEnd<'a> {
-    infallible(stretch_end_with_budget::<PublicRules<T>, _>(
+    infallible(stretch_end_with_budget::<CheckerRules<T>, _>(
         comment,
         code,
         ancestors,
@@ -488,7 +488,7 @@ fn stretch_end<'a, T: Checker>(
 /// whether it is read past, and only once the binding's own `skips` and
 /// [`Checker::is_doc_target`] have passed on it, so a binding that decides
 /// errors itself (Doxygen's) keeps its reading.
-pub(crate) fn stretch_end_with_budget<'a, R: SourceRules, B: WorkBudget>(
+pub(crate) fn stretch_end_with_budget<'a, R: RecognitionRules, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -531,7 +531,7 @@ pub(crate) fn stretch_end_with_budget<'a, R: SourceRules, B: WorkBudget>(
     Ok(match target {
         Some(target) if R::Checker::is_comment(&target) => StretchEnd::Undecided,
         Some(target)
-            if source_target::<R, _>(view, &target, code, ancestors, budget)?
+            if candidate_target_with_budget::<R, _>(view, &target, code, ancestors, budget)?
                 || (target.is_error()
                     && error_holds_target_with_budget::<R, _>(
                         &target, code, ancestors, view, budget,
@@ -616,7 +616,7 @@ fn collect_stretch<'a, T: Checker>(
     ancestors: Ancestors<'a, '_>,
     skips: for<'b> fn(&Node<'a>, Ancestors<'a, 'b>) -> bool,
 ) -> CollectedStretch<'a> {
-    infallible(collect_stretch_with_budget::<PublicRules<T>, _>(
+    infallible(collect_stretch_with_budget::<CheckerRules<T>, _>(
         comment,
         code,
         ancestors,
@@ -626,7 +626,7 @@ fn collect_stretch<'a, T: Checker>(
     ))
 }
 
-pub(crate) fn collect_stretch_with_budget<'a, R: SourceRules, B: WorkBudget>(
+pub(crate) fn collect_stretch_with_budget<'a, R: RecognitionRules, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -686,7 +686,7 @@ pub(crate) fn collect_stretch_with_budget<'a, R: SourceRules, B: WorkBudget>(
 /// error between the item's doc comment and the rest of it. Given the
 /// benefit of the doubt, as Doxygen's binding gives one (`doxygen_skips`),
 /// rather than dropping the doc comment on a parse failure.
-fn read_past_error_with_budget<'a, R: SourceRules, B: WorkBudget>(
+fn read_past_error_with_budget<'a, R: RecognitionRules, B: WorkBudget>(
     node: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -694,7 +694,7 @@ fn read_past_error_with_budget<'a, R: SourceRules, B: WorkBudget>(
     budget: &B,
 ) -> Result<bool, B::Error> {
     Ok(node.is_error()
-        && !source_target::<R, _>(view, node, code, ancestors, budget)?
+        && !candidate_target_with_budget::<R, _>(view, node, code, ancestors, budget)?
         && !error_holds_target_with_budget::<R, _>(node, code, ancestors, view, budget)?)
 }
 
@@ -708,7 +708,7 @@ fn read_past_error_with_budget<'a, R: SourceRules, B: WorkBudget>(
 /// chain the children are judged with none, which a target test that
 /// climbs pays for at `O(depth)`; every production walk lends one, so
 /// only a test reaches that fallback.
-fn error_holds_target_with_budget<'a, R: SourceRules, B: WorkBudget>(
+fn error_holds_target_with_budget<'a, R: RecognitionRules, B: WorkBudget>(
     error: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -719,7 +719,9 @@ fn error_holds_target_with_budget<'a, R: SourceRules, B: WorkBudget>(
     let inside = under.get();
     for child in error.children() {
         budget.step()?;
-        if child.is_named() && source_target::<R, _>(view, &child, code, inside, budget)? {
+        if child.is_named()
+            && candidate_target_with_budget::<R, _>(view, &child, code, inside, budget)?
+        {
             return Ok(true);
         }
     }
@@ -957,7 +959,7 @@ pub(crate) fn leading_doc_run<'a, T: Checker>(
 /// one: asked about a code node, it reports that the comment on the row
 /// below continues the code's run, which once let a backward scan run
 /// to the top of the file for every LDoc block (#1597).
-pub(crate) fn run_continues_with_budget<R: SourceRules, B: WorkBudget>(
+pub(crate) fn run_continues_with_budget<R: RecognitionRules, B: WorkBudget>(
     comment: &Node,
     next: &Node,
     code: &[u8],
@@ -1032,7 +1034,7 @@ fn positional_run<'a, T: Checker>(
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
 ) -> Option<PositionalRun<'a>> {
-    infallible(positional_run_with_budget::<PublicRules<T>, _>(
+    infallible(positional_run_with_budget::<CheckerRules<T>, _>(
         comment,
         code,
         ancestors,
@@ -1041,7 +1043,7 @@ fn positional_run<'a, T: Checker>(
     ))
 }
 
-pub(crate) fn positional_run_with_budget<'a, R: SourceRules, B: WorkBudget>(
+pub(crate) fn positional_run_with_budget<'a, R: RecognitionRules, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -1107,7 +1109,7 @@ struct RunStart<'a> {
     prefix_gap: bool,
 }
 
-fn collect_positional_prefix<'a, R: SourceRules, B: WorkBudget>(
+fn collect_positional_prefix<'a, R: RecognitionRules, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -1257,7 +1259,7 @@ mod tests {
         code: &[u8],
         ancestors: Ancestors<'a, '_>,
     ) -> bool {
-        infallible(read_past_error_with_budget::<PublicRules<T>, _>(
+        infallible(read_past_error_with_budget::<CheckerRules<T>, _>(
             node,
             code,
             ancestors,
@@ -1272,7 +1274,7 @@ mod tests {
         code: &[u8],
         ancestors: Ancestors<'a, '_>,
     ) -> bool {
-        infallible(error_holds_target_with_budget::<PublicRules<T>, _>(
+        infallible(error_holds_target_with_budget::<CheckerRules<T>, _>(
             node,
             code,
             ancestors,

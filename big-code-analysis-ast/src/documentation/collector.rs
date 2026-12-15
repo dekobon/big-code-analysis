@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use super::budget::{CollectionBudget, WorkBudget};
 use super::canonical::{CanonicalNodes, NodeId, Projection};
 use super::owner_sets::{AssociationOwners, OwnerSet, SetReferrers};
-use super::recognition::{NativeRules, SourceRules};
+use super::recognition::{RecognitionRules, SourceProfileRules};
 use super::streaming::{markers, positional};
 use super::*;
 use crate::lang_helpers::tcl_scan::CommandScan;
@@ -185,7 +185,7 @@ impl<'s> Builder<'s> {
     }
 }
 
-// `NativeRules::target` without the TS export/ambient exclusion: the owner
+// `SourceProfileRules::target` without the TS export/ambient exclusion: the owner
 // test for a child of a wrapper.
 fn wrapped_target<'s, T: Checker + crate::traits::LanguageInfo>(
     node: &Node<'s>,
@@ -200,7 +200,7 @@ fn wrapped_target<'s, T: Checker + crate::traits::LanguageInfo>(
         crate::LANG::Tsx => {
             crate::roles::tsx::doc_target_with_budget(node, code, ancestors, budget)
         }
-        _ => NativeRules::<T>::target(node, code, ancestors, budget),
+        _ => SourceProfileRules::<T>::target(node, code, ancestors, budget),
     }
 }
 
@@ -540,7 +540,7 @@ impl<'s> Builder<'s> {
         } else if wrapper_child {
             wrapped_target::<T>(node, self.index.source.bytes(), ancestors, budget)?
         } else {
-            NativeRules::<T>::target(node, self.index.source.bytes(), ancestors, budget)?
+            SourceProfileRules::<T>::target(node, self.index.source.bytes(), ancestors, budget)?
         };
         if qualifies || super::forms::slot_candidate(profile, node.kind()) {
             if is_wrapper(profile, node.kind())
@@ -608,7 +608,7 @@ impl<'s> Builder<'s> {
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let mut first = None;
-        positional::source_comment_with_budget::<NativeRules<T>, CollectionBudget>(
+        positional::source_comment_with_budget::<SourceProfileRules<T>, CollectionBudget>(
             node,
             ancestors,
             &mut positional::SourceRequest {
@@ -676,7 +676,7 @@ impl<'s> Builder<'s> {
             return Ok(());
         }
         let mut marker_runs = Vec::new();
-        markers::source_comment_with_budget::<NativeRules<T>, _>(
+        markers::source_comment_with_budget::<SourceProfileRules<T>, _>(
             node,
             ancestors,
             &mut markers::SourceRequest {
@@ -690,7 +690,7 @@ impl<'s> Builder<'s> {
             self.marker_run(run, budget)?;
         }
         let mut positional_runs = Vec::new();
-        positional::source_comment_with_budget::<NativeRules<T>, _>(
+        positional::source_comment_with_budget::<SourceProfileRules<T>, _>(
             node,
             ancestors,
             &mut positional::SourceRequest {

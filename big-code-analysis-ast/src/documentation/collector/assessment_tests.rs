@@ -235,7 +235,7 @@ fn no_local<T: crate::Checker + crate::LanguageInfo>(source: &[u8]) {
     parser.root_node().act_on_node(&mut |node, ancestors| {
         if T::is_comment(node) {
             streaming::markers::source_comment_with_budget::<
-                crate::documentation::recognition::NativeRules<T>,
+                crate::documentation::recognition::SourceProfileRules<T>,
                 _,
             >(
                 node,

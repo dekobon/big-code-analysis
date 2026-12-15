@@ -6,7 +6,7 @@ use crate::lang_helpers::doc_comment::{lua_long_comment, node_bytes, run_continu
 use crate::lang_helpers::doc_text;
 use crate::node::child;
 use crate::recognition::CandidateView;
-use crate::recognition::NativeRules;
+use crate::recognition::SourceProfileRules;
 use crate::work::budget::{NoBudget, WorkBudget, infallible};
 use crate::work::bytes as scan;
 
@@ -79,7 +79,9 @@ fn lua_block_text_with_budget<'a, B: WorkBudget>(
         };
         found.read_with_budget(spelling, budget)?;
         if let Some(next) = after.next()
-            && run_continues_with_budget::<NativeRules<LuaCode>, _>(&member, &next, code, budget)?
+            && run_continues_with_budget::<SourceProfileRules<LuaCode>, _>(
+                &member, &next, code, budget,
+            )?
         {
             member = next;
         } else {
@@ -208,7 +210,7 @@ fn lua_first_block_with_budget<'a, B: WorkBudget>(
         // comment test too: it opens its run.
         let opens_run = if let Some(above) = before.peek() {
             !(LuaCode::is_comment(above)
-                && run_continues_with_budget::<NativeRules<LuaCode>, _>(
+                && run_continues_with_budget::<SourceProfileRules<LuaCode>, _>(
                     above, &sibling, code, budget,
                 )?)
         } else {

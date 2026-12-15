@@ -34,7 +34,7 @@
     {
       "name": "blank-row-keeps-target-below",
       "file": "big-code-analysis-ast/src/recognition.rs",
-      "old": "            _ => PublicRules::<T>::below(end_row, row),",
+      "old": "            _ => CheckerRules::<T>::below(end_row, row),",
       "new": "            _ => row >= end_row.saturating_add(1),",
       "expect": ["documentation::collector::go_tests::go_blank_source_row_detaches_a_run", "documentation::collector::go_tests::go_line_endings_and_the_end_of_the_file"]
     },

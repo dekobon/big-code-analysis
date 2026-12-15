@@ -47,7 +47,8 @@ macro_rules! per_doxygen_row {
     };
 }
 
-pub(crate) trait SourceRules {
+/// Recognition and attachment operations shared by the LOC and source candidate views.
+pub(crate) trait RecognitionRules {
     type Checker: Checker;
     fn separately_assessed_trivia(_node: &Node<'_>) -> bool {
         false
@@ -113,10 +114,18 @@ pub(crate) trait SourceRules {
     fn ends<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error>;
 }
 
-pub(crate) struct PublicRules<T>(PhantomData<T>);
-pub(crate) struct NativeRules<T>(PhantomData<T>);
+/// Adapts infallible `Checker` hooks for shared recognition; used by LOC and as the
+/// source-profile fallback.
+pub(crate) struct CheckerRules<T>(PhantomData<T>);
+/// Budget-aware per-language recognition for source-documentation extraction, with
+/// `Checker` fallbacks.
+///
+/// Lua's LOC runs also call its `ends` and `joins`, through `run_continues_with_budget`
+/// in `checker/lua.rs` and `roles/lua.rs`, so a change to either that reaches the Lua
+/// case can move Lua DLOC.
+pub(crate) struct SourceProfileRules<T>(PhantomData<T>);
 
-impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
+impl<T: Checker + crate::traits::LanguageInfo> RecognitionRules for SourceProfileRules<T> {
     type Checker = T;
     fn separately_assessed_trivia(node: &Node<'_>) -> bool {
         // Attribute interiors have their own occurrence/content assessment; only intervening gaps break binding.
@@ -137,7 +146,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             // YARD's `insert_comments` asks a statement for a block that ends
             // on the row above it, then on the row above that.
             LANG::Ruby => crate::checker::ruby::yard_reaches(end_row, row),
-            _ => PublicRules::<T>::below(end_row, row),
+            _ => CheckerRules::<T>::below(end_row, row),
         }
     }
     fn detached<B: WorkBudget>(
@@ -149,7 +158,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         if T::lang() == LANG::Ruby {
             crate::checker::ruby::source_documents_nothing(first, last, code, budget)
         } else {
-            PublicRules::<T>::detached(first, last, code, budget)
+            CheckerRules::<T>::detached(first, last, code, budget)
         }
     }
     fn trailing<'s, 'c, B: WorkBudget>(
@@ -161,7 +170,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         if T::lang() == LANG::Ruby {
             crate::checker::ruby::source_trailing_with_budget(comment, ancestors, code, budget)
         } else {
-            PublicRules::<T>::trailing(comment, ancestors, code, budget)
+            CheckerRules::<T>::trailing(comment, ancestors, code, budget)
         }
     }
     fn joins(prev: &Node<'_>, next: &Node<'_>) -> bool {
@@ -171,7 +180,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             prev.as_tree_sitter().start_position().column
                 == next.as_tree_sitter().start_position().column
         } else {
-            PublicRules::<T>::joins(prev, next)
+            CheckerRules::<T>::joins(prev, next)
         }
     }
     fn marker<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
@@ -228,7 +237,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
                     crate::roles::tsx::doc_target_with_budget(node, code, ancestors, budget)
                 }
                 LANG::Python => Ok(crate::lang_helpers::python::python_is_docstring_owner(node)),
-                _ => PublicRules::<T>::target(node, code, ancestors, budget),
+                _ => CheckerRules::<T>::target(node, code, ancestors, budget),
             }
         })
     }
@@ -255,7 +264,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             LANG::Typescript | LANG::Tsx => {
                 Ok(Some(!doc_text::tsdoc_module_with_budget(bytes, budget)?))
             }
-            _ => PublicRules::<T>::forward(node, context, ancestors, budget),
+            _ => CheckerRules::<T>::forward(node, context, ancestors, budget),
         }
     }
     fn skips<'s, B: WorkBudget>(
@@ -266,14 +275,14 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
         per_doxygen_row!(|Row| doxygen::doxygen_skips_with_budget::<Row, _>(
             node, ancestors, budget
         ))
-        .unwrap_or_else(|| PublicRules::<T>::skips(node, ancestors, budget))
+        .unwrap_or_else(|| CheckerRules::<T>::skips(node, ancestors, budget))
     }
     fn gathers<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
         per_doxygen_row!(|_Row| doxygen::doxygen_standalone_with_budget(
             node_bytes(node, code),
             budget,
         ))
-        .unwrap_or_else(|| PublicRules::<T>::gathers(node, code, budget))
+        .unwrap_or_else(|| CheckerRules::<T>::gathers(node, code, budget))
     }
     fn opener<'s, B: WorkBudget>(
         run: &RunContext<'_, 's>,
@@ -288,7 +297,7 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             LANG::Bash => Ok(Ok(crate::lang_helpers::shdoc::opener_with_budget(
                 run, budget,
             )?)),
-            _ => PublicRules::<T>::opener(run, ancestors, budget),
+            _ => CheckerRules::<T>::opener(run, ancestors, budget),
         }
     }
     fn directive<B: WorkBudget>(
@@ -301,19 +310,19 @@ impl<T: Checker + crate::traits::LanguageInfo> SourceRules for NativeRules<T> {
             LANG::Go => doc_text::go_directive_with_budget(bytes, budget),
             LANG::Ruby => doc_text::ruby_magic_comment_with_budget(bytes, budget),
             LANG::Bash => crate::lang_helpers::shdoc::directive_with_budget(node, code, budget),
-            _ => PublicRules::<T>::directive(node, code, budget),
+            _ => CheckerRules::<T>::directive(node, code, budget),
         }
     }
     fn ends<B: WorkBudget>(node: &Node<'_>, code: &[u8], budget: &B) -> Result<bool, B::Error> {
         if T::lang() == LANG::Lua && T::is_comment(node) {
             doc_text::lua_long_comment_with_budget(node_bytes(node, code), budget)
         } else {
-            PublicRules::<T>::ends(node, code, budget)
+            CheckerRules::<T>::ends(node, code, budget)
         }
     }
 }
 
-impl<T: Checker> SourceRules for PublicRules<T> {
+impl<T: Checker> RecognitionRules for CheckerRules<T> {
     type Checker = T;
     fn start_row<B: WorkBudget>(node: &Node<'_>, _: &B) -> Result<usize, B::Error> {
         Ok(T::doc_target_start_row(node))
@@ -365,7 +374,8 @@ impl<T: Checker> SourceRules for PublicRules<T> {
     }
 }
 
-pub(crate) fn source_target<'s, R: SourceRules, B: WorkBudget>(
+/// Tests target eligibility under the requested LOC or source candidate view.
+pub(crate) fn candidate_target_with_budget<'s, R: RecognitionRules, B: WorkBudget>(
     view: CandidateView<'_>,
     node: &Node<'s>,
     code: &[u8],

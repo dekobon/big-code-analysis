@@ -425,7 +425,7 @@ fn ruby_yard_scope_uses_actual_wrapper_context() {
 #[test]
 fn lua_native_run_across_a_blank_row_still_ends_at_the_blank_row() {
     use crate::documentation::budget::NoBudget;
-    use crate::documentation::recognition::NativeRules;
+    use crate::documentation::recognition::SourceProfileRules;
     // The collector's rules attach an LDoc block across a blank row; the run still
     // records that a blank row, not the item, ends it.
     let parser = parse(LANG::Lua, b"module(\"m\")\n--- a\n\nfunction f() end");
@@ -433,7 +433,7 @@ fn lua_native_run_across_a_blank_row_still_ends_at_the_blank_row() {
     let mut result = Vec::new();
     parser.root_node().act_on_node(&mut |node, ancestors| {
         if crate::LuaCode::is_comment(node) {
-            source_comment_with_budget::<NativeRules<crate::LuaCode>, _>(
+            source_comment_with_budget::<SourceProfileRules<crate::LuaCode>, _>(
                 node,
                 ancestors,
                 &mut SourceRequest {

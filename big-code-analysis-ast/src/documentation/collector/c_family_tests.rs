@@ -2406,7 +2406,7 @@ fn select_last_comment<'s>(
     let ancestors = crate::Ancestors::known(&chain);
     let mut output = Vec::new();
     crate::documentation::streaming::markers::source_comment_with_budget::<
-        crate::documentation::recognition::NativeRules<crate::CCode>,
+        crate::documentation::recognition::SourceProfileRules<crate::CCode>,
         _,
     >(
         &comment,

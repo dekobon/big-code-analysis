@@ -41,15 +41,15 @@
     {
       "name": "collector-bypasses-fallible-marker-kernel",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "markers::source_comment_with_budget::<NativeRules<T>, _>(",
-      "new": "markers::source_comment_with_budget::<crate::documentation::recognition::PublicRules<T>, _>(",
+      "old": "markers::source_comment_with_budget::<SourceProfileRules<T>, _>(",
+      "new": "markers::source_comment_with_budget::<crate::documentation::recognition::CheckerRules<T>, _>(",
       "expect": ["documentation::collector::cancellation_tests::jsdoc_single_line_cancels_inside_virtual_classifier"]
     },
     {
       "name": "collector-bypasses-fallible-positional-kernel",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
-      "old": "positional::source_comment_with_budget::<NativeRules<T>, _>(",
-      "new": "positional::source_comment_with_budget::<crate::documentation::recognition::PublicRules<T>, _>(",
+      "old": "positional::source_comment_with_budget::<SourceProfileRules<T>, _>(",
+      "new": "positional::source_comment_with_budget::<crate::documentation::recognition::CheckerRules<T>, _>(",
       "expect": ["documentation::collector::cancellation_tests::lua_single_line_cancels_inside_content_classifier"]
     },
     {

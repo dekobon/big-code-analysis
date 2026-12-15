@@ -3366,7 +3366,7 @@ fn stream_members(
     retain_directives: bool,
 ) -> Vec<(Range<usize>, bool, bool, bool)> {
     use crate::documentation::budget::NoBudget;
-    use crate::documentation::recognition::NativeRules;
+    use crate::documentation::recognition::SourceProfileRules;
     use crate::documentation::streaming::positional::{SourceRequest, source_comment_with_budget};
     use crate::traits::Search;
     let parser = parsed(source);
@@ -3374,7 +3374,7 @@ fn stream_members(
     let mut members = Vec::new();
     parser.root_node().act_on_node(&mut |node, ancestors| {
         if node.kind() == "comment" {
-            source_comment_with_budget::<NativeRules<crate::BashCode>, _>(
+            source_comment_with_budget::<SourceProfileRules<crate::BashCode>, _>(
                 node,
                 ancestors,
                 &mut SourceRequest {
@@ -6236,9 +6236,9 @@ fn nodes_of<'a>(parser: &'a AnyParser, kind: &str) -> Vec<crate::Node<'a>> {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn shdoc_rules_charge_the_budget_they_are_given() {
-    use crate::documentation::recognition::{NativeRules, SourceRules};
+    use crate::documentation::recognition::{RecognitionRules, SourceProfileRules};
     use crate::documentation::streaming::positional::{OpenerReason, RunContext};
-    type Rules = NativeRules<crate::BashCode>;
+    type Rules = SourceProfileRules<crate::BashCode>;
     let chainless = crate::Ancestors::unknown();
 
     // The directive rule: the `#!` row at byte 0 is told without a scan; any other
@@ -7015,7 +7015,7 @@ fn read_through<'a, B: WorkBudget>(
 fn bash_reading_charges_the_budget_it_is_given() {
     use super::shdoc::Reading;
     use crate::documentation::budget::NoBudget;
-    use crate::documentation::recognition::NativeRules;
+    use crate::documentation::recognition::SourceProfileRules;
     use crate::documentation::streaming::positional::{SourceRequest, source_comment_with_budget};
     let source = b"x=$(a)\n# @description x\n# @arg $1 y\n  f() { :; }\n";
     let parser = parsed(source);
@@ -7048,7 +7048,7 @@ fn bash_reading_charges_the_budget_it_is_given() {
             }
         }
         let mut run = None;
-        source_comment_with_budget::<NativeRules<crate::BashCode>, _>(
+        source_comment_with_budget::<SourceProfileRules<crate::BashCode>, _>(
             &last,
             crate::Ancestors::unknown(),
             &mut SourceRequest {
@@ -7225,9 +7225,9 @@ fn bash_withheld_run_charges_its_scan_to_the_collection_budget() {
 #[cfg(feature = "bash")]
 #[test]
 fn bash_brace_rule_costs_linear_work_in_the_rows_before_the_brace() {
-    use crate::documentation::recognition::{NativeRules, SourceRules};
+    use crate::documentation::recognition::{RecognitionRules, SourceProfileRules};
     use crate::documentation::streaming::positional::{OpenerReason, RunContext};
-    type Rules = NativeRules<crate::BashCode>;
+    type Rules = SourceProfileRules<crate::BashCode>;
     let mut charged = Vec::new();
     for blanks in [64, 512, 2048] {
         let mut source = b"# @description x\nf()\n".to_vec();

@@ -8,7 +8,7 @@ use super::markers::CandidateView;
 #[cfg(test)]
 use crate::documentation::budget::NoBudget;
 use crate::documentation::budget::WorkBudget;
-use crate::documentation::recognition::SourceRules;
+use crate::documentation::recognition::RecognitionRules;
 
 pub use doc_comment::{members_materialized, positional_runs_collected};
 crate::observation::counter!(evidence_built, cfg(any(test, feature = "test-support")));
@@ -100,7 +100,7 @@ fn source_comment<'s, T: Checker + crate::traits::LanguageInfo>(
     ancestors: Ancestors<'s, '_>,
     request: &mut SourceRequest<'_, 's>,
 ) -> Result<(), SourceError> {
-    source_comment_with_budget::<crate::documentation::recognition::NativeRules<T>, _>(
+    source_comment_with_budget::<crate::documentation::recognition::SourceProfileRules<T>, _>(
         comment, ancestors, request, &NoBudget,
     )
 }
@@ -111,7 +111,7 @@ fn source_comment<'s, T: Checker + crate::traits::LanguageInfo>(
 ///
 /// # Errors
 /// Rejects foreign parse context or invalid source ranges before emitting a run.
-pub(crate) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
+pub(crate) fn source_comment_with_budget<'s, R: RecognitionRules, B: WorkBudget>(
     comment: &Node<'s>,
     ancestors: Ancestors<'s, '_>,
     request: &mut SourceRequest<'_, 's>,
@@ -186,7 +186,7 @@ struct SourceMembers<'t, 'c> {
 }
 
 impl<'t, 'c> SourceMembers<'t, 'c> {
-    fn collect<R: SourceRules, B: WorkBudget>(
+    fn collect<R: RecognitionRules, B: WorkBudget>(
         run: &PositionalRun<'t>,
         ancestors: Ancestors<'t, 'c>,
         source: &SourceContext<'t>,
@@ -263,7 +263,7 @@ impl<'t, 'c> SourceDecision<'t, 'c> {
         }
     }
 
-    fn new<R: SourceRules, B: WorkBudget>(
+    fn new<R: RecognitionRules, B: WorkBudget>(
         run: &PositionalRun<'t>,
         collected: &SourceMembers<'t, 'c>,
         ancestors: Ancestors<'t, 'c>,
@@ -321,7 +321,7 @@ impl<'t, 'c> SourceDecision<'t, 'c> {
     }
 }
 
-fn source_members<'s, R: SourceRules, B: WorkBudget>(
+fn source_members<'s, R: RecognitionRules, B: WorkBudget>(
     collected: &SourceMembers<'s, '_>,
     selection: RunSelection,
     request: &SourceRequest<'_, 's>,

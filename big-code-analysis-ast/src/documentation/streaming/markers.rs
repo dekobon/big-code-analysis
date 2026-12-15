@@ -8,7 +8,7 @@ use crate::{Ancestors, Checker, Node};
 
 use super::super::{NodeEvidence, SourceContext, SourceError, SourcePieces};
 use crate::documentation::budget::{self as work, WorkBudget};
-use crate::documentation::recognition::SourceRules;
+use crate::documentation::recognition::RecognitionRules;
 
 pub(crate) use crate::recognition::{CandidateView, loc_marker};
 
@@ -111,7 +111,7 @@ impl ForwardAnswers {
 
     /// The answer for `node`, the stretch member at `at`. A node of no known
     /// position is asked afresh.
-    fn ask<'t, R: SourceRules, B: WorkBudget>(
+    fn ask<'t, R: RecognitionRules, B: WorkBudget>(
         &self,
         at: Option<usize>,
         node: &Node<'t>,
@@ -131,7 +131,7 @@ impl ForwardAnswers {
 }
 
 impl<'t> RunSelection<'t> {
-    fn select<R: SourceRules, B: WorkBudget>(
+    fn select<R: RecognitionRules, B: WorkBudget>(
         collected: &doc_comment::CollectedStretch<'t>,
         end: StretchEnd<'t>,
         binding: DocBinding,
@@ -229,7 +229,7 @@ impl<'t> RunSelection<'t> {
         })
     }
 
-    fn members<R: SourceRules, B: WorkBudget>(
+    fn members<R: RecognitionRules, B: WorkBudget>(
         &self,
         stretch: &[Node<'t>],
         binding: DocBinding,
@@ -342,7 +342,7 @@ fn source_comment<'s, T: Checker + crate::traits::LanguageInfo>(
     ancestors: Ancestors<'s, '_>,
     request: &mut SourceRequest<'_, 's>,
 ) -> Result<(), SourceError> {
-    source_comment_with_budget::<crate::documentation::recognition::NativeRules<T>, _>(
+    source_comment_with_budget::<crate::documentation::recognition::SourceProfileRules<T>, _>(
         comment,
         ancestors,
         request,
@@ -356,7 +356,11 @@ fn source_comment<'s, T: Checker + crate::traits::LanguageInfo>(
 ///
 /// # Errors
 /// Propagates source identity/range failures; no successful partial run is emitted.
-pub(in crate::documentation) fn source_comment_with_budget<'s, R: SourceRules, B: WorkBudget>(
+pub(in crate::documentation) fn source_comment_with_budget<
+    's,
+    R: RecognitionRules,
+    B: WorkBudget,
+>(
     comment: &Node<'s>,
     ancestors: Ancestors<'s, '_>,
     request: &mut SourceRequest<'_, 's>,
