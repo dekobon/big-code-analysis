@@ -75,12 +75,12 @@ fn workflow_reproduction_command_selects_the_confirmation_scope() {
     .unwrap() else {
         panic!("run")
     };
-    assert_eq!(args.scope, Scope::Legacy);
+    assert_eq!(args.scope, Scope::MetricsAndVcs);
     assert_eq!(args.rounds, 21);
 }
 
 #[test]
-fn inherited_workflow_retries_only_legacy_and_preserves_harness_errors() {
+fn inherited_workflow_retries_only_metrics_and_vcs_and_preserves_harness_errors() {
     let script = gate_script(&workflow());
     for (exits, expected_exit, expected_rounds, confirmation) in [
         ("0", 0, vec![11], false),
@@ -135,7 +135,7 @@ fn inherited_workflow_retries_only_legacy_and_preserves_harness_errors() {
                 let Action::Run(args) = parse_args(args).unwrap() else {
                     panic!("run")
                 };
-                assert_eq!(args.scope, Scope::Legacy);
+                assert_eq!(args.scope, Scope::MetricsAndVcs);
                 assert_eq!(args.mode, Mode::Gate);
                 args.rounds
             })

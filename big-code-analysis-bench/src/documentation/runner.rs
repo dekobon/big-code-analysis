@@ -19,7 +19,7 @@ use calibration::{calibrate, write_calibration};
 /// Exact-nanosecond report schema and premeasurement selection policy.
 const SOURCE_CALIBRATION_POLICY: &str = "source-batches-v2/powers-of-two-median-three";
 
-/// Target elapsed duration for source-only calibration; legacy calibration is unchanged.
+/// Target elapsed duration for source-only calibration; metric-walk and VCS calibration is unchanged.
 const SOURCE_TARGET_SAMPLE: Duration = Duration::from_millis(2);
 /// Maximum source repetitions in one batch.
 pub const SOURCE_MAX_ITERATIONS: u32 = 1 << 20;
@@ -64,7 +64,7 @@ pub struct SourceCell {
     pub ns_per_operation: f64,
 }
 
-/// Class-specific result. A ratio is never stored in a legacy exponent field.
+/// Class-specific result. A ratio is never stored in a metric-walk exponent field.
 #[derive(Clone, Copy, Debug)]
 pub struct Statistic {
     /// Which statistic `value` holds, from the probe's declared class.
@@ -113,7 +113,7 @@ impl SourceResult {
     }
 }
 
-/// Validated source report, kept separate from the legacy result collection.
+/// Validated source report, kept separate from the metric-walk and VCS result collection.
 #[derive(Clone, Debug)]
 pub struct SourceReport {
     /// Measured rounds per cell.
@@ -620,7 +620,7 @@ pub(super) fn statistic(
         values.push(cell.ns_per_operation / divisor);
     }
     let value = if class == StatisticClass::Exponent {
-        // The source fit intentionally has no legacy minimum-time floor.
+        // The source fit intentionally has no metric-walk minimum-time floor.
         let x: Vec<_> = cells.iter().map(|c| (c.size as f64).ln()).collect();
         let y: Vec<_> = values.iter().map(|v| v.ln()).collect();
         let mx = x.iter().sum::<f64>() / 3.0;

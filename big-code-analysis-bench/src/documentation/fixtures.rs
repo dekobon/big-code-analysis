@@ -355,6 +355,8 @@ pub const REGISTRY: &[SourceProbe] = &[
         LANG::Cpp,
         SMALL,
         Operation::Collect,
+        // The wording is frozen by `infrastructure_registry_preserves_every_original_cell_and_policy`;
+        // "legacy names" refers to the original fixture's name spellings.
         "grow names/references/docs/edges; distinct buckets, variable-width legacy names",
     ),
     probe(

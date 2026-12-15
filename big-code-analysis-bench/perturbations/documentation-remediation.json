@@ -32,16 +32,16 @@
     {
       "name": "initial workflow run implicitly selects all",
       "file": ".github/workflows/benchmark.yml",
-      "old": "--scope legacy --rounds 11",
+      "old": "--scope metrics-and-vcs --rounds 11",
       "new": "--rounds 11",
-      "expect": ["documentation::workflow_tests::inherited_workflow_retries_only_legacy_and_preserves_harness_errors"]
+      "expect": ["documentation::workflow_tests::inherited_workflow_retries_only_metrics_and_vcs_and_preserves_harness_errors"]
     },
     {
       "name": "workflow confirmation implicitly selects all",
       "file": ".github/workflows/benchmark.yml",
-      "old": "--scope legacy --rounds 21 \\",
+      "old": "--scope metrics-and-vcs --rounds 21 \\",
       "new": "--rounds 21 \\",
-      "expect": ["documentation::workflow_tests::inherited_workflow_retries_only_legacy_and_preserves_harness_errors"]
+      "expect": ["documentation::workflow_tests::inherited_workflow_retries_only_metrics_and_vcs_and_preserves_harness_errors"]
     },
     {
       "name": "suppress typed trailing failure rows",
@@ -60,7 +60,7 @@
     {
       "name": "workflow reproduction implicitly selects all",
       "file": ".github/workflows/benchmark.yml",
-      "old": "BENCH_ARGS='--scope legacy --rounds 21'",
+      "old": "BENCH_ARGS='--scope metrics-and-vcs --rounds 21'",
       "new": "BENCH_ARGS='--rounds 21'",
       "expect": ["documentation::workflow_tests::workflow_reproduction_command_selects_the_confirmation_scope"]
     },

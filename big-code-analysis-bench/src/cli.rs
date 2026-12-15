@@ -29,7 +29,7 @@ usage: cargo bench -p big-code-analysis-bench --bench scaling -- [options]
   --rounds N   measurement rounds per cell (default 7, odd in 1..=1023)
   --no-gate    full-size report, no performance verdict; harness failures still fail
   --smoke      small sizes, no verdict (the `cargo test` path)
-  --scope S    all (default), legacy, or source
+  --scope S    all (default), metrics-and-vcs, or source
   --help       this message
 ";
 
@@ -64,22 +64,22 @@ pub struct Args {
     pub scope: Scope,
 }
 
-/// Which registered workloads the combined entry point runs.
+/// Selects metric-walk/VCS probes, source-documentation probes, or both.
 #[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub enum Scope {
-    /// All legacy and source workloads.
+    /// Run both benchmark sets.
     All,
-    /// The unchanged metric-walk and VCS ladders.
-    Legacy,
-    /// Source-documentation ladders only.
+    /// Run metric-walk and VCS-ranking probes.
+    MetricsAndVcs,
+    /// Run source-documentation probes.
     Source,
 }
 
 impl Scope {
     /// Whether the metric-walk and VCS ladders run.
     #[must_use]
-    pub fn includes_legacy(self) -> bool {
-        matches!(self, Self::All | Self::Legacy)
+    pub fn includes_metrics_and_vcs(self) -> bool {
+        matches!(self, Self::All | Self::MetricsAndVcs)
     }
 
     /// Whether the source-documentation ladders run.
@@ -136,11 +136,11 @@ pub fn parse_args(argv: impl IntoIterator<Item = String>) -> Result<Action, Stri
             "--scope" => {
                 scope = match argv.next().as_deref() {
                     Some("all") => Scope::All,
-                    Some("legacy") => Scope::Legacy,
+                    Some("metrics-and-vcs") => Scope::MetricsAndVcs,
                     Some("source") => Scope::Source,
                     Some(other) => {
                         return Err(format!(
-                            "--scope requires all, legacy, or source; got {other}"
+                            "--scope requires all, metrics-and-vcs, or source; got {other}"
                         ));
                     }
                     None => return Err("--scope needs a value".to_owned()),
@@ -221,11 +221,15 @@ mod tests {
     fn scope_is_explicit_and_unknown_filters_fail_closed() {
         assert_eq!(parse(&[]).scope, Scope::All);
         assert_eq!(parse(&["--scope", "source"]).scope, Scope::Source);
-        assert_eq!(parse(&["--scope", "legacy"]).scope, Scope::Legacy);
+        assert_eq!(
+            parse(&["--scope", "metrics-and-vcs"]).scope,
+            Scope::MetricsAndVcs
+        );
         for argv in [
             vec!["cognitive"],
             vec!["--scope"],
             vec!["--scope", "soruce"],
+            vec!["--scope", "legacy"],
         ] {
             assert!(parse_args(argv.into_iter().map(str::to_owned)).is_err());
         }
@@ -233,7 +237,11 @@ mod tests {
             (vec!["--scope"], "--scope needs a value"),
             (
                 vec!["--scope", "soruce"],
-                "--scope requires all, legacy, or source; got soruce",
+                "--scope requires all, metrics-and-vcs, or source; got soruce",
+            ),
+            (
+                vec!["--scope", "legacy"],
+                "--scope requires all, metrics-and-vcs, or source; got legacy",
             ),
         ] {
             assert_eq!(
@@ -254,12 +262,16 @@ mod tests {
 
     #[test]
     fn scope_selects_each_registry_set() {
-        for (scope, legacy, source) in [
+        for (scope, metrics_and_vcs, source) in [
             (Scope::All, true, true),
-            (Scope::Legacy, true, false),
+            (Scope::MetricsAndVcs, true, false),
             (Scope::Source, false, true),
         ] {
-            assert_eq!(scope.includes_legacy(), legacy, "{scope:?}");
+            assert_eq!(
+                scope.includes_metrics_and_vcs(),
+                metrics_and_vcs,
+                "{scope:?}"
+            );
             assert_eq!(scope.includes_source(), source, "{scope:?}");
         }
     }

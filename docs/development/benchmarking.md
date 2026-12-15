@@ -75,13 +75,13 @@ Use these commands when changing documentation collection, rendering or prepared
 make bench-source                         # source class gate
 make bench-documentation                  # source Criterion measurements
 cargo bench -p big-code-analysis-bench --bench scaling -- --scope source --rounds 7
-cargo bench -p big-code-analysis-bench --bench scaling -- --scope legacy --rounds 7
+cargo bench -p big-code-analysis-bench --bench scaling -- --scope metrics-and-vcs --rounds 7
 cargo bench -p big-code-analysis-bench --bench scaling -- --scope source --no-gate
 cargo bench -p big-code-analysis-bench --bench scaling -- --scope source --smoke
 ```
 
 The scaling executable accepts `--scope source` for source-documentation workloads,
-`--scope legacy` for metric-walk and VCS ranking probes, and `--scope all` for both sets.
+`--scope metrics-and-vcs` for metric-walk and VCS ranking probes, and `--scope all` for both sets.
 The default is `all`. It prints the selected membership and rejects unknown scopes and
 positional filters. These scope options do not apply to the Criterion targets.
 
@@ -1892,7 +1892,7 @@ rather than red. Run `make bench-scaling` around any change to AST
 traversal, `Checker`, `Getter`, or a metric's `compute`.
 
 `.github/workflows/benchmark.yml` runs the gate quarterly and on
-`workflow_dispatch`, explicitly selecting `--scope legacy` for both its initial and confirmation
+`workflow_dispatch`, explicitly selecting `--scope metrics-and-vcs` for both its initial and confirmation
 runs. Its retry policy applies only to legacy probes. Source qualification uses the
 [separate predeclared policy](#source-documentation). The schedule mirrors
 [mutation testing](mutation_testing.md). It files an issue on a

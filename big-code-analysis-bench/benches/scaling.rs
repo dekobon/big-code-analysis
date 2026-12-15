@@ -1,4 +1,4 @@
-//! Combined legacy and source class gate. Arguments and reductions are library-tested.
+//! Combined metric-walk, VCS and source class gate. Arguments and reductions are library-tested.
 
 use std::process::ExitCode;
 
@@ -30,10 +30,10 @@ fn main() -> ExitCode {
     };
     let mode = effective_mode(args.mode, !cfg!(debug_assertions));
     eprintln!(
-        "scope {:?}, mode {:?}; legacy {} workloads, source {} workloads",
+        "scope {:?}, mode {:?}; metrics-and-vcs {} workloads, source {} workloads",
         args.scope,
         mode,
-        if args.scope.includes_legacy() {
+        if args.scope.includes_metrics_and_vcs() {
             PROBES.len() + VCS_PROBES.len()
         } else {
             0
@@ -44,7 +44,7 @@ fn main() -> ExitCode {
             0
         }
     );
-    let legacy = if args.scope.includes_legacy() {
+    let metrics_and_vcs = if args.scope.includes_metrics_and_vcs() {
         let (probes, ranking) = if mode == Mode::Smoke {
             (scaling::smoke_probes(PROBES), vcs::smoke_probes(VCS_PROBES))
         } else {
@@ -70,31 +70,34 @@ fn main() -> ExitCode {
                 }
                 Some(outcome)
             }
-            Err(error) => return harness_error(&error.to_string(), legacy, mode),
+            Err(error) => return harness_error(&error.to_string(), metrics_and_vcs, mode),
         }
     } else {
         None
     };
-    let report = CombinedReport { legacy, source };
-    let legacy_ids: Vec<_> = PROBES
+    let report = CombinedReport {
+        metrics_and_vcs,
+        source,
+    };
+    let metrics_and_vcs_ids: Vec<_> = PROBES
         .iter()
         .map(|p| p.name)
         .chain(VCS_PROBES.iter().map(|p| p.name))
         .collect();
     let source_ids: Vec<_> = REGISTRY.iter().map(|p| p.id).collect();
-    if let Err(error) = report.validate(args.scope, &legacy_ids, &source_ids) {
-        return harness_error(&error.to_string(), report.legacy, mode);
+    if let Err(error) = report.validate(args.scope, &metrics_and_vcs_ids, &source_ids) {
+        return harness_error(&error.to_string(), report.metrics_and_vcs, mode);
     }
     print!("{}", report.final_summary(mode));
     ExitCode::from(report.exit_code(mode))
 }
 
-/// Exit for a harness that could not run, first printing any legacy verdict
+/// Exit for a harness that could not run, first printing any metric-walk and VCS verdict
 /// already measured so a source failure cannot hide it.
-fn harness_error(error: &str, legacy: Option<scaling::Report>, mode: Mode) -> ExitCode {
-    if legacy.is_some() {
+fn harness_error(error: &str, metrics_and_vcs: Option<scaling::Report>, mode: Mode) -> ExitCode {
+    if metrics_and_vcs.is_some() {
         let measured = CombinedReport {
-            legacy,
+            metrics_and_vcs,
             source: None,
         };
         print!("{}", measured.final_summary(mode));

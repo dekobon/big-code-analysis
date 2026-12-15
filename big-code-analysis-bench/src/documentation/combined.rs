@@ -1,4 +1,4 @@
-//! Combined membership and exit semantics without changing legacy report types.
+//! Combined membership and exit semantics without changing the metric-walk and VCS report types.
 
 use super::runner::SourceReport;
 use super::{HarnessError, require};
@@ -8,8 +8,9 @@ use std::fmt::Write;
 
 /// Independent result collections from the two scaling methods.
 pub struct CombinedReport {
-    /// Legacy exponents, preserving their library contract.
-    pub legacy: Option<scaling::Report>,
+    /// Results from the metric-walk and VCS-ranking probes.
+    /// These are exponents, which keep their library contract.
+    pub metrics_and_vcs: Option<scaling::Report>,
     /// Typed source statistics, or the abandoned source run.
     pub source: Option<SourceOutcome>,
 }
@@ -20,13 +21,13 @@ pub enum SourceOutcome {
     Measured(SourceReport),
     /// A source cell went over its work budget, which ends the source run
     /// before it has a report: one performance failure in a gate, like an
-    /// abandoned legacy walk.
+    /// abandoned metric-walk probe.
     Abandoned(HarnessError),
 }
 
 /// What a scaling gate makes of a source run: its report, an abandoned run that
 /// counts as one performance failure, or a harness error. A cell over its work
-/// budget is a verdict only in a gate run, as for a legacy walk; anywhere else
+/// budget is a verdict only in a gate run, as for a metric-walk probe; anywhere else
 /// it stays a harness error, like every other source failure. Only an
 /// optimized build runs a gate ([`crate::cli::effective_mode`]).
 ///
@@ -53,26 +54,26 @@ impl CombinedReport {
     pub fn validate(
         &self,
         scope: Scope,
-        legacy_ids: &[&str],
+        metrics_and_vcs_ids: &[&str],
         source_ids: &[&str],
     ) -> Result<(), HarnessError> {
         require(
-            self.legacy.is_some() == scope.includes_legacy(),
-            "legacy report scope mismatch",
+            self.metrics_and_vcs.is_some() == scope.includes_metrics_and_vcs(),
+            "metrics-and-vcs report scope mismatch",
         )?;
         require(
             self.source.is_some() == scope.includes_source(),
             "source report scope mismatch",
         )?;
-        if let Some(report) = &self.legacy {
+        if let Some(report) = &self.metrics_and_vcs {
             require(
-                legacy_ids
+                metrics_and_vcs_ids
                     .iter()
                     .copied()
                     .collect::<std::collections::HashSet<_>>()
                     .len()
-                    == legacy_ids.len(),
-                "duplicate expected legacy ID",
+                    == metrics_and_vcs_ids.len(),
+                "duplicate expected metrics-and-vcs ID",
             )?;
             require(
                 !report.probes.is_empty()
@@ -80,8 +81,8 @@ impl CombinedReport {
                         .probes
                         .iter()
                         .map(|p| p.name)
-                        .eq(legacy_ids.iter().copied()),
-                "legacy result membership mismatch",
+                        .eq(metrics_and_vcs_ids.iter().copied()),
+                "metrics-and-vcs result membership mismatch",
             )?;
         }
         if let Some(SourceOutcome::Measured(report)) = &self.source {
@@ -102,7 +103,9 @@ impl CombinedReport {
     /// Total performance failures across separate report collections.
     #[must_use]
     pub fn failures(&self) -> usize {
-        self.legacy.as_ref().map_or(0, |r| r.failures().len())
+        self.metrics_and_vcs
+            .as_ref()
+            .map_or(0, |r| r.failures().len())
             + match &self.source {
                 Some(SourceOutcome::Measured(report)) => report.failures().len(),
                 Some(SourceOutcome::Abandoned(_)) => 1,
@@ -130,12 +133,12 @@ impl CombinedReport {
             return format!("{mode:?}: no performance verdict\n");
         }
         let mut output = String::new();
-        if let Some(report) = &self.legacy {
+        if let Some(report) = &self.metrics_and_vcs {
             for result in report.failures() {
                 if let Some((size, elapsed)) = result.over_budget {
                     let _ = writeln!(
                         output,
-                        "FAIL legacy {}: abandoned size {size}, duration {elapsed:?} > budget {:?}; {}",
+                        "FAIL metrics-and-vcs {}: abandoned size {size}, duration {elapsed:?} > budget {:?}; {}",
                         result.name,
                         scaling::MAX_CELL_WALK,
                         result.rationale
@@ -143,7 +146,7 @@ impl CombinedReport {
                 } else {
                     let _ = writeln!(
                         output,
-                        "FAIL legacy {}: exponent {:.4} > bound {:.2}; {}",
+                        "FAIL metrics-and-vcs {}: exponent {:.4} > bound {:.2}; {}",
                         result.name, result.exponent, result.max_exponent, result.rationale
                     );
                 }
@@ -184,7 +187,7 @@ mod tests {
     use super::*;
 
     #[cfg(unix)]
-    fn legacy_failure(name: &'static str) -> scaling::ProbeReport {
+    fn metrics_and_vcs_failure(name: &'static str) -> scaling::ProbeReport {
         scaling::ProbeReport {
             name,
             exponent: 2.0,
@@ -282,7 +285,7 @@ mod tests {
             cell.batches[0].elapsed = Duration::from_millis(2);
             cell.batch_max = Duration::from_millis(2);
             let mut report = CombinedReport {
-                legacy: None,
+                metrics_and_vcs: None,
                 source: Some(SourceOutcome::Measured(source)),
             };
             report.validate(Scope::Source, &[], &ids).unwrap();
@@ -347,12 +350,12 @@ mod tests {
     fn final_failure_tail_identifies_early_failures_and_each_statistic() {
         let source = source_reports(true);
         source.validate_data().unwrap();
-        let legacy = scaling::Report {
+        let metrics_and_vcs = scaling::Report {
             rounds: 3,
             probes: vec![
-                legacy_failure("early-legacy"),
+                metrics_and_vcs_failure("early-metrics-and-vcs"),
                 scaling::ProbeReport {
-                    name: "abandoned-legacy",
+                    name: "abandoned-metrics-and-vcs",
                     cells: vec![],
                     exponent: 0.0,
                     max_exponent: 1.5,
@@ -362,7 +365,7 @@ mod tests {
             ],
         };
         let report = CombinedReport {
-            legacy: Some(legacy),
+            metrics_and_vcs: Some(metrics_and_vcs),
             source: Some(SourceOutcome::Measured(source)),
         };
         let Some(SourceOutcome::Measured(source)) = &report.source else {
@@ -370,7 +373,7 @@ mod tests {
         };
         let full = format!(
             "{}{}{}",
-            report.legacy.as_ref().unwrap(),
+            report.metrics_and_vcs.as_ref().unwrap(),
             source,
             report.final_summary(Mode::Gate)
         );
@@ -380,8 +383,8 @@ mod tests {
             .saturating_sub(super::super::workflow_tests::issue_tail_lines())..]
             .join("\n");
         for needle in [
-            "FAIL legacy early-legacy: exponent 2.0000 > bound 1.50; walk growth",
-            "FAIL legacy abandoned-legacy: abandoned size 256, duration 21s > budget 20s",
+            "FAIL metrics-and-vcs early-metrics-and-vcs: exponent 2.0000 > bound 1.50; walk growth",
+            "FAIL metrics-and-vcs abandoned-metrics-and-vcs: abandoned size 256, duration 21s > budget 20s",
             "documentation/cold/depth: exponent 2.0000",
             "documentation/prepared/owner: fixed-K ratio 16.0000",
             "documentation/prepared/late-map: log-map ratio 16.0000",
@@ -405,7 +408,7 @@ mod tests {
         let source = source_reports(false);
         source.validate_data().unwrap();
         let report = CombinedReport {
-            legacy: None,
+            metrics_and_vcs: None,
             source: Some(SourceOutcome::Measured(source)),
         };
         assert_eq!(
@@ -424,21 +427,21 @@ mod tests {
     fn failure_tail_reports_when_the_excerpt_omits_rows() {
         let limit = super::super::workflow_tests::issue_tail_lines();
         let count = limit + 3;
-        let legacy = scaling::Report {
+        let metrics_and_vcs = scaling::Report {
             rounds: 3,
             probes: crate::shapes::PROBES
                 .iter()
                 .take(count)
-                .map(|probe| legacy_failure(probe.name))
+                .map(|probe| metrics_and_vcs_failure(probe.name))
                 .collect(),
         };
         assert_eq!(
-            legacy.probes.len(),
+            metrics_and_vcs.probes.len(),
             count,
-            "fixture needs more unique legacy IDs than the workflow tail"
+            "fixture needs more unique metrics-and-vcs IDs than the workflow tail"
         );
         let report = CombinedReport {
-            legacy: Some(legacy),
+            metrics_and_vcs: Some(metrics_and_vcs),
             source: None,
         };
         let full = report.final_summary(Mode::Gate);
@@ -456,15 +459,15 @@ mod tests {
 
     /// expected: a source cell over its budget ends the source run with no
     /// report, yet in a gate it is one performance failure (exit 1) with a
-    /// FAIL row beside the passing legacy verdict, not a harness error.
+    /// FAIL row beside the passing metric-walk and VCS verdict, not a harness error.
     #[test]
-    fn abandoned_source_cell_is_a_gate_failure_beside_legacy() {
+    fn abandoned_source_cell_is_a_gate_failure_beside_metrics_and_vcs() {
         use std::time::Duration;
 
-        let legacy = scaling::Report {
+        let metrics_and_vcs = scaling::Report {
             rounds: 3,
             probes: vec![scaling::ProbeReport {
-                name: "legacy",
+                name: "metrics-and-vcs",
                 cells: vec![],
                 exponent: 1.0,
                 max_exponent: 1.5,
@@ -486,13 +489,17 @@ mod tests {
         assert!(abandoned.is_abandoned_cell());
         assert!(!HarnessError("CalibrationUnresolved: probe".into()).is_abandoned_cell());
         let report = CombinedReport {
-            legacy: Some(legacy),
+            metrics_and_vcs: Some(metrics_and_vcs),
             source: Some(SourceOutcome::Abandoned(abandoned)),
         };
         report
-            .validate(Scope::All, &["legacy"], &["probe"])
+            .validate(Scope::All, &["metrics-and-vcs"], &["probe"])
             .unwrap();
-        assert!(report.validate(Scope::Legacy, &["legacy"], &[]).is_err());
+        assert!(
+            report
+                .validate(Scope::MetricsAndVcs, &["metrics-and-vcs"], &[])
+                .is_err()
+        );
         assert_eq!(report.failures(), 1);
         assert_eq!(report.exit_code(Mode::Gate), GATE_FAILURE);
         let summary = report.final_summary(Mode::Gate);
@@ -543,11 +550,11 @@ mod tests {
 
     #[test]
     #[allow(clippy::too_many_lines)] // One fixture report, with each validation guard named by its message.
-    fn combined_membership_and_source_failure_cannot_hide_behind_legacy_pass() {
-        let legacy = scaling::Report {
+    fn combined_membership_and_source_failure_cannot_hide_behind_metrics_and_vcs_pass() {
+        let metrics_and_vcs = scaling::Report {
             rounds: 3,
             probes: vec![scaling::ProbeReport {
-                name: "legacy",
+                name: "metrics-and-vcs",
                 cells: vec![],
                 exponent: 1.0,
                 max_exponent: 1.5,
@@ -592,31 +599,35 @@ mod tests {
             }],
         };
         let mut report = CombinedReport {
-            legacy: Some(legacy),
+            metrics_and_vcs: Some(metrics_and_vcs),
             source: Some(SourceOutcome::Measured(source)),
         };
         assert!(
             report
-                .validate(Scope::All, &["legacy"], &["source"])
+                .validate(Scope::All, &["metrics-and-vcs"], &["source"])
                 .is_ok()
         );
         assert_eq!(report.failures(), 1);
         assert_eq!(report.exit_code(Mode::Gate), 1);
         assert_eq!(report.exit_code(Mode::ReportOnly), 0);
         assert_eq!(report.exit_code(Mode::Smoke), 0);
-        report.legacy.as_mut().unwrap().probes[0].over_budget =
+        report.metrics_and_vcs.as_mut().unwrap().probes[0].over_budget =
             Some((256, std::time::Duration::from_secs(21)));
         assert_eq!(report.failures(), 2);
         assert_eq!(report.exit_code(Mode::Gate), 1);
         // Each guard is named by its message: an `is_err()` alone is satisfied by
         // whichever guard happens to fire first.
-        let rejected = |report: &CombinedReport, scope, legacy: &[&str], source: &[&str]| {
-            report.validate(scope, legacy, source).unwrap_err().0
-        };
-        for (scope, legacy, source, message) in [
+        let rejected =
+            |report: &CombinedReport, scope, metrics_and_vcs: &[&str], source: &[&str]| {
+                report
+                    .validate(scope, metrics_and_vcs, source)
+                    .unwrap_err()
+                    .0
+            };
+        for (scope, metrics_and_vcs, source, message) in [
             (
                 Scope::All,
-                &["legacy"][..],
+                &["metrics-and-vcs"][..],
                 &["different"][..],
                 "source result membership mismatch",
             ),
@@ -624,17 +635,17 @@ mod tests {
                 Scope::All,
                 &["other"],
                 &["source"],
-                "legacy result membership mismatch",
+                "metrics-and-vcs result membership mismatch",
             ),
             (
                 Scope::All,
-                &["legacy", "legacy"],
+                &["metrics-and-vcs", "metrics-and-vcs"],
                 &["source"],
-                "duplicate expected legacy ID",
+                "duplicate expected metrics-and-vcs ID",
             ),
             (
-                Scope::Legacy,
-                &["legacy"],
+                Scope::MetricsAndVcs,
+                &["metrics-and-vcs"],
                 &[],
                 "source report scope mismatch",
             ),
@@ -642,27 +653,27 @@ mod tests {
                 Scope::Source,
                 &[],
                 &["source"],
-                "legacy report scope mismatch",
+                "metrics-and-vcs report scope mismatch",
             ),
         ] {
             assert_eq!(
-                rejected(&report, scope, legacy, source),
+                rejected(&report, scope, metrics_and_vcs, source),
                 message,
                 "{scope:?}"
             );
         }
         measured_mut(&mut report).results[0].cells.clear();
         assert_eq!(
-            rejected(&report, Scope::All, &["legacy"], &["source"]),
+            rejected(&report, Scope::All, &["metrics-and-vcs"], &["source"]),
             "invalid source result"
         );
         let missing = CombinedReport {
-            legacy: None,
+            metrics_and_vcs: None,
             source: None,
         };
         assert_eq!(
             rejected(&missing, Scope::All, &[], &[]),
-            "legacy report scope mismatch"
+            "metrics-and-vcs report scope mismatch"
         );
         assert_eq!(
             rejected(&missing, Scope::Source, &[], &[]),

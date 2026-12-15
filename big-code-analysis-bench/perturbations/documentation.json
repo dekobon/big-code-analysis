@@ -48,7 +48,7 @@
       "expect": ["documentation::runner::tests::ratios_keep_subnanosecond_values_and_report_performance_failure"]
     },
     {
-      "name": "legacy cheap iteration cap",
+      "name": "source iteration cap reduced to 64",
       "file": "big-code-analysis-bench/src/documentation/runner.rs",
       "old": "pub const SOURCE_MAX_ITERATIONS: u32 = 1 << 20;",
       "new": "pub const SOURCE_MAX_ITERATIONS: u32 = 64;",
@@ -59,14 +59,14 @@
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
       "old": "                Some(SourceOutcome::Measured(report)) => report.failures().len(),",
       "new": "                Some(SourceOutcome::Measured(_)) => 0,",
-      "expect": ["documentation::combined::tests::combined_membership_and_source_failure_cannot_hide_behind_legacy_pass"]
+      "expect": ["documentation::combined::tests::combined_membership_and_source_failure_cannot_hide_behind_metrics_and_vcs_pass"]
     },
     {
       "name": "ignore gate exit failure",
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
       "old": "if mode == Mode::Gate && self.failures() > 0 {",
       "new": "if mode == Mode::Gate && self.failures() > usize::MAX {",
-      "expect": ["documentation::combined::tests::combined_membership_and_source_failure_cannot_hide_behind_legacy_pass"]
+      "expect": ["documentation::combined::tests::combined_membership_and_source_failure_cannot_hide_behind_metrics_and_vcs_pass"]
     },
     {
       "name": "skip association consumption",
@@ -122,7 +122,7 @@
       "file": "big-code-analysis-bench/src/documentation/combined.rs",
       "old": "                Some(SourceOutcome::Abandoned(_)) => 1,",
       "new": "                Some(SourceOutcome::Abandoned(_)) => 0,",
-      "expect": ["documentation::combined::tests::abandoned_source_cell_is_a_gate_failure_beside_legacy"]
+      "expect": ["documentation::combined::tests::abandoned_source_cell_is_a_gate_failure_beside_metrics_and_vcs"]
     },
     {
       "name": "abandoned cell is a verdict outside a gate",

@@ -1478,7 +1478,7 @@ BENCH_ARGS ?=
 bench: bench-scaling bench-walk
 
 bench-scaling:
-	@echo "Running the legacy and source complexity-class gates..."
+	@echo "Running the metric-walk, VCS and source complexity-class gates..."
 	@cargo bench -p big-code-analysis-bench --bench scaling -- $(BENCH_ARGS)
 
 bench-walk:
