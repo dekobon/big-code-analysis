@@ -581,7 +581,7 @@ fn inline_cost(language: LANG) {
         let after = observations();
         counts.push((
             after.classifier_bytes - before.classifier_bytes,
-            after.structural_bytes - before.structural_bytes,
+            after.structural_scan_steps - before.structural_scan_steps,
         ));
     }
     // A counter that records nothing reads zero at every size, which the
@@ -634,7 +634,7 @@ fn gathered_disposition_does_not_rescan_structural_member_per_fragment() {
             index.documents().next().unwrap().get().fragment_count(),
             size + 1
         );
-        counts.push(observations().structural_bytes - before.structural_bytes);
+        counts.push(observations().structural_scan_steps - before.structural_scan_steps);
     }
     // A counter that records nothing reads zero at every size, which the
     // second differences below accept, so it must also grow.

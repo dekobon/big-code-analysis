@@ -95,8 +95,9 @@ pub struct Observations {
     /// Calls that charged the collection budget for source bytes, one per byte
     /// of an adapter's own per-byte scan.
     pub byte_charges: usize,
-    /// Outer Doxygen structural scanner iterations.
-    pub structural_bytes: usize,
+    /// Outer Doxygen structural-scanner iterations, excluding work performed by
+    /// nested scans.
+    pub structural_scan_steps: usize,
     /// Doxygen structural classifier calls.
     pub structural_calls: usize,
     /// Global source-intersection binary-search comparisons.
@@ -156,7 +157,7 @@ pub fn observations() -> Observations {
         target_computations: recognition::target_computations::observed(),
         classifier_bytes: byte_scan::bytes_read::observed(),
         byte_charges: budget::byte_charges::observed(),
-        structural_bytes: crate::lang_helpers::doxygen::structural_bytes::observed(),
+        structural_scan_steps: crate::lang_helpers::doxygen::structural_scan_steps::observed(),
         structural_calls: crate::lang_helpers::doxygen::structural_calls::observed(),
         intersection_searches: source::intersection_searches::observed(),
         fragment_piece_visits: text::source_cursor::fragment_piece_visits::observed(),

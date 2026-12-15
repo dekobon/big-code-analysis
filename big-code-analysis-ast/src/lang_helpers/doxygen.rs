@@ -119,7 +119,7 @@ fn structural_command_at<'s, B: WorkBudget>(
     let mut at = 0;
     while at < s.len() {
         budget.bytes(1)?;
-        structural_bytes::record();
+        structural_scan_steps::record();
         if let Some(end) = literal_end(s, at, budget)? {
             at = end;
             continue;
@@ -260,7 +260,10 @@ fn code_span_close<B: WorkBudget>(span: &[u8], budget: &B) -> Result<Option<usiz
 }
 
 crate::observation::counter!(structural_calls, cfg(any(test, feature = "test-support")));
-crate::observation::counter!(structural_bytes, cfg(any(test, feature = "test-support")));
+crate::observation::counter!(
+    structural_scan_steps,
+    cfg(any(test, feature = "test-support"))
+);
 
 /// Where an HTML comment whose text starts at `s[from]` ends: after its
 /// `-->`, or at the end of the comment when it has none. Doxygen 1.13.2
