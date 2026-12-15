@@ -726,7 +726,7 @@ fn fn_command_resolves_by_signature(language: LANG) {
             )],
             associations: vec![Link {
                 document: 0,
-                resolution: Resolution::Unresolved(UnresolvedReason::MissingName),
+                resolution: Resolution::Unresolved(UnresolvedReason::NoMatchingTarget),
                 owners: vec![],
                 binding: None,
             }],

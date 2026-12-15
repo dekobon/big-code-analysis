@@ -82,7 +82,7 @@ pub(super) enum AdditionalFixture {
     RecoveryDepth,
     CommentRunDepth,
     ConditionalDepth,
-    MissingName,
+    NoMatchingTarget,
     Rejected,
     Directives,
     TrailingEnumerators,
@@ -141,7 +141,9 @@ impl Fixture {
                 AdditionalFixture::RecoveryDepth => "recovery-depth",
                 AdditionalFixture::CommentRunDepth => "comment-run-depth",
                 AdditionalFixture::ConditionalDepth => "conditional-depth",
-                AdditionalFixture::MissingName => "missing-name",
+                // The key is frozen by
+                // `infrastructure_registry_preserves_every_original_cell_and_policy`.
+                AdditionalFixture::NoMatchingTarget => "missing-name",
                 AdditionalFixture::Rejected => "rejected",
                 AdditionalFixture::Directives => "directives",
                 AdditionalFixture::TrailingEnumerators => "trailing-enumerators",
@@ -632,7 +634,7 @@ pub const REGISTRY: &[SourceProbe] = &[
     ),
     probe(
         "documentation/names/missing",
-        Fixture::Additional(AdditionalFixture::MissingName),
+        Fixture::Additional(AdditionalFixture::NoMatchingTarget),
         LANG::Cpp,
         SMALL,
         Operation::Collect,
@@ -990,7 +992,7 @@ impl SourceProbe {
                 "struct S {\n#if FLAG\n".repeat(size),
                 "#endif\n};\n".repeat(size)
             ),
-            Fixture::Additional(A::MissingName) => format!(
+            Fixture::Additional(A::NoMatchingTarget) => format!(
                 "{}/**@fn absent*/",
                 (0..size).fold(String::new(), |mut source, at| {
                     let _ = writeln!(source, "void f{at:08}(void);");

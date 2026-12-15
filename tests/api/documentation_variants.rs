@@ -516,7 +516,7 @@ fn the_projection_names_no_owner_for_an_unresolved_or_slot_association() {
         if at == 0 {
             assert_eq!(
                 association.get().resolution(),
-                Resolution::Unresolved(UnresolvedReason::MissingName)
+                Resolution::Unresolved(UnresolvedReason::NoMatchingTarget)
             );
         } else {
             assert_eq!(association.get().resolution(), Resolution::Resolved);

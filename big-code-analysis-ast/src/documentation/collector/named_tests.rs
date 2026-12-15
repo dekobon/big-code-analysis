@@ -135,7 +135,7 @@ const STRUCTCMD: &str = concat!(
 /// parameter types: a parameter name is no part of a type, `()` is `(void)`, and
 /// `stripIrrelevantConstVolatile` drops a `const` or `volatile` that no `*` or `&`
 /// follows, which qualifies the parameter itself. expected: each association's owner
-/// declaration, or `None` for a missing name.
+/// declaration, or `None` for a reference with no matching target.
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 fn fn_signatures_match_parameters_by_type(language: LANG) {
     for (source, expected) in [
@@ -249,7 +249,7 @@ fn fn_signatures_match_parameters_by_type(language: LANG) {
                 resolution => {
                     assert_eq!(
                         resolution,
-                        Resolution::Unresolved(UnresolvedReason::MissingName),
+                        Resolution::Unresolved(UnresolvedReason::NoMatchingTarget),
                         "{source}"
                     );
                     None
@@ -299,7 +299,7 @@ fn cpp_fn_signature_keeps_the_qualifier_of_a_referent() {
         let association = index.associations().next().unwrap();
         assert_eq!(
             association.get().resolution,
-            Resolution::Unresolved(UnresolvedReason::MissingName),
+            Resolution::Unresolved(UnresolvedReason::NoMatchingTarget),
             "{source}"
         );
     }
@@ -406,7 +406,7 @@ fn multi_declarator_function_blocks_a_unique_match(language: LANG, first: &str, 
     }
     // expected: with no other declaration of `f`, the reference reaches one
     // declaration without an owner: pending, as a lone complex candidate
-    // leaves it, and not a missing name.
+    // leaves it, and not a reference with no matching target.
     for declaration in [format!("int a, {same};"), "int a, f(int x = );".to_owned()] {
         let source = format!("int g(void);\n{declaration}\n/** @fn f */\n");
         let parser = AnyParser::parse(language, source.as_bytes().to_vec(), None, None).unwrap();

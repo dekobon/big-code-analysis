@@ -443,7 +443,7 @@ impl NameResolver {
             .sum::<usize>()
             + unowned;
         let reason = match count {
-            0 => Some(UnresolvedReason::MissingName),
+            0 => Some(UnresolvedReason::NoMatchingTarget),
             // A set is stored only for a candidate, so the one owner is the
             // one candidate of whichever set is present; a lone unowned
             // declaration has neither, and stays pending.

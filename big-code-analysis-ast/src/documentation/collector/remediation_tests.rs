@@ -364,12 +364,12 @@ fn exact_signatures_preserve_tokens_scope_and_complex_competitors() {
     for (source, reason, count) in [
         (
             "struct intx {};\nvoid f(intx);\n/**@fn void f(int x)*/",
-            Some(UnresolvedReason::MissingName),
+            Some(UnresolvedReason::NoMatchingTarget),
             0,
         ),
         (
             "typedef int intx;\nvoid f(int x);\n/**@fn void f(intx)*/",
-            Some(UnresolvedReason::MissingName),
+            Some(UnresolvedReason::NoMatchingTarget),
             0,
         ),
         (
@@ -384,7 +384,7 @@ fn exact_signatures_preserve_tokens_scope_and_complex_competitors() {
         ),
         (
             "namespace A { void f(int x); }\n/**@fn void f(int x)*/",
-            Some(UnresolvedReason::MissingName),
+            Some(UnresolvedReason::NoMatchingTarget),
             0,
         ),
         (

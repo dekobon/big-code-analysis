@@ -748,7 +748,7 @@ fn edge(class: &str, index: Option<&DocumentationIndex<'_>>, tree: &tree_sitter:
         }
         "missing-name" => assert_eq!(
             index.associations().next().unwrap().get().resolution(),
-            Resolution::Unresolved(UnresolvedReason::MissingName)
+            Resolution::Unresolved(UnresolvedReason::NoMatchingTarget)
         ),
         "pending-name" => {
             assert_eq!(index.associations().len(), 0);

@@ -288,18 +288,19 @@ fn additional_fixture(
             require(index.documents().len() == 1, "conditional document count")?;
             super::attachment_validation::validate(fixture, size, parsed, nodes, index)?;
         }
-        A::MissingName => {
+        A::NoMatchingTarget => {
             require(count("declaration") == size, "unrelated named declarations")?;
             require(
                 index.associations().len() == 1,
-                "missing-name association count",
+                "unmatched-reference association count",
             )?;
             require(
                 index.associations().next().is_some_and(|a| {
-                    a.get().resolution() == Resolution::Unresolved(UnresolvedReason::MissingName)
+                    a.get().resolution()
+                        == Resolution::Unresolved(UnresolvedReason::NoMatchingTarget)
                         && a.get().owner_count() == 0
                 }),
-                "valid MissingName outcome",
+                "valid NoMatchingTarget outcome",
             )?;
         }
         A::Rejected | A::Directives => evidence(fixture, size, parsed, index)?,

@@ -751,7 +751,7 @@ fn doxygen_static_names_resolve_unique_missing_and_ambiguous_targets() {
         ),
         (
             "/**@fn void missing()\n * audit*/\nvoid f();",
-            Resolution::Unresolved(UnresolvedReason::MissingName),
+            Resolution::Unresolved(UnresolvedReason::NoMatchingTarget),
             0,
         ),
         (

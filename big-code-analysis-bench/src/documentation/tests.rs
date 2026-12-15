@@ -619,7 +619,7 @@ fn new_generated_names_keep_affine_bytes() {
 }
 
 #[test]
-fn missing_name_source_retains_distinct_keys_without_owner_edges() {
+fn unmatched_reference_retains_distinct_keys_without_owner_edges() {
     let probe = REGISTRY.iter().find(|p| p.key() == "missing-name").unwrap();
     for size in [32, 64, 128] {
         let parsed = Parsed::new(probe, size).unwrap();
@@ -634,7 +634,7 @@ fn missing_name_source_retains_distinct_keys_without_owner_edges() {
         let association = index.associations().next().unwrap();
         assert_eq!(
             association.get().resolution(),
-            Resolution::Unresolved(UnresolvedReason::MissingName)
+            Resolution::Unresolved(UnresolvedReason::NoMatchingTarget)
         );
         assert_eq!(association.get().owner_count(), 0);
     }

@@ -67,7 +67,7 @@ fn absent_bucket_miss_never_compares_unrelated_names() {
         let result = resolver
             .resolve_in(b"absent", NodeId(0), &mut OwnerLists::default(), &NoBudget)
             .unwrap();
-        assert_eq!(result.reason, Some(UnresolvedReason::MissingName));
+        assert_eq!(result.reason, Some(UnresolvedReason::NoMatchingTarget));
         assert!(result.first.is_none() && result.second.is_none() && !result.pending);
         // One six-byte token scan plus six bytes hashed and copied: 18.
         assert_eq!(name_bytes::observed() - before_bytes, 18);
@@ -84,7 +84,7 @@ fn collision_bucket_miss_compares_only_its_nonmatching_spellings() {
         let result = resolver
             .resolve_in(b"absent", NodeId(0), &mut OwnerLists::default(), &NoBudget)
             .unwrap();
-        assert_eq!(result.reason, Some(UnresolvedReason::MissingName));
+        assert_eq!(result.reason, Some(UnresolvedReason::NoMatchingTarget));
         assert!(result.first.is_none() && result.second.is_none() && !result.pending);
         // Key processing is 18 bytes; `absorb` compares four bytes through
         // the differing fourth byte, and `absentx` fails on length alone.

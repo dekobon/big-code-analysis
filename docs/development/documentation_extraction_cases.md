@@ -167,7 +167,7 @@ Use module wrapper `defmodule M do\n` + body + `\nend` for every row.
 | doxygen-multi | `/**audit*/\nint a, b;` | one doc audit -> both qualifying a and b slots |
 | doxygen-file | `/**@file*/\nint x;` | one file doc @file, no fabricated x edge |
 | doxygen-forward | `/**@fn void f()\n * audit*/\nvoid f();` | explicit signature resolves same-file f; text `@fn void f()\naudit` |
-| doxygen-missing | `/**@fn void missing()\n * audit*/\nvoid f();` | text `@fn void missing()\naudit`; unresolved missing-name association, no f edge |
+| doxygen-missing | `/**@fn void missing()\n * audit*/\nvoid f();` | text `@fn void missing()\naudit`; unresolved reference with no matching target, no f edge |
 | doxygen-ambiguous | `/**@fn f\n * audit*/\nvoid f(int);\nvoid f(double);` | text `@fn f\naudit`; unresolved alternatives, no first-wins overload |
 | doxygen-quoted | `/** text "@file" */\nvoid f();` | declaration doc -> f, text `text "@file"`; quoted @file does not reassign to file |
 | doxygen-gather-before-target | `/** head */\n/** @file */\n/** tail */\nint f(void);` | file doc `head\n@file` and separate declaration doc `tail` -> f; the file doc has no f edge |

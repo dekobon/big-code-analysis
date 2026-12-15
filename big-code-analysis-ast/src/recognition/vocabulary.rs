@@ -75,8 +75,8 @@ pub enum UnresolvedReason {
     Conditional,
     /// Several same-file matches with insufficient disambiguation.
     Ambiguous,
-    /// No matching source target.
-    MissingName,
+    /// The explicit reference has no matching source declaration in its lookup scope.
+    NoMatchingTarget,
     /// Name or target requires execution.
     Dynamic,
     /// Macro expansion or quoted code does not establish a concrete owner.
