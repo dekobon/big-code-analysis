@@ -89,6 +89,8 @@ struct View {
 #[cfg(feature = "bash")]
 #[derive(Default)]
 struct Case {
+    /// The letter-and-number prefix (`a01`, `i15`) is an opaque correlation id that is
+    /// never reused; the words after it describe the source condition.
     name: &'static str,
     source: &'static [u8],
     view: View,
@@ -568,7 +570,8 @@ fn tree_lines(root: tree_sitter::Node<'_>) -> Vec<String> {
 /// such a substitution is a redirect of its own; `;` after the word is an error
 /// inside the redirect; `<>` in a subshell is an error in valid Bash; a comment in a
 /// subscript, in an arithmetic expansion and in an arithmetic command is an extra
-/// node of the expression. Then the readings of design review round 1: a body row
+/// node of the expression. Then the readings of the `i` cases in
+/// `bash_shell_text_and_uncertain_context_do_not_publish_documentation`: a body row
 /// with a backslash at its end does not join the delimiter row; of two operators
 /// across `|` the second text is read first; `$'\\''` and a back-quoted substitution
 /// with a quote in it end one byte late; a subscript ends at the first `]`; a joined
@@ -5040,15 +5043,16 @@ fn bash_here_document_text_that_the_grammar_reads_as_code_gives_no_document() {
     }
 }
 
-// The 24 inputs of design review round 1, byte for byte. No row that Bash reads as
-// text is a document, a candidate or the row of an association.
+// Literal shell text is not documentation; confirmed following declarations retain their
+// documents. No row that Bash reads as text is a document, a candidate or the row of an
+// association.
 #[cfg(feature = "bash")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn bash_inputs_of_review_round_one_publish_no_text() {
+fn bash_shell_text_and_uncertain_context_do_not_publish_documentation() {
     let cases = [
         Case {
-            name: "i01_astra1_cont_delim",
+            name: "i01_heredoc_continued_delimiter",
             source: b"cat <<EOF\nhello\\\nEOF\n# @description LIT\nf() { :; }\nEOF\n\
                 # @description REAL\ng() { :; }\n",
             view: View {
@@ -5061,7 +5065,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i02_astra1_cont_delim_dash",
+            name: "i02_tab_stripped_heredoc_continued_delimiter",
             source: b"cat <<-EOF\n\thello\\\n\tEOF\n# @description LIT\nf() { :; }\n\tEOF\n\
                 # @description REAL\ng() { :; }\n",
             view: View {
@@ -5074,7 +5078,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i03_fable1_three_backslashes",
+            name: "i03_heredoc_three_backslashes",
             source: b"cat <<EOF\nabc\\\\\\\nEOF\n# @description LIT\nf() { :; }\nEOF\n\
                 g() { :; }\n",
             owners: vec![55..65],
@@ -5082,7 +5086,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i04_ctl_no_cont",
+            name: "i04_heredoc_without_continuation",
             source: b"cat <<EOF\nhello\nEOF\n# @description REAL\ng() { :; }\n",
             view: View {
                 documents: vec![row(20..39, "@description REAL")],
@@ -5093,7 +5097,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i05_ctl_quoted",
+            name: "i05_quoted_heredoc_delimiter",
             source: b"cat <<'EOF'\nhello\\\nEOF\n# @description REAL\ng() { :; }\n",
             view: View {
                 documents: vec![row(23..42, "@description REAL")],
@@ -5104,7 +5108,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i06_ctl_two_backslashes",
+            name: "i06_heredoc_two_backslashes",
             source: b"cat <<EOF\nhello\\\\\nEOF\n# @description REAL\ng() { :; }\n",
             view: View {
                 documents: vec![row(22..41, "@description REAL")],
@@ -5115,7 +5119,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i07_astra2_sub_nested",
+            name: "i07_nested_function_in_command_substitution",
             source: b"x=$(\nouter() {\n# @description INNER\ninner() { :; }\n}\n)\n",
             view: View {
                 assessments: unordered([
@@ -5129,7 +5133,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i08_astra2_sub_nested_backquote",
+            name: "i08_nested_function_in_backquotes",
             source: b"x=`\nouter() {\n# @description INNER\ninner() { :; }\n}\n`\n",
             view: View {
                 assessments: unordered([recognized(function(35..49)), recognized(function(4..51))]),
@@ -5139,7 +5143,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i09_astra2_sub_nested_process",
+            name: "i09_nested_function_in_process_substitution",
             source: b"cat <(\nouter() {\n# @description INNER\ninner() { :; }\n}\n)\n",
             view: View {
                 assessments: unordered([
@@ -5153,7 +5157,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i10_ctl_nested_plain",
+            name: "i10_nested_function_without_substitution",
             source: b"outer() {\n# @description INNER\ninner() { :; }\n}\n",
             view: View {
                 documents: vec![row(10..30, "@description INNER")],
@@ -5164,54 +5168,54 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i11_argon1_two_ops_pipe",
+            name: "i11_heredocs_across_pipe",
             source: b"cat <<A | cat <<B\nB\nA\n# @description LIT\nf() { :; }\nB\ng() { :; }\n",
             owners: vec![54..64],
             strangers: vec![41..51],
             ..Case::default()
         },
         Case {
-            name: "i12_argon1_two_ops_and",
+            name: "i12_heredocs_across_and_list",
             source: b"cat <<A && cat <<B\nB\nA\n# @description LIT\nf() { :; }\nB\ng() { :; }\n",
             owners: vec![55..65],
             strangers: vec![42..52],
             ..Case::default()
         },
         Case {
-            name: "i13_argon1_two_ops_or",
+            name: "i13_heredocs_across_or_list",
             source: b"cat <<A || cat <<B\nB\nA\n# @description LIT\nf() { :; }\nB\ng() { :; }\n",
             owners: vec![55..65],
             strangers: vec![42..52],
             ..Case::default()
         },
         Case {
-            name: "i14_argon1_two_ops_pipe_amp",
+            name: "i14_heredocs_across_stderr_pipe",
             source: b"cat <<A |& cat <<B\nB\nA\n# @description LIT\nf() { :; }\nB\ng() { :; }\n",
             owners: vec![55..65],
             strangers: vec![42..52],
             ..Case::default()
         },
         Case {
-            name: "i15_ctl_two_ops_in_order",
+            name: "i15_heredoc_delimiters_in_operator_order",
             source: b"cat <<A | cat <<B\nA\nB\n# @description REAL\ng() { :; }\n",
             ..Case::default()
         },
         Case {
-            name: "i16_argon2_ansi_c",
+            name: "i16_ansi_c_quoting_hides_comment",
             source: b": $'\\\\''\n# @description LIT\nf() { :; }\n' #'\ng() { :; }\n",
             owners: vec![44..54],
             strangers: vec![28..38],
             ..Case::default()
         },
         Case {
-            name: "i17_argon2_backquote",
+            name: "i17_backquote_quoting_hides_comment",
             source: b": `'`'`\n# @description LIT\nf() { :; }\n' #'\ng() { :; }\n",
             owners: vec![43..53],
             strangers: vec![27..37],
             ..Case::default()
         },
         Case {
-            name: "i18_argon2_subscript_heredoc",
+            name: "i18_multiline_subscript_with_heredoc",
             source: b"cat <<EOF | a[b[0]=1+\nEOF\n]=1\n# @description LIT\nf() { :; }\nEOF\n\
                 g() { :; }\n",
             view: View {
@@ -5226,7 +5230,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i19_argon2_subscript",
+            name: "i19_multiline_nested_subscript",
             source: b"a[b[0]=1\n# @description LIT\nf() { :; }\n]=1\ng() { :; }\n",
             view: View {
                 assessments: unordered([
@@ -5240,7 +5244,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i20_argon2_r15_subscript",
+            name: "i20_multiline_subscript",
             source: b"a[1\n# @description LIT\nf() { :; }\n]=1\ng() { :; }\n",
             view: View {
                 assessments: unordered([recognized(function(38..48)), withheld(4..22)]),
@@ -5250,7 +5254,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i21_argon2_r15_dollar_bracket",
+            name: "i21_dollar_bracket_arithmetic",
             source: b"x=$[ 1\n# @description LIT\nf() { :; }\n]\ng() { :; }\n",
             view: View {
                 assessments: unordered([recognized(function(39..49)), withheld(7..25)]),
@@ -5260,7 +5264,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i22_ctl_ansi_c_closed",
+            name: "i22_closed_ansi_c_string",
             source: b": $'a\\'b'\n# @description REAL\ng() { :; }\n",
             view: View {
                 documents: vec![row(10..29, "@description REAL")],
@@ -5271,13 +5275,13 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
         Case {
-            name: "i23_fable2_mirror",
+            name: "i23_heredoc_delimiter_split_across_lines",
             source: b"cat <<EOF\nE\\\nOF\n# @description LIT\nf() { :; }\nEOF\ng() { :; }\n",
             owners: vec![50..60],
             ..Case::default()
         },
         Case {
-            name: "i24_fable3_let_shift",
+            name: "i24_let_shift_assignment",
             source: b"let x<<=2\n# @description REAL\ng() { :; }\n",
             view: View {
                 assessments: unordered([recognized(function(30..40)), withheld(10..29)]),
@@ -5287,7 +5291,7 @@ fn bash_inputs_of_review_round_one_publish_no_text() {
             ..Case::default()
         },
     ];
-    // expected: the 24 files of `parent-inputs/r1/inputs/`.
+    // expected: 24 cases, `i01` to `i24`.
     assert_eq!(cases.len(), 24);
     for case in cases {
         for document in &case.view.documents {

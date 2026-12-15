@@ -677,7 +677,7 @@
       "old": "                | (Mode::Back(_), _) => Place::Form,",
       "new": "                    => Place::Form,\n                (Mode::Back(_), _) => Place::Text,",
       "expect": [
-        "documentation::collector::shdoc_tests::bash_inputs_of_review_round_one_publish_no_text"
+        "documentation::collector::shdoc_tests::bash_shell_text_and_uncertain_context_do_not_publish_documentation"
       ]
     },
     {
@@ -725,7 +725,7 @@
       "old": "            (Mode::Ansi, b'\\\\') => return self.escaped(at, Place::Text, budget),",
       "new": "            (Mode::Ansi, b'\\\\') if self.peek(at + 1) == Some(b'\\'') => {\n                return self.escaped(at, Place::Text, budget);\n            }",
       "expect": [
-        "documentation::collector::shdoc_tests::bash_inputs_of_review_round_one_publish_no_text",
+        "documentation::collector::shdoc_tests::bash_shell_text_and_uncertain_context_do_not_publish_documentation",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
       ]
     },
@@ -783,7 +783,7 @@
       "old": "            (Mode::Back(_), b'\\\\') => return self.escaped(at, Place::Form, budget),",
       "new": "            (Mode::Back(_), b'\\\\') => return self.escaped(at, Place::Form, budget),\n            (Mode::Back(_), b'\\'') => self.mode = Mode::Single,",
       "expect": [
-        "documentation::collector::shdoc_tests::bash_inputs_of_review_round_one_publish_no_text"
+        "documentation::collector::shdoc_tests::bash_shell_text_and_uncertain_context_do_not_publish_documentation"
       ]
     },
     {
@@ -861,7 +861,7 @@
       "old": "            LF => match self.waiting.pop_front() {",
       "new": "            LF => match self.waiting.pop_back() {",
       "expect": [
-        "documentation::collector::shdoc_tests::bash_inputs_of_review_round_one_publish_no_text",
+        "documentation::collector::shdoc_tests::bash_shell_text_and_uncertain_context_do_not_publish_documentation",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
       ]
     },
@@ -880,7 +880,7 @@
       "old": "            (false, b'\\\\') if !text.heredoc.quoted => text.slash = true,",
       "new": "            (false, b'\\\\') if text.heredoc.word.is_empty() => text.slash = true,",
       "expect": [
-        "documentation::collector::shdoc_tests::bash_inputs_of_review_round_one_publish_no_text",
+        "documentation::collector::shdoc_tests::bash_shell_text_and_uncertain_context_do_not_publish_documentation",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
       ]
     },
@@ -890,7 +890,7 @@
       "old": "            (false, b'\\\\') if !text.heredoc.quoted => text.slash = true,",
       "new": "            (false, b'\\\\') => text.slash = true,",
       "expect": [
-        "documentation::collector::shdoc_tests::bash_inputs_of_review_round_one_publish_no_text",
+        "documentation::collector::shdoc_tests::bash_shell_text_and_uncertain_context_do_not_publish_documentation",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
       ]
     },
@@ -900,7 +900,7 @@
       "old": "                text.feed(b'\\\\');\n                text.feed(byte);\n",
       "new": "                text.feed(b'\\\\');\n                text.feed(byte);\n                text.slash = byte == b'\\\\';\n",
       "expect": [
-        "documentation::collector::shdoc_tests::bash_inputs_of_review_round_one_publish_no_text",
+        "documentation::collector::shdoc_tests::bash_shell_text_and_uncertain_context_do_not_publish_documentation",
         "documentation::collector::shdoc_tests::bash_scan_reads_rows_as_bash_does"
       ]
     },
