@@ -5,13 +5,13 @@ impl Builder<'_> {
         &mut self,
         target: NodeId,
         scope: NodeId,
-        certainty: Option<UnresolvedReason>,
+        owner_uncertainty: Option<UnresolvedReason>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let Some(members) = self.irules_leading_members(target, scope, budget)? else {
             return Ok(());
         };
-        self.irules_publish_leading(target, scope, certainty, members, budget)
+        self.irules_publish_leading(target, scope, owner_uncertainty, members, budget)
     }
 
     fn irules_leading_members(
@@ -131,14 +131,14 @@ impl Builder<'_> {
         &mut self,
         target: NodeId,
         scope: NodeId,
-        certainty: Option<UnresolvedReason>,
+        owner_uncertainty: Option<UnresolvedReason>,
         members: Vec<(NodeId, usize)>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         let uncertain = self
             .irules_continued_run(&members, budget)?
             .then_some(UnresolvedReason::GrammarBoundary)
-            .or(certainty);
+            .or(owner_uncertainty);
         let mut fragments = Vec::new();
         for (member, end) in members.into_iter().rev() {
             budget.step()?;

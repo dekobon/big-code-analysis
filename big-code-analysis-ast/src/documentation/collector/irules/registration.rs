@@ -17,13 +17,13 @@ impl Builder<'_> {
         let scope = self.index.canonical.parent_or_root(id);
         let after = self.index.canonical.nodes[id.0].ordinal + 1;
         let next = self.index.canonical.children_of(scope).get(after).copied();
-        let certainty = self.irules_owner_reason(id, scope, next, budget)?;
-        if certainty.is_none() {
+        let owner_uncertainty = self.irules_owner_reason(id, scope, next, budget)?;
+        if owner_uncertainty.is_none() {
             self.add_owner(id, Owner::Node(self.index.canonical.nodes[id.0].evidence));
         } else {
             self.index.canonical.nodes[id.0].projection = Projection::Pending;
         }
-        self.irules_leading(id, scope, certainty, budget)
+        self.irules_leading(id, scope, owner_uncertainty, budget)
     }
 
     fn irules_owner_reason(
