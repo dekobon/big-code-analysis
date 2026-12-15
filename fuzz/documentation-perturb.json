@@ -42,56 +42,56 @@
       "file": "fuzz/src/documentation/header.rs",
       "old": "repeat: mode & 1 != 0,",
       "new": "repeat: false,",
-      "expect": ["documentation::tests::remediation::decoder_mode_table_is_independent", "documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::decoder_mode_table_is_independent", "documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "decode-without-identity",
       "file": "fuzz/src/documentation/header.rs",
       "old": "identity: mode & 2 != 0,",
       "new": "identity: false,",
-      "expect": ["documentation::tests::remediation::decoder_mode_table_is_independent", "documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::decoder_mode_table_is_independent", "documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "decode-cancel-as-raw",
       "file": "fuzz/src/documentation/header.rs",
       "old": "2 => Mode::CancelledScope,",
       "new": "2 => Mode::Raw,",
-      "expect": ["documentation::tests::remediation::decoder_mode_table_is_independent", "documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::decoder_mode_table_is_independent", "documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "decode-active-as-raw",
       "file": "fuzz/src/documentation/header.rs",
       "old": "_ => Mode::ActiveScope,",
       "new": "_ => Mode::Raw,",
-      "expect": ["documentation::tests::remediation::decoder_mode_table_is_independent", "documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::decoder_mode_table_is_independent", "documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "bypass-repeat-operation",
       "file": "fuzz/src/documentation/mod.rs",
       "old": "if repeat {",
       "new": "if repeat && false {",
-      "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "bypass-identity-operation",
       "file": "fuzz/src/documentation/mod.rs",
       "old": "if identity {",
       "new": "if identity && false {",
-      "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "bypass-cancel-operation",
       "file": "fuzz/src/documentation/mod.rs",
       "old": "if input.mode == Mode::CancelledScope {",
       "new": "if input.mode == Mode::CancelledScope && false {",
-      "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "remove-active-scope-installation",
       "file": "fuzz/src/documentation/mod.rs",
       "old": "flag.run(|| {\n            let outcome = check()?;\n            #[cfg(test)]\n            observation::active_witness(&flag, &parsed, &input.options)?;\n            Ok(outcome)\n        })",
       "new": "{\n            let outcome = check()?;\n            #[cfg(test)]\n            observation::active_witness(&flag, &parsed, &input.options)?;\n            Ok(outcome)\n        }",
-      "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "wrong-candidate-resolution-setup",
@@ -164,21 +164,21 @@
       "file": "fuzz/src/documentation/observation.rs",
       "old": "RECORDING.with_borrow_mut(|current| *current = self.0.take());",
       "new": "if !std::thread::panicking() { RECORDING.with_borrow_mut(|current| *current = self.0.take()); }",
-      "expect": ["documentation::tests::remediation::observation_scope_restores_on_rejection_skip_and_unwind"]
+      "expect": ["documentation::tests::harness_contract::observation_scope_restores_on_rejection_skip_and_unwind"]
     },
     {
       "name": "skip-node-queries",
       "file": "fuzz/src/documentation/properties.rs",
       "old": "for at in selected(nodes.len(), MAX_QUERIES / 2, selector) {",
       "new": "for at in selected(0, MAX_QUERIES / 2, selector) {",
-      "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "skip-owner-queries",
       "file": "fuzz/src/documentation/properties.rs",
       "old": "for at in selected(owners.len(), MAX_QUERIES / 2, selector) {",
       "new": "for at in selected(0, MAX_QUERIES / 2, selector) {",
-      "expect": ["documentation::tests::remediation::mode_calls_and_active_scope_are_observed"]
+      "expect": ["documentation::tests::harness_contract::mode_calls_and_active_scope_are_observed"]
     },
     {
       "name": "owner-assessment-attached-twice",
@@ -206,7 +206,7 @@
       "file": "fuzz/src/documentation/properties.rs",
       "old": "        Err(OwnerError::PendingOwner) => require(\n            recovered_doxygen_candidate(index, owner)?,\n            \"pending node owner is not a recovered Doxygen candidate\",\n        ),\n",
       "new": "        Err(OwnerError::PendingOwner) => Ok(()),\n",
-      "expect": ["documentation::tests::remediation::a_pending_node_owner_is_accepted_only_for_a_recovered_doxygen_candidate"]
+      "expect": ["documentation::tests::harness_contract::a_pending_node_owner_is_accepted_only_for_a_recovered_doxygen_candidate"]
     }
   ]
 }

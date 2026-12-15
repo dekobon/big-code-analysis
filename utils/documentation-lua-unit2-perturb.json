@@ -94,7 +94,7 @@
         "documentation::collector::lua_tests::lua_unit2_local_and_return_owners_and_unrecognized_controls",
         "documentation::collector::lua_tests::lua_unit2_nonroot_wrapper_binds_the_block_and_owns_the_first_statement",
         "documentation::collector::lua_tests::lua_unit2_excluded_name_and_comment_gap_do_not_attach",
-        "documentation::collector::remediation_tests::lua_first_statement_owner_never_redirects_to_later_function"
+        "documentation::collector::cross_language_tests::lua_first_statement_owner_never_redirects_to_later_function"
       ]
     },
     {

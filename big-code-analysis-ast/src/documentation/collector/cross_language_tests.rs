@@ -1,3 +1,6 @@
+//! Collector tests that span languages: attachment, composition, canonical queries, named
+//! resolution, mappings and work bounds.
+
 use crate::documentation::*;
 use crate::{AnyParser, LANG};
 

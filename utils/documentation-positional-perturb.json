@@ -176,77 +176,77 @@
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "let Some(first) = run.first_eligible else {",
       "new": "let _members = infallible(run.materialize_with_budget(ancestors, &NoBudget));\n    let Some(first) = run.first_eligible else {",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_loc_materializes_no_members", "metrics::loc::documentation_tests::documentation_go_positional_exact_rows"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::go_loc_materializes_no_members", "documentation::streaming::positional::tests::selection_and_retention::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::selection_and_retention::lua_loc_materializes_no_members", "metrics::loc::documentation_tests::documentation_go_positional_exact_rows"]
     },
     {
       "name": "source-buffer-counter-counts-actual-pushes",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "members_materialized::record();",
       "new": "// mutation: omit actual buffer observation",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_loc_materializes_no_members"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::go_loc_materializes_no_members", "documentation::streaming::positional::tests::selection_and_retention::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::selection_and_retention::lua_loc_materializes_no_members"]
     },
     {
       "name": "exhausted-positional-suffix-is-not-eof",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "!view.covers_with_budget(last_examined_end..scope_end, budget)?",
       "new": "false && !view.covers_with_budget(last_examined_end..scope_end, budget)?",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_exhaustion_reports_unknown_suffix", "documentation::streaming::positional::tests::remediation::ruby_exhaustion_preserves_explicit_selection", "documentation::streaming::positional::tests::remediation::lua_exhaustion_preserves_known_file_and_tagged_selection"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::go_exhaustion_reports_unknown_suffix", "documentation::streaming::positional::tests::selection_and_retention::ruby_exhaustion_preserves_explicit_selection", "documentation::streaming::positional::tests::selection_and_retention::lua_exhaustion_preserves_known_file_and_tagged_selection"]
     },
     {
       "name": "unknown-prefix-row-must-not-discard-clean-suffix",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "&& node.start_row() <= connected_end_row",
       "new": "&& (true || node.start_row() <= connected_end_row)",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_unknown_first_row_keeps_clean_suffix", "documentation::streaming::positional::tests::remediation::ruby_unknown_first_row_keeps_clean_suffix"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::go_unknown_first_row_keeps_clean_suffix", "documentation::streaming::positional::tests::selection_and_retention::ruby_unknown_first_row_keeps_clean_suffix"]
     },
     {
       "name": "yard-later-member-is-not-first-only",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
       "old": "work::position(later, directive, budget)",
       "new": "work::position(&later[..0], directive, budget)",
-      "expect": ["documentation::streaming::positional::tests::remediation::yard_later_directives_follow_trivia_or_prose"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::yard_later_directives_follow_trivia_or_prose"]
     },
     {
       "name": "yard-cleanup-removes-at-most-one-whitespace",
       "file": "big-code-analysis-ast/src/lang_helpers/ruby.rs",
       "old": "let Some(mut identifier) = body.strip_prefix(b\"@!\") else {",
       "new": "let Some(mut identifier) = body.trim_ascii_start().strip_prefix(b\"@!\") else {",
-      "expect": ["documentation::streaming::positional::tests::remediation::yard_later_directive_cleanup_is_bounded"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::yard_later_directive_cleanup_is_bounded"]
     },
     {
       "name": "yard-cleanup-blank-takes-a-vertical-tab",
       "file": "big-code-analysis-ast/src/lang_helpers/ruby.rs",
       "old": "body.first().copied().is_some_and(scan::regex_space)",
       "new": "body.first().is_some_and(u8::is_ascii_whitespace)",
-      "expect": ["documentation::streaming::positional::tests::remediation::yard_later_directive_cleanup_is_bounded"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::yard_later_directive_cleanup_is_bounded"]
     },
     {
       "name": "yard-directive-name-ends-at-a-vertical-tab",
       "file": "big-code-analysis-ast/src/lang_helpers/ruby.rs",
       "old": "identifier.first().copied().is_none_or(scan::regex_space)",
       "new": "identifier.first().is_none_or(u8::is_ascii_whitespace)",
-      "expect": ["documentation::streaming::positional::tests::remediation::yard_later_directive_cleanup_is_bounded"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::yard_later_directive_cleanup_is_bounded"]
     },
     {
       "name": "unknown-prefix-row-is-not-selected-prose",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "if prefix_placement_gap {",
       "new": "if false && prefix_placement_gap {",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_unknown_first_row_keeps_clean_suffix", "documentation::streaming::positional::tests::remediation::ruby_unknown_first_row_keeps_clean_suffix"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::go_unknown_first_row_keeps_clean_suffix", "documentation::streaming::positional::tests::selection_and_retention::ruby_unknown_first_row_keeps_clean_suffix"]
     },
     {
       "name": "suffix-gap-does-not-erase-known-selection",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "if run.end == RunEnd::ExcludedGap",
       "new": "if run.suffix_gap || run.end == RunEnd::ExcludedGap",
-      "expect": ["documentation::streaming::positional::tests::remediation::ruby_exhaustion_preserves_explicit_selection", "documentation::streaming::positional::tests::remediation::lua_exhaustion_preserves_known_file_and_tagged_selection"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::ruby_exhaustion_preserves_explicit_selection", "documentation::streaming::positional::tests::selection_and_retention::lua_exhaustion_preserves_known_file_and_tagged_selection"]
     },
     {
       "name": "chainless-positional-scope-must-recognize-root-parent",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "None => node.parent().filter(|parent| parent.parent().is_some()),",
       "new": "None => node.parent(),",
-      "expect": ["documentation::streaming::positional::tests::cycle2::go_chainless_exhaustion_keeps_full_buffer_suffix", "documentation::streaming::positional::tests::cycle2::ruby_chainless_exhaustion_keeps_full_buffer_suffix", "documentation::streaming::positional::tests::cycle2::go_chainless_prefix_keeps_unknown_first_row", "documentation::streaming::positional::tests::cycle2::ruby_chainless_prefix_keeps_unknown_first_row"]
+      "expect": ["documentation::streaming::positional::tests::context_and_candidates::go_chainless_exhaustion_keeps_full_buffer_suffix", "documentation::streaming::positional::tests::context_and_candidates::ruby_chainless_exhaustion_keeps_full_buffer_suffix", "documentation::streaming::positional::tests::context_and_candidates::go_chainless_prefix_keeps_unknown_first_row", "documentation::streaming::positional::tests::context_and_candidates::ruby_chainless_prefix_keeps_unknown_first_row"]
     },
     {
       "name": "known-source-context-must-not-resolve-physical-parents",
@@ -260,35 +260,35 @@
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "let mut connected_end_row = nodes[eligible_start].end_row();\n            while let Some(node) = nodes.get(eligible_start)\n                && node.start_row() <= connected_end_row\n            {\n                budget.step().map_err(Into::into)?;\n                connected_end_row = connected_end_row.max(node.end_row());\n                eligible_start += 1;\n            }",
       "new": "let row = nodes[eligible_start].start_row();\n            eligible_start += nodes[eligible_start..].iter().take_while(|node| node.start_row() == row).count();",
-      "expect": ["documentation::streaming::positional::tests::cycle2::uncertain_multiline_prefix_excludes_all_row_connected_members"]
+      "expect": ["documentation::streaming::positional::tests::context_and_candidates::uncertain_multiline_prefix_excludes_all_row_connected_members"]
     },
     {
       "name": "uncertain-row-connection-extends-through-later-multiline-members",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "connected_end_row = connected_end_row.max(node.end_row());",
       "new": "// mutation: do not extend the connected row",
-      "expect": ["documentation::streaming::positional::tests::cycle2::uncertain_multiline_prefix_excludes_all_row_connected_members"]
+      "expect": ["documentation::streaming::positional::tests::context_and_candidates::uncertain_multiline_prefix_excludes_all_row_connected_members"]
     },
     {
       "name": "trailing-only-keeps-its-known-candidate",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "if collected.eligible_start == collected.nodes.len() {\n            return Ok(decision);",
       "new": "if collected.eligible_start == collected.nodes.len() {\n            decision.target = None;\n            return Ok(decision);",
-      "expect": ["documentation::streaming::positional::tests::cycle2::go_trailing_only_keeps_candidate_without_selection", "documentation::streaming::positional::tests::cycle2::ruby_trailing_comment_selects_the_preceding_statement_unless_already_documented", "documentation::streaming::positional::tests::cycle2::lua_trailing_only_keeps_candidate_without_selection"]
+      "expect": ["documentation::streaming::positional::tests::context_and_candidates::go_trailing_only_keeps_candidate_without_selection", "documentation::streaming::positional::tests::context_and_candidates::ruby_trailing_comment_selects_the_preceding_statement_unless_already_documented", "documentation::streaming::positional::tests::context_and_candidates::lua_trailing_only_keeps_candidate_without_selection"]
     },
     {
       "name": "recovered-trailing-candidate-keeps-uncertainty",
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "if decision.uncertainty.is_none() {",
       "new": "if decision.uncertainty.is_none() && collected.eligible_start < collected.nodes.len() {",
-      "expect": ["documentation::streaming::positional::tests::cycle2::recovered_trailing_candidate_keeps_grammar_uncertainty"]
+      "expect": ["documentation::streaming::positional::tests::context_and_candidates::recovered_trailing_candidate_keeps_grammar_uncertainty"]
     },
     {
       "name": "loc-exhaustion-must-bypass-source-scope-bounds",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "if matches!(view, CandidateView::Loc) {\n        return Ok(false);",
       "new": "if false && matches!(view, CandidateView::Loc) {\n        return Ok(false);",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_loc_materializes_no_members"]
+      "expect": ["documentation::streaming::positional::tests::selection_and_retention::go_loc_materializes_no_members", "documentation::streaming::positional::tests::selection_and_retention::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::selection_and_retention::lua_loc_materializes_no_members"]
     }
   ]
 }

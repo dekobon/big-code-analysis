@@ -5,8 +5,8 @@ use crate::lang_helpers::doc_comment::positional_predecessors;
 use crate::{AnyParser, LANG, Search};
 use std::ops::Range;
 
-mod cycle2;
-mod remediation;
+mod context_and_candidates;
+mod selection_and_retention;
 
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
 fn runs<T: Checker + crate::traits::LanguageInfo>(
@@ -40,7 +40,7 @@ fn runs<T: Checker + crate::traits::LanguageInfo>(
 /// expected: `def f; end` is 10..20; `# a` is a run of its own, kept only with
 /// `retain`, and `# b` documents the method without a gap.
 // test-lang-gates: hand-written(ruby) — its only callers are Ruby tests in the
-//     `cycle2` and `remediation` submodules
+//     `context_and_candidates` and `selection_and_retention` submodules
 #[cfg(feature = "ruby")]
 fn ruby_split_prefix(result: &[SourceRun<'_>], retain: bool) {
     assert_eq!(result.len(), 1 + usize::from(retain), "{result:?}");

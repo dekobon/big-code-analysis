@@ -720,7 +720,7 @@ fn beautify<B: WorkBudget>(block: &mut Block, bytes: &[u8], budget: &B) -> Resul
 }
 
 #[cfg(test)]
-mod remediation_tests {
+mod tests {
     use super::*;
     use crate::documentation::SourceError;
     use crate::documentation::budget::{CollectionBudget, NoBudget, WorkPhase, cancel_in_phase};

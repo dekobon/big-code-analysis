@@ -173,7 +173,7 @@ def main():
     if subprocess.check_output(["git", "status", "--porcelain"]):
         raise SystemExit("producer verification requires a clean tracked checkpoint")
     head = subprocess.check_output(["git", "rev-parse", "HEAD"]).decode().strip()
-    prefix = "documentation::tests::remediation::"
+    prefix = "documentation::tests::harness_contract::"
     records = []
     for name, filename, old, new, message in checked:
         path = Path(filename)

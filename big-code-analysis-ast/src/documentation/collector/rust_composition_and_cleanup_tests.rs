@@ -1,3 +1,5 @@
+//! Rust documentation composition, cleanup and provenance tests.
+
 use super::*;
 
 // test-lang-gates: hand-written(rust) — parent indexes helper parses Rust through use super::*.

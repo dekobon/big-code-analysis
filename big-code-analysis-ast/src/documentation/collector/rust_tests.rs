@@ -8,8 +8,8 @@ use crate::documentation::*;
 use crate::{AnyParser, LANG};
 use std::ops::Range;
 
-#[path = "rust_remediation_tests.rs"]
-mod remediation;
+#[path = "rust_composition_and_cleanup_tests.rs"]
+mod composition_and_cleanup;
 
 #[cfg(feature = "rust")]
 fn indexes(source: &[u8], check: impl Fn(&DocumentationIndex<'_>)) {

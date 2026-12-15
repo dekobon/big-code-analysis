@@ -1385,6 +1385,8 @@ mod cancellation_tests;
 #[cfg(test)]
 mod cost_tests;
 #[cfg(test)]
+mod cross_language_tests;
+#[cfg(test)]
 mod csharp_tests;
 #[cfg(test)]
 mod elixir_tests;
@@ -1416,8 +1418,6 @@ mod php_tests;
 mod projection_tests;
 #[cfg(test)]
 mod python_tests;
-#[cfg(test)]
-mod remediation_tests;
 #[cfg(test)]
 mod ruby_tests;
 #[cfg(test)]

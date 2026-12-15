@@ -1259,7 +1259,7 @@ fn unterminated_block_comment_keeps_its_document_and_no_text() {
     }
 }
 
-mod remediation;
+mod harness_contract;
 
 /// expected: the two references (6..16 and 35..45) are made before the
 /// recovered conditional candidate's two records (17..34), so only a sort
