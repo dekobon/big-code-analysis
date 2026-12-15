@@ -88,7 +88,7 @@ fn rust_graph_validator_rejects_equal_source_with_foreign_canonical_links() {
 #[test]
 fn rust_split_map_consumes_each_borrowed_piece_in_order() {
     let probe = REGISTRY[RUST_LADDER].last().unwrap();
-    assert_eq!(probe.id, "documentation/rust-unit1/split-late-map");
+    assert_eq!(probe.id, "documentation/rust-literals/split-late-map");
     let parsed = Parsed::new(probe, 8).unwrap();
     let index = parsed.collect(probe).unwrap();
     let text = index
@@ -216,10 +216,10 @@ fn rust_registry_has_exact_operations_classes_and_ladders() {
         ("split-late-map", MapPieces, [1024, 2048, 4096]),
     ];
     // expected: 58 probes, then `qualifications/pair-document`, then the
-    // three diagonal probes, then `remediation/doxygen-trailing-members`.
+    // three diagonal probes, then `attachment/doxygen-trailing-members`.
     assert_eq!(REGISTRY.len(), 63);
     for (probe, (id, operation, sizes)) in REGISTRY[RUST_LADDER].iter().zip(expected) {
-        assert_eq!(probe.id, format!("documentation/rust-unit1/{id}"));
+        assert_eq!(probe.id, format!("documentation/rust-literals/{id}"));
         assert_eq!(probe.operation, operation);
         assert_eq!(probe.sizes, sizes);
         assert_eq!(probe.bound, 1.50);
@@ -234,7 +234,7 @@ fn rust_registry_has_exact_operations_classes_and_ladders() {
     }
     // expected: `qualifications/pair-document` is a document query, so a
     // ninth fixed-output probe; the three diagonal probes and
-    // `remediation/doxygen-trailing-members` are collections, so 48 + 4
+    // `attachment/doxygen-trailing-members` are collections, so 48 + 4
     // exponent probes.
     for (class, expected) in [
         (StatisticClass::Exponent, 52),

@@ -661,7 +661,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow F=n,S=2n-1,text=2n-1; one document/owner",
     ),
     probe(
-        "documentation/rust-unit1/mixed-fragments",
+        "documentation/rust-literals/mixed-fragments",
         Fixture::RustLiteral(RustLiteralFixture::Mixed),
         LANG::Rust,
         SIZES_256_TO_1024,
@@ -669,7 +669,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow mixed F=2n+1,text=14n+5,S=6n+1; D=E=1, depth fixed",
     ),
     probe(
-        "documentation/rust-unit1/cooked-large",
+        "documentation/rust-literals/cooked-large",
         Fixture::RustLiteral(RustLiteralFixture::Cooked),
         LANG::Rust,
         SIZES_4096_TO_16384,
@@ -677,7 +677,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow cooked escape bytes and cleanup; F=D=E=1,text=S=2n+1",
     ),
     probe(
-        "documentation/rust-unit1/raw-large",
+        "documentation/rust-literals/raw-large",
         Fixture::RustLiteral(RustLiteralFixture::Raw),
         LANG::Rust,
         SIZES_4096_TO_16384,
@@ -685,7 +685,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow raw physical CRLF bytes; F=D=E=1,text=6n+1,S=2n+1",
     ),
     probe(
-        "documentation/rust-unit1/attribute-width",
+        "documentation/rust-literals/attribute-width",
         Fixture::RustLiteral(RustLiteralFixture::AttributeWidth),
         LANG::Rust,
         SIZES_256_TO_1024,
@@ -693,7 +693,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow attribute width w=n at d=0; F=n,text=S=2n-1,D=E=1",
     ),
     probe(
-        "documentation/rust-unit1/attribute-depth",
+        "documentation/rust-literals/attribute-depth",
         Fixture::RustLiteral(RustLiteralFixture::AttributeDepth),
         LANG::Rust,
         SIZES_256_TO_1024,
@@ -701,7 +701,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow module depth d=n at w=1; F=D=E=text=S=1",
     ),
     probe(
-        "documentation/rust-unit1/attribute-depth-width",
+        "documentation/rust-literals/attribute-depth-width",
         Fixture::RustLiteral(RustLiteralFixture::AttributeDepthWidth),
         LANG::Rust,
         SIZES_256_TO_1024,
@@ -709,7 +709,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow d=w=n; affine nodes/bytes/output, F=n,text=S=2n-1,D=E=1",
     ),
     probe(
-        "documentation/rust-unit1/escapes-contiguous",
+        "documentation/rust-literals/escapes-contiguous",
         Fixture::RustLiteral(RustLiteralFixture::EscapesContiguous),
         LANG::Rust,
         SIZES_1024_TO_4096,
@@ -717,7 +717,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow n escapes; text=S=n,F=D=E=R=1, one responsible piece/token",
     ),
     probe(
-        "documentation/rust-unit1/escapes-split",
+        "documentation/rust-literals/escapes-split",
         Fixture::RustLiteral(RustLiteralFixture::EscapesSplit),
         LANG::Rust,
         SIZES_1024_TO_4096,
@@ -725,7 +725,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow n escapes; text=S=n,F=D=E=1,R=21+4n, four pieces/token",
     ),
     probe(
-        "documentation/rust-unit1/mixed-retained",
+        "documentation/rust-literals/mixed-retained",
         Fixture::RustLiteral(RustLiteralFixture::Mixed),
         LANG::Rust,
         SIZES_256_TO_1024,
@@ -733,7 +733,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow mixed F=2n+1,text=14n+5,S=6n+1; one borrowed text/map view K=1",
     ),
     probe(
-        "documentation/rust-unit1/mixed-owner",
+        "documentation/rust-literals/mixed-owner",
         Fixture::RustLiteral(RustLiteralFixture::Mixed),
         LANG::Rust,
         SIZES_256_TO_1024,
@@ -741,7 +741,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow mixed F=2n+1,text=14n+5,S=6n+1; canonical function association K=1",
     ),
     probe(
-        "documentation/rust-unit1/split-late-map",
+        "documentation/rust-literals/split-late-map",
         Fixture::RustLiteral(RustLiteralFixture::EscapesSplit),
         LANG::Rust,
         SIZES_1024_TO_4096,
@@ -749,7 +749,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow S=n; query final byte, consume one origin and four borrowed pieces, normalize log2(S+1)",
     ),
     probe(
-        "documentation/remediation/doxygen-trailing-enumerators",
+        "documentation/attachment/doxygen-trailing-enumerators",
         Fixture::TrailingEnumerators,
         LANG::C,
         SIZES_1024_TO_4096,
@@ -793,7 +793,7 @@ pub const REGISTRY: &[SourceProbe] = &[
         "grow D=W=n: n if-modifiers over n attr_reader slots; one owner list",
     ),
     probe(
-        "documentation/remediation/doxygen-trailing-members",
+        "documentation/attachment/doxygen-trailing-members",
         Fixture::TrailingMembersAfterComma,
         LANG::C,
         SIZES_1024_TO_4096,

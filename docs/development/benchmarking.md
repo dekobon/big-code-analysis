@@ -112,6 +112,11 @@ outside the timers at every rung. The original Criterion identities and source b
 this registry, alongside a finite set of additional qualification, pending-query, combined
 structure, rejection, evidence and rendering axes.
 
+A probe ID groups the probes by the source form or operation they measure, such as
+`documentation/rust-literals/…` or `documentation/attachment/…`. The eight
+`documentation/remediation/…` IDs are frozen by the registry digest and keep their historical
+prefix.
+
 The [extraction traversal contract](documentation_extraction.md#traversal) defines the
 implementation cost boundaries. The registry uses `n` for a ladder's size parameter and these
 dimension labels:
@@ -164,7 +169,7 @@ guard charged work and retained storage whatever their size:
 `cpp_template_depth_adds_no_owner_storage_or_per_owner_work` and
 `ruby_modifier_depth_adds_no_owner_storage_or_per_owner_work`.
 
-`documentation/remediation/doxygen-trailing-members` grows one factor that hides a product:
+`documentation/attachment/doxygen-trailing-members` grows one factor that hides a product:
 k `///<` members after one enumerator comma, beside k comments that the search for the
 comma's enumerator walks back over. Finding that enumerator once per member costs k × k
 steps. `trailing_members_after_one_comma_find_its_enumerator_once` in the same file pins the

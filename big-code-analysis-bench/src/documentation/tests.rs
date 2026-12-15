@@ -116,7 +116,7 @@ fn original_registry_ids_sizes_and_options_are_preserved() {
         assert!(!options.unbound_evidence() && !options.directive_evidence());
     }
     // expected: 27 added probes, then `qualifications/pair-document`, then
-    // the three diagonal probes, then `remediation/doxygen-trailing-members`.
+    // the three diagonal probes, then `attachment/doxygen-trailing-members`.
     assert_eq!(REGISTRY.len() - 31, 32);
 }
 
@@ -869,13 +869,13 @@ fn trailing_members_probe_is_the_last_collection_on_the_model_ladder() {
     // fixture and dimensions is the one of `doxygen-trailing-enumerators`.
     let model = REGISTRY
         .iter()
-        .find(|p| p.id == "documentation/remediation/doxygen-trailing-enumerators")
+        .find(|p| p.id == "documentation/attachment/doxygen-trailing-enumerators")
         .unwrap();
     assert_eq!(REGISTRY.len(), 63);
     let probe = REGISTRY[62];
     assert_eq!(
         probe.id,
-        "documentation/remediation/doxygen-trailing-members"
+        "documentation/attachment/doxygen-trailing-members"
     );
     assert_eq!(probe.key(), "trailing-members-after-comma");
     assert_eq!(
