@@ -566,7 +566,7 @@ fn credit_documentation_rows(statement: Node, credit: &mut impl FnMut(usize, usi
 /// loop or `try` at those levels, and this reads neither. For a docstring,
 /// skipping them follows PEP 257, which names the top level only. A `#:`
 /// comment is Sphinx's own form, which no PEP limits, so skipping them is
-/// a known difference from Sphinx (`python-unit1-provenance.json`).
+/// a known difference from Sphinx (`python-docstrings-provenance.json`).
 enum Attributes<'code> {
     /// A module or class body: an assignment to a name, or to a tuple of
     /// names — not to a subscript or another object's attribute, which

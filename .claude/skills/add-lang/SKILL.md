@@ -760,11 +760,12 @@ Where each piece goes:
   `big-code-analysis-ast/src/roles/doc_tests/budget_twins.rs`
   (`roles/mod.rs`, "What the mechanism cannot see").
 - **Provenance record**:
-  `tests/fixtures/documentation/<lang>-unit1-provenance.json` with the
-  scope, the base commit, the grammar pin, the production and LOC
+  `tests/fixtures/documentation/<lang>-<behavior>-provenance.json`, with
+  the same `<behavior>` as the adapter's perturbation manifest, holding
+  the scope, the base commit, the grammar pin, the production and LOC
   oracles, the mutation manifests, the reference tool and the
-  `pending` list; follow `groovy-unit2-provenance.json` or
-  `bash-unit1-provenance.json`.
+  `pending` list; follow `groovy-field-slots-provenance.json` or
+  `bash-shdoc-provenance.json`.
 - **Fixtures and inventory**: the primary roster row of the contract
   (`docs/development/documentation_extraction.md`, "Worked acceptance
   cases", with a Status entry), its fixture in

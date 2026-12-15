@@ -53,7 +53,7 @@ pub(super) fn assess<'s, B: super::budget::WorkBudget>(
     // decided at its last line; a `#:` comment anywhere else documents
     // nothing here. Sphinx also reads `#:` in an `if`, `try`, `with`, `for`
     // or `while` suite at those levels; this does not, a known difference
-    // recorded in `python-unit1-provenance.json`.
+    // recorded in `python-docstrings-provenance.json`.
     let sphinx = profile == Profile::Python
         && crate::lang_helpers::python::completes_sphinx_doc_comment_with_budget(
             node,

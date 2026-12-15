@@ -2034,7 +2034,7 @@ fn sphinx_comment_is_pending_only_where_it_documents_a_binding() {
 }
 
 /// A known difference from Sphinx, recorded in
-/// `tests/fixtures/documentation/python-unit1-provenance.json`: Sphinx's
+/// `tests/fixtures/documentation/python-docstrings-provenance.json`: Sphinx's
 /// `VariableCommentPicker` reads a `#:` comment above an assignment in the suite of
 /// an `if`, `try`, `with`, `for` or `while` statement at module or class level, and
 /// the adapter does not. This pins today's outcome, not a design: no document, no

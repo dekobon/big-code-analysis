@@ -121,8 +121,8 @@ mutation, and these focused sweeps do not establish that a guard is unique acros
 
 Provenance records and the frozen benchmark result records
 (`big-code-analysis-bench/perturbations/documentation-results-*.json`) mention perturbation
-manifests by the names they had when the record was made. Those names recorded the stage of
-work that added the file. The tables give the current name for each.
+manifests and provenance files by the names they had when the record was made. Those names
+recorded the stage of work that added the file. The tables give the current name for each.
 
 Perturbation manifests under `utils/`: each row replaces that part of the file name between
 `documentation-` and `-perturb.json`. A `-loc` sibling that has no row of its own takes the same
@@ -176,3 +176,25 @@ Other perturbation manifests:
 | `utils/documentation-rust-remediation-perturb.json` | `utils/documentation-rust-composition-and-cleanup-perturb.json` |
 | `big-code-analysis-bench/perturbations/documentation-audit.json` | `big-code-analysis-bench/perturbations/documentation-evidence-and-timing.json` |
 | `big-code-analysis-bench/perturbations/documentation-remediation.json` | `big-code-analysis-bench/perturbations/documentation-execution-and-validation.json` |
+
+Provenance files in this directory:
+
+| Earlier file | Current file |
+| --- | --- |
+| `bash-unit1-provenance.json` | `bash-shdoc-provenance.json` |
+| `elixir-unit1-provenance.json` | `elixir-attributes-provenance.json` |
+| `go-unit2-provenance.json` | `go-member-owners-provenance.json` |
+| `groovy-unit2-provenance.json` | `groovy-field-slots-provenance.json` |
+| `irules-unit1-provenance.json` | `irules-handler-and-procedure-docs-provenance.json` |
+| `java-unit1-provenance.json` | `java-fields-and-packages-provenance.json` |
+| `js-unit2-provenance.json` | `js-binding-owners-provenance.json` |
+| `kotlin-unit2-provenance.json` | `kotlin-property-slots-provenance.json` |
+| `lua-unit2-provenance.json` | `lua-tagged-owner-projections-provenance.json` |
+| `perl-unit1-provenance.json` | `perl-pod-provenance.json` |
+| `php-unit2-provenance.json` | `php-property-and-constant-slots-provenance.json` |
+| `python-unit1-provenance.json` | `python-docstrings-provenance.json` |
+| `ruby-unit2-provenance.json` | `ruby-visibility-and-attributes-provenance.json` |
+| `rust-unit1-provenance.json` | `rust-literal-attributes-provenance.json` |
+| `tcl-unit1-provenance.json` | `tcl-procedure-docs-provenance.json` |
+| `ts-unit2-provenance.json` | `ts-owner-projections-provenance.json` |
+| `provenance/c-family-unit2.json` | `provenance/c-family-gathering-and-wrappers.json` |

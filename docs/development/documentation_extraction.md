@@ -301,7 +301,7 @@ nothing and is not assessed. That includes the suite of an `if`, `try`, `with`, 
 `while` statement at those levels, such as `if TYPE_CHECKING:`. Sphinx's
 [`VariableCommentPicker`](https://github.com/sphinx-doc/sphinx/blob/master/sphinx/pycode/parser.py)
 reads `#:` there too, so this is a known difference from Sphinx, recorded in
-`tests/fixtures/documentation/python-unit1-provenance.json`. PEP 257 limits attribute
+`tests/fixtures/documentation/python-docstrings-provenance.json`. PEP 257 limits attribute
 docstrings, not `#:` comments, to the top level.
 
 Elixir documentation groups use enclosing module, definition kind, name and
