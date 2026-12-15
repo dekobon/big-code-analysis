@@ -34,10 +34,11 @@ crate::roles::byte_gate!(opens_with_docblock_marker, phpdoc);
 /// reads no `use` declarations: that spelling, and the reverse `use
 /// function define as make;`, read as written (#1646).
 fn is_define_call(node: &Node<'_>, code: &[u8]) -> bool {
-    infallible(define_with_budget(node, code, &NoBudget))
+    infallible(is_define_call_with_budget(node, code, &NoBudget))
 }
 
-fn define_with_budget<B: WorkBudget>(
+/// `is_define_call` under a work budget.
+fn is_define_call_with_budget<B: WorkBudget>(
     node: &Node<'_>,
     code: &[u8],
     budget: &B,
@@ -72,7 +73,7 @@ pub(crate) fn target_with_budget<'a, B: WorkBudget>(
     budget: &B,
 ) -> Result<bool, B::Error> {
     if node.kind_id() == Php::ExpressionStatement {
-        define_with_budget(node, code, budget)
+        is_define_call_with_budget(node, code, budget)
     } else {
         Ok(doc_target::owns(node, code, ancestors))
     }

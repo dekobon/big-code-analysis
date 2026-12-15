@@ -108,10 +108,14 @@ fn field_has_a_name(node: &Node<'_>) -> bool {
 /// Whether a `return` returns a function or a table — the module
 /// shapes LDoc documents as an item, not an exit.
 fn returns_a_function_or_table(node: &Node<'_>) -> bool {
-    infallible(returns_with_budget(node, &NoBudget))
+    infallible(returns_a_function_or_table_with_budget(node, &NoBudget))
 }
 
-fn returns_with_budget<B: WorkBudget>(node: &Node<'_>, budget: &B) -> Result<bool, B::Error> {
+/// `returns_a_function_or_table` under a work budget.
+fn returns_a_function_or_table_with_budget<B: WorkBudget>(
+    node: &Node<'_>,
+    budget: &B,
+) -> Result<bool, B::Error> {
     let lists = |c: &Node| {
         matches!(
             c.kind_id().into(),
@@ -146,7 +150,7 @@ pub(crate) fn target_with_budget<B: WorkBudget>(
         Lua::VariableDeclaration | Lua::VariableDeclaration2 => {
             declares_one_name_with_budget(node, budget)
         }
-        Lua::ReturnStatement => returns_with_budget(node, budget),
+        Lua::ReturnStatement => returns_a_function_or_table_with_budget(node, budget),
         _ => Ok(doc_target::owns(node, &[], Ancestors::unknown())),
     }
 }

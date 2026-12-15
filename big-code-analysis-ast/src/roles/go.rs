@@ -56,10 +56,13 @@ fn outside_function_body_with_budget<'a, B: WorkBudget>(
 /// documents, so only an interface's own elements qualify — and only
 /// outside a function body.
 fn interface_element_opens_with_a_name<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
-    infallible(interface_element_with_budget(node, ancestors, &NoBudget))
+    infallible(interface_element_opens_with_a_name_with_budget(
+        node, ancestors, &NoBudget,
+    ))
 }
 
-fn interface_element_with_budget<'a, B: WorkBudget>(
+/// `interface_element_opens_with_a_name` under a work budget.
+fn interface_element_opens_with_a_name_with_budget<'a, B: WorkBudget>(
     node: &Node<'a>,
     ancestors: Ancestors<'a, '_>,
     budget: &B,
@@ -84,7 +87,7 @@ pub(crate) fn doc_target_with_budget<'a, B: WorkBudget>(
     }
     match node.kind_id().into() {
         Go::PackageClause | Go::FunctionDeclaration | Go::MethodDeclaration => Ok(true),
-        Go::TypeElem => interface_element_with_budget(node, ancestors, budget),
+        Go::TypeElem => interface_element_opens_with_a_name_with_budget(node, ancestors, budget),
         _ => outside_function_body_with_budget(node, ancestors, budget),
     }
 }

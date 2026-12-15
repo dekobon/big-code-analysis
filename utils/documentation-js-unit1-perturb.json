@@ -108,8 +108,8 @@
     {
       "name": "variable-declaration-is-no-source-target",
       "file": "big-code-analysis-ast/src/roles/js_family.rs",
-      "old": "                $lang::VariableDeclaration\n                | $lang::LexicalDeclaration\n                | $lang::UsingDeclaration => first_declarator_with_budget(node, budget),",
-      "new": "                $lang::VariableDeclaration\n                | $lang::LexicalDeclaration\n                | $lang::UsingDeclaration => first_declarator_with_budget(node, budget).map(|_| false),",
+      "old": "                $lang::VariableDeclaration\n                | $lang::LexicalDeclaration\n                | $lang::UsingDeclaration => {\n                    first_declarator_binds_a_name_with_budget(node, budget)\n                }",
+      "new": "                $lang::VariableDeclaration\n                | $lang::LexicalDeclaration\n                | $lang::UsingDeclaration => {\n                    first_declarator_binds_a_name_with_budget(node, budget).map(|_| false)\n                }",
       "expect": [
         "documentation::collector::js_tests::javascript_variable_binding_owns_first_declarator",
         "documentation::collector::js_tests::mozjs_variable_binding_owns_first_declarator"
@@ -118,8 +118,8 @@
     {
       "name": "export-statement-is-no-source-target",
       "file": "big-code-analysis-ast/src/roles/js_family.rs",
-      "old": "                $lang::ExportStatement => export_with_budget(node, budget),",
-      "new": "                $lang::ExportStatement => export_with_budget(node, budget).map(|_| false),",
+      "old": "                $lang::ExportStatement => export_declares_with_budget(node, budget),",
+      "new": "                $lang::ExportStatement => export_declares_with_budget(node, budget).map(|_| false),",
       "expect": [
         "documentation::collector::js_tests::javascript_exported_declaration_owns_the_block_and_the_export_is_the_binding",
         "documentation::collector::js_tests::mozjs_exported_declaration_owns_the_block_and_the_export_is_the_binding",
@@ -130,8 +130,8 @@
     {
       "name": "call-statement-is-a-source-target",
       "file": "big-code-analysis-ast/src/roles/js_family.rs",
-      "old": "                $lang::ExpressionStatement => assignment_with_budget(node, budget),",
-      "new": "                $lang::ExpressionStatement => assignment_with_budget(node, budget).map(|_| true),",
+      "old": "                $lang::ExpressionStatement => assigns_to_a_name_or_member_with_budget(node, budget),",
+      "new": "                $lang::ExpressionStatement => assigns_to_a_name_or_member_with_budget(node, budget).map(|_| true),",
       "expect": [
         "documentation::collector::js_tests::javascript_class_and_object_members_own_their_leading_block",
         "documentation::collector::js_tests::mozjs_class_and_object_members_own_their_leading_block",

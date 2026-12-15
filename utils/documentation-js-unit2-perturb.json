@@ -142,8 +142,8 @@
     {
       "name": "using-target-gate-uses-no-budget",
       "file": "big-code-analysis-ast/src/roles/js_family.rs",
-      "old": "| $lang::UsingDeclaration => first_declarator_with_budget(node, budget),",
-      "new": "| $lang::UsingDeclaration => Ok($crate::documentation::budget::infallible(first_declarator_with_budget(node, &$crate::documentation::budget::NoBudget))),",
+      "old": "| $lang::UsingDeclaration => {\n                    first_declarator_binds_a_name_with_budget(node, budget)\n                }",
+      "new": "| $lang::UsingDeclaration => {\n                    Ok($crate::documentation::budget::infallible(first_declarator_binds_a_name_with_budget(node, &$crate::documentation::budget::NoBudget)))\n                }",
       "expect": [
         "documentation::collector::js_tests::javascript_using_target_gate_charges_every_child",
         "documentation::collector::js_tests::mozjs_using_target_gate_charges_every_child"

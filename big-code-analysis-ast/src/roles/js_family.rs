@@ -395,13 +395,14 @@ macro_rules! js_family_doc_gates {
         /// declarator binds a plain identifier — what JSDoc and tsc
         /// name; a destructuring declaration documents no binding.
         fn first_declarator_binds_a_name(node: &$crate::Node<'_>) -> bool {
-            $crate::work::budget::infallible(first_declarator_with_budget(
+            $crate::work::budget::infallible(first_declarator_binds_a_name_with_budget(
                 node,
                 &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn first_declarator_with_budget<B: $crate::work::budget::WorkBudget>(
+        /// `first_declarator_binds_a_name` under a work budget.
+        fn first_declarator_binds_a_name_with_budget<B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'_>,
             budget: &B,
         ) -> Result<bool, B::Error> {
@@ -423,13 +424,14 @@ macro_rules! js_family_doc_gates {
 macro_rules! js_doc_gates {
     ($lang:ident) => {
         fn export_declares(node: &$crate::Node<'_>) -> bool {
-            $crate::work::budget::infallible(export_with_budget(
+            $crate::work::budget::infallible(export_declares_with_budget(
                 node,
                 &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn export_with_budget<B: $crate::work::budget::WorkBudget>(
+        /// `export_declares` under a work budget.
+        fn export_declares_with_budget<B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'_>,
             budget: &B,
         ) -> Result<bool, B::Error> {
@@ -442,13 +444,14 @@ macro_rules! js_doc_gates {
         }
 
         fn assigns_to_a_name_or_member(node: &$crate::Node<'_>) -> bool {
-            $crate::work::budget::infallible(assignment_with_budget(
+            $crate::work::budget::infallible(assigns_to_a_name_or_member_with_budget(
                 node,
                 &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn assignment_with_budget<B: $crate::work::budget::WorkBudget>(
+        /// `assigns_to_a_name_or_member` under a work budget.
+        fn assigns_to_a_name_or_member_with_budget<B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'_>,
             budget: &B,
         ) -> Result<bool, B::Error> {
@@ -478,9 +481,11 @@ macro_rules! js_doc_gates {
             match node.kind_id().into() {
                 $lang::VariableDeclaration
                 | $lang::LexicalDeclaration
-                | $lang::UsingDeclaration => first_declarator_with_budget(node, budget),
-                $lang::ExportStatement => export_with_budget(node, budget),
-                $lang::ExpressionStatement => assignment_with_budget(node, budget),
+                | $lang::UsingDeclaration => {
+                    first_declarator_binds_a_name_with_budget(node, budget)
+                }
+                $lang::ExportStatement => export_declares_with_budget(node, budget),
+                $lang::ExpressionStatement => assigns_to_a_name_or_member_with_budget(node, budget),
                 _ => Ok(doc_target::owns(node, code, ancestors)),
             }
         }
@@ -547,14 +552,15 @@ macro_rules! ts_doc_gates {
             node: &$crate::Node<'a>,
             ancestors: $crate::Ancestors<'a, '_>,
         ) -> bool {
-            $crate::work::budget::infallible(export_with_budget(
+            $crate::work::budget::infallible(export_declares_to_tsc_with_budget(
                 node,
                 ancestors,
                 &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn export_with_budget<'a, B: $crate::work::budget::WorkBudget>(
+        /// `export_declares_to_tsc` under a work budget.
+        fn export_declares_to_tsc_with_budget<'a, B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'a>,
             ancestors: $crate::Ancestors<'a, '_>,
             budget: &B,
@@ -591,13 +597,14 @@ macro_rules! ts_doc_gates {
         /// `internal_module` statement (`namespace N { }` after a
         /// modifier) is a declaration too.
         fn using_declares(node: &$crate::Node<'_>) -> bool {
-            $crate::work::budget::infallible(using_with_budget(
+            $crate::work::budget::infallible(using_declares_with_budget(
                 node,
                 &$crate::work::budget::NoBudget,
             ))
         }
 
-        fn using_with_budget<B: $crate::work::budget::WorkBudget>(
+        /// `using_declares` under a work budget.
+        fn using_declares_with_budget<B: $crate::work::budget::WorkBudget>(
             node: &$crate::Node<'_>,
             budget: &B,
         ) -> Result<bool, B::Error> {
@@ -629,10 +636,12 @@ macro_rules! ts_doc_gates {
         ) -> Result<bool, B::Error> {
             match node.kind_id().into() {
                 $lang::VariableDeclaration | $lang::LexicalDeclaration => {
-                    first_declarator_with_budget(node, budget)
+                    first_declarator_binds_a_name_with_budget(node, budget)
                 }
-                $lang::ExportStatement => export_with_budget(node, ancestors, budget),
-                $lang::ExpressionStatement => using_with_budget(node, budget),
+                $lang::ExportStatement => {
+                    export_declares_to_tsc_with_budget(node, ancestors, budget)
+                }
+                $lang::ExpressionStatement => using_declares_with_budget(node, budget),
                 _ => Ok(doc_target::owns(node, code, ancestors)),
             }
         }
