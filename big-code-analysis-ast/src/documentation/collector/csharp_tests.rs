@@ -820,7 +820,7 @@ fn csharp_line_endings_and_trailing_documentation() {
 
 #[cfg(feature = "csharp")]
 #[test]
-fn csharp_grammar_shapes_the_unit_relies_on() {
+fn csharp_grammar_shapes_the_adapter_relies_on() {
     // Attributes and modifiers are inside the declaration, which starts at the attribute.
     let parser = clean(b"[System.Obsolete] public class C {}");
     let top = named_children(parser.ts_tree().root_node());

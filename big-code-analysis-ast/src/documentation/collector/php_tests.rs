@@ -790,7 +790,7 @@ fn php_promoted_parameter_keeps_a_document_without_an_owner() {
 #[cfg(feature = "php")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn php_grammar_shapes_the_unit_relies_on() {
+fn php_grammar_shapes_the_adapter_relies_on() {
     let source = b"<?php\n/** file */\n/** item */\nclass C {}\n";
     let parser = clean(source);
     let root = parser.ts_tree().root_node();

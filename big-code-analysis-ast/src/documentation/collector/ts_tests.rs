@@ -1119,7 +1119,7 @@ fn unnamed(parser: &AnyParser, kind: &str, range: Range<usize>) {
 
 #[cfg(feature = "typescript")]
 #[allow(clippy::too_many_lines)]
-fn grammar_shapes_the_unit_relies_on(language: LANG) {
+fn grammar_shapes_the_adapter_relies_on(language: LANG) {
     // bca: suppress(abc, halstead) -- sixteen independent shapes, each a parse and its assertions.
     let parser = clean(
         language,
@@ -1452,13 +1452,13 @@ fn tsx_element_shape() {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_grammar_shapes_the_unit_relies_on() {
-    grammar_shapes_the_unit_relies_on(LANG::Typescript);
+fn typescript_grammar_shapes_the_adapter_relies_on() {
+    grammar_shapes_the_adapter_relies_on(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_grammar_shapes_the_unit_relies_on() {
-    grammar_shapes_the_unit_relies_on(LANG::Tsx);
+fn tsx_grammar_shapes_the_adapter_relies_on() {
+    grammar_shapes_the_adapter_relies_on(LANG::Tsx);
     tsx_element_shape();
 }
 

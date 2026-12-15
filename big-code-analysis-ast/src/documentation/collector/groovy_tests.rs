@@ -1518,7 +1518,7 @@ fn groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_s
 #[cfg(feature = "groovy")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn groovy_grammar_shapes_the_unit_relies_on() {
+fn groovy_grammar_shapes_the_adapter_relies_on() {
     let source = b"class C {}\ntrait T {}\ninterface I {}\nenum E { A }\n\
                    record R(int x) {}\n@interface A {}\n";
     let parser = clean(source);

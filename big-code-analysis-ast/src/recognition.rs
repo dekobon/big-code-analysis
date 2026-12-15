@@ -1,4 +1,5 @@
-//! Private fallible counterparts for public infallible source-recognition hooks.
+//! Recognition rule sets: fallible, budget-aware counterparts of the public
+//! infallible `Checker` documentation hooks, shared by the LOC and source views.
 
 use std::marker::PhantomData;
 

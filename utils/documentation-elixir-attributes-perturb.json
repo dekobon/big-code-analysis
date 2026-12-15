@@ -36,14 +36,14 @@
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
       "old": "        b\"quote\" => Word::Quote,\n",
       "new": "",
-      "expect": ["documentation::collector::elixir_tests::elixir_quoted_code_is_a_template", "documentation::collector::elixir_tests::elixir_spellings_the_unit_does_not_see_publish_nothing", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
+      "expect": ["documentation::collector::elixir_tests::elixir_quoted_code_is_a_template", "documentation::collector::elixir_tests::elixir_spellings_the_adapter_does_not_see_publish_nothing", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
     },
     {
       "name": "elixir-template-ends-below-its-call",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        if !place.reads() {\n            return Ok(place);\n        }\n",
       "new": "        if place == Place::Unreached {\n            return Ok(place);\n        }\n",
-      "expect": ["documentation::collector::elixir_tests::elixir_quoted_code_is_a_template", "documentation::collector::elixir_tests::elixir_spellings_the_unit_does_not_see_publish_nothing", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
+      "expect": ["documentation::collector::elixir_tests::elixir_quoted_code_is_a_template", "documentation::collector::elixir_tests::elixir_spellings_the_adapter_does_not_see_publish_nothing", "documentation::collector::elixir_tests::elixir_node_and_owner_queries_answer_for_the_group_and_the_module"]
     },
     {
       "name": "elixir-unreadable-first-word-is-read-as-code",
@@ -155,7 +155,7 @@
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
       "old": "            b\"doc\" => Attribute::Doc,\n",
       "new": "            name if name.starts_with(b\"doc\") => Attribute::Doc,\n",
-      "expect": ["documentation::collector::elixir_tests::elixir_spellings_the_unit_does_not_see_publish_nothing"]
+      "expect": ["documentation::collector::elixir_tests::elixir_spellings_the_adapter_does_not_see_publish_nothing"]
     },
     {
       "name": "elixir-attribute-read-is-a-value",
@@ -673,7 +673,7 @@
       "file": "big-code-analysis-ast/src/documentation/collector/elixir.rs",
       "old": "        if place != Place::Attribute && kind(&self.index.canonical, id) == \"call\" {\n",
       "new": "        if kind(&self.index.canonical, id) == \"call\" {\n",
-      "expect": ["documentation::collector::elixir_tests::elixir_spellings_the_unit_does_not_see_publish_nothing"]
+      "expect": ["documentation::collector::elixir_tests::elixir_spellings_the_adapter_does_not_see_publish_nothing"]
     },
     {
       "name": "elixir-nested-block-is-a-body",
@@ -687,7 +687,7 @@
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/syntax.rs",
       "old": "        Some(&target) if kind(canonical, target) == \"identifier\" => canonical.node(target),\n",
       "new": "        Some(&target) if kind(canonical, target) == \"identifier\" => canonical.node(target),\n        Some(&target) if kind(canonical, target) == \"dot\" => {\n            let target = canonical.node(target);\n            target.child_by_field_name(\"right\").unwrap_or(target)\n        }\n",
-      "expect": ["documentation::collector::elixir_tests::elixir_spellings_the_unit_does_not_see_publish_nothing"]
+      "expect": ["documentation::collector::elixir_tests::elixir_spellings_the_adapter_does_not_see_publish_nothing"]
     },
     {
       "name": "elixir-read-counts-its-comment",

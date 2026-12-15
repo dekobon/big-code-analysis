@@ -1754,7 +1754,7 @@ fn kotlin_kdoc_inside_a_declaration_is_a_document_with_pending_assessments() {
 #[cfg(feature = "kotlin")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn kotlin_grammar_shapes_the_unit_relies_on() {
+fn kotlin_grammar_shapes_the_adapter_relies_on() {
     let parser = grammar_parse(b"/**audit*/\nfun f() {}\n", false);
     let root = parser.ts_tree().root_node();
     assert_eq!(site(root), ("source_file", 0..22));

@@ -2666,7 +2666,7 @@ fn ruby_row_after_an_excluded_column_documents_the_method() {
 #[cfg(feature = "ruby")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn ruby_grammar_shapes_the_unit_relies_on() {
+fn ruby_grammar_shapes_the_adapter_relies_on() {
     let source = b"# a\n# b\ndef f\nend\n";
     let parser = clean(source);
     let root = parser.ts_tree().root_node();

@@ -1146,7 +1146,7 @@ fn go_text_cleanup_removes_only_the_markers_and_one_space() {
 #[cfg(feature = "go")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn go_grammar_shapes_the_unit_relies_on() {
+fn go_grammar_shapes_the_adapter_relies_on() {
     // A comment above a declaration is an extra child of the file, and the declaration
     // is its next sibling.
     let parser = clean(b"package p\n// audit\nfunc F() {}");
@@ -1764,7 +1764,7 @@ fn go_member_with_a_syntax_error_stays_a_pending_owner() {
 #[cfg(feature = "go")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn go_member_grammar_shapes_the_unit_relies_on() {
+fn go_member_grammar_shapes_the_adapter_relies_on() {
     // The names of a field declaration are its children of kind `field_identifier`, in
     // order, and they are the children the grammar gives the field `name`. A field that
     // embeds a type has none, and `_` is a name like any other.

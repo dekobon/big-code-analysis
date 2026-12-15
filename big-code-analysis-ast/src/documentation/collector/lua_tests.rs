@@ -823,7 +823,7 @@ fn lua_crlf_rows_keep_owners_fragments_and_text() {
 #[cfg(feature = "lua")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn lua_grammar_shapes_the_unit_relies_on() {
+fn lua_grammar_shapes_the_adapter_relies_on() {
     let lf = b"module(\"m\")\n---audit\nfunction f() end\n";
     let parser = clean(lf);
     let root = parser.ts_tree().root_node();

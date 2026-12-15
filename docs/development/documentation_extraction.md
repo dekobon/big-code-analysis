@@ -1130,7 +1130,7 @@ perturb decision-bearing expressions and verify the intended assertion fails.
 | Full qualification (#1681) | Exhaustive independent language/form inventory, feature isolation and LOC compatibility |
 | Guide and closeout (#1682) | Consumer guide matches implementation and all earlier evidence is linked |
 
-The text/index pair is a coordinated completion unit. Initial infrastructure
+The text and index issues are completed together. Initial infrastructure
 does not wait for future adapters; each adapter supplies its own positive
 qualification. The full inventory is checked again at final qualification.
 Run required gates and triggered scaling/chain/fuzz checks from [AGENTS.md](../../AGENTS.md).

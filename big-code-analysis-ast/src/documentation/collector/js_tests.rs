@@ -1473,7 +1473,7 @@ fn mozjs_declarations_awaiting_an_owner_keep_their_pending_outcome() {
 
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
 #[allow(clippy::too_many_lines)]
-fn grammar_shapes_the_unit_relies_on(language: LANG) {
+fn grammar_shapes_the_adapter_relies_on(language: LANG) {
     // bca: suppress(abc, halstead) -- the body of the grammar test, run for both variants.
     let source = b"function f() {}\nfunction* g() {}\nclass C {}\n";
     let parser = clean(language, source);
@@ -1742,11 +1742,11 @@ fn grammar_shapes_the_unit_relies_on(language: LANG) {
 
 #[cfg(feature = "javascript")]
 #[test]
-fn javascript_grammar_shapes_the_unit_relies_on() {
-    grammar_shapes_the_unit_relies_on(LANG::Javascript);
+fn javascript_grammar_shapes_the_adapter_relies_on() {
+    grammar_shapes_the_adapter_relies_on(LANG::Javascript);
 }
 #[cfg(feature = "mozjs")]
 #[test]
-fn mozjs_grammar_shapes_the_unit_relies_on() {
-    grammar_shapes_the_unit_relies_on(LANG::Mozjs);
+fn mozjs_grammar_shapes_the_adapter_relies_on() {
+    grammar_shapes_the_adapter_relies_on(LANG::Mozjs);
 }

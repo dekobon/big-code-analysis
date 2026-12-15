@@ -1086,7 +1086,7 @@ fn objc_positions_without_a_resolved_owner_keep_their_outcome() {
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 #[allow(clippy::too_many_lines)]
-fn grammar_shapes_the_unit_relies_on(language: LANG) {
+fn grammar_shapes_the_adapter_relies_on(language: LANG) {
     // Each declarator name is a `declarator` child of the declaration, and the comma
     // between two names is an unnamed child.
     let parser = clean(language, b"int a, b;\n");
@@ -1305,25 +1305,25 @@ fn objc_grammar_shapes() {
 
 #[cfg(feature = "c")]
 #[test]
-fn c_grammar_shapes_the_unit_relies_on() {
-    grammar_shapes_the_unit_relies_on(LANG::C);
+fn c_grammar_shapes_the_adapter_relies_on() {
+    grammar_shapes_the_adapter_relies_on(LANG::C);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_grammar_shapes_the_unit_relies_on() {
-    grammar_shapes_the_unit_relies_on(LANG::Cpp);
+fn cpp_grammar_shapes_the_adapter_relies_on() {
+    grammar_shapes_the_adapter_relies_on(LANG::Cpp);
     cpp_grammar_shapes(LANG::Cpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_grammar_shapes_the_unit_relies_on() {
-    grammar_shapes_the_unit_relies_on(LANG::Mozcpp);
+fn mozcpp_grammar_shapes_the_adapter_relies_on() {
+    grammar_shapes_the_adapter_relies_on(LANG::Mozcpp);
     cpp_grammar_shapes(LANG::Mozcpp);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_grammar_shapes_the_unit_relies_on() {
-    grammar_shapes_the_unit_relies_on(LANG::Objc);
+fn objc_grammar_shapes_the_adapter_relies_on() {
+    grammar_shapes_the_adapter_relies_on(LANG::Objc);
     objc_grammar_shapes();
 }
 

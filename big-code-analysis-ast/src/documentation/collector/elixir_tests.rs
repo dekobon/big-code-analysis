@@ -2455,7 +2455,7 @@ fn elixir_error_node_above_a_module_leaves_its_associations_unresolved() {
 #[cfg(feature = "elixir")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn elixir_spellings_the_unit_does_not_see_publish_nothing() {
+fn elixir_spellings_the_adapter_does_not_see_publish_nothing() {
     assert_views(&[
         // q01_qualified_attribute_and_definition
         (
