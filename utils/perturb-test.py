@@ -451,6 +451,29 @@ class PerturbTests(unittest.TestCase):
         self.assertEqual(json.loads(record.read_text())[0]["verdict"], "caught")
         self._drop(backup)
 
+    def test_a_record_outside_cwd_is_refused_before_anything_runs(self) -> None:
+        # `record` is a path under `cwd`. One that climbs out of it would
+        # write a results file into whatever directory holds the checkout.
+        stub, calls = self._scripted_cargo()
+        outside = self.repo.root.parent / "escaped-results.json"
+        for record in ("../escaped-results.json", "out/../../escaped-results.json", str(outside)):
+            manifest = {
+                **self.repo.manifest("", 0, [_case(expect=["a::b"])]),
+                "cargo": [str(stub), "test", "-p", "a", "--lib"],
+                "record": record,
+            }
+            for options in ([], ["--compile-only"], ["--check-expect"], ["--case", "c"]):
+                with self.subTest(record=record, options=options):
+                    rc, out, err, printed = self._run_main(manifest, *options)
+                    self.assertEqual(rc, 2, out + err)
+                    self.assertIn("refusing:", err)
+                    self.assertIn("outside", err)
+                    self.assertNotIn("on-disk backups", err, "nothing was set up")
+                    self.assertIsNone(printed)
+        self.assertFalse(outside.exists(), "nothing was written outside cwd")
+        self.assertEqual(self.repo.target.read_bytes(), ORIGINAL)
+        self.assertFalse(calls.exists(), "cargo never ran")
+
     def test_record_defaults_into_the_backup_directory_not_the_repo(self) -> None:
         manifest = self.repo.manifest(failing("a::b"), 101, [_case(expect=["a::b"])])
         rc, backup, record = self._main(manifest)

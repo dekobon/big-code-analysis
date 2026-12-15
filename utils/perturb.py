@@ -15,7 +15,7 @@ manifest: {
      or, under any runner,
   "command": [<argv>],
   "record": <results path under cwd; default perturb-results.json in
-             the backup directory>,
+             the backup directory. A path that leaves cwd is refused>,
   "cases": [{"name": ..., "file": <cwd-relative>, "old": ..., "new": ...,
              "expect": [<test names>]}, ...]
 }
@@ -984,6 +984,18 @@ def select_cases(cases: list[dict], names: list[str]) -> tuple[list[dict], list[
     return [case for case in cases if case["name"] in names], unknown
 
 
+def record_outside_cwd(manifest: dict) -> pathlib.Path | None:
+    """Where the manifest's `record` would be written, when that is not
+    under its `cwd`; None when it has no `record` or the path stays
+    inside. A sweep must not write into the directory that holds the
+    checkout, or anywhere else the manifest's author did not own."""
+    if "record" not in manifest:
+        return None
+    cwd = pathlib.Path(manifest["cwd"]).resolve()
+    record = (cwd / manifest["record"]).resolve()
+    return None if record.is_relative_to(cwd) else record
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("manifest", type=pathlib.Path, help="the JSON manifest described above")
@@ -1001,6 +1013,10 @@ def main(argv: list[str] | None = None) -> int:
     if not isinstance(cases, list) or not cases:
         # A run of nothing reports success and proves nothing.
         print(f"refusing: {args.manifest} has no cases: nothing to run, build or list", file=sys.stderr)
+        return 2
+    escaped = record_outside_cwd(manifest)
+    if escaped is not None:
+        print(f"refusing: {args.manifest} sets `record` to {escaped}, outside its cwd: name a path under cwd, or drop `record` to write into the backup directory", file=sys.stderr)
         return 2
     if args.case:
         selected, unknown = select_cases(manifest["cases"], args.case)
