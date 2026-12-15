@@ -311,12 +311,13 @@ fn blob_line_stats(
         .options
         .skip_internal_diff_if_external_is_configured = false;
     let prep = platform.resource_cache.prepare_diff().map_err(diff_err)?;
-    let Operation::InternalDiff { algorithm } = prep.operation else {
-        // `SourceOrDestinationIsBinary` (no line stats); the external-command
-        // arm is disabled above, so it cannot occur here.
+    let Operation::InternalDiff { algorithm, change } = prep.operation else {
+        // `SourceOrDestinationIsBinary` (no line stats), or `NeitherExists`,
+        // which a tree change cannot produce; the external-command arm is
+        // disabled above, so it cannot occur here.
         return Ok(None);
     };
-    let input = prep.interned_input();
+    let input = change.patch_input();
     // Same algorithm and (un-postprocessed) `Diff::compute` that
     // `line_counts` uses, so the counts are bit-identical to it and to the
     // history walk; the hunk count comes from the *same* prepared diff.

@@ -8,11 +8,13 @@ name: Python wheels
 #
 #   * **manylinux_2_28** is the floor. Rust 1.64+ requires glibc ≥ 2.17
 #     (so manylinux2014 is the absolute minimum), but the project's MSRV
-#     is 1.94 and the maturin-action default for both x86_64 and aarch64
+#     is 1.95 and the maturin-action default for both x86_64 and aarch64
 #     is `2_28`. RHEL/CentOS Stream 8 (glibc 2.28) is the oldest distro
-#     that any realistic deployment target still ships, and `2_28`
-#     containers carry the modern toolchain we need without forcing
-#     consumers off any current LTS.
+#     that any realistic deployment target still ships, without forcing
+#     consumers off any current LTS. The image ships no Rust:
+#     maturin-action installs one inside the container, the toolchain its
+#     `rust-toolchain` input or a `rust-toolchain[.toml]` file names and,
+#     with neither set here, the current `stable`.
 #
 #   * **abi3-py312** produces a single stable-ABI wheel per architecture
 #     that works on CPython 3.12, 3.13, 3.14+. PyO3 0.28.3 supports the

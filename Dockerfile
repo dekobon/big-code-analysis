@@ -3,7 +3,7 @@
 # Ships every runtime and tool needed to (a) run Claude Code plus the
 # project's MCP servers (Context7, codegraph, Serena) and (b) run the full
 # `make pre-commit` / `make ci` validation gate against a mounted checkout:
-# Rust (stable 1.94 + nightly for udeps), Python 3.12 (+ uv/maturin), Node
+# Rust (stable 1.95 + nightly for udeps), Python 3.12 (+ uv/maturin), Node
 # (for the npx-launched MCP servers), and the pinned lint tools.
 #
 # Tool versions are pinned to the same releases CI uses (see
@@ -48,7 +48,7 @@ ENV PATH=/usr/local/cargo/bin:/home/dev/.local/bin:/usr/local/bin:$PATH
 #                         fails when the version or the amd64 SHA256 disagree
 #   BINSTALL/UV        -> no CI counterpart; bump by hand together with
 #                         the per-arch SHA256 tables in their RUN blocks
-ENV RUST_VERSION=1.94.0
+ENV RUST_VERSION=1.95.0
 ENV NODE_MAJOR=24
 ENV RUMDL_VERSION=0.3.3
 ENV TAPLO_VERSION=0.10.0

@@ -108,7 +108,18 @@ use super::stats::VCS_SCHEMA_VERSION;
 /// the limit's meaning, and nothing about the refs, so an entry walked
 /// under 0.89 would otherwise replay as if it had been walked under
 /// 0.90.
-pub const CACHE_SCHEMA_VERSION: u32 = 3;
+///
+/// Version 4: `gix` 0.90 → 0.91 changed which files a rename pairs.
+/// `gix-diff` 0.70 visited the added files in blob-id order and gave
+/// each the most similar deleted file still unclaimed, the lower blob id
+/// winning most ties, so the first addition visited could take a source a
+/// later one matched better. 0.71 pairs as git does, ranking every
+/// candidate in the commit before it assigns any. Where several deleted
+/// or added files compete, the rename edges a recorded event carries can
+/// name other pairs, and the churn recorded for each destination differs
+/// with them. Nothing the fingerprint hashes changed, so an entry walked
+/// under 0.90 would otherwise replay its pairings under 0.91.
+pub const CACHE_SCHEMA_VERSION: u32 = 4;
 
 /// Front-end control over the persistent cache for one build.
 ///

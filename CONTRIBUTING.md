@@ -33,8 +33,8 @@ time the environment looks wrong, including after an interrupted corpus
 checkout. That interruption leaves the submodule empty at the recorded
 SHA, where a plain `git submodule update --init` is a silent no-op.
 
-MSRV is `1.94`, declared once in the root `Cargo.toml`
-(`[workspace.package] rust-version = "1.94"`) and inherited by every
+MSRV is `1.95`, declared once in the root `Cargo.toml`
+(`[workspace.package] rust-version = "1.95"`) and inherited by every
 member crate.
 
 Integration snapshots live in the

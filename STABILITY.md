@@ -1630,12 +1630,12 @@ first landed under #541.
 
 ## MSRV policy
 
-The workspace pins `rust-version = "1.94"` (see the
+The workspace pins `rust-version = "1.95"` (see the
 `[workspace.package]` table in `Cargo.toml`). All three shipping
 crates (`big-code-analysis`, `big-code-analysis-cli`,
 `big-code-analysis-web`) inherit this.
 
-- **Minimum supported Rust version (MSRV)** is `1.94`.
+- **Minimum supported Rust version (MSRV)** is `1.95`.
 - A bump to the MSRV is a **minor**-version event (not patch). It
   appears in the changelog under **(breaking)** because some
   consumers treat a toolchain bump as a build break, even though

@@ -861,8 +861,8 @@ already matches the workspace version.
 
 ## MSRV (Minimum Supported Rust Version)
 
-The workspace pins MSRV at **Rust 1.94** via
-`[workspace.package] rust-version = "1.94"`. Every member crate
+The workspace pins MSRV at **Rust 1.95** via
+`[workspace.package] rust-version = "1.95"`. Every member crate
 inherits this with `rust-version.workspace = true`.
 
 Rationale:
@@ -872,10 +872,10 @@ Rationale:
   `big-code-analysis-ast/src/languages/` require Rust 1.85+, but
   several individual improvements rely on later releases (const
   slice indexing stabilizations, refined drop-order semantics).
-- Treating 1.94 as the floor avoids "works on my machine" reports
+- Treating 1.95 as the floor avoids "works on my machine" reports
   where a contributor on a slightly older toolchain hits an
   edition-2024 surprise that the CI image silently papers over.
-- 1.94 is the toolchain the `msrv` job in `.github/workflows/ci.yml`
+- 1.95 is the toolchain the `msrv` job in `.github/workflows/ci.yml`
   exercises (the other build jobs use `stable`; the `coverage` job
   pins its own measurement toolchain). Lowering MSRV without updating
   that job is meaningless; raising MSRV without updating it is a

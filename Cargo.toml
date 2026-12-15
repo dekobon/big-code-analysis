@@ -49,7 +49,7 @@ exclude = [
 [workspace.package]
 version = "2.6.1"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 license = "MPL-2.0"
 repository = "https://github.com/dekobon/big-code-analysis"
 authors = [
@@ -215,9 +215,12 @@ csv.workspace = true
 # #329). `index` is listed defensively — `revision`/`mailmap` enable
 # it transitively today, so it is pinned to survive a future gix
 # refactor that decouples them (the walk itself is tree-to-tree and
-# does not read the index/worktree). `sha1` (see below). Gated behind
-# `vcs-git`.
-gix = { version = "^0.90", default-features = false, features = [
+# does not read the index/worktree). `sha1` (see below). Two default
+# features 0.91 added stay off: `unstable` only gates the `gix::fs`
+# re-export, and `encoding-*` add `working-tree-encoding` charsets for
+# converting worktree files, which a tree-to-tree diff never does.
+# Gated behind `vcs-git`.
+gix = { version = "^0.91", default-features = false, features = [
   "max-performance",
   "blob-diff",
   "mailmap",
@@ -251,8 +254,8 @@ sha2.workspace = true
 # (`--author-hash-key`, #956). Kept in lockstep with `sha2`: both sit on
 # the RustCrypto `digest` 0.11 trait family, which `actix-http` already
 # pulls in via `sha1` 0.11, so the pair adds no trait version the
-# workspace was not already building. `digest` 0.10 remains in the graph
-# regardless — `gix-hash` reaches it through `sha1-checked`.
+# workspace was not already building. `gix-hash` hashes with `sha1dc`,
+# which depends on no `digest` version.
 hmac = "=0.13.0"
 termcolor = "^1.2"
 

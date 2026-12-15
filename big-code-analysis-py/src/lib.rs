@@ -582,8 +582,8 @@ impl FileTypes {
 /// Accepts either a `str` (the existing RFC 3339 / `@unix` / git-date
 /// spelling) or a Python `datetime`, from which `.isoformat()` yields an
 /// RFC 3339 string `parse_timestamp` parses. A naive `datetime` produces
-/// an offset-less ISO string, interpreted as the backend's default zone —
-/// the same behaviour as passing that bare string today.
+/// an offset-less ISO string, which `parse_timestamp` reads as UTC — the
+/// same behaviour as passing that bare string.
 fn extract_as_of(value: &Bound<'_, PyAny>) -> PyResult<String> {
     if let Ok(s) = value.cast::<PyString>() {
         return Ok(s.to_str()?.to_owned());

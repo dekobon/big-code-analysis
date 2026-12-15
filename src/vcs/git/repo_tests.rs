@@ -272,7 +272,7 @@ fn a_reduced_trust_repository_s_rename_limit_is_ignored() {
     append_config(dir.path(), "[diff]\n\trenameLimit = 0\n");
     let repo = gix::open_opts(
         dir.path(),
-        gix::open::Options::isolated().with(gix::sec::Trust::Reduced),
+        gix::open::Options::isolated().with_trust(gix::sec::Trust::Reduced),
     )
     .expect("open");
     let snapshot = repo.config_snapshot();

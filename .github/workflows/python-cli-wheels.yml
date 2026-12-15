@@ -34,9 +34,10 @@ name: Python CLI wheels
 #     needed here, and a default-features build cannot silently drop a
 #     grammar.
 #
-#   * **manylinux_2_28** floor, matching `python-wheels.yml`: the MSRV
-#     (1.94) toolchain lives in the 2_28 container and RHEL/CentOS Stream
-#     8 (glibc 2.28) is the oldest realistic target.
+#   * **manylinux_2_28** floor, matching `python-wheels.yml`: RHEL/CentOS
+#     Stream 8 (glibc 2.28) is the oldest realistic target. The 2_28
+#     image ships no Rust: maturin-action installs one inside the
+#     container (see the `RUST_TOOLCHAIN` comment below).
 #
 #   * **Compliance artefacts ride in the wheel.** The per-binary
 #     `THIRD-PARTY-LICENSES-bca.md` (rendered by cargo-about, the same
@@ -83,9 +84,11 @@ env:
   # Pinned toolchain so the macOS / Windows wheel binaries (built on the
   # host, outside maturin's manylinux container) are reproducible from a
   # tag rather than tracking a floating `stable`. Matches release.yml's
-  # RUST_TOOLCHAIN; the Linux legs build inside the 2_28 container with
-  # its own toolchain, unaffected by this value.
-  RUST_TOOLCHAIN: "1.94.0"
+  # RUST_TOOLCHAIN and must not fall below the MSRV. The Linux legs do
+  # not use it: inside the 2_28 container maturin-action installs the
+  # toolchain its `rust-toolchain` input or a `rust-toolchain[.toml]`
+  # file names and, with neither set here, the current `stable`.
+  RUST_TOOLCHAIN: "1.95.0"
   # cargo-about renders the per-binary TPL; pinned to the version
   # release.yml uses so the deb/rpm/archive/wheel TPLs are byte-identical
   # for a given tag.
@@ -142,7 +145,8 @@ jobs:
 
       # Host toolchain — needed for the cargo-about staging step below.
       # The Linux legs build the binary inside maturin-action's
-      # manylinux_2_28 container (its own toolchain), but cargo-about runs
+      # manylinux_2_28 container (current `stable`, installed there by
+      # the action), but cargo-about runs
       # on the host; the `targets:` add lets cargo-about's
       # `--filter-platform` resolve a cross target (e.g. x86_64 on the
       # arm64 macOS runner) without a full target install.

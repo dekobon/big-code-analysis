@@ -185,7 +185,8 @@ string:
   `Sequence[str]` of extensions (`["rs", "py"]`).
 * `as_of` pins the reference "now" for reproducible snapshots, as either
   a `datetime` or a string ([RFC 3339](https://www.rfc-editor.org/rfc/rfc3339),
-  `@unix`, or a git date). With `as_of` pinned, the ranking is computed
+  `@unix`, or a git date); a naive `datetime`, or a string without an
+  offset, is UTC. With `as_of` pinned, the ranking is computed
   as it stood at that moment, not against the wall clock.
 * `cache_dir` (on `rank`, not `Options`) accepts a `str` or any
   `os.PathLike`; a `pathlib.Path` passes straight through.

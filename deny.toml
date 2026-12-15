@@ -19,30 +19,7 @@ yanked = "deny"
 # Keyed by advisory id, not by lockfile: one entry silences that advisory in
 # all eight graphs, including ones it was never reported against. Say in its
 # `reason` which graph needed it.
-#
-# The nine `heapless 0.8.0` entries: `faster-hex 0.10.1` declares `heapless`
-# as a dependency for builds without its `alloc` feature
-# (`[target.'cfg(not(feature = "alloc"))'.dependencies]`), and every use of it
-# is behind `#[cfg(not(feature = "alloc"))]`. `gix-hash` and `gix-packetline`
-# enable `faster-hex/std`, which enables `alloc`, so no `heapless` code is
-# reachable from this workspace; cargo still resolves, locks and compiles the
-# crate, which is why the advisories fire. The fix (`heapless >=0.9.4`) needs
-# `faster-hex 2`, which arrives with `gix 0.91`, whose crates declare
-# `rust-version = "1.95"`: above this workspace's MSRV of 1.94 (STABILITY.md,
-# "MSRV policy"). Remove all nine when the `gix` pin moves; a later `gix`
-# release that drops the old `faster-hex` makes cargo-deny warn that these
-# entries match nothing.
-ignore = [
-    { id = "RUSTSEC-2026-0574", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); FindMutView::pop; no heapless code is compiled in, see the comment above" },
-    { id = "RUSTSEC-2026-0575", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); Spsc::peek ordering; no heapless code is compiled in, see the comment above" },
-    { id = "RUSTSEC-2026-0576", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); IndexMap::truncate; no heapless code is compiled in, see the comment above" },
-    { id = "RUSTSEC-2026-0577", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); panicking Drop; no heapless code is compiled in, see the comment above" },
-    { id = "RUSTSEC-2026-0578", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); SortedLinkedList::zeroize; no heapless code is compiled in, see the comment above" },
-    { id = "RUSTSEC-2026-0579", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); Deque from TryFrom; no heapless code is compiled in, see the comment above" },
-    { id = "RUSTSEC-2026-0580", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); treiber stack race; no heapless code is compiled in, see the comment above" },
-    { id = "RUSTSEC-2026-0581", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); Deque::make_contiguous; no heapless code is compiled in, see the comment above" },
-    { id = "RUSTSEC-2026-0582", reason = "root graph: heapless 0.8.0 via faster-hex 0.10.1 (gix-hash); IndexMap::insert at u16::MAX; no heapless code is compiled in, see the comment above" },
-]
+ignore = []
 # The default scope ("workspace") reports an unsound advisory only for a
 # direct dependency, so RUSTSEC-2026-0306 in `faster-hex` (reached through
 # gix-hash) passed this gate for weeks and surfaced only via the Scorecard

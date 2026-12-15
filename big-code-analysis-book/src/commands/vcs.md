@@ -220,7 +220,7 @@ cross-project robustness.
 | `--include-merges` | off | Include merge commits |
 | `--no-follow-renames` | off | Stop following renames (default: follow) |
 | `--no-exclude-bots` / `--bot-pattern <RE>` | exclude | Bot-author filtering |
-| `--as-of <WHEN>` | wall clock | Reference "now" ([RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) / `@unix` / git date) for reproducible snapshots |
+| `--as-of <WHEN>` | wall clock | Reference "now" ([RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) / `@unix` / git date) for reproducible snapshots; a date or time without an offset is UTC |
 | `--risk-formula {weighted\|percentile}` | `weighted` | Composite formula |
 | `--emit-author-details` | off | Emit [SHA-256](https://doi.org/10.6028/NIST.FIPS.180-4)-hashed canonical author IDs |
 | `--author-hash-key <KEY>` | unset | Harden the emitted author digests into a keyed [HMAC](https://www.rfc-editor.org/rfc/rfc2104) (see [Author-detail privacy](#author-detail-privacy)); requires `--emit-author-details` |

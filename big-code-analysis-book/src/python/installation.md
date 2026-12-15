@@ -66,7 +66,7 @@ rebuilds.
 
 You also need:
 
-* A stable Rust toolchain (MSRV: `1.94`). Install via
+* A stable Rust toolchain (MSRV: `1.95`). Install via
   [rustup](https://rustup.rs/).
 * A C compiler (used by the
   [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar

@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::vcs::git::current_unix_seconds;
+use crate::vcs::git::tests::stage_tree;
 
 /// Open `dir` isolated from the host, as the digest tests do, and open a
 /// walk context on it.
@@ -123,10 +124,7 @@ fn a_root_gitattributes_blob_the_object_database_lacks_fails_the_open() {
             .write_object(&gix::objs::Tree { entries })
             .expect("write tree")
             .detach();
-        repo.index_from_tree(&tree)
-            .expect("index from tree")
-            .write(gix::index::write::Options::default())
-            .expect("write index");
+        stage_tree(&repo, tree);
     };
 
     let written = repo
@@ -208,10 +206,7 @@ fn an_undecodable_index_fails_the_open_with_a_diff_error() {
     };
     let tree = repo.write_object(&tree).expect("write tree").detach();
     let index_path = dir.path().join(".git").join("index");
-    repo.index_from_tree(&tree)
-        .expect("index from tree")
-        .write(gix::index::write::Options::default())
-        .expect("write index");
+    stage_tree(&repo, tree);
     open_context(dir.path()).expect("a decodable index opens");
 
     std::fs::write(&index_path, b"not an index").expect("corrupt the index");

@@ -113,6 +113,123 @@ fn renames_followed_by_default() {
     assert_eq!(build(false), 1);
 }
 
+/// A five-line Rust file differing only in the `step` literal, so any two
+/// of them are equally similar to a third: every rename candidate below
+/// ties on similarity and git breaks the tie, not the content.
+fn step_file(step: u32) -> String {
+    format!(
+        "fn value() -> u32 {{\n    let base = 1;\n    let step = {step};\n    base + step\n}}\n"
+    )
+}
+
+/// Per-file `(commits_long, churn_long)` for `paths`, from one walk.
+fn history_of<const N: usize>(repo: &Repo, paths: [&str; N]) -> [(u32, u64); N] {
+    let index = build_history_index(repo.path(), &opts()).expect("walk");
+    paths.map(|path| {
+        let stats = stats_for(&index, path);
+        (stats.commits_long, stats.churn_long)
+    })
+}
+
+/// Two deleted files compete for one added file with equal similarity, and
+/// the walk follows the source git picks. `alpha.rs` carries three commits
+/// and `beta.rs` one, so which history `gamma.rs` inherits is visible in its
+/// counts. gix 0.90 picked `beta.rs` here: the order of the blob ids, not
+/// git's rule.
+#[test]
+fn a_tied_rename_follows_the_source_git_picks() {
+    let repo = Repo::init();
+    repo.write("alpha.rs", &step_file(9));
+    repo.write("beta.rs", &step_file(2));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 30 * DAY, "create");
+    repo.write("alpha.rs", &step_file(8));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 20 * DAY, "edit alpha");
+    repo.write("alpha.rs", &step_file(5));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 15 * DAY, "edit alpha");
+    repo.git(&["rm", "-q", "alpha.rs", "beta.rs"]);
+    repo.write("gamma.rs", &step_file(3));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 10 * DAY, "replace");
+
+    // expected: `git show -M --name-status HEAD` reports
+    //   D    beta.rs
+    //   R075 alpha.rs gamma.rs
+    // so gamma.rs carries alpha.rs's three commits plus the move: 4 commits,
+    // churn 5 (create) + 2 + 2 (each one-line edit adds one line and
+    // deletes one) + 2 (the move changes one line too) = 11. Following
+    // beta.rs instead (gix 0.90) gives 2 commits and churn 5 + 2 = 7.
+    assert_eq!(history_of(&repo, ["gamma.rs"]), [(4, 11)]);
+}
+
+/// Two deleted files and two added files, all equally similar: git pairs
+/// `alpha.rs -> delta.rs` and `beta.rs -> gamma.rs`; gix 0.90 crossed them,
+/// as it did for two renamed snapshots in this repository's own history.
+#[test]
+fn tied_renames_pair_as_git_pairs_them() {
+    let repo = Repo::init();
+    repo.write("alpha.rs", &step_file(9));
+    repo.write("beta.rs", &step_file(4));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 30 * DAY, "create");
+    repo.write("alpha.rs", &step_file(8));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 20 * DAY, "edit alpha");
+    repo.write("alpha.rs", &step_file(7));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 15 * DAY, "edit alpha");
+    repo.git(&["rm", "-q", "alpha.rs", "beta.rs"]);
+    repo.write("gamma.rs", &step_file(3));
+    repo.write("delta.rs", &step_file(0));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 10 * DAY, "replace");
+
+    // expected: `git show -M --name-status HEAD` reports
+    //   R075 alpha.rs delta.rs
+    //   R075 beta.rs  gamma.rs
+    // delta.rs: alpha.rs's 3 commits + the move = 4, churn 5 + 2 + 2 + 2 = 11.
+    // gamma.rs: beta.rs's create + the move = 2, churn 5 + 2 = 7.
+    // gix 0.90 swapped the two rows.
+    assert_eq!(
+        history_of(&repo, ["delta.rs", "gamma.rs"]),
+        [(4, 11), (2, 7)]
+    );
+}
+
+/// One deleted file, two added files: git renames it to the closer one,
+/// `near.rs` (one line dropped), and records `far.rs` (the file plus four
+/// new functions) as an addition, whatever order their blob ids sort in.
+#[test]
+fn a_split_file_is_renamed_to_the_closer_addition() {
+    use std::fmt::Write;
+    let functions = |prefix: &str, last: u32| -> String {
+        (1..=last).fold(String::new(), |mut out, n| {
+            writeln!(out, "fn {prefix}{n}() {{}}").expect("write to a String");
+            out
+        })
+    };
+    let repo = Repo::init();
+    repo.write("old.rs", &functions("f", 9));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 30 * DAY, "create");
+    repo.write("old.rs", &functions("f", 10));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 20 * DAY, "grow");
+    repo.git(&["rm", "-q", "old.rs"]);
+    repo.write("near.rs", &functions("f", 9));
+    repo.write("far.rs", &(functions("f", 10) + &functions("spare_", 4)));
+    repo.commit("Ada", "ada@example.com", FIXED_NOW - 10 * DAY, "split");
+
+    // expected: `git show -M --name-status HEAD` reports
+    //   A    far.rs
+    //   R089 old.rs near.rs
+    // near.rs: create, grow, split = 3 commits, churn 9 + 1 + 1 (the dropped
+    // line) = 11. far.rs: added in the split, 1 commit, churn 14. gix 0.90
+    // renamed old.rs to far.rs here: near.rs (1, 9), far.rs (3, 14).
+    assert_eq!(history_of(&repo, ["near.rs", "far.rs"]), [(3, 11), (1, 14)]);
+
+    // The commit score sizes the same diff: near.rs drops one line and
+    // far.rs adds fourteen, so 14 added and 1 deleted. gix 0.90 counted
+    // near.rs as nine added lines and far.rs as four, 13 and 0.
+    let size = vcs::score_commit(repo.path(), "HEAD", &opts())
+        .expect("score commit")
+        .features
+        .size;
+    assert_eq!((size.lines_added, size.lines_deleted), (14, 1));
+}
+
 #[test]
 fn recent_window_excludes_old_commits() {
     let repo = Repo::init();

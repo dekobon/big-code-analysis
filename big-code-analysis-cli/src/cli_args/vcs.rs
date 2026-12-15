@@ -142,7 +142,8 @@ pub(crate) struct VcsArgs {
     #[clap(long, global = true)]
     pub(crate) bot_pattern: Option<String>,
     /// Reference "now" for reproducible runs (RFC 3339, `@unix`, or any
-    /// git date spelling). Defaults to wall-clock time.
+    /// git date spelling); a date or time without an offset is UTC.
+    /// Defaults to wall-clock time.
     #[clap(long, global = true)]
     pub(crate) as_of: Option<String>,
     /// Composite risk-score formula.

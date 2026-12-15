@@ -36,7 +36,7 @@ env:
   # enforced in ci.yml), so a release never floats with `stable`; today
   # the two coincide. Bumping this pin never requires an MSRV bump;
   # raising the MSRV past it does.
-  RUST_TOOLCHAIN: "1.94.0"
+  RUST_TOOLCHAIN: "1.95.0"
   CROSS_VERSION: "0.2.5"
   # cargo-deb 2.x cannot parse `resolver = "3"` in Cargo.toml (stabilised
   # in Rust 1.84); 3.x adds support. cargo-generate-rpm 0.15 has the same

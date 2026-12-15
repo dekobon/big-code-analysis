@@ -12,7 +12,7 @@ crate to add the dependency to.
 big-code-analysis = "2.6.0"
 ```
 
-The crate uses Rust edition 2024 and pins `rust-version = "1.94"`.
+The crate uses Rust edition 2024 and pins `rust-version = "1.95"`.
 Older toolchains will not build it; see the
 [MSRV section of STABILITY.md][stability-msrv] for the policy.
 

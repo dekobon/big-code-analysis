@@ -110,6 +110,15 @@ for historical reference.
 
 ### Changed
 
+- **(breaking) The minimum supported Rust version is 1.95** (was 1.94).
+  `gix` 0.91 (below) and its crates declare `rust-version = "1.95"`, so
+  building `big-code-analysis`, `bca` or `bca-web` from source now
+  needs Rust 1.95 or newer. This is a toolchain requirement, not a
+  source-level change: no public item changed shape. Per `STABILITY.md`
+  ("MSRV policy") an MSRV bump is a minor-version event. The `msrv` CI
+  job, the `RUST_TOOLCHAIN` pin of the release and CLI-wheel workflows
+  and the dev container move to 1.95.0; the Linux wheel legs keep
+  building with the current stable toolchain.
 - **(breaking), deferred to the next major (3.0):** the MI of a space
   with no code will serialize as `null` (an omitted key in TOML)
   instead of `0.0`. Throughout `2.x` the serialized value stays `0.0`;
@@ -123,6 +132,78 @@ for historical reference.
   `documentation::streaming::{marker_comment, positional_comment}`
   (doc-hidden, not shape-stable) instead. AST-crate items are outside
   the `2.x` contract (`STABILITY.md`).
+- `gix` 0.90 → 0.91, with the rest of the gitoxide family advancing in
+  step: 59 package versions moved, six packages entered the lockfile
+  (`gix-encoding`, `lock_api` 0.5, `parking_lot` 0.13,
+  `parking_lot_core` 0.10, `redox_syscall` 0.9, `winreg`) and three
+  left (`byteorder`, `hash32`, `heapless` 0.8.0). `faster-hex` moved
+  0.10.1 → 2.1.0 under `gix-hash` 0.29, which is what takes
+  `heapless` 0.8.0 out of the graph (see Security), and `jiff` moved
+  0.2 → 1.1 under `gix-date` 0.19. The 0.91 crates declare
+  `rust-version = "1.95"`. The feature list is unchanged. Two default
+  features new in 0.91 stay off: `unstable` gates only the `gix::fs`
+  re-export, and the `encoding-*` charsets apply only when gix
+  converts a file to its worktree form, which the history walk,
+  `vcs commit` and blame never do. No `gix` type appears in a public
+  signature, so `STABILITY.md` is unaffected.
+- **Change-history values move where a commit's renames compete**
+  (`gix-diff` 0.71). When several deleted files are similar to one
+  added file, or one deleted file to several added ones, `gix-diff`
+  0.70 handed out pairs in blob-id order and could pair them
+  differently from git; 0.71 ranks every candidate in the commit
+  before it pairs any, as git does (upstream changelog). Wherever the
+  two versions were seen to pair differently (two corpus commits and
+  the new test fixtures), 0.91's pairing is the one `git show -M`
+  reports. A file
+  that now inherits another predecessor's history moves in `bca vcs`,
+  `vcs trend`, `--vcs`, `POST /vcs` and the Python `vcs` functions.
+  Measured moving: `commits_long`, `commits_recent`, `churn_long`,
+  `churn_recent`, `bug_fix_commits`, `age_days`,
+  `ownership_top_share`, `change_entropy_long` / `_recent`,
+  `cochange_entropy_long` / `_recent` and `risk_score`. The other
+  per-file fields that count a file's commits (`authors_long` /
+  `_recent`, `security_fix_commits`, `revert_commits`,
+  `last_modified_days`, `burst`) can move the same way. `bca vcs
+  commit` sizes such a commit differently: `lines_added`,
+  `lines_deleted`, `hunks`, the diffusion `entropy`, the `size` and
+  `diffusion` contributions and `risk_score` moved on one of 177 serde
+  commits scored, and `file_risk_mean` can differ in its last bits because the
+  renames arrive in another order. Example: serde commit `9dd5f9dc`
+  moves `Cargo.toml` to `serde/Cargo.toml` and adds
+  `serde_tests/Cargo.toml`. git reports `R079 Cargo.toml
+  serde/Cargo.toml`; 0.90 paired `Cargo.toml` with
+  `serde_tests/Cargo.toml`. Ranked at serde's `HEAD` with a 15-year
+  window, `serde/Cargo.toml` went from `commits_long` 242 to 256,
+  `churn_long` 707 to 772, `bug_fix_commits` 4 to 7 and `risk_score`
+  18.72 to 19.27; 5 of serde's 266 files with history changed. In this
+  repository's own ranking (default windows) 2 of 1,801 files changed
+  `churn_long` and `risk_score` and 28 more only their entropy fields;
+  the DeepSpeech and pdf.js corpora did not change.
+- `CACHE_SCHEMA_VERSION` 3 → 4, for the pairing change above. Nothing
+  the cache fingerprint hashes changed, so an entry walked under gix
+  0.90 would replay 0.90's pairings: a cached serde ranking under 0.91
+  reproduced the 0.90 walk exactly. The first `bca vcs` on each cached
+  repository after the upgrade walks the long window in full once;
+  `--clear-cache` removes the retired entries. `VCS_SCHEMA_VERSION`
+  and `RISK_SCORE_VERSION` are unchanged.
+- **`--as-of` parses through `gix-date` 0.19** (and so do the `POST
+  /vcs` and Python `as_of` values). A date or time without an offset is
+  still UTC: `2020-01-01` and `2020-01-01 00:00:00` give the timestamps
+  they gave before. 0.19 fills a missing clock time and zone from the
+  reference time it is given, which made the bare date resolve to a
+  different value on every run; `parse_timestamp` now passes no
+  reference for absolute dates. Measured changes: `today` is midnight
+  today in the local timezone, where it was the current time; a
+  timezone name now counts, so `Wed, 01 Jan 2020 00:00:00 CET` is 23:00
+  UTC on 31 December, where `CET` was read as UTC, and
+  `2020-01-01 00:00:00 CET`, rejected before, now parses;
+  `Wed Jan 1 00:00:00 2020` (read as UTC), `never` (the Unix epoch)
+  and `last Tuesday` are newly accepted, and `2 Fridays ago`, which
+  0.90 read as the current time, now counts back two Fridays.
+  `January 1 2020`, also newly accepted, takes its clock time and zone
+  from the wall clock and so is not reproducible; use RFC 3339 or
+  `@unix` for a pinned run. The `gix-date` 0.19 changelog lists further
+  git spellings it now accepts; only the ones named here were run.
 
 ### Fixed
 
@@ -176,13 +257,17 @@ for historical reference.
   package version moved. The `serde` and `serde_json` moves apply to
   all eight lockfiles.
 
-- **Nine `heapless` 0.8.0 advisories are ignored in `deny.toml`**
-  (RUSTSEC-2026-0574 to -0582, all "unsound"). `faster-hex` 0.10.1
-  declares `heapless` for builds without its `alloc` feature and uses
-  it only there; `gix-hash` and `gix-packetline` enable `alloc`, so
-  `bca` and `bca-web` contain no `heapless` code. The fixed `heapless`
-  arrives with `gix` 0.91, whose crates need Rust 1.95, above this
-  project's minimum of 1.94. The entries go when the `gix` pin moves.
+- **`heapless` 0.8.0 is out of the dependency graph**, and with it
+  the nine advisories `deny.toml` ignored for it (RUSTSEC-2026-0574 to
+  -0582, all "unsound"). `faster-hex` 0.10.1 declared `heapless` for
+  builds without its `alloc` feature and used it only there;
+  `gix-hash` and `gix-packetline` enable `alloc`, so `bca` and
+  `bca-web` contained no `heapless` code, but cargo locked and built
+  the crate. `gix` 0.91 (see Changed) brings `faster-hex` 2.1.0, which
+  does not depend on `heapless` 0.8, so the lockfile no longer holds
+  it and the ignores are removed. `utils/check-deny-manifests.sh`
+  passes all four checks on all eight lockfiles with `deny.toml`'s
+  `ignore` list empty again.
 
 - **A long C-family documentation comment line with many inline code
   spans no longer takes quadratic time.** LOC scanned to the end of the

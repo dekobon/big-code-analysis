@@ -1283,6 +1283,76 @@ fn a_changed_window_is_not_served_from_a_stale_fingerprint() {
     assert_eq!(snapshot(&uncached), snapshot(&cached));
 }
 
+/// Set `cache_schema_version` to `version` in every persisted entry
+/// under `root`, emptying its `events` as [`empty_entry_events`] does.
+fn restamp_entries(root: &Path, version: u32) {
+    empty_entry_events(root);
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            restamp_entries(&path, version);
+        } else if path.extension().is_some_and(|ext| ext == "json") {
+            let bytes = std::fs::read(&path).expect("read entry");
+            let mut value: serde_json::Value =
+                serde_json::from_slice(&bytes).expect("entry is valid JSON");
+            value["cache_schema_version"] = version.into();
+            std::fs::write(&path, serde_json::to_vec(&value).expect("reserialize"))
+                .expect("rewrite entry");
+        }
+    }
+}
+
+/// The `cache_schema_version` of every persisted entry under `root`.
+fn entry_versions(root: &Path) -> Vec<u64> {
+    let mut versions = Vec::new();
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return versions;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            versions.extend(entry_versions(&path));
+        } else if path.extension().is_some_and(|ext| ext == "json") {
+            let bytes = std::fs::read(&path).expect("read entry");
+            let value: serde_json::Value =
+                serde_json::from_slice(&bytes).expect("entry is valid JSON");
+            versions.push(value["cache_schema_version"].as_u64().expect("a version"));
+        }
+    }
+    versions
+}
+
+/// An entry written before the `gix` 0.91 bump is walked again, not
+/// replayed: version 3 recorded gix 0.90's rename pairings, which 0.91
+/// does not reproduce, and nothing the fingerprint hashes tells the two
+/// apart. The entry's events are emptied so a served stale entry would
+/// show as an empty history, and the run rewrites it at the current
+/// version.
+#[test]
+fn an_entry_from_before_the_gix_0_91_pairing_is_rewalked() {
+    let repo = build_repo();
+    let cache_dir = tempfile::tempdir().expect("tempdir");
+    let cfg = config(cache_dir.path(), true, false);
+    build_history_index_cached(repo.path(), &opts(), &cfg).expect("prime");
+    restamp_entries(cache_dir.path(), 3);
+
+    let cached = build_history_index_cached(repo.path(), &opts(), &cfg).expect("cached");
+    let uncached = build_history_index(repo.path(), &opts()).expect("uncached");
+    assert!(
+        commits_long(&uncached, "a.rs") > 0,
+        "the fixture has history, so a served emptied entry would diverge"
+    );
+    assert_eq!(snapshot(&uncached), snapshot(&cached));
+    assert_eq!(
+        entry_versions(cache_dir.path()),
+        [u64::from(cache::CACHE_SCHEMA_VERSION)],
+        "the stale entry is rewritten at the current version"
+    );
+}
+
 #[test]
 fn clear_cache_removes_persisted_entries() {
     let repo = build_repo();

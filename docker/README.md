@@ -7,7 +7,7 @@ a mounted checkout, with the full `make pre-commit` / `make ci` validation
 gate available inside. It bundles every runtime and tool the workspace
 needs:
 
-- **[Rust](https://www.rust-lang.org/)**: stable `1.94` (matching
+- **[Rust](https://www.rust-lang.org/)**: stable `1.95` (matching
   `Cargo.toml`) plus `nightly` for `cargo +nightly udeps`; components
   `rustfmt`, `clippy`,
   [`rust-analyzer`](https://rust-analyzer.github.io/) (the Rust LSP),

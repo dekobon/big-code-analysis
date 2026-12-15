@@ -24,7 +24,7 @@ The headlines:
   drift is flagged in the changelog. Pin to an exact version
   (`big-code-analysis = "= 2.6.0"`) if you need bit-for-bit
   reproducibility across runs.
-- **The minimum supported Rust version (MSRV) is `1.94`.** Bumping
+- **The minimum supported Rust version (MSRV) is `1.95`.** Bumping
   the MSRV is treated as a minor-bump
   event and is flagged in the changelog under **(breaking)**; see
   [STABILITY.md § MSRV policy][stability-msrv].

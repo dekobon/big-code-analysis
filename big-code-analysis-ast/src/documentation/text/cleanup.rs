@@ -91,8 +91,9 @@ impl<'i, 's> Projection<'i, 's> {
         output.transformed(&super::TAB_SPACES[..spaces], origin, budget)
     }
 
-    // `allow`, not `expect`: rustc 1.94 counts the call from the staged `ruff`
-    // as a use and later compilers do not, so an expectation fails on one.
+    // `allow`, not `expect`: rustc 1.95, the MSRV, counts the call from the
+    // staged `ruff` as a use and 1.99 does not, so an `expect` is unfulfilled
+    // on 1.95 and fulfilled on 1.99.
     #[cfg_attr(
         not(test),
         allow(

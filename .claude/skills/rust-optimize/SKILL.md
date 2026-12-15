@@ -359,7 +359,7 @@ Move rarely-used dependencies behind feature flags to reduce default compile sco
 
 ## Upgrade Decision Matrix
 
-This workspace's MSRV is already 1.94 (`rust-version` in the root
+This workspace's MSRV is already 1.95 (`rust-version` in the root
 `Cargo.toml`), so every feature below is available without any bump —
 apply them freely. The matrix matters only for hypothetical features
 newer than the current MSRV; flag those clearly:
@@ -458,7 +458,7 @@ on Tier 2. Skip Tier 3 unless the user specifically requests it.
 - Do NOT change observable behavior (error messages, return types, side effects)
 - Do NOT add dependencies without explicit user approval
 - Do NOT touch code outside the target scope from `$ARGUMENTS`
-- Do NOT apply patterns that require an MSRV bump past 1.94 without flagging it in the plan
+- Do NOT apply patterns that require an MSRV bump past 1.95 without flagging it in the plan
 - Do NOT sacrifice readability for line-count reduction
 - Do NOT use `unsafe` code (project-wide ban)
 - Do NOT merge the `optimize/<target>` branch into `main` — leave it for the user

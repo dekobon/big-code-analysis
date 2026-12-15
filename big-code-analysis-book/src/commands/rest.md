@@ -702,8 +702,8 @@ are:
 - `exclude_bots`: exclude bot identities (default `true`).
 - `bot_pattern`: override the bot-author exclusion regex.
 - `as_of`: reference "now" ([RFC 3339](https://www.rfc-editor.org/rfc/rfc3339)
-  / `@unix` / git date) for
-  snapshots.
+  / `@unix` / git date) for snapshots; a date or time without an offset
+  is UTC.
 - `emit_author_details`: emit SHA-256-hashed author identities.
 - `author_hash_key`: secret key that hardens `emit_author_details` into a
   keyed HMAC-SHA256 (requires `emit_author_details`; an empty key or one

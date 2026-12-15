@@ -38,6 +38,45 @@ fn at_prefixed_non_numeric_timestamp_is_rejected() {
     ));
 }
 
+/// An absolute date with no clock resolves to UTC midnight whenever it is
+/// parsed. gix-date 0.19 fills a missing clock from the reference time it
+/// is given, so passing it the wall clock made the result change from run
+/// to run.
+#[test]
+fn a_date_without_a_clock_is_utc_midnight() {
+    // expected: 2020-01-01T00:00:00Z = 18262 days * 86400 s.
+    assert_eq!(parse_timestamp("2020-01-01").expect("date"), 1_577_836_800);
+}
+
+/// An absolute timestamp without an offset is read as UTC, not in the
+/// host's timezone. On a UTC host this passes whichever reference the
+/// parse is given; elsewhere it fails if the host zone leaks in.
+#[test]
+fn a_timestamp_without_an_offset_is_utc() {
+    // expected: 2020-01-01T00:00:00Z, as above.
+    assert_eq!(
+        parse_timestamp("2020-01-01 00:00:00").expect("timestamp"),
+        1_577_836_800
+    );
+    assert_eq!(
+        parse_timestamp("2020-01-01T00:00:00").expect("timestamp"),
+        1_577_836_800
+    );
+}
+
+/// Relative spellings still resolve against the wall clock.
+#[test]
+fn a_relative_date_is_measured_from_now() {
+    const WEEK: i64 = 7 * 86_400;
+    let before = current_unix_seconds();
+    let parsed = parse_timestamp("1 week ago").expect("relative date");
+    let after = current_unix_seconds();
+    assert!(
+        (before - WEEK..=after - WEEK).contains(&parsed),
+        "{parsed} is not one week before [{before}, {after}]"
+    );
+}
+
 #[test]
 fn current_unix_seconds_is_a_recent_wall_clock() {
     // 2020-01-01T00:00:00Z. Any sane build host's clock is well past
@@ -64,11 +103,14 @@ pub(super) fn tree_of(repo: &gix::Repository, files: &[(&str, &[u8])]) -> gix::O
 
 /// Write `tree` as the repository's `.git/index`, the way `git add`
 /// stages it, so the next context reads its `.gitattributes` blobs from
-/// the staged index rather than from one built off `HEAD`.
+/// the staged index rather than from one built off `HEAD`. The file gets
+/// the process umask's permissions: the default sharing policy, and the
+/// only one `gix` names without its `unstable` feature.
+#[allow(clippy::default_trait_access)]
 pub(super) fn stage_tree(repo: &gix::Repository, tree: gix::ObjectId) {
     repo.index_from_tree(&tree)
         .expect("index from tree")
-        .write(gix::index::write::Options::default())
+        .write(gix::index::write::Options::default(), Default::default())
         .expect("write index");
 }
 

@@ -237,8 +237,10 @@ pub fn build_history_index_cached(
 /// Parse an `--as-of` timestamp into Unix seconds.
 ///
 /// Accepts RFC 3339 / ISO 8601, a bare `@<unix>` epoch, and the git
-/// date spellings gix understands. Front ends use this to fill
-/// [`Options::as_of`] for reproducible snapshots.
+/// date spellings gix understands. A date or time without an offset is
+/// UTC (a bare date is UTC midnight); relative spellings such as
+/// `1 week ago` count back from the wall clock. Front ends use this to
+/// fill [`Options::as_of`] for reproducible snapshots.
 ///
 /// # Errors
 ///

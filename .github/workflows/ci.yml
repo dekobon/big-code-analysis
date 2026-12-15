@@ -504,7 +504,7 @@ jobs:
           fail_ci_if_error: false
 
   msrv:
-    name: msrv (1.94)
+    name: msrv (1.95)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -512,9 +512,9 @@ jobs:
         with:
           fetch-depth: 1
           submodules: false
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.94
-        with:
-          toolchain: "1.94"
+      # The action's `1.95` branch installs 1.95.0 and takes no
+      # `toolchain` input.
+      - uses: dtolnay/rust-toolchain@79536f047a033aa558f358128a1e991ee36b3583 # 1.95
       # See the `test` job for why the interpreter is provisioned and keyed.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python

@@ -49,7 +49,8 @@ class Options:
         Override the bot-author regular expression.
     as_of
         Pin the reference "now" for reproducible snapshots; a ``datetime``
-        or a string (RFC 3339 / ``@unix`` / git date).
+        or a string (RFC 3339 / ``@unix`` / git date). A naive ``datetime``,
+        or a string without an offset, is UTC.
     emit_author_details
         Include SHA-256-hashed canonical author identities.
     author_hash_key

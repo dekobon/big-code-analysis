@@ -161,7 +161,12 @@ pub(crate) fn parse_timestamp(input: &str) -> Result<i64, Error> {
             .parse::<i64>()
             .map_err(|_| Error::InvalidTimestamp(format!("{input:?}: not a Unix timestamp")));
     }
-    gix::date::parse(input, Some(gix::date::Zoned::now()))
+    // Absolute forms first, with no reference time: gix fills a missing
+    // clock or offset from the reference, which would make `2020-01-01`
+    // depend on when and where it is parsed. Only the relative forms
+    // (`1 week ago`, `yesterday`) need one.
+    gix::date::parse(input, None)
+        .or_else(|_| gix::date::parse(input, Some(gix::date::ZonedDateTime::now())))
         .map(|time| time.seconds)
         .map_err(|e| Error::InvalidTimestamp(format!("{input:?}: {e}")))
 }
