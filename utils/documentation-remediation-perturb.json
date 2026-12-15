@@ -35,7 +35,7 @@
       "old": "LANG::Csharp if conditional_kind(node.kind()) => Ok(true),",
       "new": "LANG::Csharp if conditional_kind(node.kind()) => Ok(false),",
       "expect": [
-        "documentation::collector::remediation_tests::csharp_conditional_docs_remain_pending_only_in_affected_scope"
+        "documentation::collector::csharp_tests::csharp_conditional_docs_remain_pending_only_in_affected_scope"
       ]
     },
     {
@@ -44,7 +44,7 @@
       "old": "        self.coalesce_rust(budget)?;",
       "new": "        let _ = budget;",
       "expect": [
-        "documentation::collector::remediation_tests::rust_same_target_composition_and_roles_are_independent_of_placement"
+        "documentation::collector::rust_tests::rust_same_target_composition_and_roles_are_independent_of_placement"
       ]
     },
     {
@@ -92,7 +92,7 @@
       "old": ".unwrap_or(self.index.canonical.nodes[draft.scope.0].owner_context)",
       "new": ".unwrap_or(draft.scope)",
       "expect": [
-        "documentation::collector::remediation_tests::kotlin_signature_context_exposes_document_linked_owner_assessment"
+        "documentation::collector::kotlin_tests::kotlin_signature_context_exposes_document_linked_owner_assessment"
       ]
     },
     {
@@ -142,7 +142,7 @@
       "old": "draft.role = DocumentRole::FilePackage;\n            draft.binding = None;",
       "new": "draft.role = DocumentRole::FilePackage;\n            draft.binding = Some(draft.binding.unwrap());",
       "expect": [
-        "documentation::collector::remediation_tests::lua_file_opener_has_no_following_binding"
+        "documentation::collector::lua_tests::lua_file_opener_has_no_following_binding"
       ]
     }
   ]

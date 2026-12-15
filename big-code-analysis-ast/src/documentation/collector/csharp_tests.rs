@@ -1765,3 +1765,48 @@ fn csharp_wide_fields_cancel_in_both_the_name_scan_and_slot_loop() {
         width,
     );
 }
+
+#[cfg(feature = "csharp")]
+#[test]
+fn csharp_conditional_docs_remain_pending_only_in_affected_scope() {
+    for doc in ["///audit", "/**audit*/"] {
+        let source = format!(
+            "{doc}\n#if FLAG\nclass C {{}}\n#elif OTHER\nclass D {{}}\n#else\nclass E {{}}\n#endif\nclass Later {{}}"
+        );
+        let parser = AnyParser::parse(LANG::Csharp, source.into_bytes(), None, None).unwrap();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        assert_eq!(index.documents().len(), 1);
+        assert_eq!(index.associations().len(), 0);
+        let doc = index.documents().next().unwrap();
+        assert_eq!(index.complete_text(doc).unwrap().unwrap().text(), "audit");
+        let classes: Vec<_> = parser
+            .root_node()
+            .preorder()
+            .filter(|n| n.kind() == "class_declaration")
+            .collect();
+        assert_eq!(classes.len(), 4);
+        for class in &classes[..3] {
+            assert!(
+                index
+                    .node_associations(*class)
+                    .unwrap()
+                    .assessments()
+                    .any(|a| a.get().axis == AssessmentAxis::Selection
+                        && index.assessed_document(a).unwrap() == Some(doc))
+            );
+        }
+        assert_eq!(
+            index
+                .node_associations(classes[3])
+                .unwrap()
+                .assessments()
+                .count(),
+            0
+        );
+    }
+}

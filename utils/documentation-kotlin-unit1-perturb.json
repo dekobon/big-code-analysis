@@ -212,7 +212,7 @@
       "old": "                            | Kotlin::Setter\n                            | Kotlin::Modifiers\n",
       "new": "                            | Kotlin::Setter\n",
       "expect": [
-        "documentation::collector::remediation_tests::kotlin_signature_context_exposes_document_linked_owner_assessment"
+        "documentation::collector::kotlin_tests::kotlin_signature_context_exposes_document_linked_owner_assessment"
       ]
     },
     {

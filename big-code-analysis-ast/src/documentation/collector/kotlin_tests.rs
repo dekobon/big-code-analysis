@@ -2090,3 +2090,49 @@ fn kotlin_grammar_shapes_the_unit_relies_on() {
             .all(|node| !node.as_tree_sitter().is_missing())
     );
 }
+
+#[cfg(feature = "kotlin")]
+#[test]
+fn kotlin_signature_context_exposes_document_linked_owner_assessment() {
+    for (source, kind) in [
+        (
+            "public /**audit*/ inline fun f() {}",
+            "function_declaration",
+        ),
+        (
+            "class C private /**audit*/ constructor()",
+            "class_declaration",
+        ),
+        ("public /**audit*/ fun f() {}", "function_declaration"),
+        ("class C /**audit*/ constructor()", "class_declaration"),
+    ] {
+        let parser =
+            AnyParser::parse(LANG::Kotlin, source.as_bytes().to_vec(), None, None).unwrap();
+        let index = parser
+            .documentation(
+                &DocumentationContext::default(),
+                &DocumentationOptions::default(),
+            )
+            .unwrap();
+        let document = index.documents().next().unwrap();
+        let node = parser
+            .root_node()
+            .preorder()
+            .find(|n| n.kind() == kind)
+            .unwrap();
+        assert_eq!(index.associations().len(), 0);
+        assert_eq!(
+            index.complete_text(document).unwrap().unwrap().text(),
+            "audit"
+        );
+        assert!(
+            index
+                .node_associations(node)
+                .unwrap()
+                .assessments()
+                .any(|a| a.get().axis == AssessmentAxis::Owner
+                    && index.assessed_document(a).unwrap() == Some(document)),
+            "{source}"
+        );
+    }
+}

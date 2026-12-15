@@ -1284,3 +1284,186 @@ fn rust_raw_identifier_attribute_names_are_documentation_carriers() {
         });
     }
 }
+
+#[cfg(feature = "rust")]
+#[test]
+#[allow(clippy::too_many_lines)]
+fn rust_same_target_composition_and_roles_are_independent_of_placement() {
+    for (source, kind, expected, fragments, role) in [
+        (
+            "/// outer\nmod m { //! inner\n}\n",
+            "mod_item",
+            Some("outer\ninner"),
+            2,
+            DocumentRole::FilePackage,
+        ),
+        (
+            "/// outer\nfn f() { //! inner\n}\n",
+            "function_item",
+            Some("outer\ninner"),
+            2,
+            DocumentRole::Primary,
+        ),
+        (
+            "/// outer\n#[doc = \"attribute\"]\nfn f() { //! inner\n}\n",
+            "function_item",
+            Some("outer\nattribute\ninner"),
+            3,
+            DocumentRole::Primary,
+        ),
+        (
+            "/// outer\nmod m {}",
+            "mod_item",
+            Some("outer"),
+            1,
+            DocumentRole::FilePackage,
+        ),
+        (
+            "mod m { //! inner\n}",
+            "mod_item",
+            Some("inner"),
+            1,
+            DocumentRole::FilePackage,
+        ),
+        (
+            "//! first\n#![allow(unused)]\n//! second\n",
+            "source_file",
+            Some("first\nsecond"),
+            2,
+            DocumentRole::FilePackage,
+        ),
+        (
+            "//! first\n#![doc = \"middle\"]\n//! second\n",
+            "source_file",
+            Some("first\nmiddle\nsecond"),
+            3,
+            DocumentRole::FilePackage,
+        ),
+    ] {
+        let parser = AnyParser::parse(LANG::Rust, source.as_bytes().to_vec(), None, None).unwrap();
+        assert!(!parser.root_node().has_error());
+        for retain_unbound in [false, true] {
+            let context = DocumentationContext::default();
+            let options = DocumentationOptions {
+                retain_unbound,
+                ..DocumentationOptions::default()
+            };
+            for index in [
+                parser.documentation(&context, &options).unwrap(),
+                collect(
+                    LANG::Rust,
+                    parser.ts_tree(),
+                    parser.code(),
+                    &context,
+                    &options,
+                )
+                .unwrap(),
+            ] {
+                assert_eq!(index.documents().len(), 1, "{source}");
+                let document = index.documents().next().unwrap();
+                assert_eq!(document.get().fragment_count(), fragments);
+                assert_eq!(document.get().role(), role);
+                assert_eq!(
+                    index.complete_text(document).unwrap().map(MappedText::text),
+                    expected
+                );
+                if expected.is_none() {
+                    assert!(matches!(document.get().content(), Content::PendingAdapter));
+                }
+                let association = index.associations().next().unwrap();
+                let owner = index.facts().associated_owner(association, 0).unwrap();
+                let (Owner::Node(node) | Owner::File(node)) = owner.get() else {
+                    panic!("node owner")
+                };
+                assert_eq!(node.node().kind(), kind);
+                if source == "/// outer\nmod m { //! inner\n}\n" {
+                    assert_eq!(node.node().byte_range(), 10..29);
+                    let text = index.complete_text(document).unwrap().unwrap();
+                    let origins: Vec<_> = text.origins(0..11).unwrap().collect();
+                    assert_eq!(origins.len(), 3);
+                    let OriginView::Copied(first) = origins[0].origin() else {
+                        panic!("copy")
+                    };
+                    let OriginView::Copied(last) = origins[2].origin() else {
+                        panic!("copy")
+                    };
+                    assert_eq!(first.range(), 4..9);
+                    assert_eq!(last.range(), 22..27);
+                    assert_eq!(origins[1].origin(), &OriginView::Synthetic);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "rust")]
+#[test]
+fn rust_raw_two_fragment_smoke_and_file_binding() {
+    let source = b"///a\n///b\nfn f() {}";
+    let parser = AnyParser::parse(LANG::Rust, source.to_vec(), None, None).unwrap();
+    let index = collect(
+        LANG::Rust,
+        parser.ts_tree(),
+        source,
+        &DocumentationContext::default(),
+        &DocumentationOptions::default(),
+    )
+    .unwrap();
+    let doc = index.documents().next().unwrap();
+    assert_eq!(doc.get().fragment_count(), 2);
+    let text = index.complete_text(doc).unwrap().unwrap();
+    assert_eq!(text.text(), "a\nb");
+    let portions: Vec<_> = text.origins(0..3).unwrap().collect();
+    assert_eq!(portions.len(), 3);
+    let OriginView::Copied(a) = portions[0].origin() else {
+        panic!("copy")
+    };
+    let OriginView::Copied(b) = portions[2].origin() else {
+        panic!("copy")
+    };
+    assert_eq!(a.range(), 3..4);
+    assert_eq!(b.range(), 8..9);
+    assert_eq!(portions[1].origin(), &OriginView::Synthetic);
+    let parser = AnyParser::parse(
+        LANG::Rust,
+        b"//! crate\n/// item\nfn f() {}".to_vec(),
+        None,
+        None,
+    )
+    .unwrap();
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    let associations: Vec<_> = index.associations().collect();
+    assert_eq!(associations.len(), 2);
+    assert!(associations[0].get().binding.is_none());
+    assert_eq!(
+        associations[1].get().binding.unwrap().node().byte_range(),
+        19..28
+    );
+}
+
+#[cfg(feature = "rust")]
+#[test]
+fn rust_macro_documents_do_not_coalesce_with_concrete_targets() {
+    let source = "///outer\nfn f() { m! { ///macro\nfn f() {} } }";
+    let parser = AnyParser::parse(LANG::Rust, source.as_bytes().to_vec(), None, None).unwrap();
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.documents().len(), 2);
+    let associations: Vec<_> = index.associations().collect();
+    assert_eq!(associations[0].get().resolution, Resolution::Resolved);
+    assert_eq!(
+        associations[1].get().resolution,
+        Resolution::Unresolved(UnresolvedReason::Expansion)
+    );
+    assert_eq!(associations[1].get().owner_count(), 0);
+    assert!(associations[1].get().binding.is_none());
+}

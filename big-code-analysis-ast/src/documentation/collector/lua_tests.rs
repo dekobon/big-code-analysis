@@ -1790,3 +1790,23 @@ fn lua_unit2_field_name_scan_charges_and_skips_comment() {
     ));
     assert_eq!(cancelled.steps.get(), 1);
 }
+
+#[cfg(feature = "lua")]
+#[test]
+fn lua_file_opener_has_no_following_binding() {
+    let parser = AnyParser::parse(
+        LANG::Lua,
+        b"---audit\nfunction f() end".to_vec(),
+        None,
+        None,
+    )
+    .unwrap();
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.associations().len(), 1);
+    assert!(index.associations().next().unwrap().get().binding.is_none());
+}
