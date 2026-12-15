@@ -412,7 +412,7 @@ pub trait Checker {
     fn is_doc_comment(_: &Node, _code: &[u8]) -> bool {
         false
     }
-    /// Native source marker before selection, independent of the legacy gate.
+    /// Native source marker before selection, independent of the LOC gate.
     #[must_use]
     fn is_source_doc_comment(node: &Node, code: &[u8]) -> bool {
         Self::is_doc_comment(node, code)

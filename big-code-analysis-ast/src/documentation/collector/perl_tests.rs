@@ -4874,7 +4874,7 @@ fn pod_classifiers_charge_what_they_read_and_answer_as_before() {
     // A line of one space ends the `=for comment` paragraph, so `prose` documents:
     // 15 + 1 + 2, then 2 + 1, then 6 + 1.
     assert_eq!(counted(b"=for comment x\n \nprose\n=cut"), (false, (0, 28)));
-    // The cases of the legacy unit test keep their answers under a budget. The
+    // The cases of the LOC unit test keep their answers under a budget. The
     // unbudgeted form wraps the same function, so the answer is pinned here.
     for (text, region) in [
         (
@@ -4927,12 +4927,12 @@ fn pod_classifiers_charge_what_they_read_and_answer_as_before() {
     assert_eq!(opens(b"text"), (false, (0, 0)));
 }
 
-// test-lang-gates: hand-written(perl) — the legacy classifier reads POD bytes and names no
+// test-lang-gates: hand-written(perl) — the LOC classifier reads POD bytes and names no
 //     grammar; it is tested with the Perl tests
 #[cfg(feature = "perl")]
 #[test]
 fn pod_comment_region_reads_no_vertical_tab_as_white_space() {
-    // expected: the answers at 6a8fadf3, where the legacy rule took `u8::is_ascii_whitespace`
+    // expected: the answers at 6a8fadf3, where the LOC rule took `u8::is_ascii_whitespace`
     // for white space. The documentation reads Perl's `\s` instead; the row count does not
     // move. `true` is a block of comment regions only, with no documentation row.
     for (block, region) in [

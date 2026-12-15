@@ -735,7 +735,7 @@ Where each piece goes:
   `each_language_accepts_only_its_own_convention_and_a_disabled_one_is_refused`
   (`documentation/collector/tests.rs`).
 - **Checker source hooks** (`checker/<lang>.rs`): the defaults read the
-  legacy hooks of 3b. Override only where the convention differs from
+  LOC hooks of 3b. Override only where the convention differs from
   the `dloc` reading: `is_source_doc_comment`, `source_doc_binding` /
   `DOC_BINDING`, `source_doc_binds_forward`, `is_source_doc_target`,
   `SOURCE_LOCAL_DOCS`, `SOURCE_POSITIONAL` and `source_doc_run_opener`
@@ -761,7 +761,7 @@ Where each piece goes:
   (`roles/mod.rs`, "What the mechanism cannot see").
 - **Provenance record**:
   `tests/fixtures/documentation/<lang>-unit1-provenance.json` with the
-  scope, the base commit, the grammar pin, the production and legacy
+  scope, the base commit, the grammar pin, the production and LOC
   oracles, the mutation manifests, the reference tool and the
   `pending` list; follow `groovy-unit2-provenance.json` or
   `bash-unit1-provenance.json`.
@@ -777,7 +777,7 @@ Where each piece goes:
 - **Tests**: `documentation/collector/<lang>_tests.rs` (owners,
   detachment, text and maps, pending forms, excluded ranges, cost and
   cancellation), a `<lang>_production_positive` row in
-  `documentation/collector/tests.rs`, a legacy guard in
+  `documentation/collector/tests.rs`, a LOC guard in
   `src/metrics/loc/documentation_tests.rs` showing that `dloc` did not
   move, and perturbation manifests
   `utils/documentation-<lang>-unit1-perturb.json` and

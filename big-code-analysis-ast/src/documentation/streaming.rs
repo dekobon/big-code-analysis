@@ -1,4 +1,4 @@
-//! Exact legacy intercrate event vocabulary. Not a stable documentation API.
+//! Exact LOC intercrate event vocabulary. Not a stable documentation API.
 //! Consumers retain event order and apply their existing row corrections;
 //! source selection cannot be substituted for this stream after binding.
 
@@ -64,7 +64,7 @@ pub enum LocEvent<'t> {
     Comment {
         /// The original syntax node, including any grammar-owned terminator.
         node: Node<'t>,
-        /// Exact legacy marker answer, before binding selection.
+        /// Exact LOC marker answer, before binding selection.
         marker: bool,
         /// Exact unbound/placement decision, independently of source owners.
         by_placement: bool,
@@ -86,7 +86,7 @@ pub enum LocEvent<'t> {
     },
 }
 
-/// The positional callback that produced legacy coverage.
+/// The positional callback that produced LOC coverage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoverageKind {
     /// Go/Ruby/Lua comment-run callback.

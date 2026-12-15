@@ -1,4 +1,4 @@
-//! Legacy preservation on raw inputs; source owner/text requirements live in AST fixtures.
+//! LOC preservation on raw inputs; source owner/text requirements live in AST fixtures.
 
 use big_code_analysis_ast::test_support::documentation;
 use serde_json::{Value, json};
@@ -216,7 +216,7 @@ fn documentation_rust_literal_source_and_loc_views_are_independent() {
     }
 }
 
-/// The exact legacy stream that Rust's LOC arm bills for two outer line doc comments
+/// The exact LOC stream that Rust's LOC arm bills for two outer line doc comments
 /// above a function. expected: `///a\n` is 0..5 and `///b\n` 5..10, each holding its
 /// newline. `marker_comment` emits one `Comment` per comment: both carry the marker,
 /// and neither documents by placement, because an outer doc comment binds forward.
@@ -1219,7 +1219,7 @@ fn documentation_go_source_and_loc_views_are_independent() {
         // accounting and follows from no fact of the tree.
         assert_ne!(covered, 0, "{name}");
         // A source without a document moves neither `renders` nor `evidence_built`.
-        // expected: in these sources a document is published exactly where the legacy
+        // expected: in these sources a document is published exactly where the LOC
         // view counts a row.
         assert_eq!(
             index.documents().len() == 0,
@@ -1233,13 +1233,13 @@ fn documentation_go_source_and_loc_views_are_independent() {
         // expected: 0 and 0, because `analyze` builds no documentation index.
         assert_eq!(visits, 0, "{name}");
         assert_eq!(renders, 0, "{name}");
-        // expected: 0, because the legacy view builds no source evidence.
+        // expected: 0, because the LOC view builds no source evidence.
         assert_eq!(built, 0, "{name}");
-        // expected: 0, because the legacy view walks members without a buffer.
+        // expected: 0, because the LOC view walks members without a buffer.
         assert_eq!(materialized, 0, "{name}");
-        // expected: the legacy view scans every run once as well, at its last comment.
+        // expected: the LOC view scans every run once as well, at its last comment.
         assert_eq!(scanned, row.comment_runs, "{name}");
-        // expected: 0, because the legacy view has no source context to ask.
+        // expected: 0, because the LOC view has no source context to ask.
         assert_eq!(covered, 0, "{name}");
     }
 }
@@ -1380,7 +1380,7 @@ fn documentation_c_family_source_and_loc_views_are_independent() {
             )
             .unwrap();
             let after = observations();
-            // expected: 0 for each. `analyze` takes its documentation rows from the legacy
+            // expected: 0 for each. `analyze` takes its documentation rows from the LOC
             // scan and does not run the collector.
             assert_eq!(after.visits - before.visits, 0, "{name}");
             assert_eq!(after.renders - before.renders, 0, "{name}");
@@ -1518,12 +1518,12 @@ fn check_lua_loc_row(row: &LuaLocRow<'_>) -> usize {
     // expected: analyze never builds or renders a documentation index.
     assert_eq!(visits, 0, "{name}");
     assert_eq!(renders, 0, "{name}");
-    // expected: the legacy view builds no source evidence or buffered members.
+    // expected: the LOC view builds no source evidence or buffered members.
     assert_eq!(built, 0, "{name}");
     assert_eq!(materialized, 0, "{name}");
-    // expected: the legacy view also scans every run once, at its final comment.
+    // expected: the LOC view also scans every run once, at its final comment.
     assert_eq!(scanned, row.comment_runs, "{name}");
-    // expected: the legacy view has no source context in which to ask a coverage question.
+    // expected: the LOC view has no source context in which to ask a coverage question.
     assert_eq!(covered, 0, "{name}");
     index.documents().len()
 }
@@ -1818,7 +1818,7 @@ fn documentation_php_source_and_loc_views_are_independent() {
             "{name}"
         );
         let analyzed = observations();
-        // expected: analyze uses legacy LOC rows and builds no source evidence.
+        // expected: analyze uses LOC rows and builds no source evidence.
         assert_eq!(evidence_built::observed() - built, 0, "{name}");
         assert_eq!(analyzed.renders - collected.renders, 0, "{name}");
         assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
@@ -2030,12 +2030,12 @@ fn documentation_ruby_source_and_loc_views_are_independent() {
         // expected: analyze does not collect or render a source documentation index.
         assert_eq!(visits, 0, "{name}");
         assert_eq!(renders, 0, "{name}");
-        // expected: the legacy view builds no source evidence or buffered members.
+        // expected: the LOC view builds no source evidence or buffered members.
         assert_eq!(built, 0, "{name}");
         assert_eq!(materialized, 0, "{name}");
-        // expected: the legacy view scans each comment run once too.
+        // expected: the LOC view scans each comment run once too.
         assert_eq!(scanned, row.comment_runs, "{name}");
-        // expected: the legacy view has no source context to ask coverage questions.
+        // expected: the LOC view has no source context to ask coverage questions.
         assert_eq!(covered, 0, "{name}");
     }
     // One row may publish nothing; the remaining rows control both positive deltas.
@@ -2201,7 +2201,7 @@ fn documentation_js_source_and_loc_views_are_independent() {
             )
             .unwrap();
             let analyzed = observations();
-            // expected: legacy LOC uses no source-view collector or rendered evidence.
+            // expected: LOC uses no source-view collector or rendered evidence.
             assert_eq!(evidence_built::observed() - built, 0, "{name}");
             assert_eq!(analyzed.renders - collected.renders, 0, "{name}");
             assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
@@ -2534,7 +2534,7 @@ function f(x: number): number;\n",
         )
         .unwrap();
         let analyzed = observations();
-        // expected: legacy LOC does not collect documentation a second time.
+        // expected: LOC does not collect documentation a second time.
         assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
         assert_eq!(analyzed.renders - collected.renders, 0, "{name}");
         assert_eq!(evidence_built::observed() - built, 0, "{name}");
@@ -2852,7 +2852,7 @@ fn documentation_groovy_source_and_loc_views_are_independent() {
         )
         .unwrap();
         let analyzed = observations();
-        // expected: legacy LOC does not build or render a source documentation index.
+        // expected: LOC does not build or render a source documentation index.
         assert_eq!(evidence_built::observed() - built, 0, "{name}");
         assert_eq!(analyzed.renders - collected.renders, 0, "{name}");
         assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
@@ -3034,7 +3034,7 @@ fn documentation_kotlin_source_and_loc_views_are_independent() {
             "{name}"
         );
         let analyzed = observations();
-        // expected: analyze uses legacy LOC rows and builds no documentation index or evidence.
+        // expected: analyze uses LOC rows and builds no documentation index or evidence.
         assert_eq!(analyzed.visits - collected.visits, 0, "{name}");
         assert_eq!(analyzed.renders - collected.renders, 0, "{name}");
         assert_eq!(evidence_built::observed() - built, 0, "{name}");
@@ -3055,7 +3055,7 @@ fn documentation_go_member_sources_keep_their_loc_rows() {
         DocumentationContext, DocumentationOptions, included_range_visits, observations,
     };
     // Struct fields and interface elements, as the source-view tests of
-    // `go_tests.rs` use them. The legacy rows were measured before the collector gave
+    // `go_tests.rs` use them. The LOC rows were measured before the collector gave
     // these members owners, and they do not depend on it.
     struct Row<'a> {
         source: &'a [u8],
@@ -3317,7 +3317,7 @@ fn documentation_go_member_sources_keep_their_loc_rows() {
         // Not exact: the number of included-range questions is the collector's own
         // accounting and follows from no fact of the tree.
         assert_ne!(covered, 0, "{name}");
-        // expected: in these sources a document is published exactly where the legacy
+        // expected: in these sources a document is published exactly where the LOC
         // view counts a row.
         assert_eq!(row.documents == 0, row.dloc_rows.is_empty(), "{name}");
 
@@ -3327,18 +3327,18 @@ fn documentation_go_member_sources_keep_their_loc_rows() {
         // expected: 0 and 0, because `analyze` builds no documentation index.
         assert_eq!(visits, 0, "{name}");
         assert_eq!(renders, 0, "{name}");
-        // expected: 0, because the legacy view builds no source evidence.
+        // expected: 0, because the LOC view builds no source evidence.
         assert_eq!(built, 0, "{name}");
-        // expected: 0, because the legacy view walks members without a buffer.
+        // expected: 0, because the LOC view walks members without a buffer.
         assert_eq!(materialized, 0, "{name}");
-        // expected: the legacy view scans every run once as well, at its last comment.
+        // expected: the LOC view scans every run once as well, at its last comment.
         assert_eq!(scanned, row.comment_runs, "{name}");
-        // expected: 0, because the legacy view has no source context to ask.
+        // expected: 0, because the LOC view has no source context to ask.
         assert_eq!(covered, 0, "{name}");
     }
 }
 
-/// One Perl source of the POD unit with its legacy values, measured before the collector
+/// One Perl source of the POD unit with its LOC values, measured before the collector
 /// read any of them: name, bytes, `[sloc, ploc, lloc, cloc, blank, dloc]` and the
 /// zero-based documentation rows.
 #[cfg(feature = "perl")]
@@ -5840,7 +5840,7 @@ fn documentation_js_variable_projection_does_not_change_loc_rows() {
             )
             .unwrap();
             let analyzed = observations();
-            // expected: legacy analysis builds no collector index or rendered source evidence.
+            // expected: LOC analysis builds no collector index or rendered source evidence.
             assert_eq!(analyzed.visits - collected.visits, 0);
             assert_eq!(analyzed.renders - collected.renders, 0);
             assert_eq!(analyzed.owner_projections - collected.owner_projections, 0);
@@ -8315,7 +8315,7 @@ fn documentation_ruby_unit2_loc_rows_stay_in_place() {
             .unwrap();
         let collected = observations();
         // expected: one document per `# x` comment, each above a wrapped definition, and
-        // each also one legacy row.
+        // each also one LOC row.
         assert_eq!(index.documents().len(), rows.len());
         // expected: the walk enters every node once; one render per document.
         assert_eq!(
@@ -8422,7 +8422,7 @@ fn documentation_php_unit2_loc_guard_before_and_after_projection() {
             rows
         );
         let end = counters();
-        // The legacy collector scans the bound member runs for the first three cases;
+        // The LOC collector scans the bound member runs for the first three cases;
         // the promoted signature has no bound run. The other five source counters stay zero.
         assert_eq!(end[0] - after[0], 0);
         assert_eq!(end[1] - after[1], 0);
@@ -8555,7 +8555,7 @@ fn documentation_ts_unit2_owners_do_not_change_loc_rows() {
             // expected: one completed render for each selected document.
             assert_eq!(collected.renders - idle.renders, expected_documents);
             rendered += collected.renders - idle.renders;
-            // expected: legacy analyze never enters a source-view walk or renders text.
+            // expected: LOC analyze never enters a source-view walk or renders text.
             assert_eq!(analyzed.visits, collected.visits);
             assert_eq!(analyzed.renders, collected.renders);
             assert_eq!(evidence_built::observed(), built);
@@ -8719,11 +8719,11 @@ fn documentation_c_family_unit2_loc_rows_stay_independent() {
             )
             .unwrap();
             let after = observations();
-            // expected: analyze reads only legacy LOC; it enters no source collector node.
+            // expected: analyze reads only LOC; it enters no source collector node.
             assert_eq!(after.visits - collected.visits, 0);
-            // expected: legacy LOC builds no source document text.
+            // expected: LOC builds no source document text.
             assert_eq!(after.renders - collected.renders, 0);
-            // expected: legacy LOC builds no source evidence for marker runs.
+            // expected: LOC builds no source evidence for marker runs.
             assert_eq!(evidence_built::observed() - built, 0);
             let loc = &metrics.metrics.loc;
             assert_eq!(
@@ -8757,7 +8757,7 @@ fn documentation_c_family_unit2_loc_rows_stay_independent() {
 #[cfg(feature = "python")]
 #[test]
 fn documentation_python_semicolon_rows_are_characterized() {
-    // The legacy view only: a `;` between two statements is an unnamed sibling, and the
+    // The LOC view only: a `;` between two statements is an unnamed sibling, and the
     // statement after it is still "directly after" the one before it.
     let sources: [(&[u8], [u64; 6], &[usize]); 5] = [
         // Two module docstrings, the first with a `;` after it.
@@ -8824,7 +8824,7 @@ fn documentation_python_docstring_source_and_loc_views_are_independent() {
         dloc_rows: &'a [usize],
     }
     let rows = [
-        // Rows 7 and 9, the `#:` comment and the string after `x = 1`, are legacy
+        // Rows 7 and 9, the `#:` comment and the string after `x = 1`, are LOC
         // documentation rows and no source documents in this unit.
         // expected: 2 pending owners, the `#:` comment and the string after it.
         Row {
@@ -8956,7 +8956,7 @@ struct BashLocRow {
     code_rows: &'static [usize],
 }
 
-// Every Bash source of the shdoc source-view tests, with the legacy rows measured
+// Every Bash source of the shdoc source-view tests, with the LOC rows measured
 // before the source view read any of them.
 #[cfg(feature = "bash")]
 static BASH_SHDOC_SOURCES: [BashLocRow; 247] = [
@@ -10706,7 +10706,7 @@ static BASH_SHDOC_SOURCES: [BashLocRow; 247] = [
     },
 ];
 
-/// Checks the legacy rows of one source: the LOC tuple, the comment and code rows, and
+/// Checks the LOC rows of one source: the LOC tuple, the comment and code rows, and
 /// that neither the unit nor a nested space has a documentation row.
 #[cfg(feature = "bash")]
 fn check_bash_loc_row(row: &BashLocRow) {
@@ -11276,7 +11276,7 @@ fn documentation_irules_loc_rows_are_unchanged() {
         ),
     ];
     assert_eq!(FIXTURES.len(), 31);
-    // These are legacy LOC values on the archived base; no collector fact enters analyze.
+    // These are LOC values on the archived base; no collector fact enters analyze.
     let expected: &[([u64; 6], &[usize])] = &[
         ([4, 2, 1, 2, 0, 0], &[0, 2]),
         ([4, 2, 2, 2, 0, 0], &[0, 2]),

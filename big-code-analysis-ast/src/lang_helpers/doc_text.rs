@@ -21,7 +21,7 @@
 //! to open the comment — a `/**` found later in a comment's text is
 //! text. Java's source documentation view does not use these markers:
 //! its `Checker::is_source_doc_comment` (`checker/java.rs`) follows
-//! javac and accepts `////` and `/**/`. The legacy DLOC reading keeps
+//! javac and accepts `////` and `/**/`. The DLOC reading keeps
 //! [`java_doc`].
 //!
 //! Every test here reads bytes only and never a `Node`; which of the
@@ -73,7 +73,7 @@ pub(crate) fn doxygen(s: &[u8]) -> bool {
 /// A Javadoc comment: any `/**` block but the empty `/**/` (a third
 /// `*` is just a leading asterisk the spec discards), plus the JEP 467
 /// Markdown form `///`. Javac's lexer also takes `/**/` and `////` as
-/// doc comments; this legacy marker, which DLOC reads, rejects both, as
+/// doc comments; this LOC marker, which DLOC reads, rejects both, as
 /// the module doc says. Java's source documentation view accepts them.
 #[inline]
 #[must_use]
@@ -443,7 +443,7 @@ pub(crate) fn pod_comment_region(s: &[u8]) -> bool {
 /// line and a `=begin comment` region at its `=end comment`, so a block
 /// that goes on to document something (`=head1 NAME` …) is documentation.
 /// White space is ASCII white space, without the vertical tab, as the
-/// legacy rule has always read it.
+/// LOC rule has always read it.
 pub(crate) fn pod_comment_region_with_budget<B: WorkBudget>(
     s: &[u8],
     budget: &B,
@@ -480,7 +480,7 @@ pub(crate) fn pod_comment_region_with_budget<B: WorkBudget>(
     Ok(regions > 0)
 }
 
-/// White space as the legacy row count reads it, without the vertical tab
+/// White space as the LOC row count reads it, without the vertical tab
 /// that Perl's `\s` takes.
 fn ascii_space(byte: u8) -> bool {
     byte.is_ascii_whitespace()
@@ -488,7 +488,7 @@ fn ascii_space(byte: u8) -> bool {
 
 /// Whether a POD block holds `comment` regions and nothing a POD processor
 /// shows, read as `Pod::Simple` reads it: the question of the documentation,
-/// where [`pod_comment_region`] keeps the legacy rule of the documentation
+/// where [`pod_comment_region`] keeps the LOC rule of the documentation
 /// row count. White space is Perl's `\s`, as in `Pod::Simple`'s patterns. A
 /// command counts only where it opens a paragraph. The paragraph of a `=pod`
 /// or `=encoding` command says nothing, nor does the rest of the paragraph of
@@ -583,7 +583,7 @@ impl PodLine {
 /// `=for`) with the format name `comment`: the command, white space, then
 /// the name. `space` is the white space of the reading: Perl's `\s`
 /// ([`scan::regex_space`]) for the documentation, ASCII white space for the
-/// legacy row count.
+/// LOC row count.
 pub(crate) fn pod_comment_command<B: WorkBudget>(
     line: &[u8],
     command: &[u8],
@@ -978,8 +978,8 @@ mod tests {
     }
 
     /// The documentation reads comment regions by paragraphs, as
-    /// `Pod::Simple` does, and the row count keeps its legacy rule: the two
-    /// answer alike on the legacy cases above and differ where a `=pod` or
+    /// `Pod::Simple` does, and the row count keeps its LOC rule: the two
+    /// answer alike on the LOC cases above and differ where a `=pod` or
     /// `=encoding` paragraph leads, where regions nest, and where an
     /// `=end comment` line stands inside a paragraph.
     #[test]

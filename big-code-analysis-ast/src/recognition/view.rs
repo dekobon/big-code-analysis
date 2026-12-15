@@ -1,4 +1,4 @@
-//! The candidate view, legacy or source, through which the rules read a comment.
+//! The candidate view, LOC or source, through which the rules read a comment.
 
 use super::{PublicRules, SourceRules};
 use crate::node::WordSlot;

@@ -3,7 +3,7 @@
 //! grammar stand where Bash reads a comment or a command. The source
 //! recognition rules (`crate::recognition`) and the collector's reading of
 //! a Bash source (`documentation/collector/shdoc.rs`) read this module; no
-//! role row and no legacy `Checker` answer does.
+//! role row and no LOC `Checker` answer does.
 
 pub(crate) mod scan;
 

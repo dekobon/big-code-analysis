@@ -66,7 +66,7 @@ attribute form does not mean Python's attribute-binding role.
 | --- | --- | --- |
 | rust-inner-module | `mod m { //!audit\n}` | 1 inner comment document -> module m, text audit |
 | rust-outer-block | `/**audit*/\nfn f() {}` | 1 document -> f, text audit |
-| rust-raw-attribute | `#[doc = r"audit"]\nfn f() {}` | 1 primary document in attribute form -> f, text audit; attribute remains code for legacy LOC |
+| rust-raw-attribute | `#[doc = r"audit"]\nfn f() {}` | 1 primary document in attribute form -> f, text audit; attribute remains code for LOC |
 | rust-mixed | `/// first\n#[doc = "second"]\nfn f() {}` | 1 document -> f, 2 contributing fragments in order, text `first\nsecond` |
 | rust-field-variant | `enum E { ///audit\nV }` | 1 document -> variant E.V, text audit |
 | rust-metadata-only | `#[doc(hidden)]\nfn f() {}` | 1 metadata-only record -> f; no prose; eligibility ineligible |
@@ -233,10 +233,10 @@ string; no evaluator is added.
 | `define($name, 1);` | unresolved constant owner name, call/argument source spans retained | audit; dynamic name |
 | import `use function Vendor\\make as define;` then documented `define('X', 1);` | unresolved imported-callee association, not fabricated builtin X | audit |
 | import `use function define as make;` then documented `make('X', 1);` | unresolved imported-callee association in initial static profile | audit |
-| inside `function f() { /** audit */ define('X', 1); }` | qualified source constant slot X, lexical scope f retained | audit; publication/runtime execution unknown; legacy DLOC zero for the block |
+| inside `function f() { /** audit */ define('X', 1); }` | qualified source constant slot X, lexical scope f retained | audit; publication/runtime execution unknown; DLOC zero for the block |
 
 The relative-name exclusion and imported-callee uncertainty are initial profile
-limitations. The legacy row may classify the written spelling differently and stays
+limitations. The LOC row may classify the written spelling differently and stays
 independently characterized. With no preceding neutral statement, the file
 selector can consume a doc block before an unsupported call; that is a file
 association, not evidence the callee became a documentation target.

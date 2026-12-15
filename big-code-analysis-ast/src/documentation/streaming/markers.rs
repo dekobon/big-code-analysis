@@ -61,7 +61,7 @@ pub struct MarkerMember<'s> {
     /// May extend one byte beyond `node` to preserve an included lone CR that
     /// the grammar left outside the comment node.
     pub source: SourcePieces<'s>,
-    /// Selection within this profile, independent of legacy billing.
+    /// Selection within this profile, independent of LOC billing.
     pub selection: MarkerSelection,
     /// Binding direction/context, still requiring the language's owner adapter.
     pub placement: MarkerPlacement<'s>,
@@ -351,7 +351,7 @@ fn source_comment<'s, T: Checker + crate::traits::LanguageInfo>(
 }
 
 /// Recognize native source markers at a comment visit. Uses the same stretch
-/// selection algorithms as legacy binding, with separate pre-selection predicates
+/// selection algorithms as LOC binding, with separate pre-selection predicates
 /// and source-only gap barriers. A deferred member never collects its prefix.
 ///
 /// # Errors

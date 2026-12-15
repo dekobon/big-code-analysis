@@ -1,6 +1,6 @@
 //! Parity of the backward scan that decides the released Go, Ruby and Lua
 //! DLOC leading-run coverage. `collect_positional_prefix` replaced the
-//! function `run_first_member` (at `91087f52`); in the legacy view its
+//! function `run_first_member` (at `91087f52`); in the LOC view its
 //! `first_eligible` must give the old function's answer for every comment.
 
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
@@ -50,9 +50,9 @@ fn run_first_member<'a, T: Checker>(
 }
 
 /// Compares both answers at every comment of `source`, whose tree must
-/// hold exactly the `recovery` nodes: the scan's own answer in the legacy
+/// hold exactly the `recovery` nodes: the scan's own answer in the LOC
 /// view, and, at a run's last member, the answer `positional_run` hands
-/// the legacy coverage. Returns how many comments it compared.
+/// the LOC coverage. Returns how many comments it compared.
 #[cfg(any(feature = "go", feature = "ruby", feature = "lua"))]
 fn compare<T: Checker>(lang: LANG, name: &str, source: &[u8], recovery: &Recovery) -> usize {
     let parser = AnyParser::parse(lang, source.to_vec(), None, None).unwrap();

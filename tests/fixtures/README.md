@@ -3,7 +3,7 @@
 This directory holds external schemas and deterministic source fixtures for the test suite.
 Schemas are vendored, never fetched at test time, so the suite stays offline and reproducible.
 The [documentation fixtures](documentation/README.md) preserve raw source, independent extraction
-requirements and selected legacy metric captures.
+requirements and selected LOC metric captures.
 
 ## Files
 

@@ -235,7 +235,7 @@ fn ruby_source_target(node: &Node<'_>, code: &[u8], ancestors: Ancestors<'_, '_>
 }
 
 /// `checker::ruby::source_target_with_budget` against the reference above,
-/// over the row fixture and a source where the two views part: the legacy
+/// over the row fixture and a source where the two views part: the LOC
 /// view reads a statement in a call's block, YARD does not.
 #[cfg(feature = "ruby")]
 #[test]

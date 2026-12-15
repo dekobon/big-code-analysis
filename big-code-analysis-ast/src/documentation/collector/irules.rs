@@ -1,4 +1,4 @@
-//! iRules source-only leading rows. The legacy role table is unchanged.
+//! iRules source-only leading rows. The role table that LOC reads is unchanged.
 
 use super::tcl_rows::{row_beginning, spelling_end};
 use super::*;

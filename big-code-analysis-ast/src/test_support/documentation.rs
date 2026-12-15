@@ -7,7 +7,7 @@
 
 use crate::LANG;
 
-/// Independent primary expectations, including legacy syntax observations.
+/// Independent primary expectations, including LOC syntax observations.
 ///
 /// # Panics
 /// If the checkout-only inventory is missing, unreadable, or not valid JSON.

@@ -24,7 +24,7 @@ fn php_file_preamble(node: &Node) -> bool {
 /// DocBlock among them is the file's, and otherwise it is only when exactly
 /// two DocBlocks precede it. The backward test stops at the previous
 /// DocBlock, so only the file's first one scans forward. A source gap reached
-/// by either scan leaves the file decision unknown; the legacy view has no gaps.
+/// by either scan leaves the file decision unknown; the LOC view has no gaps.
 fn php_file_docblock<'a>(comment: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
     infallible(php_file_docblock_with_budget(
         comment,

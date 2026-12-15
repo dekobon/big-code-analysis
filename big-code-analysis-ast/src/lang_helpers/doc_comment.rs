@@ -465,7 +465,7 @@ pub(crate) enum StretchEnd<'a> {
     SuffixGap,
 }
 
-/// [`stretch_end_with_budget`] without a budget, in the legacy view.
+/// [`stretch_end_with_budget`] without a budget, in the LOC view.
 fn stretch_end<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],
@@ -609,7 +609,7 @@ pub(crate) struct CollectedStretch<'a> {
     pub(crate) prefix_gap: bool,
 }
 
-/// [`collect_stretch_with_budget`] without a budget, in the legacy view.
+/// [`collect_stretch_with_budget`] without a budget, in the LOC view.
 fn collect_stretch<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],
@@ -971,7 +971,7 @@ pub(crate) fn run_continues_with_budget<R: SourceRules, B: WorkBudget>(
 }
 
 /// Constant-sized boundaries from the completed positional run. Members stream
-/// forward only after legacy acceptance, or into source-only storage.
+/// forward only after LOC acceptance, or into source-only storage.
 pub(crate) struct PositionalRun<'a> {
     pub(crate) first: Node<'a>,
     pub(crate) last: Node<'a>,
@@ -1020,13 +1020,13 @@ crate::observation::counter!(
     cfg(any(test, feature = "test-support"))
 );
 crate::observation::counter!(positional_predecessors, cfg(test));
-// Counts actual node-buffer pushes; legacy boundary and coverage paths never call it.
+// Counts actual node-buffer pushes; LOC boundary and coverage paths never call it.
 crate::observation::counter!(
     members_materialized,
     cfg(any(test, feature = "test-support"))
 );
 
-/// [`positional_run_with_budget`] without a budget, in the legacy view.
+/// [`positional_run_with_budget`] without a budget, in the LOC view.
 fn positional_run<'a, T: Checker>(
     comment: &Node<'a>,
     code: &[u8],

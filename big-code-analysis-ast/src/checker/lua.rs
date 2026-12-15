@@ -57,7 +57,7 @@ fn lua_block_text<'a>(first: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_
 }
 
 /// What the block that `first` opens holds. The source view reads each
-/// member as LDoc does, without a long comment's closing row; the legacy
+/// member as LDoc does, without a long comment's closing row; the LOC
 /// run reads every row, as its pinned LOC counts do.
 fn lua_block_text_with_budget<'a, B: WorkBudget>(
     first: &Node<'a>,
@@ -173,7 +173,7 @@ fn lua_first_block_with_budget<'a, B: WorkBudget>(
     view: CandidateView<'_>,
     budget: &B,
 ) -> Result<Result<bool, UnresolvedReason>, B::Error> {
-    // bca: suppress(halstead) -- the same reverse first-block decision serves legacy and source, with source-only gap barriers.
+    // bca: suppress(halstead) -- the same reverse first-block decision serves LOC and source, with source-only gap barriers.
     // A fast path, not a separate rule: every other container opens with a
     // token (`if`, `do`, `{`), and the grammar parks a comment above a
     // body's first statement after it, so the first-token test below would

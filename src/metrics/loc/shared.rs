@@ -154,7 +154,7 @@ pub(crate) fn add_comment_rows(stats: &mut Stats, start: usize, end: usize, docu
 }
 
 #[inline]
-// Bills one event of the AST's ordered legacy stream, the comment node's
+// Bills one event of the AST's ordered LOC stream, the comment node's
 // own rows exactly as `init` hands them to every comment arm. The marker
 // stream never yields `Coverage` and a positional language binds no doc
 // comment, so one handler is exact for both streams.

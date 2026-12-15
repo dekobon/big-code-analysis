@@ -5,7 +5,7 @@ use super::*;
 
 impl Checker for BashCode {
     // The source view reads shdoc runs by position; the rules are in
-    // `lang_helpers::shdoc`. No legacy answer below depends on it.
+    // `lang_helpers::shdoc`. No LOC answer below depends on it.
     const SOURCE_POSITIONAL: PositionalDocs = PositionalDocs::OpenerOnly;
 
     // The one `Comment` row of `roles/bash.rs`; no `DocComment` row (#1699).

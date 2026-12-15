@@ -11,7 +11,7 @@ section first; this checklist is the manual half it describes.
 
 For declaration documentation, also read the
 [extraction contract](documentation_extraction.md#recognition). It defines how
-shared recognition serves source attachment and legacy documentation metrics.
+shared recognition serves source attachment and the LOC documentation metrics.
 
 A kind list is a coverage claim, not a specification. The compiler
 cannot tell you it is incomplete, and a metric that scores a valid

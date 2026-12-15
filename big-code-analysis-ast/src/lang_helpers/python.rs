@@ -483,7 +483,7 @@ pub(crate) fn completed_docstring_run_with_budget<'a, B: WorkBudget>(
     budget: &B,
     mut member: impl FnMut(Node<'a>, Node<'a>),
 ) -> Result<Option<DocstringRun<'a>>, B::Error> {
-    // bca: suppress(nargs, nexits) -- the legacy walk's arguments and a budget; a pass can cancel.
+    // bca: suppress(nargs, nexits) -- the LOC walk's arguments and a budget; a pass can cancel.
     let Some(((statement, outer), _)) = enclosing_statement(value, ancestors) else {
         return Ok(None);
     };

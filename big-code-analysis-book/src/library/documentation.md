@@ -221,7 +221,7 @@ profile. `Ccomment` and `Preproc` are helper grammars: a successful collection r
 `None`. Profile compatibility is checked before collection.
 
 Source extraction and [DLOC](../metrics.md#lines-of-code) answer different questions.
-DLOC and documentation-aware [MI](../metrics.md#maintainability-index-mi) count legacy
+DLOC and documentation-aware [MI](../metrics.md#maintainability-index-mi) count LOC
 documentation rows under metric policy. Extraction records source fragments, document text
 and semantic attachment, independently of metric selection and test pruning. A source
 document does not imply that the same line is charged to DLOC; a DLOC row does not establish

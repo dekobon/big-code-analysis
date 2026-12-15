@@ -91,7 +91,7 @@ POPULATIONS = dc.populations()
 FIXTURE_ONLY = {"ccomment", "preproc"}
 
 # Paired MI modes cover documentation, pruning and dependency closure.
-# The last pair combines the Rust axes without multiplying every legacy
+# The last pair combines the Rust axes without multiplying every existing
 # selection by options that cannot affect it.
 MI_METRICS_OPTIONS = {
     f"{name}_mi_charges_docs_{mode}": [*extra, f"--mi-charges-docs={mode}"]

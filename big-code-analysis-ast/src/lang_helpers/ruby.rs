@@ -180,7 +180,7 @@ pub(crate) enum RubyView {
 /// handler for `def` runs: YARD documents a method nested in another, and
 /// never a constant, alias, attribute, visibility call, singleton class or
 /// conditional there. No handler claims a `case`, a `begin` or a loop, so
-/// nothing in their bodies is documented. Unlike YARD, the legacy view
+/// nothing in their bodies is documented. Unlike YARD, the LOC view
 /// reads a statement in a call's block (`included do`, an RSpec
 /// `describe` block). `scope` is the statement itself, or the `then`
 /// wrapper standing for it; `ancestors` is `scope`'s chain.

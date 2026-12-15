@@ -1,4 +1,4 @@
-//! Positional run evidence over the same final-member scan as legacy LOC.
+//! Positional run evidence over the same final-member scan as LOC.
 
 use crate::lang_helpers::doc_comment::{self, PositionalRun};
 use crate::{Ancestors, Checker, Node};
@@ -28,7 +28,7 @@ pub enum RunSelection {
 }
 
 /// A source request. Rejected runs and directive-only members are independently
-/// opt-in; the legacy path constructs neither this request nor source evidence.
+/// opt-in; the LOC path constructs neither this request nor source evidence.
 pub struct SourceRequest<'r, 's> {
     /// Exact borrowed parse context.
     pub context: &'r SourceContext<'s>,

@@ -530,7 +530,7 @@ pub(crate) enum FoldLane {
     /// Ruby's YARD namespace. One lane serves both because a walk parses
     /// one language.
     DocScope,
-    /// Source YARD scope excludes call blocks retained by legacy metrics.
+    /// Source YARD scope excludes call blocks retained by LOC metrics.
     SourceDocScope,
     /// Python: the climb from a node through the parentheses above it to
     /// a bare string statement (#1610).
@@ -617,7 +617,7 @@ pub(crate) enum MemoQuestion {
     CodeBeforeOnLine,
     /// [`LevelQuestion::InConstBinding`].
     InConstBinding,
-    /// Source-only documentation target; never shared with legacy selection.
+    /// Source-only documentation target; never shared with LOC selection.
     SourceDocTarget,
     /// Ruby's wrapper-normalized candidate, independent of source scope.
     DocCoreTarget,

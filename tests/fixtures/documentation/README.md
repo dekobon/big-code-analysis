@@ -43,14 +43,14 @@ Python chained assignment controls add raw requirements and recognition tests wi
 `selection.json`. Their source associations remain requirements for future adapters.
 
 - Rust outer docs and comments inside pruned attribute runs disappear with the item. Plain prefixes
-  and inner docs survive, as described by the [legacy pruning contract][recognition]. The
+  and inner docs survive, as described by the [LOC pruning contract][recognition]. The
   attribute-value reach case preserves the [#1786 limitation][rust-reach].
-- Java's empty block has a [source requirement][text] distinct from the older block billed by legacy
+- Java's empty block has a [source requirement][text] distinct from the older block billed by LOC
   DLOC (documentation lines of code).
 - Mixed Perl POD bills comment-only subregions inside a documentation token, although the
   [source profile][profiles] excludes them from prose.
 - Tcl/iRules CRLF continuation cases preserve [#1802][tcl-crlf]. The [ownership requirements][profiles]
-  remain independent of those legacy row counts.
+  remain independent of those LOC row counts.
 
 [recognition]: ../../../docs/development/documentation_extraction.md#recognition
 [text]: ../../../docs/development/documentation_extraction.md#text
@@ -112,7 +112,7 @@ normalized package manifest. `--baseline REV` substitutes the helper from that
 revision to demonstrate the old compile-time dependency on the omitted fixture.
 
 To extend the fixtures, specify source outcomes from the contract or a versioned reference first.
-Add raw source and independent legacy anchors, select the input explicitly, then review its capture.
+Add raw source and independent LOC anchors, select the input explicitly, then review its capture.
 Use `utils/perturb.py` with the tracked characterization manifests to verify decision-bearing guards
 on a clean checkpoint. Each mutation must fail its expected tests. Other tests can catch the same
 mutation, and these focused sweeps do not establish that a guard is unique across dependent crates.

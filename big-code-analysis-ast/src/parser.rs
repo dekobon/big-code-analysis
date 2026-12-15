@@ -34,7 +34,7 @@ use crate::traits::*;
 pub enum ParseCompletion {
     /// The parser returned a tree for the supplied input.
     Complete,
-    /// The progress callback stopped parsing; metrics see the legacy empty tree.
+    /// The progress callback stopped parsing; metrics see the empty tree they always saw.
     Cancelled,
     /// The caller supplied the tree and is responsible for completeness.
     Adopted,

@@ -191,7 +191,7 @@ fn rdoc_opener(bytes: &[u8]) -> bool {
 /// Whether the run opens a directive block YARD reads: its first member is
 /// RDoc's `##`, or any member is a YARD `@!` directive, and the block sits
 /// where YARD reads one. Every member reads `@!` as `on_comment` leaves it,
-/// after at most one blank, so `#  @!method` is prose here; the legacy
+/// after at most one blank, so `#  @!method` is prose here; the LOC
 /// `DocRunOpener` row, which the LOC metric reads, keeps its wider reading.
 pub(crate) fn source_opener_with_budget<'a, B: WorkBudget>(
     run: &RunContext<'_, 'a>,

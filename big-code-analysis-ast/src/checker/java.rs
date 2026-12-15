@@ -21,7 +21,7 @@ impl Checker for JavaCode {
     /// Every comment javac 25's `JavaTokenizer` lexes as a doc comment:
     /// any that opens with `/**` (the empty `/**/` included) or with
     /// `///` (`////` included, JEP 467); `javadoc` 25 documents the
-    /// class after each. This deliberately differs from the legacy
+    /// class after each. This deliberately differs from the LOC
     /// marker `lang_helpers::doc_text::java_doc`, which rejects `/**/`
     /// and `////` and which the DLOC metric keeps reading.
     fn is_source_doc_comment(node: &Node, code: &[u8]) -> bool {
@@ -39,7 +39,7 @@ impl Checker for JavaCode {
     ) -> bool {
         // Package publication depends on explicit filename metadata, not the
         // following type. Source attachment retains the package in either case.
-        // role-bypass: allow(DocTarget) — package source attachment drops only the legacy filename-shape approximation.
+        // role-bypass: allow(DocTarget) — package source attachment drops only the LOC view's filename-shape approximation.
         node.kind_id() == Java::PackageDeclaration || Self::is_doc_target(node, code, ancestors)
     }
 

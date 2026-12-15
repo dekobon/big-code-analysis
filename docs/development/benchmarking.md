@@ -21,18 +21,18 @@ Source construction uses a fitted exponent; fixed-output queries use ratios.
 
 Neither runs in per-PR CI. See [Why not in CI](#why-not-in-ci).
 Start with [source-documentation measurements](#source-documentation) or
-[legacy probes](#complexity-gate) for gate results. For cross-build timings, read
+[metric-walk and VCS probes](#complexity-gate) for gate results. For cross-build timings, read
 [comparing two builds](#comparing-two-builds),
 [interleaving on a busy host](#interleaved-ab), and
 [measurement traps](#measurement-traps). The later probe histories explain why
-each legacy probe exists and which regression it detects.
+each metric-walk and VCS probe exists and which regression it detects.
 
 [criterion]: https://bheisler.github.io/criterion.rs/book/index.html
 
 ## Running it
 
 ```bash
-make bench-scaling                       # combined legacy and source class gate
+make bench-scaling                       # combined metric-walk, VCS and source class gate
 make bench-walk                          # metric-walk Criterion measurements
 make bench-documentation                 # source-documentation Criterion measurements
 make bench                               # combined gate + metric-walk Criterion
@@ -88,16 +88,16 @@ positional filters. These scope options do not apply to the Criterion targets.
 The scaling executable uses these exit codes:
 
 - Exit 0 means a successful gate, or a successful non-gating run when that mode is printed.
-- Exit 1 means a declared bound failed, or a legacy walk or source cell exceeded its budget.
+- Exit 1 means a declared bound failed, or a metric-walk probe or source cell exceeded its budget.
   A source `AbandonedCell` ends the source run, so it is one `FAIL source run abandoned` row;
   outside an optimized gate run it has no verdict and exits 2 instead.
 - Exit 2 means configuration, source measurement, operation, fixture or report validation failed.
   Source `CalibrationUnresolved` and `UnresolvedCell` failures use this code. Under
-  `--scope all` the legacy verdict is measured first and printed before a source harness error.
+  `--scope all` the metric-walk and VCS verdict is measured first and printed before a source harness error.
 
 Report-only suppresses exit 1 but still rejects harness errors.
 
-After both full tables, a compact footer lists each failure's ID and cause. Legacy failures
+After both full tables, a compact footer lists each failure's ID and cause. Metric-walk and VCS failures
 name the exponent and bound or the abandoned walk's size, duration and budget. Source failures
 name their statistic class, value, bound and policy. The final line gives the total failure
 count. A tail excerpt can omit earlier failure rows; compare its visible count with that total
@@ -229,19 +229,19 @@ crate do not follow the rule yet: `const_binding_levels_read` (`src/metrics/abc/
 and `python_line_levels_read` (`src/metrics/loc/python.rs`). Each records once per ancestor
 level of a climb that the walk's memo bounds, counts in every build, and is read only by that
 crate's tests. The prepared seam is feature-gated too. Match and record the actual feature
-sets for base/candidate legacy comparisons.
+sets for base/candidate metric-walk comparisons.
 
 To add a source workload, register it in
 `big-code-analysis-bench/src/documentation/fixtures.rs`. Declare the operation, size ladder,
 fixed and varied dimensions, statistic and policy before timing. Add independent expected
 shape/output validation in `validation.rs` and discriminating counter controls in `tests.rs`
 in the same directory. Both source timing runners consume this registry. The
-[legacy probe recipe](#adding-a-probe) uses `shapes.rs` instead.
+[metric-walk probe recipe](#adding-a-probe) uses `shapes.rs` instead.
 
 ### Source statistics and timing resolution
 
 The source gate uses the median of scheduled rounds after the same rotating warmup schedule as
-the legacy runner. It keeps separate typed results:
+the metric-walk and VCS runner. It keeps separate typed results:
 
 | Declared work | Statistic | Bound |
 | --- | --- | --- |
@@ -275,7 +275,7 @@ After every cell qualifies, the runner freezes its count for two warmup rounds a
 odd number of measured rounds. Calibration durations never enter the performance statistic.
 Zero calibration durations remain observations; the runner neither divides by them nor replaces
 them. It derives fractional nanoseconds per operation from scheduled batches only during
-reduction, without the legacy fit's timing floor.
+reduction, without the metric-walk fit's timing floor.
 
 Repeated calibration warms code and data and changes allocator/cache history. It estimates the
 cost of repeated prepared operations, not first-call latency. Cold collection still creates and
@@ -358,7 +358,7 @@ No hidden-only growing source path has been established by this registry. A late
 add a positive probe for any new reachable path. The Tcl Ruff reader requests no field name,
 so it adds no such path; a rejected profile cannot serve as a successful empty control.
 
-## Legacy complexity-class probes {#complexity-gate}
+## Metric-walk and VCS complexity-class probes {#complexity-gate}
 
 Each probe pairs a generated source shape with the workload that
 exercises one hot path: a metric selection through `Ast::metrics`,
@@ -420,7 +420,7 @@ Read it as follows.
 - `median ms` is what the fit uses. `min` and `max` bracket the
   rounds. A wide spread means the host was busy and the run should be
   repeated, not interpreted.
-- `bytes` grows linearly with `size` for every legacy shape, by
+- `bytes` grows linearly with `size` for every metric-walk shape, by
   construction. If it did not, a walk that is linear in input size
   would read as superlinear in its size parameter.
 - `ns/byte` drifts up with size on a depth shape even for a linear
@@ -641,7 +641,7 @@ The control probes are what make the other readings mean something.
   source under a metric that does not ask for a parent, is the metric
   control that stands in for one.
 
-### Adding a legacy probe {#adding-a-probe}
+### Adding a metric-walk probe {#adding-a-probe}
 
 Add a `Probe` to `PROBES` in `big-code-analysis-bench/src/shapes.rs`.
 The unit tests in that module enforce what a probe has to satisfy:
@@ -1809,14 +1809,14 @@ interleaving that removes the load.
 
 ## Measurement traps {#measurement-traps}
 
-These cases produced misleading measurements in this repository. Legacy fixture
+These cases produced misleading measurements in this repository. Metric-walk fixture
 checks and interleaved sampling address some causes. Controls and reachability
 checks still require deliberate experiments.
 
 1. **An indented generator makes the input grow quadratically.** A
    Python nested-`def` generator produced 32 MB at depth 4000, so
    time-per-byte was flat while the headline number looked
-   superlinear. Two separate measurements were invalidated. Legacy
+   superlinear. Two separate measurements were invalidated. Metric-walk
    shapes in `shapes.rs` emit a constant number of bytes per size unit;
    `byte_growth_is_affine` guards that property. Source ladders report
    their declared dimensions and actual bytes. Variable-width generated
@@ -1827,7 +1827,7 @@ checks still require deliberate experiments.
    load-independent.** The two measurements are sequential, so a load
    spike between them skews the ratio by itself; best-of-three sheds
    bursty contention but not sustained overhead. The runners rotate
-   cells across rounds. Legacy probes fit exponents; source probes use
+   cells across rounds. Metric-walk and VCS probes fit exponents; source probes use
    the statistic declared for their input/output growth.
 4. **Use a control.** Without one, a cross-build code-layout shift
    reads as a real effect. An independent replication of a #1062
@@ -1893,7 +1893,7 @@ traversal, `Checker`, `Getter`, or a metric's `compute`.
 
 `.github/workflows/benchmark.yml` runs the gate quarterly and on
 `workflow_dispatch`, explicitly selecting `--scope metrics-and-vcs` for both its initial and confirmation
-runs. Its retry policy applies only to legacy probes. Source qualification uses the
+runs. Its retry policy applies only to metric-walk and VCS probes. Source qualification uses the
 [separate predeclared policy](#source-documentation). The schedule mirrors
 [mutation testing](mutation_testing.md). It files an issue on a
 sustained performance failure. The growth statistics reduce sensitivity to host speed,

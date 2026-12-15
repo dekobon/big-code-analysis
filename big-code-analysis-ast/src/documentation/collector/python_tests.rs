@@ -1982,7 +1982,7 @@ fn sphinx_attribute_comment_is_a_pending_owner() {
 
 /// The adapter reads a `#:` block for an assignment at module or class level or at
 /// the top of `__init__` only, on the assignment's line or directly above it, which
-/// is what the legacy DLOC credits. A `#:` comment anywhere else documents nothing:
+/// is what DLOC credits. A `#:` comment anywhere else documents nothing:
 /// no assessment, and no pending scope for the owner query around it. A block is
 /// decided once, at its last line. Sphinx also reads compound suites at those
 /// levels: see `sphinx_comment_in_a_compound_suite_is_a_known_difference`.

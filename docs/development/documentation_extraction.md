@@ -16,7 +16,7 @@ mark which outcomes the implementation meets. Track review evidence in
 
 ## Recognition serves two consumers {#recognition}
 
-A documentation line count answers which physical source rows the legacy
+A documentation line count answers which physical source rows the LOC
 convention bills as documentation. Extraction answers which source fragments
 form a document and which declaration or other owner that document describes.
 An owner is the source entity being documented. It can differ from the metric
@@ -29,13 +29,13 @@ They also affect the documentation-aware
 
 ```text
 AST role/context recognition and shared binding
-    +-- legacy candidate view -> exact streaming reading -> root LOC/MI
+    +-- LOC candidate view -> exact streaming reading -> root LOC/MI
     `-- source candidate view -> documents/associations -> local text/mappings
 ```
 
-The source and legacy views may select different candidates before applying
+The source and LOC views may select different candidates before applying
 the same binding algorithm. For example, Java source attachment recognizes
-`/**/`, while the current legacy marker excludes it. An older block followed
+`/**/`, while the current LOC marker excludes it. An older block followed
 by `/**/` selects the newer block for extraction and the older block for DLOC.
 Filtering source-selected documents afterwards cannot recover the old reading.
 
@@ -47,7 +47,7 @@ Keep these decisions separate:
 | Profile selection | Which candidates does this named convention retain? |
 | Source attachment | Which source owner does the selected document describe? |
 | Publication eligibility | Would the named tool/configuration include that owner? |
-| Legacy reading | Which original rows does the existing metric path bill, and when? |
+| LOC reading | Which original rows does the existing metric path bill, and when? |
 
 Use the existing documentation roles and their named context functions in
 [`roles/mod.rs`](../../big-code-analysis-ast/src/roles/mod.rs). `Comment` and
@@ -57,18 +57,18 @@ string, not a comment. `DocTarget` is a candidate, not a resolved owner.
 `DocBodyResidual` supplements callable/closure recognition and the language's
 body-child test; it is not the complete body predicate.
 
-Attributes recognized by extraction do not automatically enter the legacy
+Attributes recognized by extraction do not automatically enter the LOC
 `DocComment` or `Docstring` rows. This applies to Rust `#[doc = ...]` and Elixir
 `@doc`, `@moduledoc` and `@typedoc`. Do not put metric flags on public facts.
-The AST supplies the exact legacy reading through internal intercrate plumbing;
+The AST supplies the exact LOC reading through internal intercrate plumbing;
 the root retains physical row sets, metric-space attribution and aggregation.
 
 ### Streaming and evidence requests
 
-The legacy-only path does not construct a documentation index or render text.
+The LOC-only path does not construct a documentation index or render text.
 A private request or sink controls additional source evidence:
 
-| Existing situation | Legacy-only work | Source-evidence request |
+| Existing situation | LOC-only work | Source-evidence request |
 | --- | --- | --- |
 | `StretchEnd::Undecided` | Defer until the final member | Also defer; never scan every prefix |
 | Rejected placement or `Elsewhere` without a gatherer | Keep the current early exit | Inspect only when retaining rejected/unbound evidence was requested |
@@ -269,7 +269,7 @@ column, as `on_comment` appends them: a column change starts a new block.
 YARD keeps an `=begin` block apart in both directions: `on_embdoc_end` stores it
 without appending it to a `#` block above, and resets the column after `=end`, so
 a `#` row below starts a block of its own. The source view still joins them
-either way, as the legacy run and its pinned LOC run counts do. Following
+either way, as the LOC run and its pinned run counts do. Following
 [`insert_comments`](https://github.com/lsegal/yard/blob/main/lib/yard/parser/ruby/ruby_parser.rb),
 a statement takes the block that ends on the row above it, else the one that ends
 two rows above it, else a lone comment that trails it on its own row. YARD asks
@@ -288,10 +288,10 @@ declaration merely because a same-name method exists later.
 Python attribute strings follow the Sphinx target subset where it extends
 PEP 258: a string after `x = y = 1` describes x only, while Sphinx `#:` comments
 can describe both assignment targets. A tuple within the first assignment target
-still enumerates its qualifying leaves. Do not turn the legacy existence test
+still enumerates its qualifying leaves. Do not turn the LOC existence test
 into an association for every syntactic target. Until binding owners are projected, a
 `#:` block that documents an assignment, on its line or directly above it at module or
-class level or at the top of `__init__` as the legacy DLOC credits it, is reported as
+class level or at the top of `__init__` as DLOC credits it, is reported as
 one pending Owner assessment at its last line, not dropped and not yet a document. The
 adapter reads `#:` at those three levels only, and a `#:` comment anywhere else documents
 nothing and is not assessed. That includes the suite of an `if`, `try`, `with`, `for` or
@@ -578,7 +578,7 @@ recorded batch or a justified cursor, not repeated uncached seeks.
 the current typed gate signatures through all callbacks.
 
 The collector performs one coordinated structural pass, permitting existing
-amortized sibling scans and indexed finalization. Source/legacy/profile queries
+amortized sibling scans and indexed finalization. Source/LOC/profile queries
 use different keys or caches when their questions can disagree. Drop build-only
 `RefCell` caches before returning an index. Query validation uses indexed
 canonical context, never `Node::parent` on deep zero-width nodes.
@@ -652,7 +652,7 @@ side, while `checker` and `lang_helpers` use `source`.
 | Source vocabulary | `source.rs` | `SourceContext`, `SourcePieces` and `NodeEvidence`: included ranges and canonical node evidence |
 | Parse side | `roles/`, `checker.rs`, `checker/`, `lang_helpers.rs`, `lang_helpers/` | Role tables, the `Checker` trait and byte-level helpers, shared with the released metrics |
 | Recognition | `recognition.rs`, `recognition/` | The two rule sets, the candidate view and the shared vocabulary such as `UnresolvedReason` |
-| Documentation | `documentation.rs`, `documentation/` | The collector, the index, text and the legacy event stream |
+| Documentation | `documentation.rs`, `documentation/` | The collector, the index, text and the LOC event stream |
 
 `documentation` is the top layer: it may use every other layer, and no other
 layer names it. `work` and `source` have short allow-lists: `work` uses only
@@ -690,12 +690,12 @@ family, Python) and falls back to `PublicRules` for the rest. The stream tests
 call `NativeRules` too. A change to a `Checker` hook moves both consumers where
 `NativeRules` falls back.
 
-Lua is the exception to the split. Its legacy `Checker` and role rows
+Lua is the exception to the split. Its LOC `Checker` and role rows
 (`checker/lua.rs`, `roles/lua.rs`) build runs with
 `run_continues_with_budget::<NativeRules<LuaCode>, _>`, which calls
 `NativeRules::ends` and `NativeRules::joins`
 (`lang_helpers/doc_comment.rs`). So a change to either method that reaches its
-Lua case can move Lua DLOC. Run the Lua legacy parity tests in the root crate
+Lua case can move Lua DLOC. Run the Lua LOC parity tests in the root crate
 (`documentation_lua_source_and_loc_views_are_independent` and
 `documentation_lua_unit2_sources_keep_their_loc_rows` in
 `src/metrics/loc/documentation_tests.rs`) after such a change. A change to any
@@ -770,7 +770,7 @@ Elixir attributes are read after the walk, from the recorded tree
 | Place | Holds |
 | --- | --- |
 | `roles/<lang>.rs` | Kind membership, including the `DocComment` and `DocTarget` rows, and the budgeted target twins |
-| `checker/<lang>.rs` | The legacy doc-run hooks of `Checker`, the source hooks (`is_source_doc_comment`, `SOURCE_POSITIONAL`, `source_doc_run_opener`), and some source-only rules (Ruby, Lua, PHP) |
+| `checker/<lang>.rs` | The LOC doc-run hooks of `Checker`, the source hooks (`is_source_doc_comment`, `SOURCE_POSITIONAL`, `source_doc_run_opener`), and some source-only rules (Ruby, Lua, PHP) |
 | `lang_helpers/` | Byte and token scans shared by the checkers and the collector, such as `doc_text.rs`, `doxygen.rs`, `shdoc.rs` and `tcl_scan.rs` |
 | `recognition.rs` | The `NativeRules` dispatch over `T::lang()` |
 | `documentation/forms.rs` | Per-profile tables of carriers and owner kinds that stay pending |
@@ -849,7 +849,7 @@ module-document control, with no f association. A preceding `module("m")` makes
 the roster's later block declaration documentation. An undocumented `module()`
 call does not create a synthetic prose document. Status: met.
 
-### Independent source and legacy readings
+### Independent source and LOC readings
 
 For Java, use these exact bytes, including the final LF:
 
@@ -863,7 +863,7 @@ class C {}
 
 The old block occupies `0..18`, the new block `19..23`, and C `24..34`.
 Extraction selects the new block, with complete BCA-local text `""`; the old
-block is superseded evidence. Legacy DLOC bills the first three rows, not the
+block is superseded evidence. DLOC bills the first three rows, not the
 fourth. At the pre-implementation base, `bca metrics --no-config --no-ignore
 --no-skip-generated --language java --format json --metrics loc <file>` reports
 unit `(sloc, ploc, lloc, cloc, blank, dloc) = (5, 1, 0, 4, 0, 3)` and C's
@@ -871,15 +871,15 @@ unit `(sloc, ploc, lloc, cloc, blank, dloc) = (5, 1, 0, 4, 0, 3)` and C's
 The independently specified row set discriminates a wrong three-row selection
 that would have the same count. Status: met.
 
-For `function f() {\n    /** note */\n    return 1;\n}\n`, legacy DLOC is one
+For `function f() {\n    /** note */\n    return 1;\n}\n`, DLOC is one
 in f and the unit. The comment at `19..30` does not describe a declaration
 under the source JSDoc profile; retain it only as unattached evidence when
-requested. Legacy coverage is not evidence of a semantic owner. Status: met.
+requested. LOC coverage is not evidence of a semantic owner. Status: met.
 
 For `/*!*/\nfn f() {}\n`, the fragment `0..5` describes the file/root and has
-empty local text. Legacy unit DLOC is one, while f's DLOC is zero. For
+empty local text. Unit DLOC is one, while f's DLOC is zero. For
 `/// outer\n#[test]\nfn test_f() {}\n\n/// kept\nfn f() {}\n`, source docs describe
-both functions. Legacy default DLOC is two; `--exclude-tests` leaves only f
+both functions. Default DLOC is two; `--exclude-tests` leaves only f
 and DLOC one. Source collection does not inherit the metric pruning option.
 Status: met.
 
@@ -888,7 +888,7 @@ For exact Rust input `m! { ///audit\nfn f() {} }\n`, the comment fragment is
 association and unknown publication; the token-tree spelling does not establish
 a concrete f owner. On the baseline, unit
 `(sloc, ploc, lloc, cloc, blank, dloc) = (2, 2, 0, 1, 0, 1)` and there are no
-nested metric spaces. This source uncertainty does not erase its legacy DLOC.
+nested metric spaces. This source uncertainty does not erase its DLOC.
 Status: met.
 
 For `/** Record doc */\nrecord R(int a) {}\n`, the doc belongs to type R,
@@ -902,7 +902,7 @@ the unchanged number of spaces. Status: met.
 
 Python `def f():\n    ""\n    "extra"\n    return 1\n` has primary fragment
 `13..15` and additional fragment `20..27`. They form two documents with texts
-`""` and `"extra"`, both associated with f. Legacy f/unit DLOC is two; runtime
+`""` and `"extra"`, both associated with f. The f/unit DLOC is two; runtime
 `__doc__` remains empty. A b/f/t-prefixed second expression does not become
 an additional docstring. Status: met.
 
@@ -1021,17 +1021,17 @@ has a named unavailable or unresolved result, not an omitted promised form.
 | --- | --- | --- | --- |
 | [Rust #1664](https://github.com/dekobon/big-code-analysis/issues/1664) | `//!`, `/*!...*/`, `///`, `/**...*/`; cooked/raw `#[doc]` and `#![doc]`; mixtures | Inner docs describe the enclosing item/root; outer docs describe the following item/field/variant/slot; ordered mixed fragments form one document | partial: no field, variant or tuple-slot owner, and an inner doc in an `impl` is pending |
 | Rust | Empty `/*!*/`, literal `#[doc = ""]`, `#[doc(hidden)]`, aliases and computed/cfg attributes | First two are present-empty; hidden/alias are metadata, not prose; computed/cfg-dependent content is unavailable or conditional evidence, never evaluated | partial: the two present-empty forms are met; hidden, alias, computed and `cfg_attr` carriers are pending |
-| Rust | Macro token trees, docs across attributes/plain comments, pruned test runs | Preserve macro/source uncertainty and original legacy coverage; source docs are independent of metric pruning | partial: a `#[doc]` inside a macro token tree is not read |
+| Rust | Macro token trees, docs across attributes/plain comments, pruned test runs | Preserve macro/source uncertainty and original LOC coverage; source docs are independent of metric pruning | partial: a `#[doc]` inside a macro token tree is not read |
 | [Python #1665](https://github.com/dekobon/big-code-analysis/issues/1665) | Module/class/function/method first strings, additional strings, attribute assignments/type aliases, `#:` blocks | Distinct primary/additional/attribute/Sphinx roles; same-line/leading comments resolve qualifying target subsets | partial: no attribute or Sphinx role and no binding owner; those runs are pending assessments |
 | Python | Parentheses, implicit concatenation, comments/continuations between literals, raw strings, named escapes and surrogates | Parentheses/trivia are coverage only; literals compose without separators; named/non-scalar unavailability follows the decoder boundary | met |
 | [JVM #1666](https://github.com/dekobon/big-code-analysis/issues/1666) | Java traditional/Markdown/package/module/record docs; Kotlin KDoc and split annotations; Groovy types/members/constructors | Preserve per-language nearest/last selection and normalized declaration owners; synthetic metric constructors do not steal type docs | partial: Kotlin parameter slots and a Groovy block on its declaration's row are pending |
-| JVM | Empty/new Java docs, `////`, blank source lines, annotations/body placements, package-info filename and Unicode escapes | Source marker rules differ from legacy; blank source lines split Markdown runs; filename eligibility requires explicit context; prelexing uncertainty remains explicit | met |
+| JVM | Empty/new Java docs, `////`, blank source lines, annotations/body placements, package-info filename and Unicode escapes | Source marker rules differ from LOC; blank source lines split Markdown runs; filename eligibility requires explicit context; prelexing uncertainty remains explicit | met |
 | [Csharp #1667](https://github.com/dekobon/big-code-analysis/issues/1667) | Types/delegates; methods/constructors/destructors/operators; fields/events/properties/indexers/enum members | XML stays literal; owners normalize expression-bodied/signature forms and preserve attributes/directive evidence | met |
 | Csharp | Primary constructors, getter/setter trivia, function-body comments and `#if` members | Type docs remain type docs; excluded accessor/body placements remain unattached; uncertain branches remain alternatives | met |
 | [Php #1668](https://github.com/dekobon/big-code-analysis/issues/1668) | File preambles, one/two/three blocks, native declarations, attributes, promoted properties, enum/define | Apply the explicit selected profile precedence; promoted-property docs belong to the property slot, not automatically the constructor | partial: promoted-property slots and `define` owners are pending; no phpDocumentor profile |
 | Php | `define`, `\\define`, grouping/uppercase, qualified/imported aliases, in-body calls | Static supported builtin forms have declared provenance; imported/dynamic identities remain unresolved rather than guessed | unmet: no `define` owner; each form is a pending assessment |
 | [JS #1669](https://github.com/dekobon/big-code-analysis/issues/1669) | Both dialects; functions/classes/members/variables/assignments/exports; nested bound callables | Normalize semantic binding owner and retain wrapper; do not attach to every declarator in a multi-declaration | partial: an assignment target is a pending assessment |
-| JS | In-body comments, @file/@module/@name, duplicate or forward names, line-versus-block trivia | Unattached legacy DLOC has no fabricated owner; file/virtual docs preserve roles; collisions remain unresolved | partial: no virtual owner; an `@name` block is pending |
+| JS | In-body comments, @file/@module/@name, duplicate or forward names, line-versus-block trivia | Unattached DLOC has no fabricated owner; file/virtual docs preserve roles; collisions remain unresolved | partial: no virtual owner; an `@name` block is pending |
 | [TS #1670](https://github.com/dekobon/big-code-analysis/issues/1670) | Both variants; export/declare/decorators, anonymous defaults, overloads, namespaces/interfaces/types/enums, supported parameters | Distinct source overload owners; declaration wrapper normalization and parameter-only after-code subset remain explicit | partial: parameter owners are pending |
 | TS | @module/@packageDocumentation, assignment/destructuring exclusions, TSX JSX neighbors | Structural file blocks take precedence; excluded assignment/destructuring blocks remain unattached evidence, with no resolved binding edge | met |
 | [C-family #1671](https://github.com/dekobon/big-code-analysis/issues/1671) | Every dialect; leading/trailing/member/signature/in-body docs, multi-declarators, ObjC methods/properties/protocols | Resolve qualifying concrete owners or source slots, with shared documents rather than copied text | partial: signature (parameter) and in-body documents are pending |
@@ -1078,14 +1078,14 @@ the current branch's versions. Recapture if the implementation base changes.
 | Ruff! 3.0.4 | Procedure and directive manual sections | Manual evidence; adapter qualification also checks implementation |
 | Other named profiles | Linked authoritative manuals and each adapter's source/tool fixtures | Do not claim executed tool parity until its issue records version, configuration and command |
 
-The legacy numbers in these worked cases were measured with the baseline's
+The LOC numbers in these worked cases were measured with the baseline's
 `bca` after its full validation gate passed. The command above selects LOC;
 each language case forces its own language and uses the exact written source.
 The characterization issue retains whole-metric captures, both MI modes and
 additional independent row-set assertions before migration.
 
 The [reference observation record](https://gist.github.com/dekobon/acb5b4fd9ada1c2b63f86ae0f0514524)
-preserves the exact Java/Python commands, source inputs and legacy measurements.
+preserves the exact Java/Python commands, source inputs and LOC measurements.
 
 ## Qualification and delivery {#qualification}
 
@@ -1103,7 +1103,7 @@ root. Record baseline revision, exact grammar pins, tool/configuration reference
 source bytes and independently specified expected owners/text/spans. External
 tools are optional reproduction oracles; CI uses committed deterministic inputs.
 
-Keep source semantics and legacy preservation assertions separate. Compare
+Keep source semantics and LOC preservation assertions separate. Compare
 whole relevant metrics and physical row sets in both MI documentation modes,
 selected-metric paths and `exclude_tests`. Run EOF/CRLF inputs verbatim. Do not
 sort or trim observations, derive expected owners from capabilities, or rely
@@ -1113,12 +1113,12 @@ perturb decision-bearing expressions and verify the intended assertion fails.
 | Work | Completion evidence |
 | --- | --- |
 | Facts and characterization (#1656/#1657) | Contract examples fit the model; independent fixtures and baseline precede migrations |
-| Marker/positional migrations (#1658/#1659) | Atomic root caller migration; legacy reading/timing and zero extra metric-only materialization |
+| Marker/positional migrations (#1658/#1659) | Atomic root caller migration; LOC reading/timing and zero extra metric-only materialization |
 | Text and index (#1660/#1661) | Joint real comment → owner → complete text → exact map production smoke |
 | Initial performance/fuzz infrastructure (#1662/#1663) | Direct-AST dispatch and representative positive implemented paths |
 | Each adapter (#1664–#1679) | Its promised forms, independent positive cases, negative controls, probes and seeds |
 | Stable facade (#1680) | Shared implementation, root API/docs/stability/changelog, facade probes and fuzz fanout |
-| Full qualification (#1681) | Exhaustive independent language/form inventory, feature isolation and legacy compatibility |
+| Full qualification (#1681) | Exhaustive independent language/form inventory, feature isolation and LOC compatibility |
 | Guide and closeout (#1682) | Consumer guide matches implementation and all earlier evidence is linked |
 
 The text/index pair is a coordinated completion unit. Initial infrastructure

@@ -4,9 +4,9 @@
 use super::*;
 
 impl Checker for IrulesCode {
-    // Source-only, unlike the legacy DocTarget role table.
+    // Source-only, unlike the DocTarget role table that LOC reads.
     fn is_source_doc_target<'a>(node: &Node<'a>, _: &[u8], _: Ancestors<'a, '_>) -> bool {
-        // role-bypass: allow(FuncOpener) — source-only handler and procedure targets must not change legacy DocTarget membership.
+        // role-bypass: allow(FuncOpener) — source-only handler and procedure targets must not change the DocTarget membership LOC reads.
         matches!(node.kind_id().into(), Irules::WhenEvent | Irules::Procedure)
     }
 
