@@ -501,7 +501,7 @@ impl Checker for RubyCode {
             node,
             code,
             ancestors,
-            RubyView::Legacy,
+            RubyView::Loc,
             &NoBudget,
         ))
     }

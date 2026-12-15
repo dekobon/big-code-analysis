@@ -46,7 +46,7 @@ fn java_source_selects_empty_new_block_before_legacy_selection() {
         legacy
             .iter()
             .filter_map(|e| match e {
-                super::super::LegacyEvent::BoundComment(n) => Some(n.as_tree_sitter().byte_range()),
+                super::super::LocEvent::BoundComment(n) => Some(n.as_tree_sitter().byte_range()),
                 _ => None,
             })
             .collect::<Vec<_>>(),
@@ -54,7 +54,7 @@ fn java_source_selects_empty_new_block_before_legacy_selection() {
     );
     assert!(matches!(
         legacy[0],
-        super::super::LegacyEvent::Comment {
+        super::super::LocEvent::Comment {
             marker: true,
             by_placement: false,
             ..
@@ -62,16 +62,13 @@ fn java_source_selects_empty_new_block_before_legacy_selection() {
     ));
     assert!(matches!(
         legacy[1],
-        super::super::LegacyEvent::Comment {
+        super::super::LocEvent::Comment {
             marker: false,
             by_placement: false,
             ..
         }
     ));
-    assert!(matches!(
-        legacy[2],
-        super::super::LegacyEvent::BoundComment(_)
-    ));
+    assert!(matches!(legacy[2], super::super::LocEvent::BoundComment(_)));
     assert_eq!(legacy.len(), 3);
 }
 
@@ -90,9 +87,9 @@ fn divergent_marker_queries_share_real_cache_in_both_orders() {
         let chain = [root];
         let ancestors = Ancestors::for_walk(&chain, &comment, &cache, &siblings);
         let order = if source_first {
-            [CandidateView::Source(&context), CandidateView::Legacy]
+            [CandidateView::Source(&context), CandidateView::Loc]
         } else {
-            [CandidateView::Legacy, CandidateView::Source(&context)]
+            [CandidateView::Loc, CandidateView::Source(&context)]
         };
         let before = marker_reads::observed();
         for view in order.into_iter().cycle().take(6) {
@@ -123,7 +120,7 @@ fn divergent_marker_queries_share_real_cache_in_both_orders() {
                     },
                 )
                 .unwrap(),
-                CandidateView::Legacy => {
+                CandidateView::Loc => {
                     super::super::marker_comment::<JavaCode>(
                         &comment,
                         source,
@@ -142,7 +139,7 @@ fn divergent_marker_queries_share_real_cache_in_both_orders() {
         assert_eq!(events.len(), 1);
         assert!(matches!(
             events[0],
-            super::super::LegacyEvent::Comment {
+            super::super::LocEvent::Comment {
                 marker: false,
                 by_placement: false,
                 ..
@@ -176,7 +173,7 @@ fn legacy_deferrals_rejections_and_eof_build_no_source_evidence() {
             if JavaCode::is_comment(node) {
                 visits += 1;
                 super::super::marker_comment::<JavaCode>(node, parser.code(), ancestors, |event| {
-                    if let super::super::LegacyEvent::BoundComment(n) = event {
+                    if let super::super::LocEvent::BoundComment(n) = event {
                         assert_eq!(visits, 2);
                         bound.push(n.as_tree_sitter().byte_range());
                     }
@@ -239,12 +236,12 @@ fn selections<T: Checker + crate::traits::LanguageInfo>(
                 parser.code(),
                 ancestors,
                 |event| match event {
-                    super::super::LegacyEvent::Comment {
+                    super::super::LocEvent::Comment {
                         node,
                         by_placement: true,
                         ..
                     }
-                    | super::super::LegacyEvent::BoundComment(node) => {
+                    | super::super::LocEvent::BoundComment(node) => {
                         billed.push(node.start_row());
                     }
                     _ => {}

@@ -7,7 +7,7 @@
       "name": "ruby-source-opener-leaks-call-block-scope",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
       "old": "            ancestors,\n            RubyView::Source,\n            budget,\n        )?)",
-      "new": "            ancestors,\n            RubyView::Legacy,\n            budget,\n        )?)",
+      "new": "            ancestors,\n            RubyView::Loc,\n            budget,\n        )?)",
       "expect": ["documentation::streaming::positional::tests::ruby_yard_scope_uses_actual_wrapper_context"]
     },
     {
@@ -27,8 +27,8 @@
     {
       "name": "legacy-comment-after-coverage",
       "file": "big-code-analysis-ast/src/documentation/streaming.rs",
-      "old": "    marker_comment::<T>(node, code, ancestors, &mut sink);\n    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LegacyEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n",
-      "new": "    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LegacyEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n    marker_comment::<T>(node, code, ancestors, &mut sink);\n",
+      "old": "    marker_comment::<T>(node, code, ancestors, &mut sink);\n    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LocEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n",
+      "new": "    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LocEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n    marker_comment::<T>(node, code, ancestors, &mut sink);\n",
       "expect": ["documentation::streaming::positional::tests::go_completed_run_is_scanned_once", "documentation::streaming::positional::tests::ruby_completed_run_is_scanned_once", "documentation::streaming::positional::tests::lua_completed_run_is_scanned_once"]
     },
     {
@@ -49,7 +49,7 @@
       "name": "source-lua-forgets-earlier-file-block",
       "file": "big-code-analysis-ast/src/checker/lua.rs",
       "old": "if opens_run\n",
-      "new": "if matches!(view, CandidateView::Legacy) && opens_run\n",
+      "new": "if matches!(view, CandidateView::Loc) && opens_run\n",
       "expect": ["documentation::streaming::positional::tests::lua_plain_marked_first_file_and_later_contexts"]
     },
     {
@@ -105,7 +105,7 @@
       "name": "ruby-source-target-twin-reads-the-legacy-scope",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
       "old": "    ruby_doc_target_with_budget(node, code, ancestors, RubyView::Source, budget)",
-      "new": "    ruby_doc_target_with_budget(node, code, ancestors, RubyView::Legacy, budget)",
+      "new": "    ruby_doc_target_with_budget(node, code, ancestors, RubyView::Loc, budget)",
       "expect": ["roles::doc_tests::budget_twins::documentation_ruby_source_target_twin_is_the_core_row_where_yard_reads"]
     },
     {
@@ -125,8 +125,8 @@
     {
       "name": "legacy-bound-members-before-their-comment",
       "file": "big-code-analysis-ast/src/documentation/streaming.rs",
-      "old": "    sink(LegacyEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LegacyEvent::BoundComment(*member));\n    });\n",
-      "new": "    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LegacyEvent::BoundComment(*member));\n    });\n    sink(LegacyEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n",
+      "old": "    sink(LocEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LocEvent::BoundComment(*member));\n    });\n",
+      "new": "    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LocEvent::BoundComment(*member));\n    });\n    sink(LocEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n",
       "expect": ["metrics::loc::documentation_tests::documentation_rust_legacy_event_sequence_is_exact"]
     },
     {
@@ -286,8 +286,8 @@
     {
       "name": "legacy-exhaustion-must-bypass-source-scope-bounds",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
-      "old": "if matches!(view, CandidateView::Legacy) {\n        return Ok(false);",
-      "new": "if false && matches!(view, CandidateView::Legacy) {\n        return Ok(false);",
+      "old": "if matches!(view, CandidateView::Loc) {\n        return Ok(false);",
+      "new": "if false && matches!(view, CandidateView::Loc) {\n        return Ok(false);",
       "expect": ["documentation::streaming::positional::tests::remediation::go_legacy_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_legacy_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_legacy_materializes_no_members"]
     }
   ]

@@ -55,7 +55,7 @@
 use super::continuation::BareRowIndex;
 use super::*;
 use big_code_analysis_ast::documentation::streaming::{
-    CoverageKind, LegacyEvent, marker_comment, positional_comment,
+    CoverageKind, LocEvent, marker_comment, positional_comment,
 };
 
 #[inline]
@@ -139,8 +139,8 @@ fn add_cloc_lines(stats: &mut Stats, start: usize, end: usize) {
 // Records a span of comment rows exactly as `add_cloc_lines` does and,
 // when they are documentation, the same rows in the `dloc` set that
 // `loc.dloc` reports, so `dloc() <= cloc()` holds by construction
-// (#1597). Every comment arm reaches it with a `LegacyEvent::Comment`:
-// through `bill_legacy_event` (`add_comment_lines`,
+// (#1597). Every comment arm reaches it with a `LocEvent::Comment`:
+// through `bill_loc_event` (`add_comment_lines`,
 // `add_positional_comment`), or, for Rust, from its own `marker_comment`
 // arm; Python's bare-string arms call it directly. Every other `dloc`
 // write — a `BoundComment` or `Coverage` event, Rust's bound members,
@@ -158,18 +158,18 @@ pub(crate) fn add_comment_rows(stats: &mut Stats, start: usize, end: usize, docu
 // own rows exactly as `init` hands them to every comment arm. The marker
 // stream never yields `Coverage` and a positional language binds no doc
 // comment, so one handler is exact for both streams.
-fn bill_legacy_event(stats: &mut Stats, event: LegacyEvent<'_>) {
+fn bill_loc_event(stats: &mut Stats, event: LocEvent<'_>) {
     match event {
-        LegacyEvent::Comment {
+        LocEvent::Comment {
             node, by_placement, ..
         } => add_comment_rows(stats, node.start_row(), node.end_row(), by_placement),
-        LegacyEvent::BoundComment(member) => {
+        LocEvent::BoundComment(member) => {
             stats
                 .dloc
                 .lines
                 .insert_range(member.start_row(), member.end_row());
         }
-        LegacyEvent::Coverage {
+        LocEvent::Coverage {
             kind: CoverageKind::LeadingRun,
             first,
             last,
@@ -193,7 +193,7 @@ pub(crate) fn add_positional_comment<'a, T: Checker>(
     stats: &mut Stats,
 ) {
     positional_comment::<T>(node, code, ancestors, |event| {
-        bill_legacy_event(stats, event);
+        bill_loc_event(stats, event);
     });
 }
 
@@ -212,7 +212,7 @@ pub(crate) fn add_comment_lines<'a, T: Checker>(
     stats: &mut Stats,
 ) {
     marker_comment::<T>(node, code, ancestors, |event| {
-        bill_legacy_event(stats, event);
+        bill_loc_event(stats, event);
     });
 }
 

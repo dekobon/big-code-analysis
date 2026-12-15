@@ -68,7 +68,7 @@ fn compare<T: Checker>(lang: LANG, name: &str, source: &[u8], recovery: &Recover
             node,
             source,
             ancestors,
-            CandidateView::Legacy,
+            CandidateView::Loc,
             &NoBudget,
         ));
         let at = node.as_tree_sitter().byte_range();

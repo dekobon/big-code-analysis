@@ -7,7 +7,7 @@
 #[cfg(feature = "java")]
 #[test]
 fn legacy_events_preserve_marker_vs_placement_and_inclusive_coverage_order() {
-    use super::super::streaming::{CoverageKind, LegacyEvent, positional_comment};
+    use super::super::streaming::{CoverageKind, LocEvent, positional_comment};
     use crate::{AnyParser, Checker, JavaCode, LANG, Search};
     let source = b"/**/\n/**\n * a\n */\nclass C {}";
     let parser = AnyParser::parse(LANG::Java, source.to_vec(), None, None).unwrap();
@@ -16,7 +16,7 @@ fn legacy_events_preserve_marker_vs_placement_and_inclusive_coverage_order() {
         if JavaCode::is_comment(node) {
             positional_comment::<JavaCode>(node, source, ancestors, |event| {
                 events.push(match event {
-                    LegacyEvent::Comment {
+                    LocEvent::Comment {
                         node,
                         marker,
                         by_placement,
@@ -24,10 +24,10 @@ fn legacy_events_preserve_marker_vs_placement_and_inclusive_coverage_order() {
                         "comment {:?} marker={marker} by_placement={by_placement}",
                         node.as_tree_sitter().byte_range()
                     ),
-                    LegacyEvent::BoundComment(node) => {
+                    LocEvent::BoundComment(node) => {
                         format!("bound {:?}", node.as_tree_sitter().byte_range())
                     }
-                    LegacyEvent::Coverage {
+                    LocEvent::Coverage {
                         kind: CoverageKind::LeadingRun,
                         first,
                         last,

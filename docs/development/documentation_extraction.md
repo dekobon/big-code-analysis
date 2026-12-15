@@ -675,7 +675,7 @@ of the direction. The files `documentation/budget.rs`, `byte_scan.rs`,
 
 The comment streams serve two consumers. The released DLOC metric
 (`src/metrics/loc/` in the root crate) reads `documentation::streaming::{marker_comment,
-positional_comment}`. These emit `LegacyEvent`s in the order of the original
+positional_comment}`. These emit `LocEvent`s in the order of the original
 callbacks, build no index and render no text. The documentation index reads the
 same binding kernels (`lang_helpers/doc_comment.rs`) through
 `streaming::{markers, positional}::source_comment_with_budget`, with a source

@@ -51,7 +51,7 @@ fn lua_block_text<'a>(first: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_
         first,
         code,
         ancestors,
-        CandidateView::Legacy,
+        CandidateView::Loc,
         &NoBudget,
     ))
 }
@@ -160,7 +160,7 @@ fn lua_first_ldoc_block<'a>(first: &Node<'a>, code: &[u8], ancestors: Ancestors<
         first,
         code,
         ancestors,
-        CandidateView::Legacy,
+        CandidateView::Loc,
         &NoBudget,
     ))
     .expect("invariant: only a source context reports an excluded gap")

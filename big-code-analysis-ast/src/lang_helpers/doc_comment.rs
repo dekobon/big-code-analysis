@@ -12,7 +12,7 @@ pub(crate) use super::doc_text::{
 use crate::checker::Checker;
 use crate::node::{Ancestors, FoldLane, Node};
 use crate::recognition::RunEnd;
-use crate::recognition::{CandidateView, legacy_marker};
+use crate::recognition::{CandidateView, loc_marker};
 use crate::recognition::{PublicRules, SourceRules, source_target};
 use crate::work::budget::{self as work, NoBudget, WorkBudget, infallible};
 
@@ -327,7 +327,7 @@ pub(crate) fn bound_doc_run<'a, T: Checker>(
         code_before,
         ..
     } = collect_stretch::<T>(comment, code, ancestors, binding.skips);
-    let marker = |n: &Node<'a>| legacy_marker::<T>(n, code, ancestors);
+    let marker = |n: &Node<'a>| loc_marker::<T>(n, code, ancestors);
     let forward = |n: &Node<'a>| marker(n) && (binding.forward)(n, code, ancestors);
     let StretchEnd::AtTarget { next, target } = end else {
         if let Some(gathers) = binding.gathers {
@@ -477,7 +477,7 @@ fn stretch_end<'a, T: Checker>(
         code,
         ancestors,
         |node, ancestors| Ok(skips(node, ancestors)),
-        CandidateView::Legacy,
+        CandidateView::Loc,
         &NoBudget,
     ))
 }
@@ -569,7 +569,7 @@ fn suffix_gap_with_budget<'a, B: WorkBudget>(
     view: CandidateView<'_>,
     budget: &B,
 ) -> Result<bool, B::Error> {
-    if matches!(view, CandidateView::Legacy) {
+    if matches!(view, CandidateView::Loc) {
         return Ok(false);
     }
     let scope_end = source_scope_bounds(comment, code, ancestors).end;
@@ -621,7 +621,7 @@ fn collect_stretch<'a, T: Checker>(
         code,
         ancestors,
         |node, ancestors| Ok(skips(node, ancestors)),
-        CandidateView::Legacy,
+        CandidateView::Loc,
         &NoBudget,
     ))
 }
@@ -1036,7 +1036,7 @@ fn positional_run<'a, T: Checker>(
         comment,
         code,
         ancestors,
-        CandidateView::Legacy,
+        CandidateView::Loc,
         &NoBudget,
     ))
 }
@@ -1261,7 +1261,7 @@ mod tests {
             node,
             code,
             ancestors,
-            CandidateView::Legacy,
+            CandidateView::Loc,
             &NoBudget,
         ))
     }
@@ -1276,7 +1276,7 @@ mod tests {
             node,
             code,
             ancestors,
-            CandidateView::Legacy,
+            CandidateView::Loc,
             &NoBudget,
         ))
     }

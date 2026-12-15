@@ -226,9 +226,7 @@ fn documentation_rust_literal_source_and_legacy_views_are_independent() {
 #[cfg(feature = "rust")]
 #[test]
 fn documentation_rust_legacy_event_sequence_is_exact() {
-    use big_code_analysis_ast::documentation::streaming::{
-        CoverageKind, LegacyEvent, marker_comment,
-    };
+    use big_code_analysis_ast::documentation::streaming::{CoverageKind, LocEvent, marker_comment};
     use big_code_analysis_ast::{AnyParser, Checker, RustCode, Search};
     let source = b"///a\n///b\nfn f(){}";
     let parser = AnyParser::parse(LANG::Rust, source.to_vec(), None, None).unwrap();
@@ -237,7 +235,7 @@ fn documentation_rust_legacy_event_sequence_is_exact() {
         if RustCode::is_comment(node) {
             marker_comment::<RustCode>(node, source, ancestors, |event| {
                 events.push(match event {
-                    LegacyEvent::Comment {
+                    LocEvent::Comment {
                         node,
                         marker,
                         by_placement,
@@ -245,10 +243,10 @@ fn documentation_rust_legacy_event_sequence_is_exact() {
                         "comment {:?} marker={marker} by_placement={by_placement}",
                         node.as_tree_sitter().byte_range()
                     ),
-                    LegacyEvent::BoundComment(node) => {
+                    LocEvent::BoundComment(node) => {
                         format!("bound {:?}", node.as_tree_sitter().byte_range())
                     }
-                    LegacyEvent::Coverage {
+                    LocEvent::Coverage {
                         kind: CoverageKind::LeadingRun,
                         first,
                         last,

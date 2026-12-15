@@ -10,7 +10,7 @@ use super::super::{NodeEvidence, SourceContext, SourceError, SourcePieces};
 use crate::documentation::budget::{self as work, WorkBudget};
 use crate::documentation::recognition::SourceRules;
 
-pub(crate) use crate::recognition::{CandidateView, legacy_marker};
+pub(crate) use crate::recognition::{CandidateView, loc_marker};
 
 // The result cannot reveal extra marker reads or evidence built then discarded.
 pub use crate::recognition::marker_reads;

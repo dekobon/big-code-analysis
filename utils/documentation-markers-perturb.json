@@ -21,7 +21,7 @@
       "name": "source-marker-must-not-reuse-legacy-slot",
       "file": "big-code-analysis-ast/src/recognition/view.rs",
       "old": "Self::Source(_) => WordSlot::SourceDocMarker,",
-      "new": "Self::Source(_) => WordSlot::LegacyDocMarker,",
+      "new": "Self::Source(_) => WordSlot::LocDocMarker,",
       "expect": ["documentation::streaming::markers::tests::divergent_marker_queries_share_real_cache_in_both_orders"]
     },
     {
@@ -147,7 +147,7 @@
       "name": "php-source-direction-keeps-range-context",
       "file": "big-code-analysis-ast/src/checker/php.rs",
       "old": "CandidateView::Source(context),",
-      "new": "CandidateView::Legacy,",
+      "new": "CandidateView::Loc,",
       "expect": ["documentation::streaming::markers::regressions::php_file_scan_cannot_read_a_gap_spanning_marker"]
     },
     {

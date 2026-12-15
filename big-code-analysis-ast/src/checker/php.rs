@@ -30,7 +30,7 @@ fn php_file_docblock<'a>(comment: &Node<'a>, code: &[u8], ancestors: Ancestors<'
         comment,
         code,
         ancestors,
-        CandidateView::Legacy,
+        CandidateView::Loc,
         &NoBudget,
     ))
     .expect("invariant: only a source view reports an excluded gap")

@@ -6,7 +6,7 @@ mod view;
 mod vocabulary;
 
 pub use view::marker_reads;
-pub(crate) use view::{CandidateView, legacy_marker};
+pub(crate) use view::{CandidateView, loc_marker};
 pub use vocabulary::{OpenerReason, PositionalDocs, RunContext, RunEnd, UnresolvedReason};
 
 use crate::lang_helpers::{doc_comment::node_bytes, doc_text, doxygen};
@@ -374,7 +374,7 @@ pub(crate) fn source_target<'s, R: SourceRules, B: WorkBudget>(
 ) -> Result<bool, B::Error> {
     budget.step()?;
     match view {
-        CandidateView::Legacy => Ok(R::Checker::is_doc_target(node, code, ancestors)),
+        CandidateView::Loc => Ok(R::Checker::is_doc_target(node, code, ancestors)),
         CandidateView::Source(_)
             if view.covers_with_budget(node.start_byte()..node.end_byte(), budget)? =>
         {

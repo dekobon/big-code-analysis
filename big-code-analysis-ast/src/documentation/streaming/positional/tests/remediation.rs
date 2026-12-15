@@ -285,9 +285,7 @@ fn yard_later_directives_follow_trivia_or_prose() {
                     source.as_bytes(),
                     ancestors,
                     |event| {
-                        if let super::super::super::LegacyEvent::Coverage { first, last, .. } =
-                            event
-                        {
+                        if let super::super::super::LocEvent::Coverage { first, last, .. } = event {
                             rows.push((first, last));
                         }
                     },

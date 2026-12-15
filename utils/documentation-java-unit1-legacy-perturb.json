@@ -13,15 +13,15 @@
     {
       "name": "bound-comment-bills-no-documentation-row",
       "file": "src/metrics/loc/shared.rs",
-      "old": "        LegacyEvent::BoundComment(member) => {\n            stats\n                .dloc\n                .lines\n                .insert_range(member.start_row(), member.end_row());\n        }",
-      "new": "        LegacyEvent::BoundComment(member) => {\n            let _ = member;\n        }",
+      "old": "        LocEvent::BoundComment(member) => {\n            stats\n                .dloc\n                .lines\n                .insert_range(member.start_row(), member.end_row());\n        }",
+      "new": "        LocEvent::BoundComment(member) => {\n            let _ = member;\n        }",
       "expect": ["metrics::loc::documentation_tests::documentation_java_field_owners_leave_legacy_rows_unchanged"]
     },
     {
       "name": "bound-documentation-row-moves-to-the-next-comment",
       "file": "src/metrics/loc/shared.rs",
-      "old": "        LegacyEvent::BoundComment(member) => {\n            stats\n                .dloc\n                .lines\n                .insert_range(member.start_row(), member.end_row());\n        }",
-      "new": "        LegacyEvent::BoundComment(member) => {\n            let shift = if member.start_row() == 1 { 2 } else { 0 };\n            stats\n                .dloc\n                .lines\n                .insert_range(member.start_row() + shift, member.end_row() + shift);\n        }",
+      "old": "        LocEvent::BoundComment(member) => {\n            stats\n                .dloc\n                .lines\n                .insert_range(member.start_row(), member.end_row());\n        }",
+      "new": "        LocEvent::BoundComment(member) => {\n            let shift = if member.start_row() == 1 { 2 } else { 0 };\n            stats\n                .dloc\n                .lines\n                .insert_range(member.start_row() + shift, member.end_row() + shift);\n        }",
       "expect": ["metrics::loc::documentation_tests::documentation_java_field_owners_leave_legacy_rows_unchanged"]
     },
     {

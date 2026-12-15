@@ -158,15 +158,16 @@ impl YardScope {
     }
 }
 
-/// Which reading asks where YARD reads a statement. The two differ in a
-/// call's block, and each memoises its scope fold on a lane of its own.
+/// Selects Ruby declaration-scope rules for LOC accounting or source extraction.
+/// The two differ in a call's block, and each memoises its scope fold on a lane
+/// of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RubyView {
-    /// The `DocTarget` and `DocRunOpener` rows the LOC metric reads, which
-    /// also read a statement in a call's block (`included do`, an RSpec
-    /// `describe` block).
-    Legacy,
-    /// The source documentation view, which follows YARD there too.
+    /// LOC scope rules, including documented statements inside call blocks.
+    /// These are the `DocTarget` and `DocRunOpener` rows the LOC metric reads;
+    /// `included do` and an RSpec `describe` block are such call blocks.
+    Loc,
+    /// Source-extraction scope rules following YARD's declaration contexts.
     Source,
 }
 
@@ -192,7 +193,7 @@ pub(crate) fn ruby_yard_reads<'a>(
         needs,
         scope,
         ancestors,
-        RubyView::Legacy,
+        RubyView::Loc,
         &NoBudget,
     ))
 }

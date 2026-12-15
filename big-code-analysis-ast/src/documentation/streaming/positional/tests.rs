@@ -590,12 +590,12 @@ fn work<T: Checker + crate::traits::LanguageInfo>(prefix: &str, comment: &str, t
                     source.as_bytes(),
                     ancestors,
                     |event| {
-                        if let super::super::LegacyEvent::Comment { node: current, .. } = event {
+                        if let super::super::LocEvent::Comment { node: current, .. } = event {
                             assert_eq!(current.id(), node.id());
                             assert!(!billed, "each visit bills its comment once");
                             billed = true;
                         }
-                        if let super::super::LegacyEvent::Coverage { kind, first, last } = event {
+                        if let super::super::LocEvent::Coverage { kind, first, last } = event {
                             assert!(billed, "coverage follows the final comment's billing");
                             assert_eq!(
                                 node.start_row(),
@@ -713,7 +713,7 @@ fn ruby_source_and_legacy_scope_caches_disagree_in_both_orders() {
                         source,
                         ancestors,
                         |event| {
-                            if let super::super::LegacyEvent::Coverage { first, last, .. } = event {
+                            if let super::super::LocEvent::Coverage { first, last, .. } = event {
                                 credited.push((first, last));
                             }
                         },

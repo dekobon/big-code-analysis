@@ -146,7 +146,7 @@ fn excluded_marker_cannot_supersede_genuine_documentation() {
     parser.root_node().act_on_node(&mut |node, ancestors| {
         if crate::JavaCode::is_comment(node) {
             super::super::marker_comment::<crate::JavaCode>(node, source, ancestors, |event| {
-                if let super::super::LegacyEvent::BoundComment(n) = event {
+                if let super::super::LocEvent::BoundComment(n) = event {
                     bound.push(n.as_tree_sitter().byte_range());
                 }
             });

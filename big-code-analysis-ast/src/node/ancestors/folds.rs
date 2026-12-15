@@ -781,9 +781,9 @@ pub(crate) enum WordSlot {
     ElixirCallTarget,
     /// Tcl: what a `command`'s leading `simple_word` spells.
     TclCommandWord,
-    /// Legacy documentation marker for the visited comment.
-    LegacyDocMarker,
-    /// Native source-profile marker, which can disagree with the legacy marker.
+    /// Cached LOC documentation-marker classification for the visited comment.
+    LocDocMarker,
+    /// Cached source-profile marker classification, independent of the LOC marker.
     SourceDocMarker,
 }
 
