@@ -18,9 +18,12 @@ pub use crate::recognition::{OpenerReason, PositionalDocs, RunContext, RunEnd};
 /// Selection of a positional run under the native source convention.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunSelection {
-    /// An ordinary run documents a supported candidate: the sibling below it
-    /// or, for YARD, the statement whose row a lone trailing comment shares.
-    FollowingTarget,
+    /// The run attaches to its supported positional target, including a
+    /// statement preceding a trailing comment.
+    ///
+    /// The target is the sibling below an ordinary run or, for YARD, the
+    /// statement whose row a lone trailing comment shares.
+    BoundTarget,
     /// The opener, rather than bare adjacency, makes this documentation.
     Opener(OpenerReason),
     /// No native attachment was established.
@@ -48,7 +51,7 @@ pub struct SourceRun<'s> {
     /// Native selection reason, never a concrete owner assertion.
     pub selection: RunSelection,
     /// Supported candidate the run documents (see
-    /// [`RunSelection::FollowingTarget`]), even when an opener selects a virtual
+    /// [`RunSelection::BoundTarget`]), even when an opener selects a virtual
     /// or file document instead. Adapters must inspect `selection` before binding.
     pub target: Option<NodeEvidence<'s>>,
     /// Immediate following sibling, including a non-target or recovery token.
@@ -309,7 +312,7 @@ impl<'t, 'c> SourceDecision<'t, 'c> {
                 if R::Checker::SOURCE_POSITIONAL == PositionalDocs::Adjacent
                     && decision.target.is_some() =>
             {
-                decision.selection = RunSelection::FollowingTarget;
+                decision.selection = RunSelection::BoundTarget;
             }
             Ok(None) => {}
             Err(reason) => decision.uncertainty = Some(reason),

@@ -101,7 +101,7 @@ fn prefix<T: Checker + crate::traits::LanguageInfo>(
             assert!(!run.suffix_gap);
             assert!(run.code_before.is_none());
             assert_eq!(run.uncertainty, Some(UnresolvedReason::ExcludedGap));
-            assert_eq!(run.selection, RunSelection::FollowingTarget);
+            assert_eq!(run.selection, RunSelection::BoundTarget);
             identity(run.target.unwrap(), target.0, target.1.clone());
             let expected = if retain { spans } else { &spans[1..] };
             assert_eq!(run.members.len(), expected.len());
@@ -161,7 +161,7 @@ fn uncertain_multiline_prefix_excludes_all_row_connected_members() {
                 let result = collect::<crate::GoCode>(&parser, retain, chainless);
                 assert_eq!(result.len(), 1);
                 let run = &result[0];
-                assert_eq!(run.selection, RunSelection::FollowingTarget);
+                assert_eq!(run.selection, RunSelection::BoundTarget);
                 assert_eq!(run.uncertainty, Some(UnresolvedReason::ExcludedGap));
                 assert!(run.prefix_gap);
                 identity(run.target.unwrap(), "package_clause", target.clone());
@@ -266,7 +266,7 @@ fn go_trailing_only_keeps_candidate_without_selection() {
 }
 #[cfg(feature = "ruby")]
 #[test]
-fn ruby_trailing_only_keeps_candidate_without_selection() {
+fn ruby_trailing_comment_selects_the_preceding_statement_unless_already_documented() {
     // YARD gives a lone comment trailing a statement with no block above it to
     // that statement. expected: `X = 1` is the assignment 0..5, `# note` 6..12
     // and `def f; end` 13..23.
@@ -278,7 +278,7 @@ fn ruby_trailing_only_keeps_candidate_without_selection() {
             let [run] = &result[..] else {
                 panic!("one run, found {result:?}")
             };
-            assert_eq!(run.selection, RunSelection::FollowingTarget);
+            assert_eq!(run.selection, RunSelection::BoundTarget);
             identity(run.target.unwrap(), "assignment", 0..5);
             identity(run.following.unwrap(), "method", 13..23);
             members(run, &[(6..12, b"# note", false)]);
@@ -297,7 +297,7 @@ fn ruby_trailing_only_keeps_candidate_without_selection() {
             let result = collect::<crate::RubyCode>(&parser, retain, chainless);
             assert_eq!(result.len(), 1 + usize::from(retain), "{result:?}");
             let lead = &result[0];
-            assert_eq!(lead.selection, RunSelection::FollowingTarget);
+            assert_eq!(lead.selection, RunSelection::BoundTarget);
             identity(lead.target.unwrap(), "assignment", 7..12);
             members(lead, &[(0..6, b"# lead", false)]);
             if retain {

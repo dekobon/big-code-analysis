@@ -55,7 +55,7 @@ fn ruby_split_prefix(result: &[SourceRun<'_>], retain: bool) {
         members(first, &[(2..5, b"# a", false)]);
     }
     let run = result.last().unwrap();
-    assert_eq!(run.selection, RunSelection::FollowingTarget);
+    assert_eq!(run.selection, RunSelection::BoundTarget);
     identity(run.target.unwrap(), "method", 10..20);
     identity(run.code_before.unwrap(), "comment", 2..5);
     assert!(!run.prefix_gap);
@@ -118,7 +118,7 @@ fn go_order_directives_and_candidate_are_independent() {
     identity(run.following.unwrap(), "function_declaration", 46..57);
     identity(run.code_before.unwrap(), "package_clause", 0..9);
     identity(run.containing.unwrap(), "source_file", 0..57);
-    assert_eq!(run.selection, RunSelection::FollowingTarget);
+    assert_eq!(run.selection, RunSelection::BoundTarget);
     assert_eq!(run.uncertainty, None);
     assert_eq!(run.end, RunEnd::Token);
     assert!(!run.prefix_gap);
@@ -234,7 +234,7 @@ fn ruby_wrappers_magic_and_virtual_opener_keep_distinct_evidence() {
         ],
     );
     identity(result[0].target.unwrap(), "call", 46..64);
-    assert_eq!(result[0].selection, RunSelection::FollowingTarget);
+    assert_eq!(result[0].selection, RunSelection::BoundTarget);
     assert_eq!(result[0].uncertainty, None);
     let parser = parse(LANG::Ruby, b"# @!method ghost\n#   audit\ndef ghost; end");
     let result = runs::<crate::RubyCode>(&parser, false, false);
@@ -396,7 +396,7 @@ fn ruby_yard_scope_uses_actual_wrapper_context() {
     for (source, expected) in [
         (
             "class C\n# audit\nX = 1 unless false\nend",
-            RunSelection::FollowingTarget,
+            RunSelection::BoundTarget,
         ),
         ("foo do\n# audit\ndef f; end\nend", RunSelection::Unattached),
         ("foo do\n##\n# audit\nputs 1\nend", RunSelection::Unattached),
@@ -404,7 +404,7 @@ fn ruby_yard_scope_uses_actual_wrapper_context() {
         ("def outer\n# audit\nX = 1\nend", RunSelection::Unattached),
         (
             "if true\n# audit\ndef f; end\nend",
-            RunSelection::FollowingTarget,
+            RunSelection::BoundTarget,
         ),
         ("# audit\nputs 1", RunSelection::Unattached),
         ("# audit", RunSelection::Unattached),
@@ -519,7 +519,7 @@ fn go_gaps_split_runs_before_selection_and_keep_composition_metadata() {
         let last = result.last().unwrap();
         assert!(last.prefix_gap);
         assert!(last.code_before.is_none());
-        assert_eq!(last.selection, RunSelection::FollowingTarget);
+        assert_eq!(last.selection, RunSelection::BoundTarget);
         assert_eq!(last.uncertainty, None);
         identity(last.target.unwrap(), "function_declaration", 29..40);
         if retain {
@@ -673,7 +673,7 @@ fn ruby_gap_after_code_does_not_hide_incomplete_composition() {
     let parser = restricted(LANG::Ruby, source, &[0..12, 17..source.len()]);
     let result = runs::<crate::RubyCode>(&parser, false, false);
     assert_eq!(result.len(), 1);
-    assert_eq!(result[0].selection, RunSelection::FollowingTarget);
+    assert_eq!(result[0].selection, RunSelection::BoundTarget);
     assert!(result[0].prefix_gap);
     assert!(result[0].code_before.is_none());
     assert_eq!(result[0].uncertainty, None);
@@ -803,7 +803,7 @@ fn go_missing_target_retains_uncertain_canonical_candidate() {
         Some(UnresolvedReason::GrammarBoundary)
     );
     assert!(result[0].following.unwrap().node().has_error());
-    assert_eq!(result[0].selection, RunSelection::FollowingTarget);
+    assert_eq!(result[0].selection, RunSelection::BoundTarget);
     identity(result[0].target.unwrap(), "function_declaration", 19..29);
     assert_eq!(result[0].members.len(), 1);
     identity(result[0].members[0].node, "comment", 10..18);

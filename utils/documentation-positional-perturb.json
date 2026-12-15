@@ -274,7 +274,7 @@
       "file": "big-code-analysis-ast/src/documentation/streaming/positional.rs",
       "old": "if collected.eligible_start == collected.nodes.len() {\n            return Ok(decision);",
       "new": "if collected.eligible_start == collected.nodes.len() {\n            decision.target = None;\n            return Ok(decision);",
-      "expect": ["documentation::streaming::positional::tests::cycle2::go_trailing_only_keeps_candidate_without_selection", "documentation::streaming::positional::tests::cycle2::ruby_trailing_only_keeps_candidate_without_selection", "documentation::streaming::positional::tests::cycle2::lua_trailing_only_keeps_candidate_without_selection"]
+      "expect": ["documentation::streaming::positional::tests::cycle2::go_trailing_only_keeps_candidate_without_selection", "documentation::streaming::positional::tests::cycle2::ruby_trailing_comment_selects_the_preceding_statement_unless_already_documented", "documentation::streaming::positional::tests::cycle2::lua_trailing_only_keeps_candidate_without_selection"]
     },
     {
       "name": "recovered-trailing-candidate-keeps-uncertainty",

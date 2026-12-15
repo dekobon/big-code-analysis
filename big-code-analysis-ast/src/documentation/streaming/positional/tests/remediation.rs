@@ -170,7 +170,7 @@ fn uncertain_prefix<T: Checker + crate::traits::LanguageInfo>(
         let result = runs::<T>(&parser, retain, true);
         assert_eq!(result.len(), 1);
         let run = &result[0];
-        assert_eq!(run.selection, RunSelection::FollowingTarget);
+        assert_eq!(run.selection, RunSelection::BoundTarget);
         assert!(run.prefix_gap);
         assert!(!run.suffix_gap);
         assert!(run.code_before.is_none());
@@ -201,7 +201,7 @@ fn complete_prefix<T: Checker + crate::traits::LanguageInfo>(
     let twin = parse(T::lang(), source);
     let result = runs::<T>(&twin, false, true);
     assert_eq!(result.len(), 1);
-    assert_eq!(result[0].selection, RunSelection::FollowingTarget);
+    assert_eq!(result[0].selection, RunSelection::BoundTarget);
     identity(result[0].target.unwrap(), target.0, target.1.clone());
     assert_eq!(result[0].members.len(), count);
     assert!(result[0].members.iter().all(|member| member.selected));
