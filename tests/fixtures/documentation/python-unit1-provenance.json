@@ -11,7 +11,7 @@
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
   "mutation_manifests": [
     "utils/documentation-python-unit1-perturb.json",
-    "utils/documentation-python-unit1-legacy-perturb.json"
+    "utils/documentation-python-unit1-loc-perturb.json"
   ],
   "reference": {
     "tool": "CPython",

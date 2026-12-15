@@ -781,7 +781,7 @@ Where each piece goes:
   `src/metrics/loc/documentation_tests.rs` showing that `dloc` did not
   move, and perturbation manifests
   `utils/documentation-<lang>-unit1-perturb.json` and
-  `-legacy-perturb.json` whose cases name the tests that catch them.
+  `-loc-perturb.json` whose cases name the tests that catch them.
 - **Scaling probe**: a source-registry entry under
   `big-code-analysis-bench/src/documentation/` for each scan the
   adapter adds over siblings or bytes (`docs/development/benchmarking.md`,

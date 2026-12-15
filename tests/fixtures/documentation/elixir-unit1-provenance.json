@@ -4,7 +4,7 @@
   "grammar": {"runtime": "0.26.13", "elixir": "0.3.5"},
   "production_oracles": "big-code-analysis-ast/src/documentation/collector/elixir_tests.rs",
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
-  "mutation_manifests": ["utils/documentation-elixir-unit1-perturb.json", "utils/documentation-elixir-unit1-legacy-perturb.json"],
+  "mutation_manifests": ["utils/documentation-elixir-unit1-perturb.json", "utils/documentation-elixir-unit1-loc-perturb.json"],
   "reference": {
     "tool": "Elixir",
     "version": "1.20.1, tag v1.20.1",

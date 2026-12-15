@@ -9,7 +9,7 @@
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
   "mutation_manifests": [
     "utils/documentation-perl-unit1-perturb.json",
-    "utils/documentation-perl-unit1-legacy-perturb.json"
+    "utils/documentation-perl-unit1-loc-perturb.json"
   ],
   "reference": {
     "tools": "perl 5.34.0 (perl -c, perl -MO=Deparse with B::Deparse 1.56) and Pod::Simple 3.42 (Pod::Simple::SimpleTree with a code handler and a cut handler)",

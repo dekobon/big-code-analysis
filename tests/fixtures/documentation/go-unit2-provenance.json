@@ -5,7 +5,7 @@
   "production_oracles": "big-code-analysis-ast/src/documentation/collector/go_tests.rs",
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
   "mutation_manifest": "utils/documentation-go-unit2-perturb.json",
-  "legacy_mutation_manifest": "utils/documentation-go-unit2-legacy-perturb.json",
+  "legacy_mutation_manifest": "utils/documentation-go-unit2-loc-perturb.json",
   "reference": {"tool": "Go", "version": "go1.26.1 linux/arm64", "configuration": "go/parser.ParseFile with ParseComments|AllErrors|SkipObjectResolution on each source as one file; ast.Field Doc and Comment per struct field and interface element, with names and byte offsets; go/doc.NewFromFiles with AllDecls|AllMethods|PreserveAST for sources without a parse error. Run under env -i with GOPROXY=off, GOTOOLCHAIN=local, GOENV=off and every cache inside the run directory", "evidence": "Executed on 2026-11-25 for every source of the production oracles; the Doc group of each field and element, its names and the extent of each member were compared with the expected owners. Also for 1,948 generated sources with a line end at every gap of 99 member forms, and for 2,031 files of the Go 1.26.1 standard library, read only", "qualification": "Source attachment only. No gofmt, go vet or type check; publication is not claimed."},
   "legacy_measurement": {"binary": "bca 2.6.1 built from the base commit, debug profile", "command": "bca metrics --no-config --no-ignore --no-skip-generated --language go --format json --metrics loc <file>", "qualification": "Each measured file holds exactly the bytes of one legacy oracle source: no CR and one final LF, so file normalization changes nothing."},
   "known_differences": [

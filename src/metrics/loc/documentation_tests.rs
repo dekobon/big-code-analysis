@@ -722,7 +722,7 @@ fn documentation_metric_values_are_preserved() {
         ])
     );
     let anchors: Value = serde_json::from_str(include_str!(
-        "../../../tests/fixtures/documentation/legacy.json"
+        "../../../tests/fixtures/documentation/loc.json"
     ))
     .expect("independent anchors");
     let selected_files: std::collections::BTreeSet<_> = selection
@@ -11127,164 +11127,152 @@ fn documentation_irules_loc_rows_are_unchanged() {
         (
             "a02_leading_and_body",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/a02_leading_and_body.irule"
+                "../../../tests/fixtures/documentation/irules-loc/a02_leading_and_body.irule"
             ),
         ),
         (
             "a03_two_handlers",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/a03_two_handlers.irule"
+                "../../../tests/fixtures/documentation/irules-loc/a03_two_handlers.irule"
             ),
         ),
         (
             "a17_namespace_proc",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/a17_namespace_proc.irule"
+                "../../../tests/fixtures/documentation/irules-loc/a17_namespace_proc.irule"
             ),
         ),
         (
             "a19_when_nested",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/a19_when_nested.irule"
+                "../../../tests/fixtures/documentation/irules-loc/a19_when_nested.irule"
             ),
         ),
         (
             "a21_proc_in_handler",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/a21_proc_in_handler.irule"
+                "../../../tests/fixtures/documentation/irules-loc/a21_proc_in_handler.irule"
             ),
         ),
         (
             "a35_trailing_then_doc",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/a35_trailing_then_doc.irule"
+                "../../../tests/fixtures/documentation/irules-loc/a35_trailing_then_doc.irule"
             ),
         ),
         (
             "b09_continued_then_real_doc",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/b09_continued_then_real_doc.irule"
+                "../../../tests/fixtures/documentation/irules-loc/b09_continued_then_real_doc.irule"
             ),
         ),
         (
             "b12_continuation_only_row_then_handler",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/b12_continuation_only_row_then_handler.irule"
+                "../../../tests/fixtures/documentation/irules-loc/b12_continuation_only_row_then_handler.irule"
             ),
         ),
         (
             "body",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/body.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/body.irule"),
         ),
         (
             "braced",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/braced.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/braced.irule"),
         ),
         (
             "bracket",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/bracket.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/bracket.irule"),
         ),
         (
             "broken",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/broken.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/broken.irule"),
         ),
         (
             "code-between",
-            include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/code-between.irule"
-            ),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/code-between.irule"),
         ),
         (
             "continuation",
-            include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/continuation.irule"
-            ),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/continuation.irule"),
         ),
         (
             "crlf",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/crlf.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/crlf.irule"),
         ),
         (
             "d06_proc_missing_parts",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/d06_proc_missing_parts.irule"
+                "../../../tests/fixtures/documentation/irules-loc/d06_proc_missing_parts.irule"
             ),
         ),
         (
             "d17_when_event_then_newline_body",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/d17_when_event_then_newline_body.irule"
+                "../../../tests/fixtures/documentation/irules-loc/d17_when_event_then_newline_body.irule"
             ),
         ),
         (
             "d20_extra_modifier_after_body",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/d20_extra_modifier_after_body.irule"
+                "../../../tests/fixtures/documentation/irules-loc/d20_extra_modifier_after_body.irule"
             ),
         ),
         (
             "d24_proc_body_next_row",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/d24_proc_body_next_row.irule"
+                "../../../tests/fixtures/documentation/irules-loc/d24_proc_body_next_row.irule"
             ),
         ),
         (
             "double-marker",
-            include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/double-marker.irule"
-            ),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/double-marker.irule"),
         ),
         (
             "leading-proc",
-            include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/leading-proc.irule"
-            ),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/leading-proc.irule"),
         ),
         (
             "leading-when",
-            include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/leading-when.irule"
-            ),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/leading-when.irule"),
         ),
         (
             "nested-if",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/nested-if.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/nested-if.irule"),
         ),
         (
             "no-final-lf",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/no-final-lf.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/no-final-lf.irule"),
         ),
         (
             "proc",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/proc.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/proc.irule"),
         ),
         (
             "quoted",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/quoted.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/quoted.irule"),
         ),
         (
             "semi",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/semi.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/semi.irule"),
         ),
         (
             "separated",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/separated.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/separated.irule"),
         ),
         (
             "two-backslashes",
             include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/two-backslashes.irule"
+                "../../../tests/fixtures/documentation/irules-loc/two-backslashes.irule"
             ),
         ),
         (
             "two-handlers",
-            include_bytes!(
-                "../../../tests/fixtures/documentation/irules-legacy/two-handlers.irule"
-            ),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/two-handlers.irule"),
         ),
         (
             "two-row-run",
-            include_bytes!("../../../tests/fixtures/documentation/irules-legacy/two-row-run.irule"),
+            include_bytes!("../../../tests/fixtures/documentation/irules-loc/two-row-run.irule"),
         ),
     ];
     assert_eq!(FIXTURES.len(), 31);

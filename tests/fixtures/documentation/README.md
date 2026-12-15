@@ -18,7 +18,7 @@ AST test-support provides the same raw reader to AST recognition tests and root 
   [complete form inventory](../../../docs/development/documentation_extraction_cases.md#ownership)
   remains authoritative for later adapter work. Text and attachment requirements are independently
   specified; they are not generated from runtime capabilities.
-- `legacy.json` anchors integer LOC values, physical documentation rows and ordered nested spaces.
+- `loc.json` anchors integer LOC values, physical documentation rows and ordered nested spaces.
   Rows are zero-based. An absent `excluded` entry means the `included` expectation applies in both
   pruning modes. Optional `ploc_rows` and `cloc_rows` arrays belong to that anchor, independent of
   the filename. These expectations preserve existing behavior, including named limitations.

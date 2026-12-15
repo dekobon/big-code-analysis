@@ -4,7 +4,7 @@
   "grammar": {"runtime": "0.26.13", "tcl": "bca-tree-sitter-tcl 2.6.1"},
   "production_oracles": "big-code-analysis-ast/src/documentation/collector/tcl_tests.rs",
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
-  "mutation_manifests": ["utils/documentation-tcl-unit1-perturb.json", "utils/documentation-tcl-unit1-legacy-perturb.json"],
+  "mutation_manifests": ["utils/documentation-tcl-unit1-perturb.json", "utils/documentation-tcl-unit1-loc-perturb.json"],
   "reference": {
     "tool": "Ruff!",
     "version": "3.0.4, tag v3.0.4, commit 89fcb6cf4e85f81376459ea33858b8ed63394024, src/ruff.tcl SHA-256 221f3496e17442f79c3c5f504da6211f89e496af3e8be7beb851a2df784994a2",

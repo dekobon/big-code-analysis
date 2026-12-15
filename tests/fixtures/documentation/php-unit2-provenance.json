@@ -4,7 +4,7 @@
   "grammar": {"runtime": "0.26.13", "php": "tree-sitter-php 0.25.1"},
   "production_oracles": "big-code-analysis-ast/src/documentation/collector/php_tests.rs",
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
-  "mutation_manifests": ["utils/documentation-php-unit2-perturb.json", "utils/documentation-php-unit2-legacy-perturb.json"],
+  "mutation_manifests": ["utils/documentation-php-unit2-perturb.json", "utils/documentation-php-unit2-loc-perturb.json"],
   "reference": {
     "source": "PHP block-comment delimiter semantics and the pinned tree-sitter-php grammar",
     "status": "Source and parser reading only; no PHP executable was installed or run",

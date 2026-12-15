@@ -12,7 +12,7 @@
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
   "mutation_manifests": [
     "utils/documentation-bash-unit1-perturb.json",
-    "utils/documentation-bash-unit1-legacy-perturb.json"
+    "utils/documentation-bash-unit1-loc-perturb.json"
   ],
   "reference": {
     "tool": "shdoc",

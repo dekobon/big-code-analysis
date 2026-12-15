@@ -4,7 +4,7 @@
   "grammar": {"runtime": "0.26.13", "kotlin": "tree-sitter-kotlin-ng 1.1.0"},
   "production_oracles": "big-code-analysis-ast/src/documentation/collector/kotlin_tests.rs",
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
-  "mutation_manifests": ["utils/documentation-kotlin-unit2-perturb.json", "utils/documentation-kotlin-unit2-legacy-perturb.json"],
+  "mutation_manifests": ["utils/documentation-kotlin-unit2-perturb.json", "utils/documentation-kotlin-unit2-loc-perturb.json"],
   "reference": {
     "source": "Kotlin v2.0.21 FindDocComment.kt, KotlinWhitespaceAndCommentsBinders.kt, KotlinParsing.java, AbstractKotlinParsing.java and KtDeclarationImpl.java",
     "status": "Source reading only; no Kotlin compiler, Dokka, or PSI executable was installed or run",

@@ -10,7 +10,7 @@
   "legacy_oracles": "src/metrics/loc/documentation_tests.rs",
   "mutation_manifests": [
     "utils/documentation-ts-unit2-perturb.json",
-    "utils/documentation-ts-unit2-legacy-perturb.json"
+    "utils/documentation-ts-unit2-loc-perturb.json"
   ],
   "reference": {
     "source": "TypeScript 5.9.3 parser examples of restricted await, using, declare, and async keyword continuations in the design review",
