@@ -172,7 +172,7 @@ impl Builder<'_> {
         if self.index.profile == Some(Profile::Doxygen)
             && matches!(node.kind(), "declaration" | "field_declaration")
         {
-            return self.c_slots(id, budget);
+            return self.c_family_declaration_owners(id, budget);
         }
         if matches!(
             self.index.profile,
@@ -447,7 +447,12 @@ impl Builder<'_> {
         }
     }
 
-    fn c_slots(&mut self, id: NodeId, budget: &CollectionBudget) -> Result<(), CollectionError> {
+    /// Projects C-family declarations and indexes their function-name candidates.
+    fn c_family_declaration_owners(
+        &mut self,
+        id: NodeId,
+        budget: &CollectionBudget,
+    ) -> Result<(), CollectionError> {
         let mut work = Vec::new();
         let mut named = true;
         for &child in self.index.canonical.children_of(id) {
