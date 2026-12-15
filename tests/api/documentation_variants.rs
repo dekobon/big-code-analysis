@@ -602,7 +602,11 @@ fn every_perturbation_manifest_anchor_matches_uniquely() {
             let target = manifest_root.join(row["file"].as_str().unwrap());
             let old = row["old"].as_str().unwrap();
             let new = row["new"].as_str().unwrap();
-            let content = std::fs::read_to_string(&target).unwrap();
+            // A Windows checkout with `core.autocrlf` holds CRLF sources, and
+            // the manifests hold `\n`.
+            let content = std::fs::read_to_string(&target)
+                .unwrap()
+                .replace("\r\n", "\n");
             assert!(!old.is_empty(), "{}: {}", path.display(), target.display());
             assert_ne!(old, new, "{}: {}", path.display(), target.display());
             assert_eq!(
