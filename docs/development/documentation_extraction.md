@@ -33,6 +33,9 @@ AST role/context recognition and shared binding
     `-- source candidate view -> documents/associations -> local text/mappings
 ```
 
+The "source view" is source-documentation extraction and attachment within the
+included ranges; the "LOC view" is physical-row billing. Both read source bytes.
+
 The source and LOC views may select different candidates before applying
 the same binding algorithm. For example, Java source attachment recognizes
 `/**/`, while the current LOC marker excludes it. An older block followed
@@ -710,7 +713,9 @@ whose checkpoint reads the cancellation flag. A `_with_budget` function is the o
 kernel of a scan: it takes `&B` where `B: WorkBudget`, charges each step and
 propagates the budget's error. The unbudgeted spelling is a wrapper:
 `infallible(f_with_budget(.., &NoBudget))`. Write that wrapper, not a second copy
-of the logic.
+of the logic. The suffix marks the explicit-budget kernel of an unbudgeted
+sibling of the same name, where one exists; it does not mark every function that
+takes a budget, and other functions take one without it.
 
 Some budgeted functions restate a role-table row by hand, because the row's
 predicates cannot take a budget: the `DocTarget` twins in `roles/{go,lua,php}.rs`

@@ -4,6 +4,12 @@ use std::convert::Infallible;
 
 use super::SourceError;
 
+/// Work accounting for a scan: each step and each byte is charged, and an
+/// implementation may poll for cancellation as it charges.
+///
+/// A budget bounds the work done between two cancellation polls; it does not
+/// cap the total work. The collection budget polls after a fixed number of
+/// steps or bytes, and `NoBudget` charges nothing and never fails.
 pub(crate) trait WorkBudget {
     type Error: Into<SourceError>;
 
