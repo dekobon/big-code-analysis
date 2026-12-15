@@ -81,7 +81,7 @@ pub(super) enum Mode {
 pub(super) struct ExtraChecks {
     /// Collect a second time and compare the two indexes.
     pub repeat: bool,
-    /// Query nodes that hold no documentation.
+    /// Reject cloned-tree nodes and shifted or edited node views.
     pub identity: bool,
 }
 

@@ -577,7 +577,11 @@ fn node_queries(
     Ok(())
 }
 
-pub(super) fn negative_nodes(index: &DocumentationIndex<'_>, tree: &tree_sitter::Tree) -> Check {
+/// Reject cloned-tree nodes and shifted or edited node views.
+pub(super) fn reject_foreign_and_noncanonical_nodes(
+    index: &DocumentationIndex<'_>,
+    tree: &tree_sitter::Tree,
+) -> Check {
     let cloned = tree.clone();
     require(
         matches!(

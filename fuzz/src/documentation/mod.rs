@@ -248,7 +248,7 @@ fn check_parse(
     )?;
     properties::check(&index, tree, source)?;
     if identity {
-        properties::negative_nodes(&index, tree)?;
+        properties::reject_foreign_and_noncanonical_nodes(&index, tree)?;
     }
     if repeat {
         let second = parsed
