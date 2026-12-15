@@ -55,7 +55,7 @@ pub(super) fn assess<'s, B: super::budget::WorkBudget>(
     // or `while` suite at those levels; this does not, a known difference
     // recorded in `python-unit1-provenance.json`.
     let sphinx = profile == Profile::Python
-        && crate::lang_helpers::python::python_sphinx_doc_comment_with_budget(
+        && crate::lang_helpers::python::completes_sphinx_doc_comment_with_budget(
             node,
             source.bytes(),
             ancestors,

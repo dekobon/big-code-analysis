@@ -974,7 +974,7 @@ pub fn python_sphinx_doc_comment<'a>(
     ancestors: Ancestors<'a, '_>,
     mut credit: impl FnMut(usize, usize),
 ) {
-    let documents = infallible(python_sphinx_doc_comment_with_budget(
+    let documents = infallible(completes_sphinx_doc_comment_with_budget(
         comment, code, ancestors, &NoBudget,
     ));
     if documents {
@@ -982,8 +982,8 @@ pub fn python_sphinx_doc_comment<'a>(
     }
 }
 
-/// Whether `comment` completes a Sphinx doc comment: the last `#:` line
-/// of a block that documents an assignment, the line
+/// Whether this comment is the final member of a Sphinx block documenting an
+/// eligible assignment: the last `#:` line of the block, the line
 /// [`python_sphinx_doc_comment`] credits the block at, under a budget.
 /// The grammar places a comment that precedes a body's first statement
 /// outside that body, as a child of the class or function, so the
@@ -992,7 +992,7 @@ pub fn python_sphinx_doc_comment<'a>(
 /// Charged one step for each sibling look-up and what the reads below it
 /// charge: the body block's children, the owner's receiver and the
 /// assignment's target.
-pub(crate) fn python_sphinx_doc_comment_with_budget<'a, B: WorkBudget>(
+pub(crate) fn completes_sphinx_doc_comment_with_budget<'a, B: WorkBudget>(
     comment: &Node<'a>,
     code: &[u8],
     ancestors: Ancestors<'a, '_>,
@@ -1847,8 +1847,9 @@ mod tests {
                         runs += usize::from(run.unwrap().is_some());
                     }
                     "comment" => {
-                        let documents =
-                            python_sphinx_doc_comment_with_budget(node, source, ancestors, &budget);
+                        let documents = completes_sphinx_doc_comment_with_budget(
+                            node, source, ancestors, &budget,
+                        );
                         blocks += usize::from(documents.unwrap());
                     }
                     _ => {}
@@ -1911,7 +1912,7 @@ mod tests {
                         |_, _| {},
                     ))
                     .is_some(),
-                    "comment" => infallible(python_sphinx_doc_comment_with_budget(
+                    "comment" => infallible(completes_sphinx_doc_comment_with_budget(
                         node, source, ancestors, &NoBudget,
                     )),
                     _ => return,
