@@ -696,8 +696,8 @@ Lua is the exception to the split. Its legacy `Checker` and role rows
 `NativeRules::ends` and `NativeRules::joins`
 (`lang_helpers/doc_comment.rs`). So a change to either method that reaches its
 Lua case can move Lua DLOC. Run the Lua legacy parity tests in the root crate
-(`documentation_lua_source_and_legacy_views_are_independent` and
-`documentation_lua_unit2_sources_keep_their_legacy_rows` in
+(`documentation_lua_source_and_loc_views_are_independent` and
+`documentation_lua_unit2_sources_keep_their_loc_rows` in
 `src/metrics/loc/documentation_tests.rs`) after such a change. A change to any
 other `NativeRules` arm does not move DLOC.
 

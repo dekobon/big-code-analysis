@@ -7,7 +7,7 @@ use crate::{LANG, Metric, MetricsOptions, Source, analyze};
 
 #[cfg(feature = "kotlin")]
 #[test]
-fn documentation_kotlin_property_slots_leave_legacy_rows_unchanged() {
+fn documentation_kotlin_property_slots_leave_loc_rows_unchanged() {
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
     };
@@ -79,7 +79,7 @@ fn documentation_kotlin_property_slots_leave_legacy_rows_unchanged() {
 
 #[cfg(feature = "java")]
 #[test]
-fn documentation_java_package_and_forms_keep_legacy_rows() {
+fn documentation_java_package_and_forms_keep_loc_rows() {
     use big_code_analysis_ast::{AnyParser, documentation::*};
     for (source, loc, rows, documents) in [
         (
@@ -160,7 +160,7 @@ fn documentation_java_package_and_forms_keep_legacy_rows() {
 
 #[cfg(feature = "rust")]
 #[test]
-fn documentation_rust_literal_source_and_legacy_views_are_independent() {
+fn documentation_rust_literal_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::{AnyParser, documentation::*};
     let source = b"/// first\n#[doc = r\"second\"]\nfn f() {}";
     let parser = AnyParser::parse(LANG::Rust, source.to_vec(), None, None).unwrap();
@@ -225,7 +225,7 @@ fn documentation_rust_literal_source_and_legacy_views_are_independent() {
 /// no `Coverage`: only `positional_comment` does.
 #[cfg(feature = "rust")]
 #[test]
-fn documentation_rust_legacy_event_sequence_is_exact() {
+fn documentation_rust_loc_event_sequence_is_exact() {
     use big_code_analysis_ast::documentation::streaming::{CoverageKind, LocEvent, marker_comment};
     use big_code_analysis_ast::{AnyParser, Checker, RustCode, Search};
     let source = b"///a\n///b\nfn f(){}";
@@ -398,7 +398,7 @@ fn stream_facts<P: big_code_analysis_ast::ParserTrait>(parser: &P) -> StreamFact
 
 #[cfg(feature = "rust")]
 #[test]
-fn documentation_rust_literal_test_pruning_changes_only_legacy_population() {
+fn documentation_rust_literal_test_pruning_changes_only_loc_population() {
     use big_code_analysis_ast::{AnyParser, documentation::*};
     let source = b"#[doc = \"removed\"] #[test]\nfn t() {}\n/// kept\nfn k() {}";
     let parser = AnyParser::parse(LANG::Rust, source.to_vec(), None, None).unwrap();
@@ -549,7 +549,7 @@ fn documentation_ruby_positional_exact_rows() {
 
 #[cfg(feature = "ruby")]
 #[test]
-fn documentation_ruby_block_legacy_rows_remain_in_physical_space() {
+fn documentation_ruby_block_loc_rows_remain_in_physical_space() {
     let source = b"foo do\n# audit\ndef f; end\nend";
     let space = analyze(
         Source::new(LANG::Ruby, source),
@@ -671,7 +671,7 @@ fn documentation_marker_stream_preserves_rows_without_source_materialization() {
 ))]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_legacy_whole_metrics() {
+fn documentation_metric_values_are_preserved() {
     let manifest: Value = serde_json::from_str(include_str!(
         "../../../tests/fixtures/documentation/reference/manifest.json"
     ))
@@ -786,7 +786,7 @@ fn documentation_legacy_whole_metrics() {
                 Source::new(lang, &source).with_name(Some(name.clone())),
                 options,
             )
-            .expect("legacy analysis");
+            .expect("LOC analysis");
             let observed = json!({
                 "path": name, "lang": lang.to_string(), "source_bytes": source.len(),
                 "options": opt, "metrics": space.to_wire(),
@@ -923,7 +923,7 @@ fn documentation_optional_rows_follow_anchors_not_filenames() {
 #[cfg(feature = "csharp")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_csharp_source_and_legacy_views_are_independent() {
+fn documentation_csharp_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -1041,7 +1041,7 @@ fn documentation_csharp_source_and_legacy_views_are_independent() {
 #[cfg(feature = "go")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_go_source_and_legacy_views_are_independent() {
+fn documentation_go_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::positional::{
         evidence_built, members_materialized, positional_runs_collected,
     };
@@ -1247,7 +1247,7 @@ fn documentation_go_source_and_legacy_views_are_independent() {
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_c_family_source_and_legacy_views_are_independent() {
+fn documentation_c_family_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -1411,7 +1411,7 @@ fn documentation_c_family_source_and_legacy_views_are_independent() {
 }
 
 #[cfg(feature = "lua")]
-struct LuaLegacyRow<'a> {
+struct LuaLocRow<'a> {
     name: &'static str,
     source: &'a [u8],
     loc: [u64; 6],
@@ -1440,7 +1440,7 @@ fn lua_documentation_counters() -> [usize; 6] {
 #[cfg(feature = "lua")]
 /// Checks one row and returns the number of documents its collection published.
 #[allow(clippy::arithmetic_side_effects)]
-fn check_lua_legacy_row(row: &LuaLegacyRow<'_>) -> usize {
+fn check_lua_loc_row(row: &LuaLocRow<'_>) -> usize {
     use big_code_analysis_ast::documentation::{DocumentationContext, DocumentationOptions};
     let name = row.name;
     let parser =
@@ -1531,18 +1531,18 @@ fn check_lua_legacy_row(row: &LuaLegacyRow<'_>) -> usize {
 #[cfg(feature = "lua")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_lua_source_and_legacy_views_are_independent() {
+fn documentation_lua_source_and_loc_views_are_independent() {
     let first_file = documentation::source("lua-first-file.lua");
     let primary = documentation::source("primary.lua");
     let rows = [
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l01_tagged_block_above_function",
             source: b"module(\"m\")\n--- audit\n-- @param x thing\nfunction f(x) end\n",
             loc: [4, 2, 1, 2, 0, 2],
             dloc_rows: &[1, 2],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l02_luals_tag_above_function",
             source: b"module(\"m\")\n---@param x integer\nfunction f(x) end\n",
             loc: [3, 2, 1, 1, 0, 1],
@@ -1550,7 +1550,7 @@ fn documentation_lua_source_and_legacy_views_are_independent() {
             comment_runs: 1,
         },
         // The trailing `-- correction` on a code row starts a second run.
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l03_table_field_row",
             source: b"module(\"m\")\n--- settings\n-- @table options\noptions = {\n\
                       alpha = 1, -- correction\n}\n",
@@ -1559,63 +1559,63 @@ fn documentation_lua_source_and_legacy_views_are_independent() {
             comment_runs: 2,
         },
         // The trailing `-- input` on a parameter row starts a second run.
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l04_parameter_row",
             source: b"module(\"m\")\n---audit\nfunction f(\nx -- input\n) end\n",
             loc: [5, 4, 1, 2, 0, 1],
             dloc_rows: &[1],
             comment_runs: 2,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l05_explicit_virtual_row",
             source: b"module(\"m\")\n---audit\n-- @function ghost\n",
             loc: [3, 1, 0, 2, 0, 2],
             dloc_rows: &[1, 2],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l06_function_assigned_to_field",
             source: b"module(\"m\")\n---audit\nM.f = function() end\n",
             loc: [3, 2, 1, 1, 0, 1],
             dloc_rows: &[1],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l07_local_table",
             source: b"module(\"m\")\n---audit\nlocal t = {}\n",
             loc: [3, 2, 1, 1, 0, 1],
             dloc_rows: &[1],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l08_return_table",
             source: b"module(\"m\")\n---audit\nreturn {}\n",
             loc: [3, 2, 1, 1, 0, 1],
             dloc_rows: &[1],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l10_long_block_several_rows",
             source: b"module(\"m\")\n--[[--\naudit\nsecond\n]]\nfunction f() end\n",
             loc: [6, 2, 1, 4, 0, 4],
             dloc_rows: &[1, 2, 3, 4],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l11_first_block_with_module_tag",
             source: b"--- Module.\n-- @module m\nlocal M = {}\n",
             loc: [3, 1, 1, 2, 0, 2],
             dloc_rows: &[0, 1],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l12_fixture_first_file",
             source: &first_file,
             loc: [2, 1, 1, 1, 0, 1],
             dloc_rows: &[0],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l13_fixture_primary",
             source: &primary,
             loc: [3, 2, 1, 1, 0, 1],
@@ -1623,14 +1623,14 @@ fn documentation_lua_source_and_legacy_views_are_independent() {
             comment_runs: 1,
         },
         // The code between `-- plain` and the marked block separates their runs.
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l14_plain_comment_module_block",
             source: b"-- plain\nmodule(\"m\")\n---audit\nfunction f() end\n",
             loc: [4, 2, 1, 2, 0, 1],
             dloc_rows: &[2],
             comment_runs: 2,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "l15_shebang_module_block",
             source: b"#!/usr/bin/env lua\nmodule(\"m\")\n---audit\nfunction f() end\n",
             loc: [4, 3, 1, 1, 0, 1],
@@ -1640,11 +1640,11 @@ fn documentation_lua_source_and_legacy_views_are_independent() {
     ];
     for row in rows {
         let name = row.name;
-        assert_ne!(check_lua_legacy_row(&row), 0, "{name}");
+        assert_ne!(check_lua_loc_row(&row), 0, "{name}");
     }
     // Whether a block publishes a document after code other than `module()` is open;
     // the other fourteen rows provide the positive controls for render and evidence.
-    check_lua_legacy_row(&LuaLegacyRow {
+    check_lua_loc_row(&LuaLocRow {
         name: "l09_code_first_no_module",
         source: b"require(\"m\")\n---audit\nfunction f() end\n",
         loc: [3, 2, 1, 1, 0, 1],
@@ -1656,7 +1656,7 @@ fn documentation_lua_source_and_legacy_views_are_independent() {
 #[cfg(feature = "php")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_php_source_and_legacy_views_are_independent() {
+fn documentation_php_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -1830,7 +1830,7 @@ fn documentation_php_source_and_legacy_views_are_independent() {
 #[cfg(feature = "ruby")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_ruby_source_and_legacy_views_are_independent() {
+fn documentation_ruby_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::positional::{
         evidence_built, members_materialized, positional_runs_collected,
     };
@@ -2046,7 +2046,7 @@ fn documentation_ruby_source_and_legacy_views_are_independent() {
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_js_source_and_legacy_views_are_independent() {
+fn documentation_js_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -2235,7 +2235,7 @@ fn documentation_js_source_and_legacy_views_are_independent() {
 #[cfg(feature = "typescript")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_typescript_and_tsx_source_and_legacy_views_are_independent() {
+fn documentation_typescript_and_tsx_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -2564,7 +2564,7 @@ function f(x: number): number;\n",
 #[cfg(feature = "java")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_java_field_owners_leave_legacy_rows_unchanged() {
+fn documentation_java_field_owners_leave_loc_rows_unchanged() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::{AnyParser, documentation::*};
     for (source, documents, owners, projections, loc, rows) in [
@@ -2713,7 +2713,7 @@ fn documentation_java_field_owners_leave_legacy_rows_unchanged() {
 #[cfg(feature = "groovy")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_groovy_source_and_legacy_views_are_independent() {
+fn documentation_groovy_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -2884,7 +2884,7 @@ fn documentation_groovy_source_and_legacy_views_are_independent() {
 #[cfg(feature = "kotlin")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_kotlin_source_and_legacy_views_are_independent() {
+fn documentation_kotlin_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -3047,7 +3047,7 @@ fn documentation_kotlin_source_and_legacy_views_are_independent() {
 #[cfg(feature = "go")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_go_member_sources_keep_their_legacy_rows() {
+fn documentation_go_member_sources_keep_their_loc_rows() {
     use big_code_analysis_ast::documentation::streaming::positional::{
         evidence_built, members_materialized, positional_runs_collected,
     };
@@ -4960,7 +4960,7 @@ fn perl_loc(source: &[u8]) -> ([u64; 6], Vec<usize>) {
 
 #[cfg(feature = "perl")]
 #[test]
-fn documentation_perl_pod_legacy_rows() {
+fn documentation_perl_pod_loc_rows() {
     for &(name, source, loc, rows) in &PERL_POD_SOURCES {
         assert_eq!(perl_loc(source), (loc, rows.to_vec()), "{name}");
     }
@@ -4968,7 +4968,7 @@ fn documentation_perl_pod_legacy_rows() {
 
 #[cfg(feature = "perl")]
 #[test]
-fn documentation_perl_source_and_legacy_views_are_independent() {
+fn documentation_perl_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::{
         Content, DocumentationContext, DocumentationOptions, observations,
     };
@@ -5714,7 +5714,7 @@ fn tcl_loc(source: &[u8]) -> ([u64; 6], Vec<usize>, Vec<usize>) {
 
 #[cfg(feature = "tcl")]
 #[test]
-fn documentation_tcl_legacy_rows_hold_no_ruff_documentation() {
+fn documentation_tcl_loc_rows_hold_no_ruff_documentation() {
     for (source, tuple, comments) in TCL_RUFF_SOURCES {
         // expected: the comment rows of the table, and no documentation row. The Tcl role
         // table claims no documentation comment, so a body comment is a comment row and
@@ -5730,7 +5730,7 @@ fn documentation_tcl_legacy_rows_hold_no_ruff_documentation() {
 
 #[cfg(feature = "tcl")]
 #[test]
-fn documentation_tcl_source_and_legacy_views_are_independent() {
+fn documentation_tcl_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
     };
@@ -5783,7 +5783,7 @@ fn documentation_tcl_source_and_legacy_views_are_independent() {
 
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
 #[test]
-fn documentation_js_variable_projection_does_not_change_legacy_rows() {
+fn documentation_js_variable_projection_does_not_change_loc_rows() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -8104,7 +8104,7 @@ fn elixir_loc(source: &[u8]) -> ([u64; 6], Vec<usize>) {
 
 #[cfg(feature = "elixir")]
 #[test]
-fn documentation_elixir_legacy_rows_hold_no_attribute_documentation() {
+fn documentation_elixir_loc_rows_hold_no_attribute_documentation() {
     for (source, loc) in ELIXIR_ATTRIBUTE_SOURCES {
         // expected: an attribute is code for the metric; no row is a documentation row.
         assert_eq!(
@@ -8117,7 +8117,7 @@ fn documentation_elixir_legacy_rows_hold_no_attribute_documentation() {
 }
 #[cfg(feature = "elixir")]
 #[test]
-fn documentation_elixir_source_and_legacy_views_are_independent() {
+fn documentation_elixir_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::*;
     let mut totals = [0; 4];
     for (source, loc) in ELIXIR_ATTRIBUTE_SOURCES {
@@ -8177,7 +8177,7 @@ fn documentation_elixir_source_and_legacy_views_are_independent() {
 #[cfg(feature = "csharp")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_csharp_unit2_declarations_keep_legacy_rows() {
+fn documentation_csharp_unit2_declarations_keep_loc_rows() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -8291,7 +8291,7 @@ fn documentation_csharp_unit2_declarations_keep_legacy_rows() {
 
 #[cfg(feature = "ruby")]
 #[test]
-fn documentation_ruby_unit2_legacy_rows_stay_in_place() {
+fn documentation_ruby_unit2_loc_rows_stay_in_place() {
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
     };
@@ -8345,7 +8345,7 @@ fn documentation_ruby_unit2_legacy_rows_stay_in_place() {
 }
 #[cfg(feature = "php")]
 #[test]
-fn documentation_php_unit2_legacy_guard_before_and_after_projection() {
+fn documentation_php_unit2_loc_guard_before_and_after_projection() {
     use big_code_analysis_ast::documentation::included_range_visits;
     use big_code_analysis_ast::documentation::streaming::markers::{
         evidence_built, stretches_collected,
@@ -8436,37 +8436,37 @@ fn documentation_php_unit2_legacy_guard_before_and_after_projection() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn documentation_lua_unit2_sources_keep_their_legacy_rows() {
+fn documentation_lua_unit2_sources_keep_their_loc_rows() {
     let rows = [
-        LuaLegacyRow {
+        LuaLocRow {
             name: "tagged_following_function",
             source: b"module(\"m\")\n--- audit\n-- @param x thing\nfunction f(x) end\n",
             loc: [4, 2, 1, 2, 0, 2],
             dloc_rows: &[1, 2],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "single_local",
             source: b"module(\"m\")\n--- audit\nlocal a = 1\n",
             loc: [3, 2, 1, 1, 0, 1],
             dloc_rows: &[1],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "dotted_assignment",
             source: b"module(\"m\")\n--- audit\nM.a = 1\n",
             loc: [3, 2, 1, 1, 0, 1],
             dloc_rows: &[1],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "returned_table",
             source: b"module(\"m\")\n--- audit\nreturn {}\n",
             loc: [3, 2, 1, 1, 0, 1],
             dloc_rows: &[1],
             comment_runs: 1,
         },
-        LuaLegacyRow {
+        LuaLocRow {
             name: "named_field",
             source: b"module(\"m\")\nlocal t = {\n--- detail\nalpha = 1,\n}\n",
             loc: [5, 4, 1, 1, 0, 1],
@@ -8476,13 +8476,13 @@ fn documentation_lua_unit2_sources_keep_their_legacy_rows() {
     ];
     for row in rows {
         // expected: each selected run renders one document, so the helper returns one.
-        assert_eq!(check_lua_legacy_row(&row), 1);
+        assert_eq!(check_lua_loc_row(&row), 1);
     }
 }
 
 #[cfg(feature = "typescript")]
 #[test]
-fn documentation_ts_unit2_owners_do_not_change_legacy_rows() {
+fn documentation_ts_unit2_owners_do_not_change_loc_rows() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::{AnyParser, documentation::*};
 
@@ -8566,7 +8566,7 @@ fn documentation_ts_unit2_owners_do_not_change_legacy_rows() {
 
 #[cfg(feature = "groovy")]
 #[test]
-fn documentation_groovy_new_field_spellings_keep_legacy_rows() {
+fn documentation_groovy_new_field_spellings_keep_loc_rows() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::{AnyParser, documentation::*};
     let rows: [(&[u8], [u64; 6], &[usize]); 5] = [
@@ -8652,7 +8652,7 @@ fn documentation_groovy_new_field_spellings_keep_legacy_rows() {
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 #[test]
-fn documentation_c_family_unit2_legacy_rows_stay_independent() {
+fn documentation_c_family_unit2_loc_rows_stay_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -8808,7 +8808,7 @@ fn documentation_python_semicolon_rows_are_characterized() {
 #[cfg(feature = "python")]
 #[test]
 #[allow(clippy::too_many_lines)] // One row for each fixture, and both views of each row.
-fn documentation_python_docstring_source_and_legacy_views_are_independent() {
+fn documentation_python_docstring_source_and_loc_views_are_independent() {
     use DocumentRole::{Additional, Primary};
     use big_code_analysis_ast::documentation::{
         AssessmentAxis, DocumentRole, DocumentationContext, DocumentationOptions, observations,
@@ -8948,7 +8948,7 @@ fn documentation_python_docstring_source_and_legacy_views_are_independent() {
 }
 
 #[cfg(feature = "bash")]
-struct BashLegacyRow {
+struct BashLocRow {
     name: &'static str,
     source: &'static [u8],
     loc: [u64; 6],
@@ -8959,456 +8959,456 @@ struct BashLegacyRow {
 // Every Bash source of the shdoc source-view tests, with the legacy rows measured
 // before the source view read any of them.
 #[cfg(feature = "bash")]
-static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
-    BashLegacyRow {
+static BASH_SHDOC_SOURCES: [BashLocRow; 247] = [
+    BashLocRow {
         name: "a01_primary",
         source: b"# @description audit\nf() { :; }",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a02_function_keyword",
         source: b"# @description audit\nfunction f { :; }",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a03_function_keyword_parens",
         source: b"# @description audit\nfunction f() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a04_brace_on_next_row",
         source: b"# @description audit\nf()\n{\n  :\n}\n",
         loc: [5, 4, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a05_file_redirect",
         source: b"# @description audit\nf() { :; } >/dev/null\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a06_background",
         source: b"# @description audit\nf() { :; } &\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a07_rows",
         source: b"# @description First line\n# second line\n#\n# @arg $1 string Name\nf() { :; }",
         loc: [5, 1, 2, 4, 0, 0],
         comment_rows: &[0, 1, 2, 3],
         code_rows: &[4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a08_two_functions",
         source: b"# @description a\nf() { :; }\n# @description b\nfunction g { :; }\n",
         loc: [4, 2, 4, 2, 0, 0],
         comment_rows: &[0, 2],
         code_rows: &[1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a09_nested",
         source: b"# @description outer\nouter() {\n  # @description inner\n  inner() { :; }\n}\n",
         loc: [5, 3, 3, 2, 0, 0],
         comment_rows: &[0, 2],
         code_rows: &[1, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a10_undocumented",
         source: b"f() { :; }\ng() { :; }\n",
         loc: [2, 2, 4, 0, 0, 0],
         comment_rows: &[],
         code_rows: &[0, 1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a11_backslash_ends_a_row",
         source: b"# @description a\\\n# b\nf() { :; }",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a12_indent_and_trailing_blanks",
         source: b"  # @description audit  \n  f() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a13_two_on_a_row",
         source: b"# @description a\nf() { :; }; g() { :; }\n",
         loc: [2, 1, 4, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t01_tag",
         source: b"# @description x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t02_tag",
         source: b"# @example\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t03_tag",
         source: b"# @option -h | --help Show help\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t04_tag",
         source: b"# @arg $1 string Name\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t05_tag",
         source: b"# @noargs\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t06_tag",
         source: b"# @set VAR string Value\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t07_tag",
         source: b"# @exitcode 0 If ok\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t08_tag",
         source: b"# @see other\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t09_tag",
         source: b"# @deprecated\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t10_tag",
         source: b"# @stdin Data\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t11_tag",
         source: b"# @stdout Data\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t12_tag",
         source: b"# @stderr Data\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t13_tag",
         source: b"# @descriptionx\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t14_tag",
         source: b"# @seealso x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t15_tag",
         source: b"#  @arg $1 x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t16_tag",
         source: b"#\t@option -h x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t17_tag",
         source: b"#  @noargs  \nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t18_tag",
         source: b"# @section x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t21_text",
         source: b"#@description audit\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t22_text",
         source: b"## @description audit\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t23_text",
         source: b"#  @description x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t24_text",
         source: b"#\t@description x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t25_text",
         source: b"# @Description x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t26_text",
         source: b"# @arg\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t27_text",
         source: b"# @arg  \nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t28_text",
         source: b"# @noargs x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t29_text",
         source: b"# @stdout\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t30_text",
         source: b"# @todo x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t31_text",
         source: b"#\t@name x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t32_text",
         source: b"# @ description x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t41_file_tag",
         source: b"# @name x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t42_file_tag",
         source: b"# @file x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t43_file_tag",
         source: b"# @brief x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "t44_file_tag",
         source: b"# @files x\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "u01_unmarked",
         source: b"# audit\nf() { :; }",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "u02_address",
         source: b"# mail dev@example.com\nf() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "d01_blank_row",
         source: b"# @description audit\n\nf() { :; }\n",
         loc: [3, 1, 2, 1, 1, 0],
         comment_rows: &[0],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "d02_command_between",
         source: b"# @description audit\necho x\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "d03_command_on_the_row",
         source: b"# @description a\necho x; f() { :; }\n",
         loc: [2, 1, 3, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "d04_end_of_file",
         source: b"# @description a\n",
         loc: [1, 0, 0, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "d05_above_a_command",
         source: b"# @description audit\necho ok\n",
         loc: [2, 1, 1, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "r01_trailing_then_run",
         source: b"g() { :; } # after g\n# @description h\nh() { :; }\n",
         loc: [3, 2, 4, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "r02_trailing_tag_then_plain",
         source: b"x=1 # @description t\n# plain\nf() { :; }\n",
         loc: [3, 2, 3, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "r03_in_a_body",
         source: b"f() {\n  # @description inner note\n  echo 1\n}\n",
         loc: [4, 3, 2, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "r04_trailing_tag_then_tag",
         source: b"x=1 # @description t\n# @description u\nf() { :; }\n",
         loc: [3, 2, 3, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "s01_shebang",
         source: b"#!/bin/bash\n# @description audit\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "s02_shellcheck_below",
         source: b"# @description audit\n# shellcheck disable=SC2034\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "s03_shellcheck_above",
         source: b"# shellcheck disable=SC2034\n# @description audit\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "s04_mention",
         source: b"# @description audit\n# note: shellcheck is noisy\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "s05_only_directives",
         source: b"#!/bin/bash\n# shellcheck shell=bash\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "s06_shebang_not_first",
         source: b"\n#!/bin/sh\n# @description audit\nf() { :; }\n",
         loc: [4, 1, 2, 2, 1, 0],
         comment_rows: &[1, 2],
         code_rows: &[3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "s07_shellcheck_spellings",
         source: b"#shellcheck disable=SC2034\n#\tshellcheck disable=SC2034\n\
             # @description audit\nf() { :; }\n",
@@ -9416,7 +9416,7 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[0, 1, 2],
         code_rows: &[3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "s08_broken_directives",
         source: b"# @description audit\n# shellchecker x\n# shellcheck: y\n# shellcheck\n\
             # ShellCheck z\nf() { :; }\n",
@@ -9424,14 +9424,14 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[0, 1, 2, 3, 4],
         code_rows: &[5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "p01_file",
         source: b"# @file sample\n# @description audit\necho ok",
         loc: [3, 1, 1, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "p02_file_then_function",
         source: b"# @file sample\n# @description file text\n\n# @description fn text\n\
             f() { :; }\n",
@@ -9439,294 +9439,294 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[0, 1, 3],
         code_rows: &[4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "p03_name_above_function",
         source: b"# @name lib\n# @description d\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "p04_plain_first",
         source: b"# plain\n# @description audit\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "p05_for_body",
         source: b"# @description a\ng1() for i in 1; do :; done\n",
         loc: [2, 1, 3, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "p06_keyword_without_body",
         source: b"# @description a\nfunction f\n",
         loc: [2, 1, 0, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "p07_brief",
         source: b"# @description d\n# @brief short\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o01_subshell",
         source: b"(\n  # @description s\n  f() { :; }\n)\n",
         loc: [4, 3, 2, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o02_group",
         source: b"{\n  # @description g\n  f() { :; }\n}\n",
         loc: [4, 3, 2, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o03_if",
         source: b"if true; then\n  # @description i\n  f() { :; }\nfi\n",
         loc: [4, 3, 4, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o04_loop",
         source: b"for i in 1; do\n  # @description l\n  f() { :; }\ndone\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o05_case_arm",
         source: b"case x in\n  a)\n    # @description c\n    f() { :; }\n    ;;\nesac\n",
         loc: [6, 5, 3, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o07_after_a_pipe",
         source: b"echo a |\n# @description x\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o06_substitution",
         source: b"x=$(\n  # @description s\n  f() { :; }\n)\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o12_back_quotes",
         source: b"x=`\n  # @description s\n  f() { :; }\n`\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o08_list",
         source: b"# @description j\nj() { :; } && echo ok\n",
         loc: [2, 1, 3, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o09_pipeline",
         source: b"# @description k\nk() { :; } | cat\n",
         loc: [2, 1, 3, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o10_heredoc_redirect",
         source: b"# @description c\nh() { :; } <<EOF\nbody\nEOF\n",
         loc: [4, 3, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "o11_body_of_a_pending_function",
         source: b"(\nouter() {\n  # @description i\n  inner() { :; }\n}\n)\n",
         loc: [6, 5, 3, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "h01_quoted",
         source: b"cat <<'EOF'\n# @description audit\nEOF\nf() { :; }",
         loc: [4, 4, 3, 0, 0, 0],
         comment_rows: &[],
         code_rows: &[0, 1, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "h06_substitution_in_text",
         source: b"cat <<EOF\n$(\n# @description x\nf() { :; }\n)\nEOF\ng() { :; }\n",
         loc: [7, 7, 5, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 2, 3, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "h07_comment_rows_in_text",
         source: b"cat <<EOF # c \\\n\\\n# @description x\nf() { :; }\nEOF\ng() { :; }\n",
         loc: [6, 6, 3, 3, 0, 0],
         comment_rows: &[0, 1, 2],
         code_rows: &[0, 1, 2, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v01_plain",
         source: b"cat <<EOF\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v02_single_quotes",
         source: b"cat <<'EOF'\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v03_double_quotes",
         source: b"cat <<\"EOF\"\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v04_backslash",
         source: b"cat <<\\EOF\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v05_dash_tabs",
         source: b"cat <<-EOF\n\tbody\n\tEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v06_pipe_on_the_row",
         source: b"cat <<EOF | grep x\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v07_redirect_on_the_row",
         source: b"cat <<EOF >out\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v08_in_a_function",
         source: b"u() {\n  cat <<EOF\nbody\nEOF\n}\n# @description a\nf() { :; }\n",
         loc: [7, 6, 4, 1, 0, 0],
         comment_rows: &[5],
         code_rows: &[0, 1, 2, 3, 4, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v09_empty_body",
         source: b"cat <<EOF\nEOF\n# @description a\nf() { :; }\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v10_shift",
         source: b"x=$(( 1 << 2 ))\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v11_loop",
         source: b"while read -r x; do :; done <<EOF\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 5, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v12_blank_in_delimiter",
         source: b"cat <<\"E F\"\nE\nE F\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v13_blank_first_row",
         source: b"cat <<EOF\n\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [6, 5, 3, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v14_blank_rows_only",
         source: b"cat <<EOF\n\n\nEOF\n# @description a\nf() { :; }\n",
         loc: [6, 5, 3, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v15_double_quoted_tail",
         source: b"cat <<EOF >\"$out\"\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v16_single_quoted_tail",
         source: b"cat <<EOF | sed 's/a|b/(c)/'\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v17_braced_name_in_tail",
         source: b"cat <<EOF >\"${out}\"\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v18_comment_in_tail",
         source: b"cat <<EOF # it's \\\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 2, 0, 0],
         comment_rows: &[0, 3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v19_escaped_byte_in_tail",
         source: b"cat <<EOF a\\ b\\|\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v20_list_on_the_row",
         source: b"cat <<EOF && true\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "v21_operator_in_the_text",
         source: b"cat <<EOF\n$(cat <<X\n X\nX\n)\nEOF\n# @description a\nf() { :; }\n",
         loc: [8, 7, 5, 1, 0, 0],
         comment_rows: &[6],
         code_rows: &[0, 1, 2, 3, 4, 5, 7],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w01_indented_end",
         source: b"# @description a\nf() { :; }\ncat <<EOF\n EOF\n# @description b\ng() { :; }\n\
             EOF\n",
@@ -9734,147 +9734,147 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[0, 4],
         code_rows: &[1, 2, 3, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w02_blank_after_end",
         source: b"cat <<EOF\nEOF \n# @description a\nf() { :; }\nEOF\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w03_dash_spaces",
         source: b"cat <<-EOF\n  EOF\n# @description a\nf() { :; }\n\tEOF\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w04_split_word",
         source: b"cat <<'E'\\''F'\nE\n# @description a\nf() { :; }\nE'F\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w05_two_operators",
         source: b"cat <<A <<B\nx\nA\n# @description a\nf() { :; }\nB\n",
         loc: [6, 5, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w06_background",
         source: b"cat <<EOF &\n# @description a\nf() { :; }\nEOF\n",
         loc: [4, 3, 4, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w07_dollar",
         source: b"cat <<$x\nbody\n$x\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w08_inner_backslash",
         source: b"cat <<E\\OF\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w09_continued_row",
         source: b"cat <<EOF \\\n -n\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [6, 5, 3, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w10_empty_word",
         source: b"cat <<\"\"\n# @description a\nf() { :; }\n\n",
         loc: [4, 2, 4, 1, 1, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w11_earlier_delimiter_row",
         source: b"cat <<EOF\n$(\nEOF\n)\nEOF\n# @description a\nf() { :; }\n",
         loc: [7, 6, 4, 1, 0, 0],
         comment_rows: &[5],
         code_rows: &[0, 1, 2, 3, 4, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w12_semicolon",
         source: b"cat <<EOF ;\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w13_open_quote",
         source: b"cat <<EOF \"a\nEOF\nb\"\n# @description LIT\nf() { :; }\nEOF\ng() { :; }\n",
         loc: [7, 7, 3, 0, 0, 0],
         comment_rows: &[],
         code_rows: &[0, 1, 2, 3, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w14_substitution_in_tail",
         source: b"cat <<EOF >\"$(echo out)\"\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w15_back_quote_in_tail",
         source: b"cat <<EOF >`echo out`\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w16_ansi_string_in_tail",
         source: b"cat <<EOF | tr $'\\t' x\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w17_expansion_in_tail",
         source: b"cat <<EOF >\"${out:-x}\"\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w18_subshell_in_tail",
         source: b"cat <<EOF | (cat)\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w19_or_ends_the_row",
         source: b"cat <<EOF ||\nbody\nEOF\ntrue\n# @description a\nf() { :; }\n",
         loc: [6, 5, 5, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w20_comment_after_a_pipe",
         source: b"cat <<EOF | # c\nbody\nEOF\ncat\n# @description a\nf() { :; }\n",
         loc: [6, 5, 5, 2, 0, 0],
         comment_rows: &[0, 4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w21_hash_in_a_word",
         source: b"cat <<EOF a#b \\\n -n\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [6, 5, 3, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w24_directive_row_first",
         source: b"cat <<EOF\n EOF\nEOF\n# shellcheck disable=SC2034\n# @description a\n\
             f() { :; }\n",
@@ -9882,14 +9882,14 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[3, 4],
         code_rows: &[0, 1, 2, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w23_text_after_the_boundary",
         source: b"cat <<EOF\n EOF\nEOF\ncat <<EOF\n$(\n# @description x\nf() { :; }\n)\nEOF\n",
         loc: [9, 9, 5, 1, 0, 0],
         comment_rows: &[5],
         code_rows: &[0, 1, 2, 3, 4, 5, 6, 7, 8],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "w22_function_holds_the_operator",
         source: b"# @description a\nf() {\ncat <<EOF\n EOF\n}\n# @description b\ng() { :; }\n\
             EOF\n}\n",
@@ -9897,56 +9897,56 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[0, 5],
         code_rows: &[1, 2, 3, 4, 6, 7, 8],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "h02_pipe",
         source: b"cat <<EOT |\n# @description x\nf() { :; }\nEOT\ngrep x\n",
         loc: [5, 5, 4, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 1, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "h03_pipe_group",
         source: b"cat <<EOT |\n{\n# @description x\nf() { :; }\n}\nEOT\ngrep x\n",
         loc: [7, 7, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 2, 3, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "h04_pipe_file_tag",
         source: b"cat <<EOT |\n# @file x\n# @description y\nf() { :; }\nEOT\ngrep x\n",
         loc: [6, 6, 4, 2, 0, 0],
         comment_rows: &[1, 2],
         code_rows: &[0, 1, 2, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "h05_and",
         source: b"cat <<EOT &&\n# @description x\nf() { :; }\nEOT\necho ok\n",
         loc: [5, 5, 4, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 1, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "q01_trailing_space",
         source: b"cat <<EOF\nEOF \n# @description LIT\nf() { :; }\nEOF\ng() { :; }\n",
         loc: [6, 5, 6, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "q02_indented",
         source: b"cat <<EOF\n EOF\n# @description LIT\nf() { :; }\nEOF\ng() { :; }\n",
         loc: [6, 5, 6, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "q03_dash_spaces",
         source: b"cat <<-EOF\n  EOF\n# @description LIT\nf() { :; }\nEOF\ng() { :; }\n",
         loc: [6, 5, 6, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "q04_two_operators",
         source: b"cat <<A <<B\n# @description LIT\nA\n# @description LIT\nf() { :; }\nB\n\
             g() { :; }\n",
@@ -9954,112 +9954,112 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c01_joined_word",
         source: b"echo a\\\n# @description c\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c02_joined_row",
         source: b"echo a \\\n# @description c\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c03_escaped_blank_in_run",
         source: b"# @description a\n\\ # b\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c04_escaped_blank_at_function",
         source: b"# @description a\n\\ f() { :; }\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c05_form_feed",
         source: b"# @description a\n\x0c# @arg $1 x\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c06_bare_row_below",
         source: b"# @description a\n\\\nf() { :; }\n",
         loc: [3, 2, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c07_bare_row_first",
         source: b"\\\n# @description c\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c08_bare_row_above",
         source: b"echo a\n\\\n# @description c\nf() { :; }\n",
         loc: [4, 2, 3, 2, 0, 0],
         comment_rows: &[1, 2],
         code_rows: &[0, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "c09_escaped_blank_at_run",
         source: b"echo a\n\\ # @description c\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "a14_section_row",
         source: b"# @section Utils\n# @description d\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "e01_error_in_the_function",
         source: b"# @description a\nf() { :; }\n# @description b\ng() { echo ) ; }\n",
         loc: [4, 2, 4, 2, 0, 0],
         comment_rows: &[0, 2],
         code_rows: &[1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "e02_inside_an_error",
         source: b"f() {\nouter() {\n  # @description i\n  inner() { :; }\n}\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "e03_error_beside",
         source: b"# @description a\nf() { :; } )\n",
         loc: [2, 1, 2, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "e04_after_a_recovery_node",
         source: b"! ( : <>/dev/tty ) 2>/dev/null\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "e06_after_a_missing_node",
         source: b"( )\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "e05_root_error",
         source: b"{\nfor r in a; do for e in \"b\"; do\nx=\"`echo \"\"`\"\ndone\n\
             if \"c\"; then y=\"`echo \"\"`\"\nfi\ndone\nif ]; then \"\"\nfi\nz=\"`echo \"\"`\"\n\
@@ -10071,28 +10071,28 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
             0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23,
         ],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "l02_subscript_plain_first",
         source: b"a[\n# note\n# @description LIT\n1]=x\n",
         loc: [4, 2, 1, 2, 0, 0],
         comment_rows: &[1, 2],
         code_rows: &[0, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "l03_arithmetic_plain_first",
         source: b"echo $(( 1 +\n# note\n# @description LIT\n2 ))\n",
         loc: [4, 2, 1, 2, 0, 0],
         comment_rows: &[1, 2],
         code_rows: &[0, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "l04_arithmetic_command",
         source: b"(( x = 1 +\n# note\n# @description LIT\n2 ))\n",
         loc: [4, 2, 0, 2, 0, 0],
         comment_rows: &[1, 2],
         code_rows: &[0, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i01_astra1_cont_delim",
         source: b"cat <<EOF\nhello\\\nEOF\n# @description LIT\nf() { :; }\nEOF\n\
             # @description REAL\ng() { :; }\n",
@@ -10100,7 +10100,7 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[3, 6],
         code_rows: &[0, 1, 2, 4, 5, 7],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i02_astra1_cont_delim_dash",
         source: b"cat <<-EOF\n\thello\\\n\tEOF\n# @description LIT\nf() { :; }\n\tEOF\n\
             # @description REAL\ng() { :; }\n",
@@ -10108,112 +10108,112 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[3, 6],
         code_rows: &[0, 1, 2, 4, 5, 7],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i03_fable1_three_backslashes",
         source: b"cat <<EOF\nabc\\\\\\\nEOF\n# @description LIT\nf() { :; }\nEOF\ng() { :; }\n",
         loc: [7, 6, 6, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i04_ctl_no_cont",
         source: b"cat <<EOF\nhello\nEOF\n# @description REAL\ng() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i05_ctl_quoted",
         source: b"cat <<'EOF'\nhello\\\nEOF\n# @description REAL\ng() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i06_ctl_two_backslashes",
         source: b"cat <<EOF\nhello\\\\\nEOF\n# @description REAL\ng() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i07_astra2_sub_nested",
         source: b"x=$(\nouter() {\n# @description INNER\ninner() { :; }\n}\n)\n",
         loc: [6, 5, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i08_astra2_sub_nested_backquote",
         source: b"x=`\nouter() {\n# @description INNER\ninner() { :; }\n}\n`\n",
         loc: [6, 5, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i09_astra2_sub_nested_process",
         source: b"cat <(\nouter() {\n# @description INNER\ninner() { :; }\n}\n)\n",
         loc: [6, 5, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i10_ctl_nested_plain",
         source: b"outer() {\n# @description INNER\ninner() { :; }\n}\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i11_argon1_two_ops_pipe",
         source: b"cat <<A | cat <<B\nB\nA\n# @description LIT\nf() { :; }\nB\ng() { :; }\n",
         loc: [7, 6, 7, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i12_argon1_two_ops_and",
         source: b"cat <<A && cat <<B\nB\nA\n# @description LIT\nf() { :; }\nB\ng() { :; }\n",
         loc: [7, 6, 7, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i13_argon1_two_ops_or",
         source: b"cat <<A || cat <<B\nB\nA\n# @description LIT\nf() { :; }\nB\ng() { :; }\n",
         loc: [7, 6, 7, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i14_argon1_two_ops_pipe_amp",
         source: b"cat <<A |& cat <<B\nB\nA\n# @description LIT\nf() { :; }\nB\ng() { :; }\n",
         loc: [7, 6, 7, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i15_ctl_two_ops_in_order",
         source: b"cat <<A | cat <<B\nA\nB\n# @description REAL\ng() { :; }\n",
         loc: [5, 5, 2, 0, 0, 0],
         comment_rows: &[],
         code_rows: &[0, 1, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i16_argon2_ansi_c",
         source: b": $'\\\\''\n# @description LIT\nf() { :; }\n' #'\ng() { :; }\n",
         loc: [5, 4, 6, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i17_argon2_backquote",
         source: b": `'`'`\n# @description LIT\nf() { :; }\n' #'\ng() { :; }\n",
         loc: [5, 4, 7, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i18_argon2_subscript_heredoc",
         source: b"cat <<EOF | a[b[0]=1+\nEOF\n]=1\n# @description LIT\nf() { :; }\nEOF\n\
             g() { :; }\n",
@@ -10221,483 +10221,483 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i19_argon2_subscript",
         source: b"a[b[0]=1\n# @description LIT\nf() { :; }\n]=1\ng() { :; }\n",
         loc: [5, 4, 6, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i20_argon2_r15_subscript",
         source: b"a[1\n# @description LIT\nf() { :; }\n]=1\ng() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i21_argon2_r15_dollar_bracket",
         source: b"x=$[ 1\n# @description LIT\nf() { :; }\n]\ng() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i22_ctl_ansi_c_closed",
         source: b": $'a\\'b'\n# @description REAL\ng() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i23_fable2_mirror",
         source: b"cat <<EOF\nE\\\nOF\n# @description LIT\nf() { :; }\nEOF\ng() { :; }\n",
         loc: [7, 7, 3, 0, 0, 0],
         comment_rows: &[],
         code_rows: &[0, 1, 2, 3, 4, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "i24_fable3_let_shift",
         source: b"let x<<=2\n# @description REAL\ng() { :; }\n",
         loc: [3, 2, 4, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m01_substitutions_on_a_row",
         source: b"x=$(echo a) y=<(b) z=>(c)\n# @description a\nf() { :; }\n",
         loc: [3, 2, 8, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m02_expansions_on_a_row",
         source: b"x=${y:-z} w=$(( 1 << 2 )) v=$[ 1 + 2 ]\n# @description a\nf() { :; }\n",
         loc: [3, 2, 5, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m03_arithmetic_command_on_a_row",
         source: b"(( i++ ))\n# @description a\nf() { :; }\n",
         loc: [3, 2, 2, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m04_subscript_on_a_row",
         source: b"a[i + 1]=x\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m05_pattern_word_on_a_row",
         source: b"[[ $x =~ ^(a|b)$ ]] && :\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m06_extended_pattern_on_a_row",
         source: b"[[ $x == @(a|b) ]] && :\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m07_back_quotes_on_a_row",
         source: b"x=`echo a`\n# @description a\nf() { :; }\n",
         loc: [3, 2, 4, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m08_compound_assignment",
         source: b"arr=( [0]=a [k 1]=b )\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m09_single_quote_in_braces",
         source: b"x=${y:-'a}b'}\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m11_command_substitution_over_rows",
         source: b"x=$(\necho\n)\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m12_process_substitution_over_rows",
         source: b"cat <(\necho\n)\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m13_output_substitution_over_rows",
         source: b"echo a > >(\ncat\n)\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m14_arithmetic_command_over_rows",
         source: b"(( x = 1 +\n2 ))\n# @description a\nf() { :; }\n",
         loc: [4, 3, 2, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m15_arithmetic_expansion_over_rows",
         source: b"x=$(( 1 +\n2 ))\n# @description a\nf() { :; }\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m16_braces_over_rows",
         source: b"x=${y:-\nz}\n# @description a\nf() { :; }\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m17_dollar_bracket_over_rows",
         source: b"x=$[ 1 +\n2 ]\n# @description a\nf() { :; }\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m18_subscript_over_rows",
         source: b"a[1 +\n2]=x\n# @description a\nf() { :; }\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m19_pattern_word_over_rows",
         source: b"[[ a =~ (b\nc) ]]\n# @description a\nf() { :; }\n",
         loc: [4, 3, 2, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m21_back_quotes_over_rows",
         source: b"x=`\necho\n`\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m22_back_quotes_in_a_string",
         source: b"x=\"a `\necho \\\"\n` b\"\n# @description a\nf() { :; }\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m31_comment_in_a_substitution",
         source: b"x=$(echo a # c)\n)\n# @description a\nf() { :; }\n",
         loc: [4, 3, 4, 2, 0, 0],
         comment_rows: &[0, 2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m32_here_document_in_a_substitution",
         source: b"x=$(cat <<EOF\nt\nEOF\n)\n# @description a\nf() { :; }\n",
         loc: [6, 5, 4, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m33_case_in_a_substitution",
         source: b"x=$(case a in a) echo;; esac)\n# @description a\nf() { :; }\n",
         loc: [3, 2, 5, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m34_shift_in_an_arithmetic_command",
         source: b"(( x = 1 << 2 ))\n# @description a\nf() { :; }\n",
         loc: [3, 2, 2, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m36_bar_in_a_pattern_word",
         source: b"[[ a =~ b|c ]]\n# @description a\nf() { :; }\n",
         loc: [3, 2, 2, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m37_hash_behind_an_extended_pattern",
         source: b"!(true)#c\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m38_brace_in_braces",
         source: b"x=${y:-{}}\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m23_plain_quote_in_quoted_braces",
         source: b"x=\"${y:-':'}\"\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m42_quoted_close_in_quoted_braces",
         source: b"x=\"${y:-'}'}\"\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m44_directive_row_opens_a_withheld_run",
         source: b"x=$(\n:\n)\n# shellcheck disable=SC2034\n# @description a\nf() { :; }\n",
         loc: [6, 4, 4, 2, 0, 0],
         comment_rows: &[3, 4],
         code_rows: &[0, 1, 2, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m45_unselected_run_behind_the_stop",
         source: b"x=$(\n:\n)\n# plain\n\n# @description a\nf() { :; }\n",
         loc: [7, 4, 4, 2, 1, 0],
         comment_rows: &[3, 5],
         code_rows: &[0, 1, 2, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m39_hash_behind_a_compound_assignment",
         source: b"a=(b)#c\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m40_delimiter_with_a_substitution",
         source: b"cat <<$(x)\nt\n$(x)\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "m41_nul_byte",
         source: b"echo a\x00b\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "n01_text_row_opens_the_run",
         source: b": $'\\\\''\n# @description LIT'\n# @arg $1 x\nf() { :; }\n",
         loc: [4, 2, 3, 2, 0, 0],
         comment_rows: &[1, 2],
         code_rows: &[0, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "n02_text_behind_code_above_the_run",
         source: b": $'\\\\'' # c'\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "n03_function_ends_in_a_string",
         source: b"# @description a\nf() { : $'\\\\''; }\n: '; } #'\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[0],
         code_rows: &[1, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "n05_function_holds_the_stop",
         source: b"# @description a\nf() {\nx=$(\necho\n)\n}\n# @description b\ng() { :; }\n",
         loc: [8, 6, 5, 2, 0, 0],
         comment_rows: &[0, 6],
         code_rows: &[1, 2, 3, 4, 5, 7],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "n04_comment_in_back_quotes",
         source: b"x=`echo a # @description x`\n# @description a\nf() { :; }\n",
         loc: [3, 2, 4, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b01_nested_function_on_a_row",
         source: b"x=$(o() { i() { :; }; }; o)\n# @description a\nf() { :; }\n",
         loc: [3, 2, 7, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b02_nested_function_on_a_row",
         source: b"x=`o() { i() { :; }; }; o`\n# @description a\nf() { :; }\n",
         loc: [3, 2, 7, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b03_nested_function_on_a_row",
         source: b"cat <(o() { i() { :; }; }; o)\n# @description a\nf() { :; }\n",
         loc: [3, 2, 7, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b04_nested_function_plain",
         source: b"o() { i() { :; }; }\n# @description a\nf() { :; }\n",
         loc: [3, 2, 5, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b05_process_substitution_ast_ancestor",
         source: b"cat <(o() { i() { :; }; }; o)\n# @description a\nf() { :; }\n",
         loc: [3, 2, 7, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b06_process_substitution_command_reading",
         source: b"cat <((:); : #); (\nouter() {\n# @description INNER\ninner() { :; }\n}\n)\n",
         loc: [6, 5, 6, 2, 0, 0],
         comment_rows: &[0, 2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b07_output_substitution_command_reading",
         source: b"cat >((:); : #); (\nouter() {\n# @description INNER\ninner() { :; }\n}\n)\n",
         loc: [6, 5, 6, 2, 0, 0],
         comment_rows: &[0, 2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b08_duplicated_output_in_a_form",
         source: b"x=$(: >&-#); (\nouter() {\n# @description INNER\ninner() { :; }\n}\n)\n",
         loc: [6, 5, 5, 2, 0, 0],
         comment_rows: &[0, 2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "b09_duplicated_input_in_a_form",
         source: b"x=$(: <&-#); (\nouter() {\n# @description INNER\ninner() { :; }\n}\n)\n",
         loc: [6, 5, 5, 2, 0, 0],
         comment_rows: &[0, 2],
         code_rows: &[0, 1, 3, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x01_hidden_row",
         source: b"# @description audit\n# hidden\nf() { :; }\n",
         loc: [3, 1, 2, 2, 0, 0],
         comment_rows: &[0, 1],
         code_rows: &[2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x02_gap_above",
         source: b"echo a\n\n# @description c\nf() { :; }\n",
         loc: [4, 2, 3, 1, 1, 0],
         comment_rows: &[2],
         code_rows: &[0, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x03_gap_in_heredoc",
         source: b"cat <<EOF\nbody\nEOF\necho ok\n# @description a\nf() { :; }\n",
         loc: [6, 5, 4, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x04_gap_in_a_string",
         source: b"x=\"a\nb\"\n# @description a\nf() { :; }\n",
         loc: [4, 3, 3, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x05_gap_behind_an_operator",
         source: b"cat <<EOF x\nbody\nEOF\n# @description a\nf() { :; }\n",
         loc: [5, 4, 3, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x06_gap_in_a_form",
         source: b"x=$(echo a)\n# @description a\nf() { :; }\n",
         loc: [3, 2, 4, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x07_gap_in_a_command",
         source: b"echo a b\n:\n# @description a\nf() { :; }\n",
         loc: [4, 3, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x08_gap_before_a_joined_row",
         source: b"echo a \\\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x09_gap_before_backslashes",
         source: b"echo ab\\\\\n# @description a\nf() { :; }\n",
         loc: [3, 2, 3, 1, 0, 0],
         comment_rows: &[1],
         code_rows: &[0, 2],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x10_post_gap_opens_a_string",
         source: b"a\nb\nx=$'\\\\''\n# @description d\nf() { :; }\n' #'\n",
         loc: [6, 5, 6, 1, 0, 0],
         comment_rows: &[3],
         code_rows: &[0, 1, 2, 4, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x11_post_gap_opens_a_text",
         source: b"a\nb\ncat <<EOF\nEOF \n# @description d\nf() { :; }\nEOF\n",
         loc: [7, 6, 6, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5, 6],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x12_leading_gap_opens_a_text",
         source: b"cat <<EOF\nEOF \n# @description d\nf() { :; }\nEOF\n",
         loc: [5, 4, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3, 4],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x13_post_gap_command_control",
         source: b"a\nb\n:\nx=1\n# @description d\nf() { :; }\n",
         loc: [6, 5, 6, 1, 0, 0],
         comment_rows: &[4],
         code_rows: &[0, 1, 2, 3, 5],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "x14_post_gap_non_comment",
         source: b"echo a b\n:\n\x0c# @description c\nf() { :; }\n",
         loc: [4, 3, 4, 1, 0, 0],
         comment_rows: &[2],
         code_rows: &[0, 1, 3],
     },
-    BashLegacyRow {
+    BashLocRow {
         name: "g01_crlf",
         source: b"# @description a\r\nf() { :; }\r\n",
         loc: [2, 1, 2, 1, 0, 0],
@@ -10709,7 +10709,7 @@ static BASH_SHDOC_SOURCES: [BashLegacyRow; 247] = [
 /// Checks the legacy rows of one source: the LOC tuple, the comment and code rows, and
 /// that neither the unit nor a nested space has a documentation row.
 #[cfg(feature = "bash")]
-fn check_bash_legacy_row(row: &BashLegacyRow) {
+fn check_bash_loc_row(row: &BashLocRow) {
     fn nested_dloc(space: &crate::FuncSpace) -> u64 {
         space
             .spaces
@@ -10753,9 +10753,9 @@ fn check_bash_legacy_row(row: &BashLegacyRow) {
 
 #[cfg(feature = "bash")]
 #[test]
-fn documentation_bash_legacy_rows_hold_no_shdoc_documentation() {
+fn documentation_bash_loc_rows_hold_no_shdoc_documentation() {
     for row in &BASH_SHDOC_SOURCES {
-        check_bash_legacy_row(row);
+        check_bash_loc_row(row);
     }
 }
 
@@ -11022,7 +11022,7 @@ fn bash_documentation_counters() -> [usize; 6] {
 #[cfg(feature = "bash")]
 #[test]
 #[allow(clippy::arithmetic_side_effects)]
-fn documentation_bash_source_and_legacy_views_are_independent() {
+fn documentation_bash_source_and_loc_views_are_independent() {
     use big_code_analysis_ast::documentation::{DocumentationContext, DocumentationOptions};
     let mut totals = [0; 3];
     for (name, comment_runs, documents, associations, unread, withheld_rows, dropped_rows) in
@@ -11042,7 +11042,7 @@ fn documentation_bash_source_and_legacy_views_are_independent() {
             )
             .unwrap();
         let collected = bash_documentation_counters();
-        check_bash_legacy_row(row);
+        check_bash_loc_row(row);
         let analyzed = bash_documentation_counters();
 
         assert_eq!(index.documents().len(), documents, "{name}");
@@ -11119,7 +11119,7 @@ fn documentation_bash_source_and_legacy_views_are_independent() {
 #[cfg(feature = "irules")]
 #[test]
 #[allow(clippy::too_many_lines)] // The archived fixtures and their independently checked LOC rows are one table.
-fn documentation_irules_legacy_rows_are_unchanged() {
+fn documentation_irules_loc_rows_are_unchanged() {
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
     };

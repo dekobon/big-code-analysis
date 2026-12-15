@@ -681,7 +681,7 @@ fn ruby_gap_after_code_does_not_hide_incomplete_composition() {
 
 #[cfg(feature = "ruby")]
 #[test]
-fn ruby_source_and_legacy_scope_caches_disagree_in_both_orders() {
+fn ruby_source_and_loc_scope_caches_disagree_in_both_orders() {
     // The conditional puts the call block above the immediate parent, so its
     // different scope states occupy cached fold levels rather than fresh steps.
     let source = b"foo do\nif true\n# audit\ndef f; end\nend\nend";

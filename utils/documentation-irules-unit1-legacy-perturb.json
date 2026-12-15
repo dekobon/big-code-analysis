@@ -15,12 +15,12 @@
   ],
   "cases": [
     {
-      "name": "legacy-comments-become-documentation",
+      "name": "loc-comments-become-documentation",
       "file": "big-code-analysis-ast/src/checker/irules.rs",
       "old": "    impl_comment_from_rows!(irules);",
       "new": "    impl_comment_from_rows!(irules);\n    fn is_doc_comment(node: &Node, _: &[u8]) -> bool { node.kind_id() == Irules::Comment as u16 }",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_irules_legacy_rows_are_unchanged"
+        "metrics::loc::documentation_tests::documentation_irules_loc_rows_are_unchanged"
       ]
     },
     {

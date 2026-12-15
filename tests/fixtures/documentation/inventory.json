@@ -14,7 +14,7 @@
       18
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         9,
@@ -40,7 +40,7 @@
       29
     ],
     "text": "audit",
-    "legacy_comments": [],
+    "loc_comments": [],
     "owner_kinds": [
       "module",
       "function_definition"
@@ -61,7 +61,7 @@
       19
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         8,
@@ -87,7 +87,7 @@
       21
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -113,7 +113,7 @@
       21
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -139,7 +139,7 @@
       38
     ],
     "text": "<summary>audit</summary>",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         27,
@@ -165,7 +165,7 @@
       34
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         6,
         18,
@@ -191,7 +191,7 @@
       26
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -217,7 +217,7 @@
       26
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -243,7 +243,7 @@
       32
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -269,7 +269,7 @@
       42
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -295,7 +295,7 @@
       26
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -321,7 +321,7 @@
       22
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -347,7 +347,7 @@
       22
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -373,7 +373,7 @@
       26
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -399,7 +399,7 @@
       30
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         10,
         18,
@@ -425,7 +425,7 @@
       17
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         7,
@@ -451,7 +451,7 @@
       37
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         12,
         20,
@@ -477,7 +477,7 @@
       31
     ],
     "text": "=head2 f\n\nAudit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         21,
@@ -503,7 +503,7 @@
       48
     ],
     "text": "audit",
-    "legacy_comments": [],
+    "loc_comments": [],
     "owner_kinds": [
       "call"
     ]
@@ -523,7 +523,7 @@
       31
     ],
     "text": "@description audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         20,
@@ -549,7 +549,7 @@
       28
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         12,
         19,
@@ -577,7 +577,7 @@
       29
     ],
     "text": "audit",
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         7,
@@ -596,7 +596,7 @@
     "fragments": [],
     "owner": null,
     "text": null,
-    "legacy_comments": [
+    "loc_comments": [
       [
         0,
         10,
@@ -612,7 +612,7 @@
     "fragments": [],
     "owner": null,
     "text": null,
-    "legacy_comments": [],
+    "loc_comments": [],
     "owner_kinds": []
   }
 }

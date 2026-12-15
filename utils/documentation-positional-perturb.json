@@ -25,7 +25,7 @@
       "expect": ["documentation::streaming::positional::tests::lua_plain_marked_first_file_and_later_contexts"]
     },
     {
-      "name": "legacy-comment-after-coverage",
+      "name": "loc-comment-after-coverage",
       "file": "big-code-analysis-ast/src/documentation/streaming.rs",
       "old": "    marker_comment::<T>(node, code, ancestors, &mut sink);\n    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LocEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n",
       "new": "    crate::lang_helpers::doc_comment::leading_doc_run::<T>(node, code, ancestors, |first, last| {\n        sink(LocEvent::Coverage {\n            kind: CoverageKind::LeadingRun,\n            first,\n            last,\n        });\n    });\n    marker_comment::<T>(node, code, ancestors, &mut sink);\n",
@@ -60,7 +60,7 @@
       "expect": ["documentation::streaming::positional::tests::go_completed_run_is_scanned_once", "documentation::streaming::positional::tests::ruby_completed_run_is_scanned_once", "documentation::streaming::positional::tests::lua_completed_run_is_scanned_once"]
     },
     {
-      "name": "legacy-directive-exclusion",
+      "name": "loc-directive-exclusion",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "if !T::is_doc_run_directive(&member, code) {",
       "new": "if true || !T::is_doc_run_directive(&member, code) {",
@@ -102,7 +102,7 @@
       "expect": ["roles::doc_tests::budget_twins::documentation_lua_source_target_twin_is_the_block_first_row"]
     },
     {
-      "name": "ruby-source-target-twin-reads-the-legacy-scope",
+      "name": "ruby-source-target-twin-reads-the-loc-scope",
       "file": "big-code-analysis-ast/src/checker/ruby.rs",
       "old": "    ruby_doc_target_with_budget(node, code, ancestors, RubyView::Source, budget)",
       "new": "    ruby_doc_target_with_budget(node, code, ancestors, RubyView::Loc, budget)",
@@ -123,11 +123,11 @@
       "expect": ["metrics::loc::documentation_tests::documentation_positional_stream_languages_bind_no_doc_comment"]
     },
     {
-      "name": "legacy-bound-members-before-their-comment",
+      "name": "loc-bound-members-before-their-comment",
       "file": "big-code-analysis-ast/src/documentation/streaming.rs",
       "old": "    sink(LocEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LocEvent::BoundComment(*member));\n    });\n",
       "new": "    bound_doc_run::<T>(node, code, ancestors, |member| {\n        sink(LocEvent::BoundComment(*member));\n    });\n    sink(LocEvent::Comment {\n        node: *node,\n        marker,\n        by_placement,\n    });\n",
-      "expect": ["metrics::loc::documentation_tests::documentation_rust_legacy_event_sequence_is_exact"]
+      "expect": ["metrics::loc::documentation_tests::documentation_rust_loc_event_sequence_is_exact"]
     },
     {
       "name": "unattached-run-drops-detached-directives",
@@ -151,11 +151,11 @@
       "expect": ["documentation::collector::go_tests::go_trailing_directive_is_retained_on_the_directive_option_alone", "documentation::collector::ruby_tests::ruby_trailing_magic_comment_is_retained_on_the_directive_option_alone", "documentation::collector::shdoc_tests::bash_trailing_directive_is_retained_on_the_directive_option_alone"]
     },
     {
-      "name": "ruby-source-and-legacy-scope-are-different-questions",
+      "name": "ruby-source-and-loc-scope-are-different-questions",
       "file": "big-code-analysis-ast/src/lang_helpers/ruby.rs",
       "old": "FoldLane::SourceDocScope",
       "new": "FoldLane::DocScope",
-      "expect": ["documentation::streaming::positional::tests::ruby_source_and_legacy_scope_caches_disagree_in_both_orders"]
+      "expect": ["documentation::streaming::positional::tests::ruby_source_and_loc_scope_caches_disagree_in_both_orders"]
     },
     {
       "name": "marker-selected-composition-needs-prefix-gap",
@@ -172,18 +172,18 @@
       "expect": ["documentation::streaming::positional::tests::go_gaps_split_runs_before_selection_and_keep_composition_metadata", "documentation::streaming::positional::tests::ruby_gap_after_code_does_not_hide_incomplete_composition"]
     },
     {
-      "name": "legacy-must-not-materialize-before-acceptance",
+      "name": "loc-must-not-materialize-before-acceptance",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "let Some(first) = run.first_eligible else {",
       "new": "let _members = infallible(run.materialize_with_budget(ancestors, &NoBudget));\n    let Some(first) = run.first_eligible else {",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_legacy_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_legacy_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_legacy_materializes_no_members", "metrics::loc::documentation_tests::documentation_go_positional_exact_rows"]
+      "expect": ["documentation::streaming::positional::tests::remediation::go_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_loc_materializes_no_members", "metrics::loc::documentation_tests::documentation_go_positional_exact_rows"]
     },
     {
       "name": "source-buffer-counter-counts-actual-pushes",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "members_materialized::record();",
       "new": "// mutation: omit actual buffer observation",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_legacy_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_legacy_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_legacy_materializes_no_members"]
+      "expect": ["documentation::streaming::positional::tests::remediation::go_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_loc_materializes_no_members"]
     },
     {
       "name": "exhausted-positional-suffix-is-not-eof",
@@ -284,11 +284,11 @@
       "expect": ["documentation::streaming::positional::tests::cycle2::recovered_trailing_candidate_keeps_grammar_uncertainty"]
     },
     {
-      "name": "legacy-exhaustion-must-bypass-source-scope-bounds",
+      "name": "loc-exhaustion-must-bypass-source-scope-bounds",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "if matches!(view, CandidateView::Loc) {\n        return Ok(false);",
       "new": "if false && matches!(view, CandidateView::Loc) {\n        return Ok(false);",
-      "expect": ["documentation::streaming::positional::tests::remediation::go_legacy_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_legacy_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_legacy_materializes_no_members"]
+      "expect": ["documentation::streaming::positional::tests::remediation::go_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::ruby_loc_materializes_no_members", "documentation::streaming::positional::tests::remediation::lua_loc_materializes_no_members"]
     }
   ]
 }

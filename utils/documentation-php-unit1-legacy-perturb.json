@@ -8,7 +8,7 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_php_source_and_legacy_views_are_independent"
+    "documentation_php_source_and_loc_views_are_independent"
   ],
   "cases": [
     {
@@ -17,7 +17,7 @@
       "old": "            PropertyDeclaration,\n",
       "new": "",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_php_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_php_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -26,7 +26,7 @@
       "old": "            Php::Name => node_bytes(&callee, code) == b\"define\",",
       "new": "            Php::Name => node_bytes(&callee, code) == b\"defined\",",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_php_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_php_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -35,7 +35,7 @@
       "old": "                | Php::FormalParameters\n",
       "new": "",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_php_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_php_source_and_loc_views_are_independent"
       ]
     }
   ]

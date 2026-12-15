@@ -17,8 +17,8 @@
       "old": "            Tcl::Comment => {\n                add_comment_lines::<Self>(node, code, ancestors, stats);\n            }\n",
       "new": "            Tcl::Comment => {}\n",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_tcl_legacy_rows_hold_no_ruff_documentation",
-        "metrics::loc::documentation_tests::documentation_tcl_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_tcl_loc_rows_hold_no_ruff_documentation",
+        "metrics::loc::documentation_tests::documentation_tcl_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -27,8 +27,8 @@
       "old": "            Tcl::SourceFile | Tcl::LF => {}\n",
       "new": "            Tcl::SourceFile => {}\n",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_tcl_legacy_rows_hold_no_ruff_documentation",
-        "metrics::loc::documentation_tests::documentation_tcl_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_tcl_loc_rows_hold_no_ruff_documentation",
+        "metrics::loc::documentation_tests::documentation_tcl_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -37,8 +37,8 @@
       "old": "            Tcl::Comment => {\n                add_comment_lines::<Self>(node, code, ancestors, stats);\n            }\n",
       "new": "            Tcl::Comment => {\n                add_comment_lines::<Self>(node, code, ancestors, stats);\n                let (only, mixed) = (\n                    &mut stats.cloc.only_comment_line_starts,\n                    &mut stats.cloc.code_comment_line_starts,\n                );\n                for rows in [only, mixed] {\n                    if rows.contains(node.start_row()) {\n                        rows.remove(node.start_row());\n                        rows.insert(node.start_row() + 1);\n                    }\n                }\n            }\n",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_tcl_legacy_rows_hold_no_ruff_documentation",
-        "metrics::loc::documentation_tests::documentation_tcl_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_tcl_loc_rows_hold_no_ruff_documentation",
+        "metrics::loc::documentation_tests::documentation_tcl_source_and_loc_views_are_independent"
       ]
     }
   ]

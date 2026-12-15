@@ -30,7 +30,7 @@ fn allocation_free<T: Checker + crate::traits::LanguageInfo>(
         assert_eq!(
             doc_comment::source_scope_reads::observed() - scope_reads,
             0,
-            "legacy does not ask source scope bounds"
+            "LOC does not ask source scope bounds"
         );
         let expected = parser.root_node().preorder().filter(T::is_comment).count();
         assert!(expected > 0);
@@ -47,17 +47,17 @@ fn allocation_free<T: Checker + crate::traits::LanguageInfo>(
 
 #[cfg(feature = "go")]
 #[test]
-fn go_legacy_materializes_no_members() {
+fn go_loc_materializes_no_members() {
     allocation_free::<crate::GoCode>("package p\n", "// a\n", "func f() {}");
 }
 #[cfg(feature = "ruby")]
 #[test]
-fn ruby_legacy_materializes_no_members() {
+fn ruby_loc_materializes_no_members() {
     allocation_free::<crate::RubyCode>("X = 1\n", "# a\n", "def f; end");
 }
 #[cfg(feature = "lua")]
 #[test]
-fn lua_legacy_materializes_no_members() {
+fn lua_loc_materializes_no_members() {
     allocation_free::<crate::LuaCode>("module(\"m\")\n", "---a\n", "function f() end");
 }
 
@@ -292,7 +292,7 @@ fn yard_later_directives_follow_trivia_or_prose() {
                 );
             }
         });
-        assert!(rows.is_empty(), "legacy remains first-member only");
+        assert!(rows.is_empty(), "LOC remains first-member only");
     }
 }
 

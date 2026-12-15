@@ -8,16 +8,16 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_ts_unit2_owners_do_not_change_legacy_rows"
+    "documentation_ts_unit2_owners_do_not_change_loc_rows"
   ],
   "cases": [
     {
-      "name": "legacy-event-removed",
+      "name": "loc-event-removed",
       "file": "src/metrics/loc/shared.rs",
       "old": "        LocEvent::BoundComment(member) => {\n            stats\n                .dloc\n                .lines\n                .insert_range(member.start_row(), member.end_row());\n        }\n        LocEvent::Coverage {",
       "new": "        LocEvent::BoundComment(_) => {}\n        LocEvent::Coverage {",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_ts_unit2_owners_do_not_change_legacy_rows"
+        "metrics::loc::documentation_tests::documentation_ts_unit2_owners_do_not_change_loc_rows"
       ]
     }
   ]

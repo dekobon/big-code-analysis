@@ -72,7 +72,7 @@ fn doxygen_single_line_cancels_inside_structural_classifier() {
 
 #[cfg(feature = "rust")]
 #[test]
-fn legacy_recognition_never_polls_collector_budget() {
+fn loc_recognition_never_polls_collector_budget() {
     use crate::{Checker, Search};
     let source = format!("///{}\nfn f() {{}}", "a".repeat(40_000));
     let parser = AnyParser::parse(LANG::Rust, source.into_bytes(), None, None).unwrap();

@@ -18,7 +18,7 @@
       "expect": ["documentation::streaming::markers::tests::source_run_retains_containing_and_preceding_nodes"]
     },
     {
-      "name": "source-marker-must-not-reuse-legacy-slot",
+      "name": "source-marker-must-not-reuse-loc-slot",
       "file": "big-code-analysis-ast/src/recognition/view.rs",
       "old": "Self::Source(_) => WordSlot::SourceDocMarker,",
       "new": "Self::Source(_) => WordSlot::LocDocMarker,",
@@ -29,7 +29,7 @@
       "file": "big-code-analysis-ast/src/recognition/view.rs",
       "old": "Self::Source(_) => R::marker(node, code, budget)?,",
       "new": "Self::Source(_) => R::Checker::is_doc_comment(node, code),",
-      "expect": ["documentation::streaming::markers::tests::java_source_selects_empty_new_block_before_legacy_selection"]
+      "expect": ["documentation::streaming::markers::tests::java_source_selects_empty_new_block_before_loc_selection"]
     },
     {
       "name": "source-prefixes-must-defer",
@@ -39,11 +39,11 @@
       "expect": ["documentation::streaming::markers::tests::source_rust_pruned_runs_remain_available_and_defer_once"]
     },
     {
-      "name": "legacy-rejected-placement-exits-before-collection",
+      "name": "loc-rejected-placement-exits-before-collection",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "if !documents_where_it_sits::<T>(comment, code, ancestors) {",
       "new": "if false && !documents_where_it_sits::<T>(comment, code, ancestors) {",
-      "expect": ["documentation::streaming::markers::tests::legacy_deferrals_rejections_and_eof_build_no_source_evidence", "metrics::loc::documentation_tests::documentation_marker_stream_preserves_rows_without_source_materialization"]
+      "expect": ["documentation::streaming::markers::tests::loc_deferrals_rejections_and_eof_build_no_source_evidence", "metrics::loc::documentation_tests::documentation_marker_stream_preserves_rows_without_source_materialization"]
     },
     {
       "name": "gatherer-retained-alongside-predecessors",
@@ -53,7 +53,7 @@
       "expect": ["documentation::streaming::markers::tests::c_gatherer_and_predecessors_once", "documentation::streaming::markers::tests::cpp_gatherer_and_predecessors_once", "documentation::streaming::markers::tests::mozcpp_gatherer_and_predecessors_once", "documentation::streaming::markers::tests::objc_gatherer_and_predecessors_once"]
     },
     {
-      "name": "legacy-bound-callbacks-remain-source-ordered",
+      "name": "loc-bound-callbacks-remain-source-ordered",
       "file": "big-code-analysis-ast/src/lang_helpers/doc_comment.rs",
       "old": "kept.nodes.iter().for_each(&mut credit);",
       "new": "kept.nodes.iter().rev().for_each(&mut credit);",
@@ -81,11 +81,11 @@
       "expect": ["documentation::streaming::markers::tests::c_conditional_and_gathering_context", "documentation::streaming::markers::tests::cpp_conditional_and_gathering_context", "documentation::streaming::markers::tests::mozcpp_conditional_and_gathering_context", "documentation::streaming::markers::tests::objc_conditional_and_gathering_context"]
     },
     {
-      "name": "rust-legacy-row-correction-uses-marker-not-placement",
+      "name": "rust-loc-row-correction-uses-marker-not-placement",
       "file": "src/metrics/loc/rust.rs",
       "old": "let (first, last) = rendered_rows(&node, marker);",
       "new": "let (first, last) = rendered_rows(&node, marker && by_placement);",
-      "expect": ["metrics::loc::documentation_tests::documentation_legacy_whole_metrics"]
+      "expect": ["metrics::loc::documentation_tests::documentation_metric_values_are_preserved"]
     },
     {
       "name": "source-included-byte-barriers-precede-selection",

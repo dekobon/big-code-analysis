@@ -6,7 +6,7 @@
 /// rows 1 to 3.
 #[cfg(feature = "java")]
 #[test]
-fn legacy_events_preserve_marker_vs_placement_and_inclusive_coverage_order() {
+fn loc_events_preserve_marker_vs_placement_and_inclusive_coverage_order() {
     use super::super::streaming::{CoverageKind, LocEvent, positional_comment};
     use crate::{AnyParser, Checker, JavaCode, LANG, Search};
     let source = b"/**/\n/**\n * a\n */\nclass C {}";

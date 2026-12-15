@@ -5,13 +5,13 @@ use crate::{AnyParser, LANG, Search};
 
 #[cfg(feature = "java")]
 #[test]
-fn java_source_selects_empty_new_block_before_legacy_selection() {
+fn java_source_selects_empty_new_block_before_loc_selection() {
     use crate::JavaCode;
     let source = b"/** a\n * b\n * c */\n/**/\nclass C {}\n";
     let parser = AnyParser::parse(LANG::Java, source.to_vec(), None, None).unwrap();
     let context = SourceContext::new(parser.ts_tree(), parser.code());
     let mut runs = Vec::new();
-    let mut legacy = Vec::new();
+    let mut loc_events = Vec::new();
     parser.root_node().act_on_node(&mut |node, ancestors| {
         if JavaCode::is_comment(node) {
             source_comment::<JavaCode>(
@@ -25,7 +25,7 @@ fn java_source_selects_empty_new_block_before_legacy_selection() {
             )
             .unwrap();
             super::super::marker_comment::<JavaCode>(node, source, ancestors, |event| {
-                legacy.push(event);
+                loc_events.push(event);
             });
         }
     });
@@ -43,7 +43,7 @@ fn java_source_selects_empty_new_block_before_legacy_selection() {
         ]
     );
     assert_eq!(
-        legacy
+        loc_events
             .iter()
             .filter_map(|e| match e {
                 super::super::LocEvent::BoundComment(n) => Some(n.as_tree_sitter().byte_range()),
@@ -53,7 +53,7 @@ fn java_source_selects_empty_new_block_before_legacy_selection() {
         [0..18]
     );
     assert!(matches!(
-        legacy[0],
+        loc_events[0],
         super::super::LocEvent::Comment {
             marker: true,
             by_placement: false,
@@ -61,15 +61,18 @@ fn java_source_selects_empty_new_block_before_legacy_selection() {
         }
     ));
     assert!(matches!(
-        legacy[1],
+        loc_events[1],
         super::super::LocEvent::Comment {
             marker: false,
             by_placement: false,
             ..
         }
     ));
-    assert!(matches!(legacy[2], super::super::LocEvent::BoundComment(_)));
-    assert_eq!(legacy.len(), 3);
+    assert!(matches!(
+        loc_events[2],
+        super::super::LocEvent::BoundComment(_)
+    ));
+    assert_eq!(loc_events.len(), 3);
 }
 
 #[cfg(feature = "java")]
@@ -153,7 +156,7 @@ fn divergent_marker_queries_share_real_cache_in_both_orders() {
 
 #[cfg(feature = "java")]
 #[test]
-fn legacy_deferrals_rejections_and_eof_build_no_source_evidence() {
+fn loc_deferrals_rejections_and_eof_build_no_source_evidence() {
     use crate::JavaCode;
     for (source, expected_scans, expected_bound) in [
         ("/**a*/\n/**b*/\nclass C {}", 1, vec![7..13]),

@@ -8,7 +8,7 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_typescript_and_tsx_source_and_legacy_views_are_independent"
+    "documentation_typescript_and_tsx_source_and_loc_views_are_independent"
   ],
   "cases": [
     {
@@ -17,7 +17,7 @@
       "old": "skips: |node, _| node.kind_id() == $lang::Decorator,",
       "new": "skips: |node, _| node.kind_id() == $lang::Decorator && node.is_extra(),",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_typescript_and_tsx_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_typescript_and_tsx_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -26,7 +26,7 @@
       "old": "            FunctionSignature,\n            MethodSignature,",
       "new": "            MethodSignature,",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_typescript_and_tsx_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_typescript_and_tsx_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -35,7 +35,7 @@
       "old": "        |title| title == b\"module\" || title == b\"packageDocumentation\",",
       "new": "        |title| title == b\"module\",",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_typescript_and_tsx_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_typescript_and_tsx_source_and_loc_views_are_independent"
       ]
     }
   ]

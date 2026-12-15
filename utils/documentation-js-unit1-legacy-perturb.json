@@ -8,7 +8,7 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_js_source_and_legacy_views_are_independent"
+    "documentation_js_source_and_loc_views_are_independent"
   ],
   "cases": [
     {
@@ -17,7 +17,7 @@
       "old": "            FunctionDeclaration,\n            GeneratorFunctionDeclaration,",
       "new": "            GeneratorFunctionDeclaration,",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_js_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_js_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -26,7 +26,7 @@
       "old": "            MethodDefinition,\n            Pair,",
       "new": "            Pair,",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_js_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_js_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -35,7 +35,7 @@
       "old": "            ClassDeclaration,\n            MethodDefinition,",
       "new": "            MethodDefinition,",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_js_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_js_source_and_loc_views_are_independent"
       ]
     }
   ]

@@ -22,7 +22,7 @@
       "file": "big-code-analysis-ast/src/documentation/collector/rust.rs",
       "old": "Value::Literal(value.byte_range())",
       "new": "{ let _ = value; Value::Pending }",
-      "expect": ["documentation::collector::rust_tests::rust_literal_complete_has_exact_owner_raw_fragments_and_prepared_queries", "metrics::loc::documentation_tests::documentation_rust_literal_source_and_legacy_views_are_independent"]
+      "expect": ["documentation::collector::rust_tests::rust_literal_complete_has_exact_owner_raw_fragments_and_prepared_queries", "metrics::loc::documentation_tests::documentation_rust_literal_source_and_loc_views_are_independent"]
     },
     {
       "name": "byte-prefix-inspects-invalid-interior-first",

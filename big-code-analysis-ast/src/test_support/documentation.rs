@@ -205,11 +205,7 @@ mod tests {
                     "{lang}: parse recovery"
                 );
             });
-            assert_eq!(
-                serde_json::json!(comments),
-                entry["legacy_comments"],
-                "{lang}"
-            );
+            assert_eq!(serde_json::json!(comments), entry["loc_comments"], "{lang}");
             match requirement(lang) {
                 Requirement::DeclarationText => {
                     assert!(

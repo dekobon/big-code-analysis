@@ -1830,7 +1830,7 @@ mod tests {
         /// walk of `source` that lends a `FoldCache`, as the metric walk does:
         /// the steps charged, the strings that complete a documentation run and
         /// the comments that complete a Sphinx block.
-        fn legacy_kernels(source: &[u8]) -> (usize, usize, usize) {
+        fn loc_kernels(source: &[u8]) -> (usize, usize, usize) {
             let budget = Counting::default();
             let (mut runs, mut blocks) = (0, 0);
             crate::test_support::for_each_node_with_sibling_cache::<PythonCode>(
@@ -1863,10 +1863,10 @@ mod tests {
         /// more docstring runs or `#:` comments cost the same steps behind 4
         /// comments before `self` as behind 64 (PERF-4, #1654).
         #[test]
-        fn legacy_readers_find_the_init_receiver_once_per_function() {
+        fn loc_readers_find_the_init_receiver_once_per_function() {
             let sizes = [(8, 4), (16, 4), (8, 64), (16, 64)];
             let [runs, comments] = [false, true].map(|comments| {
-                sizes.map(|(m, k)| legacy_kernels(init_members(k, m, comments).as_bytes()))
+                sizes.map(|(m, k)| loc_kernels(init_members(k, m, comments).as_bytes()))
             });
             for ((m, _), (run, comment)) in sizes.iter().zip(runs.iter().zip(&comments)) {
                 // expected: the body's first string is the function's docstring

@@ -8,7 +8,7 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_c_family_source_and_legacy_views_are_independent"
+    "documentation_c_family_source_and_loc_views_are_independent"
   ],
   "cases": [
     {
@@ -17,7 +17,7 @@
       "old": "            MethodDeclaration,\n            MethodDefinition,",
       "new": "            MethodDefinition,",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_c_family_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_c_family_source_and_loc_views_are_independent"
       ]
     },
     {
@@ -26,7 +26,7 @@
       "old": "    if preproc_conditional::<T>(node) {\n        return conditional_declares_with_budget::<T, B>(node, ancestors, budget);\n    }",
       "new": "    if preproc_conditional::<T>(node) {\n        return Ok(false);\n    }",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_c_family_source_and_legacy_views_are_independent"
+        "metrics::loc::documentation_tests::documentation_c_family_source_and_loc_views_are_independent"
       ]
     }
   ]
