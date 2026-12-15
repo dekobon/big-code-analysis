@@ -32,14 +32,14 @@
       "expect": ["documentation::rust_tests::rust_split_map_consumes_each_borrowed_piece_in_order"]
     },
     {
-      "name": "split-cursor-restart-new-counter-guard",
+      "name": "split-cursor-restart-counter-guard",
       "file": "big-code-analysis-ast/src/documentation/text/rust/literal.rs",
       "old": "let start = at;",
       "new": "let start = at; source = SourceCursor::new(&fragment.source);",
       "expect": ["documentation::rust_tests::rust_work_counters_separate_depth_width_and_piece_axes"]
     },
     {
-      "name": "duplicate-carrier-scan-new-counter-guard",
+      "name": "duplicate-carrier-scan-counter-guard",
       "file": "big-code-analysis-ast/src/documentation/collector/rust.rs",
       "old": "let fields = AttributeFields::read(canonical, child, budget)?;",
       "new": "let _ = AttributeFields::read(canonical, child, budget)?; let fields = AttributeFields::read(canonical, child, budget)?;",

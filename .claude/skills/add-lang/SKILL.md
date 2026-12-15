@@ -779,9 +779,12 @@ Where each piece goes:
   cancellation), a `<lang>_production_positive` row in
   `documentation/collector/tests.rs`, a LOC guard in
   `src/metrics/loc/documentation_tests.rs` showing that `dloc` did not
-  move, and perturbation manifests
-  `utils/documentation-<lang>-unit1-perturb.json` and
-  `-loc-perturb.json` whose cases name the tests that catch them.
+  move, and perturbation manifests named
+  `utils/documentation-<language-or-component>-<behavior>[-loc|-facade|-root]-perturb.json`,
+  where `<behavior>` names what the mutations attack (for example
+  `documentation-groovy-field-slots-perturb.json` and its
+  `documentation-groovy-field-slots-loc-perturb.json` sibling), whose
+  cases name the tests that catch them.
 - **Scaling probe**: a source-registry entry under
   `big-code-analysis-bench/src/documentation/` for each scan the
   adapter adds over siblings or bytes (`docs/development/benchmarking.md`,

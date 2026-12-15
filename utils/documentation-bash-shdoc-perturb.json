@@ -1909,7 +1909,7 @@
       ]
     },
     {
-      "name": "b27-a-process-substitution-is-balanced",
+      "name": "process-substitution-is-balanced",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan.rs",
       "old": "(Prev::Less | Prev::Greater, b'(') => self.word_form(at, Frame::Command, budget),",
       "new": "(Prev::Less | Prev::Greater, b'(') => self.word_form(at, Frame::Balanced, budget),",
@@ -1918,7 +1918,7 @@
       ]
     },
     {
-      "name": "b27-b-duplication-does-not-break-a-form",
+      "name": "duplication-does-not-break-a-form",
       "file": "big-code-analysis-ast/src/lang_helpers/shdoc/scan/forms.rs",
       "old": "            b'&' if before == Before::Angle => Step::Break(Before::Dup),",
       "new": "            b'&' if before == Before::Angle => Step::Word(Before::Other),",
@@ -1927,7 +1927,7 @@
       ]
     },
     {
-      "name": "b27-c-substitution-ancestor-is-not-pending",
+      "name": "substitution-ancestor-is-not-pending",
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
       "old": "                || (self.index.profile == Some(Profile::Shdoc)\n                    && (self.shdoc.waits() || in_substitution))",
       "new": "                || (self.index.profile == Some(Profile::Shdoc)\n                    && (self.shdoc.waits() || false && in_substitution))",

@@ -3,8 +3,8 @@
   "provenance": {
     "starting_checkpoint": "e0b375e35dfe4c83038425652dd3e53cf350cc39",
     "status": "Executed at 50de7925; results recorded in documentation-results-50de7925.json.",
-    "usage": "python3 -B utils/perturb.py big-code-analysis-bench/perturbations/documentation-remediation.json",
-    "preservation": "The original documentation.json and documentation-audit.json retain all 18 cases and expected tests. The batch and miss-only scan mutations below preserve the exact parent-confirmed surviving behaviors."
+    "usage": "python3 -B utils/perturb.py big-code-analysis-bench/perturbations/documentation-execution-and-validation.json",
+    "preservation": "The original documentation.json and documentation-evidence-and-timing.json retain all 18 cases and expected tests. The batch and miss-only scan mutations below preserve the exact parent-confirmed surviving behaviors."
   },
   "command": ["cargo", "test", "-p", "big-code-analysis-bench", "-p", "big-code-analysis-ast", "--all-features", "--lib", "documentation", "--no-fail-fast"],
   "cases": [
@@ -51,7 +51,7 @@
       "expect": ["documentation::combined::tests::final_failure_tail_identifies_early_failures_and_each_statistic", "documentation::combined::tests::final_summary_distinguishes_all_pass_and_non_gating_output"]
     },
     {
-      "name": "bypass new exact structural attachment validation",
+      "name": "bypass exact structural attachment validation",
       "file": "big-code-analysis-bench/src/documentation/attachment_validation.rs",
       "old": "let recovery = fixture == Fixture::RecoveryDepth;",
       "new": "if size > 0 { return Ok(()); }\n    let recovery = fixture == Fixture::RecoveryDepth;",

@@ -152,7 +152,7 @@
       ]
     },
     {
-      "name": "literal-unit2-owner-dropped",
+      "name": "literal-boundary-owner-dropped",
       "file": "big-code-analysis-ast/src/documentation/collector/projections.rs",
       "old": "&& matches!(node.kind(), \"lexical_declaration\" | \"variable_declaration\")",
       "new": "&& node.kind() == \"variable_declaration\"",

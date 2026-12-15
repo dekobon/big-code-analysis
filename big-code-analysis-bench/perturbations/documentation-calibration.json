@@ -5,7 +5,7 @@
     "proposal_sha256": "4d50b20c066ec4b405745c1afe40b51cb5e376492d926c318c8488f96663ca47",
     "status": "Executed at c456af09; results recorded in documentation-results-c456af09.json.",
     "usage": "python3 -B utils/perturb.py big-code-analysis-bench/perturbations/documentation-calibration.json",
-    "preservation": "The 15 documentation.json, 3 documentation-audit.json and 9 documentation-remediation.json cases retain their substitutions and expected guards. Cap tests inject durations; real batch counters independently guard execution. Build failures are not kills. Historical result manifests describe only their recorded revisions."
+    "preservation": "The 15 documentation.json, 3 documentation-evidence-and-timing.json and 9 documentation-execution-and-validation.json cases retain their substitutions and expected guards. Cap tests inject durations; real batch counters independently guard execution. Build failures are not kills. Historical result manifests describe only their recorded revisions."
   },
   "command": ["cargo", "test", "-p", "big-code-analysis-bench", "-p", "big-code-analysis-ast", "--all-features", "--lib", "documentation", "--no-fail-fast"],
   "cases": [

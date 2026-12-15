@@ -116,3 +116,63 @@ Add raw source and independent LOC anchors, select the input explicitly, then re
 Use `utils/perturb.py` with the tracked characterization manifests to verify decision-bearing guards
 on a clean checkpoint. Each mutation must fail its expected tests. Other tests can catch the same
 mutation, and these focused sweeps do not establish that a guard is unique across dependent crates.
+
+## Earlier file names
+
+Provenance records and the frozen benchmark result records
+(`big-code-analysis-bench/perturbations/documentation-results-*.json`) mention perturbation
+manifests by the names they had when the record was made. Those names recorded the stage of
+work that added the file. The tables give the current name for each.
+
+Perturbation manifests under `utils/`: each row replaces that part of the file name between
+`documentation-` and `-perturb.json`. A `-loc` sibling that has no row of its own takes the same
+replacement. For example, `documentation-go-unit2-loc-perturb.json` is now
+`documentation-go-member-owners-loc-perturb.json`.
+
+| Earlier component | Current component |
+| --- | --- |
+| `bash-unit1` | `bash-shdoc` |
+| `c-family-unit1` | `c-family-attachment` |
+| `c-family-unit2` | `c-family-gathering-and-wrappers` |
+| `csharp-unit1` | `csharp-comment-attachment` |
+| `csharp-unit2` | `csharp-field-slots` |
+| `elixir-unit1` | `elixir-attributes` |
+| `go-unit1` | `go-comment-runs` |
+| `go-unit2` | `go-member-owners` |
+| `groovy-unit1` | `groovy-comment-attachment` |
+| `groovy-unit2` | `groovy-field-slots` |
+| `irules-unit1` | `irules-handler-and-procedure-docs` |
+| `java-unit1` | `java-fields-and-packages` |
+| `java-unit2-facade` | `java-package-filename-facade` |
+| `java-unit2-loc` | `java-package-loc` |
+| `js-unit1` | `js-comment-attachment` |
+| `js-unit2` | `js-binding-owners` |
+| `kotlin-unit1` | `kotlin-comment-attachment` |
+| `kotlin-unit2` | `kotlin-property-slots` |
+| `lua-unit1` | `lua-comment-runs` |
+| `lua-unit2` | `lua-tagged-owner-projections` |
+| `perl-unit1` | `perl-pod` |
+| `php-unit1` | `php-comment-attachment` |
+| `php-unit2` | `php-property-and-constant-slots` |
+| `python-unit1` | `python-docstrings` |
+| `ruby-unit1` | `ruby-comment-runs` |
+| `ruby-unit2` | `ruby-visibility-and-attributes` |
+| `tcl-unit1` | `tcl-procedure-docs` |
+| `ts-unit1` | `ts-comment-attachment` |
+| `ts-unit2` | `ts-owner-projections` |
+| `facade-unit1` | `facade-collection` |
+| `facade-unit2` | `facade-options-and-errors` |
+| `facade-unit2-root` | `facade-options-and-errors-root` |
+| `variants-unit1` | `dialect-dispatch-and-fixtures` |
+
+Other perturbation manifests:
+
+| Earlier file | Current file |
+| --- | --- |
+| `utils/documentation-audit-perturb.json` | `utils/documentation-cancellation-and-output-perturb.json` |
+| `utils/documentation-remediation-perturb.json` | `utils/documentation-attachment-and-work-perturb.json` |
+| `utils/documentation-review-adapters-perturb.json` | `utils/documentation-source-conventions-perturb.json` |
+| `utils/documentation-rust-audit-perturb.json` | `utils/documentation-rust-literal-work-and-identity-perturb.json` |
+| `utils/documentation-rust-remediation-perturb.json` | `utils/documentation-rust-composition-and-cleanup-perturb.json` |
+| `big-code-analysis-bench/perturbations/documentation-audit.json` | `big-code-analysis-bench/perturbations/documentation-evidence-and-timing.json` |
+| `big-code-analysis-bench/perturbations/documentation-remediation.json` | `big-code-analysis-bench/perturbations/documentation-execution-and-validation.json` |

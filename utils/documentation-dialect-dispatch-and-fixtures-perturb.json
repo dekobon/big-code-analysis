@@ -151,7 +151,7 @@
     },
     {
       "name": "qualification-manifest-anchor-goes-stale",
-      "file": "utils/documentation-variants-unit1-perturb.json",
+      "file": "utils/documentation-dialect-dispatch-and-fixtures-perturb.json",
       "old": "\"old\": \"        [jsm],\",",
       "new": "\"old\": \"        [jsm-stale],\",",
       "expect": [
