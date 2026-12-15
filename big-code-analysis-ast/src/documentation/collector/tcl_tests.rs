@@ -4894,13 +4894,13 @@ fn tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads() {
             .lookup(crate::Node::from_tree_sitter(procedure))
             .unwrap();
         let budget = Counting::default();
-        let (slots, standing) = read_procedure(&index, id, &mut CommandScan::default(), &budget)
+        let (words, standing) = read_procedure(&index, id, &mut CommandScan::default(), &budget)
             .unwrap()
             .unwrap();
         assert_eq!(standing, Standing::Owner, "{name}");
         assert_eq!(budget.charged(), header, "{name}");
         let budget = Counting::default();
-        let rows = body_rows(&index, slots.body, &budget).unwrap();
+        let rows = body_rows(&index, words.body, &budget).unwrap();
         assert_eq!(budget.charged(), pass, "{name}");
         assert_eq!(
             rows.members
@@ -4929,14 +4929,14 @@ fn tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads() {
         for fail_at in 1..=total {
             assert!(
                 matches!(
-                    body_rows(&index, slots.body, &limited(fail_at)),
+                    body_rows(&index, words.body, &limited(fail_at)),
                     Err(SourceError::Cancelled)
                 ),
                 "{name} {fail_at}"
             );
         }
         assert!(
-            body_rows(&index, slots.body, &limited(total + 1)).is_ok(),
+            body_rows(&index, words.body, &limited(total + 1)).is_ok(),
             "{name}"
         );
         let (steps, bytes): (usize, usize) = header;

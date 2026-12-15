@@ -702,8 +702,8 @@
     {
       "name": "tcl-procedure-with-excluded-bytes-is-read",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "procedure_slots(&index.canonical, procedure).filter(|_| included)",
-      "new": "procedure_slots(&index.canonical, procedure).filter(|_| included || true)",
+      "old": "procedure_words(&index.canonical, procedure).filter(|_| included)",
+      "new": "procedure_words(&index.canonical, procedure).filter(|_| included || true)",
       "expect": [
         "documentation::collector::tcl_tests::tcl_excluded_bytes_withhold_what_they_cut"
       ]
@@ -863,8 +863,8 @@
     {
       "name": "tcl-body-reader-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, budget);\n    let mut rows = Rows::default();\n    // `procedure_slots` has shown that the first and the last child are the braces.\n    for &child in &between[1..between.len() - 1] {\n        budget.step()?;\n        match reader.read(index.canonical.node(child), ruff_row)? {\n",
-      "new": "    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, &crate::documentation::budget::NoBudget);\n    let mut rows = Rows::default();\n    // `procedure_slots` has shown that the first and the last child are the braces.\n    for &child in &between[1..between.len() - 1] {\n        budget.step()?;\n        match crate::documentation::budget::infallible(reader.read(index.canonical.node(child), ruff_row)) {\n",
+      "old": "    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, budget);\n    let mut rows = Rows::default();\n    // `procedure_words` has shown that the first and the last child are the braces.\n    for &child in &between[1..between.len() - 1] {\n        budget.step()?;\n        match reader.read(index.canonical.node(child), ruff_row)? {\n",
+      "new": "    let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, &crate::documentation::budget::NoBudget);\n    let mut rows = Rows::default();\n    // `procedure_words` has shown that the first and the last child are the braces.\n    for &child in &between[1..between.len() - 1] {\n        budget.step()?;\n        match crate::documentation::budget::infallible(reader.read(index.canonical.node(child), ruff_row)) {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads"
       ]
@@ -957,7 +957,7 @@
     {
       "name": "tcl-rows-of-a-parted-body-are-carried-by-their-comments",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        let carrier = (standing == Standing::Parted).then_some(slots.body);\n",
+      "old": "        let carrier = (standing == Standing::Parted).then_some(words.body);\n",
       "new": "        let carrier: Option<NodeId> = None;\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_procedure_whose_braced_word_tcl_ends_elsewhere_has_no_owner_and_no_text",
@@ -1021,7 +1021,7 @@
     {
       "name": "tcl-nested-procedure-is-an-owner",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        if canonical.nodes[slots.procedure.0].parent != Some(NodeId(0)) {\n",
+      "old": "        if canonical.nodes[words.procedure.0].parent != Some(NodeId(0)) {\n",
       "new": "        if false {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_nested_procedure_keeps_its_document_and_stays_pending",
@@ -1041,8 +1041,8 @@
     {
       "name": "tcl-dynamic-name-outranks-the-scan",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        } else if let Some(reason) = unlisted(index, slots, commands, budget)? {\n            Standing::Uncertain(reason)\n",
-      "new": "        } else if let Some(reason) = unlisted(index, slots, commands, budget)? {\n            if canonical.node(slots.name).kind_id() == Tcl::VariableSubstitution as u16 {\n                Standing::Uncertain(UnresolvedReason::Dynamic)\n            } else {\n                Standing::Uncertain(reason)\n            }\n",
+      "old": "        } else if let Some(reason) = unlisted(index, words, commands, budget)? {\n            Standing::Uncertain(reason)\n",
+      "new": "        } else if let Some(reason) = unlisted(index, words, commands, budget)? {\n            if canonical.node(words.name).kind_id() == Tcl::VariableSubstitution as u16 {\n                Standing::Uncertain(UnresolvedReason::Dynamic)\n            } else {\n                Standing::Uncertain(reason)\n            }\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_row_below_a_continued_line_is_no_procedure"
       ]
@@ -1063,8 +1063,8 @@
     {
       "name": "tcl-last-braced-word-answers-for-the-procedure",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "    for word in [slots.arguments, slots.body] {\n",
-      "new": "    for word in [slots.body, slots.body] {\n",
+      "old": "    for word in [words.arguments, words.body] {\n",
+      "new": "    for word in [words.body, words.body] {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads",
         "documentation::collector::tcl_tests::tcl_collection_observes_cancellation_in_its_loops",
@@ -1490,8 +1490,8 @@
     {
       "name": "tcl-braced-words-of-a-procedure-take-no-step",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "    for word in [slots.arguments, slots.body] {\n        budget.step()?;\n",
-      "new": "    for word in [slots.arguments, slots.body] {\n",
+      "old": "    for word in [words.arguments, words.body] {\n        budget.step()?;\n",
+      "new": "    for word in [words.arguments, words.body] {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads",
         "documentation::collector::tcl_tests::tcl_owner_test_reads_the_file_once_however_many_procedures_it_holds"
@@ -1519,8 +1519,8 @@
     {
       "name": "tcl-owner-test-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "        } else if parted(index, slots, budget).map_err(Into::into)? {\n            Standing::Parted\n        } else if let Some(reason) = unlisted(index, slots, commands, budget)? {\n",
-      "new": "        } else if crate::documentation::budget::infallible(parted(index, slots, &crate::documentation::budget::NoBudget)) {\n            Standing::Parted\n        } else if let Some(reason) = unlisted(index, slots, commands, &crate::documentation::budget::NoBudget)? {\n",
+      "old": "        } else if parted(index, words, budget).map_err(Into::into)? {\n            Standing::Parted\n        } else if let Some(reason) = unlisted(index, words, commands, budget)? {\n",
+      "new": "        } else if crate::documentation::budget::infallible(parted(index, words, &crate::documentation::budget::NoBudget)) {\n            Standing::Parted\n        } else if let Some(reason) = unlisted(index, words, commands, &crate::documentation::budget::NoBudget)? {\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads",
         "documentation::collector::tcl_tests::tcl_collection_observes_cancellation_in_its_loops",
@@ -1530,8 +1530,8 @@
     {
       "name": "tcl-standing-ignores-the-budget",
       "file": "big-code-analysis-ast/src/documentation/collector/tcl.rs",
-      "old": "    let standing = standing(index, &slots, commands, budget)?;\n",
-      "new": "    let standing = standing(index, &slots, commands, &crate::documentation::budget::NoBudget)?;\n",
+      "old": "    let standing = standing(index, &words, commands, budget)?;\n",
+      "new": "    let standing = standing(index, &words, commands, &crate::documentation::budget::NoBudget)?;\n",
       "expect": [
         "documentation::collector::tcl_tests::tcl_body_reader_charges_one_step_for_each_child_and_the_bytes_it_reads",
         "documentation::collector::tcl_tests::tcl_collection_observes_cancellation_in_its_loops",

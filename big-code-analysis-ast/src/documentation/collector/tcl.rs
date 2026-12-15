@@ -21,8 +21,9 @@ const OBSCURED: &str = "Recovered Tcl body rows may hold Ruff documentation";
 const TCLOO: &str = "TclOO method body documentation awaits source support";
 const PREAMBLE: &str = "Ruff namespace preamble awaits source documentation support";
 
-// A `proc` whose own words can be read, and its four children.
-pub(super) struct Slots {
+// The procedure node and the four words of its `proc` command, for a `proc`
+// whose own words can be read.
+pub(super) struct ProcedureWords {
     procedure: NodeId,
     keyword: NodeId,
     name: NodeId,
@@ -61,7 +62,7 @@ fn read(canonical: &CanonicalNodes<'_>, id: NodeId, kind: u16) -> bool {
 // and one body word, and only a `braced_word` starts and ends with a brace.
 // A recovery node deeper in the body does not count: `has_error()` of the
 // procedure is not asked.
-fn procedure_slots(canonical: &CanonicalNodes<'_>, procedure: NodeId) -> Option<Slots> {
+fn procedure_words(canonical: &CanonicalNodes<'_>, procedure: NodeId) -> Option<ProcedureWords> {
     let &[keyword, name, arguments, body] = canonical.children_of(procedure) else {
         return None;
     };
@@ -71,7 +72,7 @@ fn procedure_slots(canonical: &CanonicalNodes<'_>, procedure: NodeId) -> Option<
         && !canonical.node(arguments).has_error()
         && read(canonical, open, Tcl::LBRACE as u16)
         && read(canonical, close, Tcl::RBRACE as u16))
-    .then_some(Slots {
+    .then_some(ProcedureWords {
         procedure,
         keyword,
         name,
@@ -88,7 +89,7 @@ pub(super) fn body_rows<B: WorkBudget>(
     let between = index.canonical.children_of(body);
     let mut reader = BodyRows::new(index.source.bytes(), BODY_ROW_KINDS, budget);
     let mut rows = Rows::default();
-    // `procedure_slots` has shown that the first and the last child are the braces.
+    // `procedure_words` has shown that the first and the last child are the braces.
     for &child in &between[1..between.len() - 1] {
         budget.step()?;
         match reader.read(index.canonical.node(child), ruff_row)? {
@@ -110,11 +111,11 @@ pub(super) fn body_rows<B: WorkBudget>(
 // The count stops at the end of the node: an end behind it is elsewhere too.
 fn parted<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
-    slots: &Slots,
+    words: &ProcedureWords,
     budget: &B,
 ) -> Result<bool, B::Error> {
     let canonical = &index.canonical;
-    for word in [slots.arguments, slots.body] {
+    for word in [words.arguments, words.body] {
         budget.step()?;
         let std::ops::Range { start, end } = canonical.node(word).byte_range();
         let braced = canonical
@@ -135,7 +136,7 @@ fn parted<B: WorkBudget>(
 // hide the answer are a reason of their own.
 fn unlisted<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
-    slots: &Slots,
+    words: &ProcedureWords,
     commands: &mut CommandScan,
     budget: &B,
 ) -> Result<Option<UnresolvedReason>, SourceError> {
@@ -147,8 +148,8 @@ fn unlisted<B: WorkBudget>(
         )
     };
     let command = Command {
-        start: span(slots.procedure).0,
-        words: [slots.keyword, slots.name, slots.arguments, slots.body].map(span),
+        start: span(words.procedure).0,
+        words: [words.keyword, words.name, words.arguments, words.body].map(span),
         count: PROC_WORDS,
         expands: false,
     };
@@ -165,20 +166,20 @@ fn unlisted<B: WorkBudget>(
 // the file are a later unit's.
 fn standing<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
-    slots: &Slots,
+    words: &ProcedureWords,
     commands: &mut CommandScan,
     budget: &B,
 ) -> Result<Standing, SourceError> {
     let canonical = &index.canonical;
     Ok(
-        if canonical.nodes[slots.procedure.0].parent != Some(NodeId(0)) {
+        if canonical.nodes[words.procedure.0].parent != Some(NodeId(0)) {
             Standing::Pending
-        } else if parted(index, slots, budget).map_err(Into::into)? {
+        } else if parted(index, words, budget).map_err(Into::into)? {
             Standing::Parted
-        } else if let Some(reason) = unlisted(index, slots, commands, budget)? {
+        } else if let Some(reason) = unlisted(index, words, commands, budget)? {
             Standing::Uncertain(reason)
         } else {
-            match Tcl::from(canonical.node(slots.name).kind_id()) {
+            match Tcl::from(canonical.node(words.name).kind_id()) {
                 Tcl::SimpleWord => Standing::Owner,
                 Tcl::VariableSubstitution | Tcl::CommandSubstitution => {
                     Standing::Uncertain(UnresolvedReason::Dynamic)
@@ -196,17 +197,17 @@ pub(super) fn read_procedure<B: WorkBudget>(
     procedure: NodeId,
     commands: &mut CommandScan,
     budget: &B,
-) -> Result<Option<(Slots, Standing)>, SourceError> {
+) -> Result<Option<(ProcedureWords, Standing)>, SourceError> {
     let span = index.canonical.node(procedure).byte_range();
     let included = index
         .source
         .covers_with_budget(span, budget)
         .map_err(Into::into)?;
-    let Some(slots) = procedure_slots(&index.canonical, procedure).filter(|_| included) else {
+    let Some(words) = procedure_words(&index.canonical, procedure).filter(|_| included) else {
         return Ok(None);
     };
-    let standing = standing(index, &slots, commands, budget)?;
-    Ok(Some((slots, standing)))
+    let standing = standing(index, &words, commands, budget)?;
+    Ok(Some((words, standing)))
 }
 
 impl Builder<'_> {
@@ -221,7 +222,7 @@ impl Builder<'_> {
         self.ruff_close(id, budget)?;
         // Pending until the procedure proves to be an owner.
         self.index.canonical.nodes[id.0].projection = Projection::Pending;
-        let Some((slots, standing)) = read_procedure(&self.index, id, &mut self.commands, budget)?
+        let Some((words, standing)) = read_procedure(&self.index, id, &mut self.commands, budget)?
         else {
             return Ok(());
         };
@@ -236,19 +237,19 @@ impl Builder<'_> {
         };
         // In a body that Tcl ends elsewhere, a comment node is no evidence
         // of a comment: the body word carries the rows, and they get no text.
-        let carrier = (standing == Standing::Parted).then_some(slots.body);
-        self.ruff_document(&slots, unresolved, carrier, budget)
+        let carrier = (standing == Standing::Parted).then_some(words.body);
+        self.ruff_document(&words, unresolved, carrier, budget)
     }
 
     // Reads the body, and files one document for its rows if it has any.
     fn ruff_document(
         &mut self,
-        slots: &Slots,
+        words: &ProcedureWords,
         unresolved: Option<UnresolvedReason>,
         carrier: Option<NodeId>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
-        let (procedure, body) = (slots.procedure, slots.body);
+        let (procedure, body) = (words.procedure, words.body);
         let rows = body_rows(&self.index, body, budget)?;
         if let Some(recovery) = rows.obscured {
             let evidence = self.index.canonical.nodes[recovery.0].evidence;
