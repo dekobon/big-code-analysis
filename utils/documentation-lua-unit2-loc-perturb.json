@@ -8,7 +8,7 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_lua_unit2_sources_keep_their_loc_rows"
+    "documentation_lua_tagged_owner_projections_sources_keep_their_loc_rows"
   ],
   "cases": [
     {
@@ -17,7 +17,7 @@
       "old": "stats.dloc.lines.insert_range(first, last);",
       "new": "stats.dloc.lines.insert_range(first.saturating_sub(1), last.saturating_sub(1));",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_lua_unit2_sources_keep_their_loc_rows"
+        "metrics::loc::documentation_tests::documentation_lua_tagged_owner_projections_sources_keep_their_loc_rows"
       ]
     },
     {
@@ -26,7 +26,7 @@
       "old": "stats.dloc.lines.insert_range(first, last);",
       "new": "let _ = (first, last);",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_lua_unit2_sources_keep_their_loc_rows"
+        "metrics::loc::documentation_tests::documentation_lua_tagged_owner_projections_sources_keep_their_loc_rows"
       ]
     },
     {
@@ -35,7 +35,7 @@
       "old": "visits::record();",
       "new": "// visits::record();",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_lua_unit2_sources_keep_their_loc_rows"
+        "metrics::loc::documentation_tests::documentation_lua_tagged_owner_projections_sources_keep_their_loc_rows"
       ]
     },
     {
@@ -44,7 +44,7 @@
       "old": "renders::record();",
       "new": "// renders::record();",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_lua_unit2_sources_keep_their_loc_rows"
+        "metrics::loc::documentation_tests::documentation_lua_tagged_owner_projections_sources_keep_their_loc_rows"
       ]
     }
   ]

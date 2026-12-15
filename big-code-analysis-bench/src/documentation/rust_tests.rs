@@ -5,7 +5,7 @@ use big_code_analysis_ast::documentation::*;
 const RUST_LADDER: std::ops::Range<usize> = 46..57;
 
 #[test]
-fn rust_unit1_full_rungs_validate_source_text_maps_and_identity() {
+fn rust_literal_full_rungs_validate_source_text_maps_and_identity() {
     let probes = &REGISTRY[RUST_LADDER];
     assert_eq!(probes.len(), 11);
     for probe in probes {

@@ -141,7 +141,7 @@
       "file": "big-code-analysis-ast/src/documentation/streaming/markers.rs",
       "old": "            let Some(forward) = self\n                .forward\n                .ask::<R, B>(Some(index), node, request.context, ancestors, budget)\n                .map_err(Into::into)?\n            else {",
       "new": "            let Some(forward) =\n                R::forward(node, request.context, ancestors, budget).map_err(Into::into)?\n            else {",
-      "expect": ["documentation::collector::c_family_tests::c_unit2_selection_budget_has_two_sides_and_cancels_each_step"]
+      "expect": ["documentation::collector::c_family_tests::c_selection_budget_has_two_sides_and_cancels_each_step"]
     },
     {
       "name": "php-source-direction-keeps-range-context",

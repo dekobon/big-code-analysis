@@ -254,8 +254,8 @@
       "old": "            \"lexical_declaration\"\n                | \"variable_declaration\"",
       "new": "            \"variable_declaration\"",
       "expect": [
-        "documentation::collector::ts_tests::typescript_unit2_owner_forms",
-        "documentation::collector::ts_tests::tsx_unit2_owner_forms"
+        "documentation::collector::ts_tests::typescript_default_exports_namespaces_and_bindings_own_their_block",
+        "documentation::collector::ts_tests::tsx_default_exports_namespaces_and_bindings_own_their_block"
       ]
     },
     {

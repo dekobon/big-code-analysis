@@ -226,7 +226,7 @@
       "expect": [
         "documentation::collector::lua_tests::lua_blank_row_separates_two_blocks",
         "documentation::collector::lua_tests::lua_long_bracket_block_is_one_fragment_and_ends_its_run",
-        "documentation::collector::lua_tests::lua_unit2_local_and_return_owners_and_unrecognized_controls",
+        "documentation::collector::lua_tests::lua_local_and_return_owners_and_unrecognized_controls",
         "documentation::streaming::positional::tests::lua_plain_marked_first_file_and_later_contexts"
       ]
     },

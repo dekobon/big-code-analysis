@@ -941,12 +941,12 @@ fn promised_form_fixtures_match_their_expected_outcomes() {
                         };
                         // The fixture calls the function owner "f"; the index owns the whole
                         // function_definition, which starts with "def f".
-                        let mut unit1 = body.to_vec();
-                        for expected in &mut unit1 {
+                        let mut expected_documents = body.to_vec();
+                        for expected in &mut expected_documents {
                             assert_eq!(expected["owner"], "f", "{path}");
                             expected["owner"] = serde_json::json!("def f");
                         }
-                        check_form_documents(&index, &bytes, &unit1, path);
+                        check_form_documents(&index, &bytes, &expected_documents, path);
                         if path == "python-runs.py" {
                             // expected: one pending owner each for the `#: setting`
                             // comment (86..96) and the string after `x = 1` (103..114).

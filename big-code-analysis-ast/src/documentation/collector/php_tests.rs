@@ -1026,7 +1026,7 @@ fn php_grammar_shapes_the_unit_relies_on() {
 #[cfg(feature = "php")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn php_unit2_single_property_and_constant_slots() {
+fn php_single_property_and_constant_slots() {
     let rows: &[(&[u8], SlotRole, &str, &str)] = &[
         (
             b"<?php\nclass C {\n/** d */\npublic int $x = 1;\n}\n",
@@ -1174,7 +1174,7 @@ fn php_unit2_single_property_and_constant_slots() {
 
 #[cfg(feature = "php")]
 #[test]
-fn php_unit2_multiple_names_and_neighbors_stay_as_before() {
+fn php_multiple_names_remain_pending_while_single_names_have_slots() {
     // The two-name shapes pin today's pending result; the contract does not decide their owners.
     let source =
         b"<?php\nclass C {\n/** d */\npublic $a, $b = 2;\n/** e */\nconst A = 1, B = 2;\n}\n";
@@ -1279,7 +1279,7 @@ fn php_unit2_multiple_names_and_neighbors_stay_as_before() {
 
 #[cfg(feature = "php")]
 #[test]
-fn php_unit2_errors_keep_both_declaration_kinds_pending() {
+fn php_errors_keep_both_declaration_kinds_pending() {
     for source in [
         b"<?php\nclass C {\n/** d */\npublic $x = ;\n}\n".as_slice(),
         b"<?php\nclass C {\n/** d */\nconst K = ;\n}\n".as_slice(),
@@ -1359,7 +1359,7 @@ fn php_unit2_errors_keep_both_declaration_kinds_pending() {
 #[cfg(feature = "php")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn php_unit2_single_name_queries_and_excluded_gap() {
+fn php_single_name_queries_and_excluded_gap() {
     let source = b"<?php\nclass C {\n/** d */\npublic  $x = 1;\n}\n";
     let parser = clean(source);
     let declaration = node_at(&parser, "property_declaration", 25..40);
@@ -1507,7 +1507,7 @@ fn php_unit2_single_name_queries_and_excluded_gap() {
 
 #[cfg(feature = "php")]
 #[test]
-fn php_unit2_name_scan_charges_and_ignores_comments() {
+fn php_name_scan_charges_and_ignores_comments() {
     use super::projections::php_single_name;
     let source = b"<?php\nclass C {\n/** d */\nconst /* middle */ K /* right */ = 1;\n}\n";
     let parser = clean(source);
@@ -1562,7 +1562,7 @@ impl crate::documentation::budget::WorkBudget for PhpCounting {
 
 #[cfg(feature = "php")]
 #[test]
-fn php_unit2_child_budget_has_both_bounds() {
+fn php_child_budget_has_both_bounds() {
     use super::projections::php_single_name;
     for (source, kind, property, expected) in [
         (
@@ -1645,7 +1645,7 @@ fn php_unit2_child_budget_has_both_bounds() {
 
 #[cfg(feature = "php")]
 #[test]
-fn php_unit2_collection_charges_the_name_scan() {
+fn php_collection_charges_the_name_scan() {
     let width = 4100;
     let source = format!(
         "<?php\nclass C {{\n/** d */\npublic {}$x;\n}}\n",
@@ -1700,7 +1700,7 @@ fn php_unit2_collection_charges_the_name_scan() {
 
 #[cfg(feature = "php")]
 #[test]
-fn php_unit2_split_name_ranges_charge_source_pieces() {
+fn php_split_name_ranges_charge_source_pieces() {
     // Adjacent included ranges split the name without excluding a byte. Its 2,101
     // pieces require three budget checkpoints in the slot intersection alone.
     let source = format!(

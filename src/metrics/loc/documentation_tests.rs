@@ -8177,7 +8177,7 @@ fn documentation_elixir_source_and_loc_views_are_independent() {
 #[cfg(feature = "csharp")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn documentation_csharp_unit2_declarations_keep_loc_rows() {
+fn documentation_csharp_field_and_event_slots_declarations_keep_loc_rows() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
@@ -8291,7 +8291,7 @@ fn documentation_csharp_unit2_declarations_keep_loc_rows() {
 
 #[cfg(feature = "ruby")]
 #[test]
-fn documentation_ruby_unit2_loc_rows_stay_in_place() {
+fn documentation_ruby_visibility_wrappers_loc_rows_stay_in_place() {
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
     };
@@ -8345,7 +8345,7 @@ fn documentation_ruby_unit2_loc_rows_stay_in_place() {
 }
 #[cfg(feature = "php")]
 #[test]
-fn documentation_php_unit2_loc_guard_before_and_after_projection() {
+fn documentation_php_property_and_constant_slots_loc_guard_before_and_after_projection() {
     use big_code_analysis_ast::documentation::included_range_visits;
     use big_code_analysis_ast::documentation::streaming::markers::{
         evidence_built, stretches_collected,
@@ -8436,7 +8436,7 @@ fn documentation_php_unit2_loc_guard_before_and_after_projection() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn documentation_lua_unit2_sources_keep_their_loc_rows() {
+fn documentation_lua_tagged_owner_projections_sources_keep_their_loc_rows() {
     let rows = [
         LuaLocRow {
             name: "tagged_following_function",
@@ -8482,7 +8482,7 @@ fn documentation_lua_unit2_sources_keep_their_loc_rows() {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn documentation_ts_unit2_owners_do_not_change_loc_rows() {
+fn documentation_ts_owner_projections_owners_do_not_change_loc_rows() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::{AnyParser, documentation::*};
 
@@ -8566,7 +8566,7 @@ fn documentation_ts_unit2_owners_do_not_change_loc_rows() {
 
 #[cfg(feature = "groovy")]
 #[test]
-fn documentation_groovy_new_field_spellings_keep_loc_rows() {
+fn documentation_groovy_field_slots_keep_loc_rows() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::{AnyParser, documentation::*};
     let rows: [(&[u8], [u64; 6], &[usize]); 5] = [
@@ -8652,7 +8652,7 @@ fn documentation_groovy_new_field_spellings_keep_loc_rows() {
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 #[test]
-fn documentation_c_family_unit2_loc_rows_stay_independent() {
+fn documentation_c_family_gathering_trailing_and_linkage_loc_rows_stay_independent() {
     use big_code_analysis_ast::documentation::streaming::markers::evidence_built;
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,

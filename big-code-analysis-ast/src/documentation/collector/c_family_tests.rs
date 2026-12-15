@@ -1330,7 +1330,7 @@ fn objc_grammar_shapes_the_unit_relies_on() {
 // expected: forms.json has one three-fragment file document and one two-fragment
 // function document; quoted and CDATA commands alone have no document.
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
-fn unit2_quoted_fixture(language: LANG) {
+fn quoted_and_cdata_file_commands_alone_make_no_document(language: LANG) {
     let source = crate::test_support::documentation::source("doxygen-quoted.h");
     let source = source.as_slice();
     assert_eq!(clean(language, source).root_node().end_byte(), source.len());
@@ -1427,7 +1427,7 @@ fn unit2_quoted_fixture(language: LANG) {
 }
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
-fn unit2_gather_tail(language: LANG) {
+fn comment_after_a_file_gatherer_documents_the_next_declaration(language: LANG) {
     // expected: the first two comments gather as a file document; only the
     // last comment is bound forward to the prototype after the gatherer.
     assert_eq!(
@@ -1470,7 +1470,7 @@ fn unit2_gather_tail(language: LANG) {
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 #[allow(clippy::too_many_lines)]
-fn unit2_comma(language: LANG) {
+fn trailing_comment_after_comma_documents_preceding_enumerator(language: LANG) {
     // expected: the comma is an unnamed child of enumerator_list, and A is its
     // previous non-comment named sibling; the analogous variable remains pending.
     let parser = clean(language, b"enum E { A, /**< ta */ B };\n");
@@ -1675,7 +1675,7 @@ fn unit2_comma(language: LANG) {
 }
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
-fn unit2_linkage(language: LANG) {
+fn extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending(language: LANG) {
     let one = b"/** e */\nextern \"C\" void f(void);\n";
     assert_eq!(
         view(language, one),
@@ -1750,7 +1750,7 @@ fn unit2_linkage(language: LANG) {
 }
 
 #[cfg(any(feature = "cpp", feature = "mozcpp"))]
-fn unit2_template(language: LANG) {
+fn template_binds_its_inner_owner_and_forward_declarations_stay_pending(language: LANG) {
     // expected: the outer template remains the binding for every projected inner owner.
     for (source, owner, binding) in [
         (
@@ -1852,7 +1852,7 @@ fn unit2_template(language: LANG) {
 }
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
-fn unit2_recovered_enumerator(language: LANG) {
+fn trailing_enumerator_comment_survives_a_later_error(language: LANG) {
     // expected: the error after A does not damage A itself or the preceding comma.
     let source = b"enum E { A, /**< ta */ %% B };\n";
     let parser = AnyParser::parse(language, source.to_vec(), None, None).unwrap();
@@ -1877,7 +1877,7 @@ fn unit2_recovered_enumerator(language: LANG) {
 }
 
 #[cfg(any(feature = "cpp", feature = "mozcpp"))]
-fn unit2_recovered_wrappers(language: LANG) {
+fn recovered_template_and_linkage_wrappers_stay_pending(language: LANG) {
     for (source, wrapper, declaration, label) in [
         (
             b"/** t */\ntemplate <typename T> void f(%%);\n".as_slice(),
@@ -1920,7 +1920,7 @@ fn unit2_recovered_wrappers(language: LANG) {
 // string is invalid C/Objective-C. This pins today's grammar recovery, not
 // conformant source documentation or an intended @file attachment.
 #[cfg(any(feature = "c", feature = "objc"))]
-fn unit2_invalid_multiline_quote(language: LANG) {
+fn invalid_multiline_quote_recovers_a_file_document(language: LANG) {
     let (source, fragment, text_start, scope, declaration, root_len) = match language {
         LANG::C => (
             b"const char *s = \"\n/** @file */\nint f(void);\n\";\n".as_slice(),
@@ -1969,17 +1969,17 @@ fn unit2_invalid_multiline_quote(language: LANG) {
 
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_invalid_multiline_quote() {
-    unit2_invalid_multiline_quote(LANG::C);
+fn c_invalid_multiline_quote_recovers_a_file_document() {
+    invalid_multiline_quote_recovers_a_file_document(LANG::C);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_invalid_multiline_quote() {
-    unit2_invalid_multiline_quote(LANG::Objc);
+fn objc_invalid_multiline_quote_recovers_a_file_document() {
+    invalid_multiline_quote_recovers_a_file_document(LANG::Objc);
 }
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
-fn unit2_literal_boundaries(language: LANG) {
+fn file_commands_inside_literals_and_comments_publish_nothing(language: LANG) {
     let ordinary = b"const char *s = \"\\n/** @file */\\nint f(void);\\n\";\nint f(void);\n";
     let line = b"// /** @file */ int f(void);\nint f(void);\n";
     let block = b"/*\n/** @file * /\nint f(void);\n*/\nint f(void);\n";
@@ -1991,19 +1991,19 @@ fn unit2_literal_boundaries(language: LANG) {
 }
 
 #[cfg(any(feature = "cpp", feature = "mozcpp"))]
-fn unit2_cpp_raw_literal(language: LANG) {
+fn file_commands_inside_raw_strings_publish_nothing(language: LANG) {
     let source = b"const char *s = R\"(\n/** @file */\nint f(void);\n)\";\nint f(void);\n";
     assert_eq!(view(language, source), View::default());
 }
 
 #[cfg(feature = "objc")]
-fn unit2_objc_literal() {
+fn file_commands_inside_at_strings_publish_nothing() {
     let source = b"id s = @\"\\n/** @file */\\nint f(void);\\n\";\nint f(void);\n";
     assert_eq!(view(LANG::Objc, source), View::default());
 }
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
-fn unit2_line_gatherer_keeps_tail(language: LANG) {
+fn line_gatherer_keeps_tail(language: LANG) {
     // expected: Doxygen's adjacent /// row below @file belongs to the file, too;
     // the block after those rows is a separate declaration document.
     let source = b"/// head\n/// @file\n/// after\n/** tail */\nint f(void);\n";
@@ -2091,15 +2091,16 @@ fn unit2_line_gatherer_keeps_tail(language: LANG) {
     );
 }
 
+// Counts the steps of the enum-comma predecessor search, and can cancel at one of them.
 #[cfg(feature = "c")]
 #[derive(Default)]
-struct Unit2Counting {
+struct PredecessorCounting {
     steps: std::cell::Cell<usize>,
     fail_at: Option<usize>,
 }
 
 #[cfg(feature = "c")]
-impl crate::documentation::budget::WorkBudget for Unit2Counting {
+impl crate::documentation::budget::WorkBudget for PredecessorCounting {
     type Error = SourceError;
     // test-lang-gates: hand-written(c) — method belongs to the c-gated budget implementation.
     #[cfg(feature = "c")]
@@ -2125,7 +2126,7 @@ impl crate::documentation::budget::WorkBudget for Unit2Counting {
 
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_comma_budget_has_two_sides_and_cancels_each_step() {
+fn c_comma_budget_has_two_sides_and_cancels_each_step() {
     let source = b"enum E { A /* gap */, /**< ta */ B };\n";
     let parser = clean(LANG::C, source);
     let index = collect(
@@ -2140,10 +2141,10 @@ fn c_unit2_comma_budget_has_two_sides_and_cancels_each_step() {
         .canonical
         .lookup(crate::Node::from_tree_sitter(node_at(&parser, ",", 20..21)))
         .unwrap();
-    let predecessor = |budget: &Unit2Counting| {
+    let predecessor = |budget: &PredecessorCounting| {
         super::enum_comma_predecessor(&index.canonical, &index.source, comma, budget)
     };
-    let budget = Unit2Counting::default();
+    let budget = PredecessorCounting::default();
     let super::CommaPredecessor::Enumerator(owner) = predecessor(&budget).unwrap() else {
         panic!("the enumerator before the comment's comma owns it");
     };
@@ -2152,9 +2153,9 @@ fn c_unit2_comma_budget_has_two_sides_and_cancels_each_step() {
     // expected: comment and enumerator, one gap lookup, one earlier-sibling check.
     assert_eq!(steps, 4);
     for fail_at in 1..=steps {
-        let budget = Unit2Counting {
+        let budget = PredecessorCounting {
             fail_at: Some(fail_at),
-            ..Unit2Counting::default()
+            ..PredecessorCounting::default()
         };
         assert!(matches!(predecessor(&budget), Err(SourceError::Cancelled)));
         assert_eq!(budget.steps.get(), fail_at);
@@ -2163,69 +2164,69 @@ fn c_unit2_comma_budget_has_two_sides_and_cancels_each_step() {
 
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_quoted_fixture() {
-    unit2_quoted_fixture(LANG::C);
+fn c_quoted_and_cdata_file_commands_alone_make_no_document() {
+    quoted_and_cdata_file_commands_alone_make_no_document(LANG::C);
 }
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_gather_tail() {
-    unit2_gather_tail(LANG::C);
+fn c_comment_after_a_file_gatherer_documents_the_next_declaration() {
+    comment_after_a_file_gatherer_documents_the_next_declaration(LANG::C);
 }
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_comma() {
-    unit2_comma(LANG::C);
+fn c_trailing_comment_after_comma_documents_preceding_enumerator() {
+    trailing_comment_after_comma_documents_preceding_enumerator(LANG::C);
 }
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_linkage() {
-    unit2_linkage(LANG::C);
+fn c_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending() {
+    extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending(LANG::C);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_quoted_fixture() {
-    unit2_quoted_fixture(LANG::Cpp);
+fn cpp_quoted_and_cdata_file_commands_alone_make_no_document() {
+    quoted_and_cdata_file_commands_alone_make_no_document(LANG::Cpp);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_gather_tail() {
-    unit2_gather_tail(LANG::Cpp);
+fn cpp_comment_after_a_file_gatherer_documents_the_next_declaration() {
+    comment_after_a_file_gatherer_documents_the_next_declaration(LANG::Cpp);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_comma() {
-    unit2_comma(LANG::Cpp);
+fn cpp_trailing_comment_after_comma_documents_preceding_enumerator() {
+    trailing_comment_after_comma_documents_preceding_enumerator(LANG::Cpp);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_linkage() {
-    unit2_linkage(LANG::Cpp);
+fn cpp_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending() {
+    extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending(LANG::Cpp);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_template() {
-    unit2_template(LANG::Cpp);
+fn cpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending() {
+    template_binds_its_inner_owner_and_forward_declarations_stay_pending(LANG::Cpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_quoted_fixture() {
-    unit2_quoted_fixture(LANG::Mozcpp);
+fn mozcpp_quoted_and_cdata_file_commands_alone_make_no_document() {
+    quoted_and_cdata_file_commands_alone_make_no_document(LANG::Mozcpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_gather_tail() {
-    unit2_gather_tail(LANG::Mozcpp);
+fn mozcpp_comment_after_a_file_gatherer_documents_the_next_declaration() {
+    comment_after_a_file_gatherer_documents_the_next_declaration(LANG::Mozcpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_comma() {
-    unit2_comma(LANG::Mozcpp);
+fn mozcpp_trailing_comment_after_comma_documents_preceding_enumerator() {
+    trailing_comment_after_comma_documents_preceding_enumerator(LANG::Mozcpp);
 }
 // Compares the sibling grammars, so it needs both; inside the `mozcpp`-only tests above
 // it failed with `LanguageDisabled(Cpp)` on a `--features mozcpp` build.
 #[cfg(all(feature = "cpp", feature = "mozcpp"))]
 #[test]
-fn mozcpp_unit2_view_matches_cpp_on_the_shared_fixtures() {
+fn mozcpp_view_matches_cpp_on_the_shared_fixtures() {
     for source in [
         crate::test_support::documentation::source("doxygen-quoted.h"),
         b"enum E { A, /**< ta */ B };\n".to_vec(),
@@ -2240,131 +2241,131 @@ fn mozcpp_unit2_view_matches_cpp_on_the_shared_fixtures() {
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_linkage() {
-    unit2_linkage(LANG::Mozcpp);
+fn mozcpp_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending() {
+    extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending(LANG::Mozcpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_template() {
-    unit2_template(LANG::Mozcpp);
+fn mozcpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending() {
+    template_binds_its_inner_owner_and_forward_declarations_stay_pending(LANG::Mozcpp);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_quoted_fixture() {
-    unit2_quoted_fixture(LANG::Objc);
+fn objc_quoted_and_cdata_file_commands_alone_make_no_document() {
+    quoted_and_cdata_file_commands_alone_make_no_document(LANG::Objc);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_gather_tail() {
-    unit2_gather_tail(LANG::Objc);
+fn objc_comment_after_a_file_gatherer_documents_the_next_declaration() {
+    comment_after_a_file_gatherer_documents_the_next_declaration(LANG::Objc);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_comma() {
-    unit2_comma(LANG::Objc);
+fn objc_trailing_comment_after_comma_documents_preceding_enumerator() {
+    trailing_comment_after_comma_documents_preceding_enumerator(LANG::Objc);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_linkage() {
-    unit2_linkage(LANG::Objc);
+fn objc_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending() {
+    extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending(LANG::Objc);
 }
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_recovered_enumerator() {
-    unit2_recovered_enumerator(LANG::C);
+fn c_trailing_enumerator_comment_survives_a_later_error() {
+    trailing_enumerator_comment_survives_a_later_error(LANG::C);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_recovered_enumerator() {
-    unit2_recovered_enumerator(LANG::Cpp);
+fn cpp_trailing_enumerator_comment_survives_a_later_error() {
+    trailing_enumerator_comment_survives_a_later_error(LANG::Cpp);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_recovered_wrappers() {
-    unit2_recovered_wrappers(LANG::Cpp);
+fn cpp_recovered_template_and_linkage_wrappers_stay_pending() {
+    recovered_template_and_linkage_wrappers_stay_pending(LANG::Cpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_recovered_enumerator() {
-    unit2_recovered_enumerator(LANG::Mozcpp);
+fn mozcpp_trailing_enumerator_comment_survives_a_later_error() {
+    trailing_enumerator_comment_survives_a_later_error(LANG::Mozcpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_recovered_wrappers() {
-    unit2_recovered_wrappers(LANG::Mozcpp);
+fn mozcpp_recovered_template_and_linkage_wrappers_stay_pending() {
+    recovered_template_and_linkage_wrappers_stay_pending(LANG::Mozcpp);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_recovered_enumerator() {
-    unit2_recovered_enumerator(LANG::Objc);
+fn objc_trailing_enumerator_comment_survives_a_later_error() {
+    trailing_enumerator_comment_survives_a_later_error(LANG::Objc);
 }
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_literal_boundaries() {
-    unit2_literal_boundaries(LANG::C);
+fn c_file_commands_inside_literals_and_comments_publish_nothing() {
+    file_commands_inside_literals_and_comments_publish_nothing(LANG::C);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_literal_boundaries() {
-    unit2_literal_boundaries(LANG::Cpp);
+fn cpp_file_commands_inside_literals_and_comments_publish_nothing() {
+    file_commands_inside_literals_and_comments_publish_nothing(LANG::Cpp);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_cpp_raw_literal() {
-    unit2_cpp_raw_literal(LANG::Cpp);
+fn cpp_file_commands_inside_raw_strings_publish_nothing() {
+    file_commands_inside_raw_strings_publish_nothing(LANG::Cpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_literal_boundaries() {
-    unit2_literal_boundaries(LANG::Mozcpp);
+fn mozcpp_file_commands_inside_literals_and_comments_publish_nothing() {
+    file_commands_inside_literals_and_comments_publish_nothing(LANG::Mozcpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_cpp_raw_literal() {
-    unit2_cpp_raw_literal(LANG::Mozcpp);
+fn mozcpp_file_commands_inside_raw_strings_publish_nothing() {
+    file_commands_inside_raw_strings_publish_nothing(LANG::Mozcpp);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_literal_boundaries() {
-    unit2_literal_boundaries(LANG::Objc);
+fn objc_file_commands_inside_literals_and_comments_publish_nothing() {
+    file_commands_inside_literals_and_comments_publish_nothing(LANG::Objc);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_objc_literal() {
-    unit2_objc_literal();
+fn objc_file_commands_inside_at_strings_publish_nothing() {
+    file_commands_inside_at_strings_publish_nothing();
 }
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_line_gatherer_keeps_tail() {
-    unit2_line_gatherer_keeps_tail(LANG::C);
+fn c_line_gatherer_keeps_tail() {
+    line_gatherer_keeps_tail(LANG::C);
 }
 #[cfg(feature = "cpp")]
 #[test]
-fn cpp_unit2_line_gatherer_keeps_tail() {
-    unit2_line_gatherer_keeps_tail(LANG::Cpp);
+fn cpp_line_gatherer_keeps_tail() {
+    line_gatherer_keeps_tail(LANG::Cpp);
 }
 #[cfg(feature = "mozcpp")]
 #[test]
-fn mozcpp_unit2_line_gatherer_keeps_tail() {
-    unit2_line_gatherer_keeps_tail(LANG::Mozcpp);
+fn mozcpp_line_gatherer_keeps_tail() {
+    line_gatherer_keeps_tail(LANG::Mozcpp);
 }
 #[cfg(feature = "objc")]
 #[test]
-fn objc_unit2_line_gatherer_keeps_tail() {
-    unit2_line_gatherer_keeps_tail(LANG::Objc);
+fn objc_line_gatherer_keeps_tail() {
+    line_gatherer_keeps_tail(LANG::Objc);
 }
 
-// Count each new source-selection budget route apart from collection's other work.
+// Counts the steps and bytes one source selection charges, apart from collection's other work.
 #[cfg(feature = "c")]
 #[derive(Default)]
-struct Unit2SelectionCounting {
+struct SelectionCounting {
     steps: std::cell::Cell<usize>,
     byte_charges: std::cell::Cell<usize>,
     fail_at: Option<usize>,
 }
 
 #[cfg(feature = "c")]
-impl crate::documentation::budget::WorkBudget for Unit2SelectionCounting {
+impl crate::documentation::budget::WorkBudget for SelectionCounting {
     type Error = SourceError;
     // test-lang-gates: hand-written(c) — this method belongs to the c-only budget.
     #[cfg(feature = "c")]
@@ -2390,10 +2391,10 @@ impl crate::documentation::budget::WorkBudget for Unit2SelectionCounting {
 }
 
 #[cfg(feature = "c")]
-fn unit2_selection_with_budget<'s>(
+fn select_last_comment<'s>(
     parser: &'s AnyParser,
     context: &SourceContext<'s>,
-    budget: &Unit2SelectionCounting,
+    budget: &SelectionCounting,
 ) -> Result<Vec<crate::documentation::streaming::markers::MarkerRun<'s>>, SourceError> {
     let root = parser.root_node();
     let comment = root
@@ -2422,7 +2423,7 @@ fn unit2_selection_with_budget<'s>(
 
 #[cfg(feature = "c")]
 #[test]
-fn c_unit2_selection_budget_has_two_sides_and_cancels_each_step() {
+fn c_selection_budget_has_two_sides_and_cancels_each_step() {
     for source in [
         b"/** head */\n/** @file */\n/** tail */\nint f(void);\n".as_slice(),
         b"/// head\n/// @file\n/// after\n/** tail */\nint f(void);\n".as_slice(),
@@ -2430,9 +2431,9 @@ fn c_unit2_selection_budget_has_two_sides_and_cancels_each_step() {
         let parser = AnyParser::parse(LANG::C, source.to_vec(), None, None).unwrap();
         assert!(!parser.ts_tree().root_node().has_error());
         let context = SourceContext::new(parser.ts_tree(), parser.code());
-        let budget = Unit2SelectionCounting::default();
+        let budget = SelectionCounting::default();
         let calls = crate::lang_helpers::doxygen::structural_calls::observed();
-        let result = unit2_selection_with_budget(&parser, &context, &budget).unwrap();
+        let result = select_last_comment(&parser, &context, &budget).unwrap();
         let calls = crate::lang_helpers::doxygen::structural_calls::observed() - calls;
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].target.unwrap().node().kind(), "declaration");
@@ -2471,13 +2472,13 @@ fn c_unit2_selection_budget_has_two_sides_and_cancels_each_step() {
         let bytes = if source.starts_with(b"///") { 87 } else { 78 };
         assert_eq!(budget.byte_charges.get(), bytes);
         for fail_at in 1..=steps {
-            let probe = Unit2SelectionCounting {
+            let probe = SelectionCounting {
                 fail_at: Some(fail_at),
-                ..Unit2SelectionCounting::default()
+                ..SelectionCounting::default()
             };
             assert!(
                 matches!(
-                    unit2_selection_with_budget(&parser, &context, &probe),
+                    select_last_comment(&parser, &context, &probe),
                     Err(SourceError::Cancelled)
                 ),
                 "{fail_at}"

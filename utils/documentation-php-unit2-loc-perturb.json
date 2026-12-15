@@ -9,7 +9,7 @@
     "--features",
     "php",
     "--lib",
-    "documentation_php_unit2_loc_guard"
+    "documentation_php_property_and_constant_slots_loc_guard"
   ],
   "cases": [
     {
@@ -18,7 +18,7 @@
       "old": "(b\"<?php\\nclass C {\\n    /** d */\\n    public $p;\\n}\\n\", [5, 4, 1, 1, 0, 1], &[2]),",
       "new": "(b\"<?php\\nclass C {\\n    /** d */\\n    public $p;\\n}\\n\", [5, 4, 1, 1, 0, 0], &[2]),",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_php_unit2_loc_guard_before_and_after_projection"
+        "metrics::loc::documentation_tests::documentation_php_property_and_constant_slots_loc_guard_before_and_after_projection"
       ]
     }
   ]

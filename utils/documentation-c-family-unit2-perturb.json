@@ -18,18 +18,18 @@
       "old": "        let gathered = if binding.gathers.is_some() {\n            if matches!(end, StretchEnd::AtTarget { .. }) {",
       "new": "        let gathered = if binding.gathers.is_some() && !matches!(end, StretchEnd::AtTarget { .. }) {\n            if matches!(end, StretchEnd::AtTarget { .. }) {",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::cpp_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::mozcpp_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::objc_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::c_unit2_gather_tail",
-        "documentation::collector::c_family_tests::cpp_unit2_gather_tail",
-        "documentation::collector::c_family_tests::mozcpp_unit2_gather_tail",
-        "documentation::collector::c_family_tests::objc_unit2_gather_tail",
-        "documentation::collector::c_family_tests::c_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::cpp_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::mozcpp_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::objc_unit2_line_gatherer_keeps_tail"
+        "documentation::collector::c_family_tests::c_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::cpp_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::mozcpp_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::objc_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::c_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::cpp_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::mozcpp_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::objc_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::c_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::cpp_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::mozcpp_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::objc_line_gatherer_keeps_tail"
       ]
     },
     {
@@ -38,14 +38,14 @@
       "old": "            &stretch[bound_offset..],",
       "new": "            stretch,",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::cpp_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::mozcpp_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::objc_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::c_unit2_gather_tail",
-        "documentation::collector::c_family_tests::cpp_unit2_gather_tail",
-        "documentation::collector::c_family_tests::mozcpp_unit2_gather_tail",
-        "documentation::collector::c_family_tests::objc_unit2_gather_tail"
+        "documentation::collector::c_family_tests::c_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::cpp_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::mozcpp_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::objc_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::c_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::cpp_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::mozcpp_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::objc_comment_after_a_file_gatherer_documents_the_next_declaration"
       ]
     },
     {
@@ -54,18 +54,18 @@
       "old": "        kept.append(&mut bound.nodes);",
       "new": "        kept.clear();\n        kept.append(&mut bound.nodes);",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::cpp_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::mozcpp_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::objc_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::c_unit2_gather_tail",
-        "documentation::collector::c_family_tests::cpp_unit2_gather_tail",
-        "documentation::collector::c_family_tests::mozcpp_unit2_gather_tail",
-        "documentation::collector::c_family_tests::objc_unit2_gather_tail",
-        "documentation::collector::c_family_tests::c_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::cpp_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::mozcpp_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::objc_unit2_line_gatherer_keeps_tail"
+        "documentation::collector::c_family_tests::c_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::cpp_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::mozcpp_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::objc_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::c_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::cpp_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::mozcpp_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::objc_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::c_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::cpp_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::mozcpp_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::objc_line_gatherer_keeps_tail"
       ]
     },
     {
@@ -74,18 +74,18 @@
       "old": "self.bound.is_none() || index < self.bound_offset",
       "new": "true",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::cpp_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::mozcpp_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::objc_unit2_quoted_fixture",
-        "documentation::collector::c_family_tests::c_unit2_gather_tail",
-        "documentation::collector::c_family_tests::cpp_unit2_gather_tail",
-        "documentation::collector::c_family_tests::mozcpp_unit2_gather_tail",
-        "documentation::collector::c_family_tests::objc_unit2_gather_tail",
-        "documentation::collector::c_family_tests::c_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::cpp_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::mozcpp_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::objc_unit2_line_gatherer_keeps_tail"
+        "documentation::collector::c_family_tests::c_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::cpp_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::mozcpp_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::objc_quoted_and_cdata_file_commands_alone_make_no_document",
+        "documentation::collector::c_family_tests::c_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::cpp_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::mozcpp_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::objc_comment_after_a_file_gatherer_documents_the_next_declaration",
+        "documentation::collector::c_family_tests::c_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::cpp_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::mozcpp_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::objc_line_gatherer_keeps_tail"
       ]
     },
     {
@@ -94,14 +94,14 @@
       "old": "&& self.index.canonical.node(comma).kind() == \",\"",
       "new": "&& self.index.canonical.node(comma).kind() == \";\"",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_comma",
-        "documentation::collector::c_family_tests::cpp_unit2_comma",
-        "documentation::collector::c_family_tests::mozcpp_unit2_comma",
-        "documentation::collector::c_family_tests::objc_unit2_comma",
-        "documentation::collector::c_family_tests::c_unit2_recovered_enumerator",
-        "documentation::collector::c_family_tests::cpp_unit2_recovered_enumerator",
-        "documentation::collector::c_family_tests::mozcpp_unit2_recovered_enumerator",
-        "documentation::collector::c_family_tests::objc_unit2_recovered_enumerator"
+        "documentation::collector::c_family_tests::c_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::cpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::mozcpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::objc_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::c_trailing_enumerator_comment_survives_a_later_error",
+        "documentation::collector::c_family_tests::cpp_trailing_enumerator_comment_survives_a_later_error",
+        "documentation::collector::c_family_tests::mozcpp_trailing_enumerator_comment_survives_a_later_error",
+        "documentation::collector::c_family_tests::objc_trailing_enumerator_comment_survives_a_later_error"
       ]
     },
     {
@@ -110,10 +110,10 @@
       "old": "node(parent).kind() == \"enumerator_list\"",
       "new": "node(parent).kind() == \"declaration\"",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_comma",
-        "documentation::collector::c_family_tests::cpp_unit2_comma",
-        "documentation::collector::c_family_tests::mozcpp_unit2_comma",
-        "documentation::collector::c_family_tests::objc_unit2_comma"
+        "documentation::collector::c_family_tests::c_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::cpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::mozcpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::objc_trailing_comment_after_comma_documents_preceding_enumerator"
       ]
     },
     {
@@ -122,10 +122,10 @@
       "old": "                    && crate::lang_helpers::doxygen::doxygen_member_after(\n                        &self.index.source.bytes()[member.node.node().byte_range()],\n                    )\n",
       "new": "                    && crate::lang_helpers::doxygen::doxygen_member_after(\n                        &self.index.source.bytes()[member.node.node().byte_range()],\n                    )\n                    && !self.index.source.bytes()[member.node.node().byte_range()].starts_with(b\"/*!<\")\n",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_comma",
-        "documentation::collector::c_family_tests::cpp_unit2_comma",
-        "documentation::collector::c_family_tests::mozcpp_unit2_comma",
-        "documentation::collector::c_family_tests::objc_unit2_comma"
+        "documentation::collector::c_family_tests::c_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::cpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::mozcpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::objc_trailing_comment_after_comma_documents_preceding_enumerator"
       ]
     },
     {
@@ -134,10 +134,10 @@
       "old": "b\"enum E { A = foo(bar(1, /**< nested */ 2)), B };\\n\".as_slice()",
       "new": "b\"enum E { A = foo(1, /**< nested */ 2), B };\\n\".as_slice()",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_comma",
-        "documentation::collector::c_family_tests::cpp_unit2_comma",
-        "documentation::collector::c_family_tests::mozcpp_unit2_comma",
-        "documentation::collector::c_family_tests::objc_unit2_comma"
+        "documentation::collector::c_family_tests::c_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::cpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::mozcpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::objc_trailing_comment_after_comma_documents_preceding_enumerator"
       ]
     },
     {
@@ -146,12 +146,12 @@
       "old": "        Profile::Doxygen => matches!(kind, \"template_declaration\" | \"linkage_specification\"),",
       "new": "        Profile::Doxygen => false,",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_linkage",
-        "documentation::collector::c_family_tests::cpp_unit2_linkage",
-        "documentation::collector::c_family_tests::mozcpp_unit2_linkage",
-        "documentation::collector::c_family_tests::objc_unit2_linkage",
-        "documentation::collector::c_family_tests::cpp_unit2_template",
-        "documentation::collector::c_family_tests::mozcpp_unit2_template"
+        "documentation::collector::c_family_tests::c_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::cpp_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::mozcpp_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::objc_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::cpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending",
+        "documentation::collector::c_family_tests::mozcpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending"
       ]
     },
     {
@@ -160,8 +160,8 @@
       "old": "\"template\" | \"template_parameter_list\" | \"requires_clause\"",
       "new": "\"template\" | \"requires_clause\"",
       "expect": [
-        "documentation::collector::c_family_tests::cpp_unit2_template",
-        "documentation::collector::c_family_tests::mozcpp_unit2_template"
+        "documentation::collector::c_family_tests::cpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending",
+        "documentation::collector::c_family_tests::mozcpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending"
       ]
     },
     {
@@ -170,10 +170,10 @@
       "old": "&& matches!(kind, \"extern\" | \"string_literal\")",
       "new": "&& kind == \"extern\"",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_linkage",
-        "documentation::collector::c_family_tests::cpp_unit2_linkage",
-        "documentation::collector::c_family_tests::mozcpp_unit2_linkage",
-        "documentation::collector::c_family_tests::objc_unit2_linkage"
+        "documentation::collector::c_family_tests::c_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::cpp_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::mozcpp_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::objc_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending"
       ]
     },
     {
@@ -182,8 +182,8 @@
       "old": "                if kind == \"comment\"",
       "new": "                if kind == \"not_a_comment\"",
       "expect": [
-        "documentation::collector::c_family_tests::cpp_unit2_template",
-        "documentation::collector::c_family_tests::mozcpp_unit2_template"
+        "documentation::collector::c_family_tests::cpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending",
+        "documentation::collector::c_family_tests::mozcpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending"
       ]
     },
     {
@@ -192,10 +192,10 @@
       "old": ".unwrap_or(gatherer);",
       "new": ".unwrap_or(gatherer);\n                let end_gathered = gatherer;",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::cpp_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::mozcpp_unit2_line_gatherer_keeps_tail",
-        "documentation::collector::c_family_tests::objc_unit2_line_gatherer_keeps_tail"
+        "documentation::collector::c_family_tests::c_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::cpp_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::mozcpp_line_gatherer_keeps_tail",
+        "documentation::collector::c_family_tests::objc_line_gatherer_keeps_tail"
       ]
     },
     {
@@ -204,7 +204,7 @@
       "old": "            if matches!(end, StretchEnd::AtTarget { .. }) {\n                budget.step()?;\n            }\n",
       "new": "",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_selection_budget_has_two_sides_and_cancels_each_step"
+        "documentation::collector::c_family_tests::c_selection_budget_has_two_sides_and_cancels_each_step"
       ]
     },
     {
@@ -213,7 +213,7 @@
       "old": "work::position(stretch, |node| Ok(node.id() == end_gathered.id()), budget)?",
       "new": "crate::documentation::budget::infallible(work::position(stretch, |node| Ok(node.id() == end_gathered.id()), &crate::documentation::budget::NoBudget))",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_selection_budget_has_two_sides_and_cancels_each_step"
+        "documentation::collector::c_family_tests::c_selection_budget_has_two_sides_and_cancels_each_step"
       ]
     },
     {
@@ -222,7 +222,7 @@
       "old": "    for (at, &sibling) in before.iter().enumerate().rev() {\n        budget.step()?;\n",
       "new": "    for (at, &sibling) in before.iter().enumerate().rev() {\n",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_comma_budget_has_two_sides_and_cancels_each_step"
+        "documentation::collector::c_family_tests::c_comma_budget_has_two_sides_and_cancels_each_step"
       ]
     },
     {
@@ -231,10 +231,10 @@
       "old": "        if !source.covers_with_budget(node.end_byte()..comma_start, budget)? {",
       "new": "        if false && !source.covers_with_budget(node.end_byte()..comma_start, budget)? {",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_comma",
-        "documentation::collector::c_family_tests::cpp_unit2_comma",
-        "documentation::collector::c_family_tests::mozcpp_unit2_comma",
-        "documentation::collector::c_family_tests::objc_unit2_comma"
+        "documentation::collector::c_family_tests::c_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::cpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::mozcpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::objc_trailing_comment_after_comma_documents_preceding_enumerator"
       ]
     },
     {
@@ -243,10 +243,10 @@
       "old": "        if node.kind() == \"comment\" {\n            continue;\n        }\n",
       "new": "        if false {\n            continue;\n        }\n",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_comma",
-        "documentation::collector::c_family_tests::cpp_unit2_comma",
-        "documentation::collector::c_family_tests::mozcpp_unit2_comma",
-        "documentation::collector::c_family_tests::objc_unit2_comma"
+        "documentation::collector::c_family_tests::c_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::cpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::mozcpp_trailing_comment_after_comma_documents_preceding_enumerator",
+        "documentation::collector::c_family_tests::objc_trailing_comment_after_comma_documents_preceding_enumerator"
       ]
     },
     {
@@ -255,10 +255,10 @@
       "old": "                if node.kind() == \"linkage_specification\" && kind == \"declaration_list\" {",
       "new": "                if node.kind() == \"linkage_specification\" && kind == \"declaration_list\" {\n                    self.index.canonical.nodes[id.0].projection = Projection::Unsupported;",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_linkage",
-        "documentation::collector::c_family_tests::cpp_unit2_linkage",
-        "documentation::collector::c_family_tests::mozcpp_unit2_linkage",
-        "documentation::collector::c_family_tests::objc_unit2_linkage"
+        "documentation::collector::c_family_tests::c_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::cpp_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::mozcpp_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending",
+        "documentation::collector::c_family_tests::objc_extern_linkage_binds_one_inner_declaration_and_leaves_a_list_pending"
       ]
     },
     {
@@ -267,10 +267,10 @@
       "old": "        return Ok(CommaPredecessor::Enumerator(sibling));",
       "new": "        return Ok(CommaPredecessor::Unreadable);",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_recovered_enumerator",
-        "documentation::collector::c_family_tests::cpp_unit2_recovered_enumerator",
-        "documentation::collector::c_family_tests::mozcpp_unit2_recovered_enumerator",
-        "documentation::collector::c_family_tests::objc_unit2_recovered_enumerator"
+        "documentation::collector::c_family_tests::c_trailing_enumerator_comment_survives_a_later_error",
+        "documentation::collector::c_family_tests::cpp_trailing_enumerator_comment_survives_a_later_error",
+        "documentation::collector::c_family_tests::mozcpp_trailing_enumerator_comment_survives_a_later_error",
+        "documentation::collector::c_family_tests::objc_trailing_enumerator_comment_survives_a_later_error"
       ]
     },
     {
@@ -279,8 +279,8 @@
       "old": "        if node.has_error()\n            || node.is_missing()",
       "new": "        if false && node.has_error()\n            || node.is_missing()",
       "expect": [
-        "documentation::collector::c_family_tests::cpp_unit2_recovered_wrappers",
-        "documentation::collector::c_family_tests::mozcpp_unit2_recovered_wrappers"
+        "documentation::collector::c_family_tests::cpp_recovered_template_and_linkage_wrappers_stay_pending",
+        "documentation::collector::c_family_tests::mozcpp_recovered_template_and_linkage_wrappers_stay_pending"
       ]
     },
     {
@@ -289,10 +289,10 @@
       "old": "let ordinary = b\"const char *s = \\\"\\\\n/** @file */\\\\nint f(void);\\\\n\\\";\\nint f(void);\\n\";",
       "new": "let ordinary = b\"/** @file */\\nint f(void);\\n\";",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_literal_boundaries",
-        "documentation::collector::c_family_tests::cpp_unit2_literal_boundaries",
-        "documentation::collector::c_family_tests::mozcpp_unit2_literal_boundaries",
-        "documentation::collector::c_family_tests::objc_unit2_literal_boundaries"
+        "documentation::collector::c_family_tests::c_file_commands_inside_literals_and_comments_publish_nothing",
+        "documentation::collector::c_family_tests::cpp_file_commands_inside_literals_and_comments_publish_nothing",
+        "documentation::collector::c_family_tests::mozcpp_file_commands_inside_literals_and_comments_publish_nothing",
+        "documentation::collector::c_family_tests::objc_file_commands_inside_literals_and_comments_publish_nothing"
       ]
     },
     {
@@ -301,8 +301,8 @@
       "old": "let source = b\"const char *s = R\\\"(\\n/** @file */\\nint f(void);\\n)\\\";\\nint f(void);\\n\";",
       "new": "let source = b\"/** @file */\\nint f(void);\\n\";",
       "expect": [
-        "documentation::collector::c_family_tests::cpp_unit2_cpp_raw_literal",
-        "documentation::collector::c_family_tests::mozcpp_unit2_cpp_raw_literal"
+        "documentation::collector::c_family_tests::cpp_file_commands_inside_raw_strings_publish_nothing",
+        "documentation::collector::c_family_tests::mozcpp_file_commands_inside_raw_strings_publish_nothing"
       ]
     },
     {
@@ -311,7 +311,7 @@
       "old": "let source = b\"id s = @\\\"\\\\n/** @file */\\\\nint f(void);\\\\n\\\";\\nint f(void);\\n\";",
       "new": "let source = b\"/** @file */\\nint f(void);\\n\";",
       "expect": [
-        "documentation::collector::c_family_tests::objc_unit2_objc_literal"
+        "documentation::collector::c_family_tests::objc_file_commands_inside_at_strings_publish_nothing"
       ]
     },
     {
@@ -320,7 +320,7 @@
       "old": "b\"const char *s = \\\"\\n/** @file */\\nint f(void);\\n\\\";\\n\"",
       "new": "b\"const char *s = \\\"\\\\n/** @file */\\\\nint f(void);\\\\n\\\";\\n\"",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_invalid_multiline_quote"
+        "documentation::collector::c_family_tests::c_invalid_multiline_quote_recovers_a_file_document"
       ]
     },
     {
@@ -329,7 +329,7 @@
       "old": "b\"id s = @\\\"\\n/** @file */\\nint f(void);\\n\\\";\\n\"",
       "new": "b\"id s = @\\\"\\\\n/** @file */\\\\nint f(void);\\\\n\\\";\\n\"",
       "expect": [
-        "documentation::collector::c_family_tests::objc_unit2_invalid_multiline_quote"
+        "documentation::collector::c_family_tests::objc_invalid_multiline_quote_recovers_a_file_document"
       ]
     },
     {
@@ -338,8 +338,8 @@
       "old": "\"template\" | \"template_parameter_list\" | \"requires_clause\"",
       "new": "\"template\" | \"template_parameter_list\"",
       "expect": [
-        "documentation::collector::c_family_tests::cpp_unit2_template",
-        "documentation::collector::c_family_tests::mozcpp_unit2_template"
+        "documentation::collector::c_family_tests::cpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending",
+        "documentation::collector::c_family_tests::mozcpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending"
       ]
     },
     {
@@ -348,7 +348,7 @@
       "old": "                if previous.is_error() {\n                    return Ok(CommaPredecessor::Unreadable);",
       "new": "                if false && previous.is_error() {\n                    return Ok(CommaPredecessor::Unreadable);",
       "expect": [
-        "documentation::collector::c_family_tests::c_unit2_comma"
+        "documentation::collector::c_family_tests::c_trailing_comment_after_comma_documents_preceding_enumerator"
       ]
     },
     {
@@ -357,8 +357,8 @@
       "old": "                    if self.index.profile != Some(Profile::Doxygen) {\n                        self.index.canonical.nodes[id.0].projection = Projection::Unsupported;\n                    }",
       "new": "                    self.index.canonical.nodes[id.0].projection = Projection::Unsupported;",
       "expect": [
-        "documentation::collector::c_family_tests::cpp_unit2_template",
-        "documentation::collector::c_family_tests::mozcpp_unit2_template"
+        "documentation::collector::c_family_tests::cpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending",
+        "documentation::collector::c_family_tests::mozcpp_template_binds_its_inner_owner_and_forward_declarations_stay_pending"
       ]
     }
   ]

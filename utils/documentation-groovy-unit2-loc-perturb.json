@@ -8,7 +8,7 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_groovy_new_field_spellings_keep_loc_rows"
+    "documentation_groovy_field_slots_keep_loc_rows"
   ],
   "cases": [
     {
@@ -17,7 +17,7 @@
       "old": "                add_comment_lines::<Self>(node, code, ancestors, stats);",
       "new": "                let _ = (node, code, ancestors, stats);",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_groovy_new_field_spellings_keep_loc_rows"
+        "metrics::loc::documentation_tests::documentation_groovy_field_slots_keep_loc_rows"
       ]
     }
   ]

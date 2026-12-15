@@ -17,7 +17,7 @@
       "old": "profile == Profile::Ldoc && draft.target.is_some() && !structural_tag",
       "new": "false && draft.target.is_some() && !structural_tag",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_tagged_run_keeps_following_item"
+        "documentation::collector::lua_tests::lua_tagged_run_keeps_following_item"
       ]
     },
     {
@@ -26,7 +26,7 @@
       "old": "if name == structural {\n            return Ok(true);",
       "new": "if false && name == structural {\n            return Ok(true);",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_tagged_run_keeps_following_item"
+        "documentation::collector::lua_tests::lua_tagged_run_keeps_following_item"
       ]
     },
     {
@@ -35,7 +35,7 @@
       "old": "for line in scan::lines(body, budget) {\n        budget.step()?;\n        found |= standalone_line_tag",
       "new": "for line in scan::lines(body, budget) {\n        found |= standalone_line_tag",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_tag_classifier_charges_lines_comparisons_and_cancels"
+        "documentation::collector::lua_tests::lua_tag_classifier_charges_lines_comparisons_and_cancels"
       ]
     },
     {
@@ -44,7 +44,7 @@
       "old": "budget.bytes(name.len().max(structural.len()))?;",
       "new": "let _ = budget;",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_tag_classifier_charges_lines_comparisons_and_cancels"
+        "documentation::collector::lua_tests::lua_tag_classifier_charges_lines_comparisons_and_cancels"
       ]
     },
     {
@@ -53,9 +53,9 @@
       "old": "\"field\" => {\n                if let Some(name)",
       "new": "\"not_a_field\" => {\n                if let Some(name)",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_field_has_one_named_slot_and_other_forms_remain_pending",
-        "documentation::collector::lua_tests::lua_unit2_two_documents_keep_distinct_field_slots",
-        "documentation::collector::lua_tests::lua_unit2_field_slot_loop_observes_collection_budget_cancellation"
+        "documentation::collector::lua_tests::lua_field_has_one_named_slot_and_other_forms_remain_pending",
+        "documentation::collector::lua_tests::lua_two_documents_keep_distinct_field_slots",
+        "documentation::collector::lua_tests::lua_field_slot_loop_observes_collection_budget_cancellation"
       ]
     },
     {
@@ -64,7 +64,7 @@
       "old": "self.slots(id, SlotRole::Field, vec![name], budget)?;",
       "new": "self.slots(id, SlotRole::Field, vec![id], budget)?;",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_field_has_one_named_slot_and_other_forms_remain_pending"
+        "documentation::collector::lua_tests::lua_field_has_one_named_slot_and_other_forms_remain_pending"
       ]
     },
     {
@@ -73,7 +73,7 @@
       "old": "for &child in canonical.children_of(field) {\n        budget.step()?;",
       "new": "for &child in canonical.children_of(field) {\n        let _ = budget;",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_field_name_scan_charges_and_skips_comment"
+        "documentation::collector::lua_tests::lua_field_name_scan_charges_and_skips_comment"
       ]
     },
     {
@@ -82,7 +82,7 @@
       "old": "\"assignment_statement\" | \"variable_declaration\" => {",
       "new": "\"assignment_statement\" => {",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_local_and_return_owners_and_unrecognized_controls"
+        "documentation::collector::lua_tests::lua_local_and_return_owners_and_unrecognized_controls"
       ]
     },
     {
@@ -91,9 +91,9 @@
       "old": "\"assignment_statement\" | \"variable_declaration\" => {",
       "new": "\"variable_declaration\" => {",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_local_and_return_owners_and_unrecognized_controls",
-        "documentation::collector::lua_tests::lua_unit2_nonroot_wrapper_binds_the_block_and_owns_the_first_statement",
-        "documentation::collector::lua_tests::lua_unit2_excluded_name_and_comment_gap_do_not_attach",
+        "documentation::collector::lua_tests::lua_local_and_return_owners_and_unrecognized_controls",
+        "documentation::collector::lua_tests::lua_nonroot_wrapper_binds_the_block_and_owns_the_first_statement",
+        "documentation::collector::lua_tests::lua_excluded_name_and_comment_gap_do_not_attach",
         "documentation::collector::cross_language_tests::lua_first_statement_owner_never_redirects_to_later_function"
       ]
     },
@@ -103,7 +103,7 @@
       "old": "\"return_statement\" => {\n                self.add_owner",
       "new": "\"return_unprojected\" => {\n                self.add_owner",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_local_and_return_owners_and_unrecognized_controls"
+        "documentation::collector::lua_tests::lua_local_and_return_owners_and_unrecognized_controls"
       ]
     },
     {
@@ -112,7 +112,7 @@
       "old": "    for &child in canonical.children_of(declaration) {\n        budget.step()?;\n        let child_kind",
       "new": "    for &child in canonical.children_of(declaration) {\n        let _ = budget;\n        let child_kind",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_name_scan_charges_and_can_cancel_at_each_child"
+        "documentation::collector::lua_tests::lua_name_scan_charges_and_can_cancel_at_each_child"
       ]
     },
     {
@@ -121,7 +121,7 @@
       "old": "for &child in canonical.children_of(list) {\n        budget.step()?;",
       "new": "for &child in canonical.children_of(list) {\n        let _ = budget;",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_name_scan_charges_and_can_cancel_at_each_child"
+        "documentation::collector::lua_tests::lua_name_scan_charges_and_can_cancel_at_each_child"
       ]
     },
     {
@@ -130,8 +130,8 @@
       "old": "if child_kind == \"comment\" || !canonical.node(child).is_named() {",
       "new": "if child_kind == \"comment\" { return Ok(None); }\n        if !canonical.node(child).is_named() {",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_name_scan_charges_and_can_cancel_at_each_child",
-        "documentation::collector::lua_tests::lua_unit2_local_and_return_owners_and_unrecognized_controls"
+        "documentation::collector::lua_tests::lua_name_scan_charges_and_can_cancel_at_each_child",
+        "documentation::collector::lua_tests::lua_local_and_return_owners_and_unrecognized_controls"
       ]
     },
     {
@@ -140,7 +140,7 @@
       "old": "if node.has_error()\n            || node.is_missing()",
       "new": "if (node.has_error() && self.index.profile != Some(Profile::Ldoc))\n            || node.is_missing()",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved"
+        "documentation::collector::lua_tests::lua_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved"
       ]
     },
     {
@@ -149,7 +149,7 @@
       "old": "    if decision.selection == RunSelection::Unattached\n        && !request.retain_unbound\n        && !request.retain_directives\n    {",
       "new": "    if decision.selection == RunSelection::Unattached {",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_two_unbound_candidates_need_explicit_retention"
+        "documentation::collector::lua_tests::lua_two_unbound_candidates_need_explicit_retention"
       ]
     },
     {
@@ -167,7 +167,7 @@
       "old": "crate::checker::lua::standalone_tag_with_budget(\n        &source[member.node.node().byte_range()],\n        budget,\n    )\n    .map_err(Into::into)",
       "new": "Ok(crate::documentation::budget::infallible(\n        crate::checker::lua::standalone_tag_with_budget(\n            &source[member.node.node().byte_range()],\n            &crate::documentation::budget::NoBudget,\n        ),\n    ))",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_field_slot_loop_observes_collection_budget_cancellation"
+        "documentation::collector::lua_tests::lua_field_slot_loop_observes_collection_budget_cancellation"
       ]
     },
     {
@@ -176,7 +176,7 @@
       "old": "lua_field_name(&self.index.canonical, id, budget)?",
       "new": "crate::documentation::budget::infallible(lua_field_name(&self.index.canonical, id, &crate::documentation::budget::NoBudget))",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_field_slot_loop_observes_collection_budget_cancellation"
+        "documentation::collector::lua_tests::lua_field_slot_loop_observes_collection_budget_cancellation"
       ]
     },
     {
@@ -185,7 +185,7 @@
       "old": "self.slots(id, SlotRole::Field, vec![name], budget)?;",
       "new": "self.slots(id, SlotRole::Field, vec![name], &CollectionBudget::default())?;",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_field_slot_loop_observes_collection_budget_cancellation"
+        "documentation::collector::lua_tests::lua_field_slot_loop_observes_collection_budget_cancellation"
       ]
     },
     {
@@ -194,7 +194,7 @@
       "old": "lua_single_name(&self.index.canonical, id, budget)?.is_some()",
       "new": "crate::documentation::budget::infallible(lua_single_name(&self.index.canonical, id, &crate::documentation::budget::NoBudget)).is_some()",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_field_slot_loop_observes_collection_budget_cancellation"
+        "documentation::collector::lua_tests::lua_field_slot_loop_observes_collection_budget_cancellation"
       ]
     },
     {
@@ -203,7 +203,7 @@
       "old": ".covers_with_budget(node.byte_range(), budget)?\n        {",
       "new": ".covers_with_budget(node.byte_range(), budget)?\n                && self.index.profile != Some(Profile::Ldoc)\n        {",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_excluded_name_and_comment_gap_do_not_attach"
+        "documentation::collector::lua_tests::lua_excluded_name_and_comment_gap_do_not_attach"
       ]
     },
     {
@@ -212,7 +212,7 @@
       "old": "    let body = doc_text::lua_long_comment_body(raw, budget)?.unwrap_or(raw);",
       "new": "    let body = raw;",
       "expect": [
-        "documentation::collector::lua_tests::lua_unit2_tagged_run_keeps_following_item"
+        "documentation::collector::lua_tests::lua_tagged_run_keeps_following_item"
       ]
     }
   ]

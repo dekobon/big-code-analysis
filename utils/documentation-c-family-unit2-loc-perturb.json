@@ -9,7 +9,7 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_c_family_unit2_loc_rows_stay_independent"
+    "documentation_c_family_gathering_trailing_and_linkage_loc_rows_stay_independent"
   ],
   "cases": [
     {
@@ -18,7 +18,7 @@
       "old": "            ..DocBinding::new(KeptDocs::All)",
       "new": "            ..DocBinding::new(KeptDocs::Last { joins: |_, _, _| false })",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_c_family_unit2_loc_rows_stay_independent"
+        "metrics::loc::documentation_tests::documentation_c_family_gathering_trailing_and_linkage_loc_rows_stay_independent"
       ]
     }
   ]

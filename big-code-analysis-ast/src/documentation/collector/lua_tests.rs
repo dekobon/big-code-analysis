@@ -1060,7 +1060,7 @@ fn lua_grammar_shapes_the_unit_relies_on() {
 #[cfg(feature = "lua")]
 #[test]
 #[allow(clippy::too_many_lines)]
-fn lua_unit2_tagged_run_keeps_following_item() {
+fn lua_tagged_run_keeps_following_item() {
     for (source, body, comment, owner) in [
         (
             b"module(\"m\")\n--- audit\n-- @param x thing\nfunction f(x) end\n".as_slice(),
@@ -1188,7 +1188,7 @@ fn lua_unit2_tagged_run_keeps_following_item() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_field_has_one_named_slot_and_other_forms_remain_pending() {
+fn lua_field_has_one_named_slot_and_other_forms_remain_pending() {
     let source = b"module(\"m\")\nlocal t = {\n--- detail\nalpha = 1,\n}\n";
     let actual = view(source);
     assert_eq!(
@@ -1253,7 +1253,7 @@ fn lua_unit2_field_has_one_named_slot_and_other_forms_remain_pending() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_local_and_return_owners_and_unrecognized_controls() {
+fn lua_local_and_return_owners_and_unrecognized_controls() {
     for (source, owner) in [
         (
             b"module(\"m\")\n--- audit\nlocal a = 1\n".as_slice(),
@@ -1299,7 +1299,7 @@ fn lua_unit2_local_and_return_owners_and_unrecognized_controls() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_two_documents_keep_distinct_field_slots() {
+fn lua_two_documents_keep_distinct_field_slots() {
     let source = b"module(\"m\")\nlocal t = {\n--- detail\nalpha = 1,\n--- beta\nbeta = 2,\n}\n";
     let found = view(source);
     assert_eq!(
@@ -1329,7 +1329,7 @@ fn lua_unit2_two_documents_keep_distinct_field_slots() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_nonroot_wrapper_binds_the_block_and_owns_the_first_statement() {
+fn lua_nonroot_wrapper_binds_the_block_and_owns_the_first_statement() {
     let source = b"module(\"m\")\ndo\n--- audit\nx = 1\nend\n";
     let parser = clean(source);
     let indexes = indexes(&parser, &DocumentationOptions::default());
@@ -1362,7 +1362,7 @@ fn lua_unit2_nonroot_wrapper_binds_the_block_and_owns_the_first_statement() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved() {
+fn lua_recovery_keeps_broken_forms_pending_and_clean_neighbor_resolved() {
     let broken = [
         (
             b"module(\"m\")\n--- audit\nx =\n".as_slice(),
@@ -1482,7 +1482,7 @@ impl WorkBudget for LuaCounting {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
+fn lua_name_scan_charges_and_can_cancel_at_each_child() {
     let source = b"module(\"m\")\n--- audit\nlocal a = 1\n";
     let parser = clean(source);
     let index = &indexes(&parser, &DocumentationOptions::default())[0];
@@ -1569,7 +1569,7 @@ fn lua_unit2_name_scan_charges_and_can_cancel_at_each_child() {
 #[cfg(feature = "lua")]
 #[test]
 #[allow(clippy::naive_bytecount, clippy::single_range_in_vec_init)]
-fn lua_unit2_excluded_name_and_comment_gap_do_not_attach() {
+fn lua_excluded_name_and_comment_gap_do_not_attach() {
     let restricted = |source: &[u8], parts: &[Range<usize>]| {
         let point = |byte: usize| {
             let prefix = &source[..byte];
@@ -1639,7 +1639,7 @@ fn lua_unit2_excluded_name_and_comment_gap_do_not_attach() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_two_unbound_candidates_need_explicit_retention() {
+fn lua_two_unbound_candidates_need_explicit_retention() {
     let source = b"module(\"m\")\n-- plain\nx = 1\n\n-- other\ny = 2\n--- audit\nz = 3\n";
     assert_eq!(view(source).evidence, []);
     let kept = retained(source);
@@ -1662,7 +1662,7 @@ fn lua_unit2_two_unbound_candidates_need_explicit_retention() {
 // test-lang-gates: hand-written(lua) — this source-only classifier belongs to the Lua adapter.
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_tag_classifier_charges_lines_comparisons_and_cancels() {
+fn lua_tag_classifier_charges_lines_comparisons_and_cancels() {
     let untagged = b"--- audit\n-- @function ghost";
     let budget = LuaCounting::default();
     assert!(crate::checker::lua::standalone_tag_with_budget(untagged, &budget).unwrap());
@@ -1711,7 +1711,7 @@ fn lua_unit2_tag_classifier_charges_lines_comparisons_and_cancels() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_field_slot_loop_observes_collection_budget_cancellation() {
+fn lua_field_slot_loop_observes_collection_budget_cancellation() {
     use std::fmt::Write;
     let options = DocumentationOptions::default();
     let context = DocumentationContext::default();
@@ -1756,7 +1756,7 @@ fn lua_unit2_field_slot_loop_observes_collection_budget_cancellation() {
 
 #[cfg(feature = "lua")]
 #[test]
-fn lua_unit2_field_name_scan_charges_and_skips_comment() {
+fn lua_field_name_scan_charges_and_skips_comment() {
     let source = b"module(\"m\")\nlocal t = {\n--- detail\nalpha = -- inline\n1,\n}\n";
     let parser = clean(source);
     let indexes = indexes(&parser, &DocumentationOptions::default());

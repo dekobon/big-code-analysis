@@ -717,7 +717,7 @@ fn evidence_pair_executes_both_off_and_on_collections() {
 }
 
 #[test]
-fn new_generated_names_keep_affine_bytes() {
+fn fixed_width_generated_names_keep_affine_bytes() {
     for key in ["qualified-unrelated", "qualified-pairs", "missing-name"] {
         let probe = REGISTRY.iter().find(|p| p.key() == key).unwrap();
         let [a, b, c] = probe.sizes.map(|size| probe.source(size).unwrap().len());

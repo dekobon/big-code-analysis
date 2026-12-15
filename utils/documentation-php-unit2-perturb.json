@@ -8,7 +8,16 @@
     "big-code-analysis-ast",
     "--all-features",
     "--lib",
-    "documentation::collector::php_tests::php_unit2"
+    "--",
+    "--exact",
+    "documentation::collector::php_tests::php_single_property_and_constant_slots",
+    "documentation::collector::php_tests::php_multiple_names_remain_pending_while_single_names_have_slots",
+    "documentation::collector::php_tests::php_errors_keep_both_declaration_kinds_pending",
+    "documentation::collector::php_tests::php_single_name_queries_and_excluded_gap",
+    "documentation::collector::php_tests::php_name_scan_charges_and_ignores_comments",
+    "documentation::collector::php_tests::php_child_budget_has_both_bounds",
+    "documentation::collector::php_tests::php_collection_charges_the_name_scan",
+    "documentation::collector::php_tests::php_split_name_ranges_charge_source_pieces"
   ],
   "cases": [
     {
@@ -17,7 +26,7 @@
       "old": "Some(Profile::BcaPhpSource)\n            && matches!(node.kind(), \"property_declaration\" | \"const_declaration\")",
       "new": "Some(Profile::Jsdoc)\n            && matches!(node.kind(), \"property_declaration\" | \"const_declaration\")",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
+        "documentation::collector::php_tests::php_single_property_and_constant_slots"
       ]
     },
     {
@@ -26,7 +35,7 @@
       "old": "            (\"property_element\", \"variable_name\", SlotRole::Property)\n        } else {\n            (\"const_element\", \"name\", SlotRole::Binding)",
       "new": "            (\"property_element\", \"variable_name\", SlotRole::Binding)\n        } else {\n            (\"const_element\", \"name\", SlotRole::Property)",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
+        "documentation::collector::php_tests::php_single_property_and_constant_slots"
       ]
     },
     {
@@ -35,7 +44,7 @@
       "old": "                    ordinal: fields.len(),\n",
       "new": "                    ordinal: fields.len() + 1,\n",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
+        "documentation::collector::php_tests::php_single_property_and_constant_slots"
       ]
     },
     {
@@ -44,7 +53,7 @@
       "old": "            let spelling = self.index.canonical.node(name).byte_range();",
       "new": "            let spelling = (self.index.canonical.node(name).start_byte() + 1)..self.index.canonical.node(name).end_byte();",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
+        "documentation::collector::php_tests::php_single_property_and_constant_slots"
       ]
     },
     {
@@ -53,7 +62,7 @@
       "old": "            (\"const_element\", \"name\", SlotRole::Binding)",
       "new": "            (\"const_element\", \"name\", SlotRole::Property)",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
+        "documentation::collector::php_tests::php_single_property_and_constant_slots"
       ]
     },
     {
@@ -62,8 +71,8 @@
       "old": "if kind == \"comment\" {\n            continue;\n        }\n        if kind == element_kind",
       "new": "if kind == \"comment\" {\n            return Ok(None);\n        }\n        if kind == element_kind",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots",
-        "documentation::collector::php_tests::php_unit2_name_scan_charges_and_ignores_comments"
+        "documentation::collector::php_tests::php_single_property_and_constant_slots",
+        "documentation::collector::php_tests::php_name_scan_charges_and_ignores_comments"
       ]
     },
     {
@@ -72,8 +81,8 @@
       "old": "if kind == \"comment\" {\n            continue;\n        }\n        if kind == \"=\"",
       "new": "if kind == \"comment\" {\n            return Ok(None);\n        }\n        if kind == \"=\"",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots",
-        "documentation::collector::php_tests::php_unit2_name_scan_charges_and_ignores_comments"
+        "documentation::collector::php_tests::php_single_property_and_constant_slots",
+        "documentation::collector::php_tests::php_name_scan_charges_and_ignores_comments"
       ]
     },
     {
@@ -82,7 +91,7 @@
       "old": "for &child in canonical.children_of(declaration) {\n        budget.step()?;\n        let kind = canonical.node(child).kind();",
       "new": "for &child in canonical.children_of(declaration) {\n        budget.checkpoint()?;\n        let kind = canonical.node(child).kind();",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_child_budget_has_both_bounds"
+        "documentation::collector::php_tests::php_child_budget_has_both_bounds"
       ]
     },
     {
@@ -91,7 +100,7 @@
       "old": "for &child in canonical.children_of(element) {\n        budget.step()?;\n        let kind = canonical.node(child).kind();",
       "new": "for &child in canonical.children_of(element) {\n        budget.checkpoint()?;\n        let kind = canonical.node(child).kind();",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_child_budget_has_both_bounds"
+        "documentation::collector::php_tests::php_child_budget_has_both_bounds"
       ]
     },
     {
@@ -100,7 +109,7 @@
       "old": "if kind == element_kind && element.replace(child).is_some() {",
       "new": "if kind == element_kind { element = Some(child); }\n        if false {",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_multiple_names_and_neighbors_stay_as_before"
+        "documentation::collector::php_tests::php_multiple_names_remain_pending_while_single_names_have_slots"
       ]
     },
     {
@@ -109,7 +118,7 @@
       "old": "if node.has_error()\n            || node.is_missing()\n            || !self",
       "new": "if (node.has_error() && node.kind() != \"property_declaration\")\n            || node.is_missing()\n            || !self",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_errors_keep_both_declaration_kinds_pending"
+        "documentation::collector::php_tests::php_errors_keep_both_declaration_kinds_pending"
       ]
     },
     {
@@ -118,7 +127,7 @@
       "old": "        if kind == \"=\" {\n            break;\n        }",
       "new": "        if kind == \"=\" {\n            continue;\n        }",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_property_and_constant_slots"
+        "documentation::collector::php_tests::php_single_property_and_constant_slots"
       ]
     },
     {
@@ -127,7 +136,7 @@
       "old": "        let Some((name, role)) = php_single_name(&self.index.canonical, id, budget)? else {\n            return Ok(());\n        };",
       "new": "        let Some((name, role)) = crate::documentation::budget::infallible(php_single_name(\n            &self.index.canonical, id, &crate::documentation::budget::NoBudget,\n        )) else {\n            return Ok(());\n        };",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_collection_charges_the_name_scan"
+        "documentation::collector::php_tests::php_collection_charges_the_name_scan"
       ]
     },
     {
@@ -136,7 +145,7 @@
       "old": "            let source = self.index.source.pieces_with_budget(spelling, budget)?;",
       "new": "            let source = self.index.source.pieces_with_budget(spelling, &crate::documentation::budget::NoBudget)?;",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_split_name_ranges_charge_source_pieces"
+        "documentation::collector::php_tests::php_split_name_ranges_charge_source_pieces"
       ]
     },
     {
@@ -145,7 +154,7 @@
       "old": "        if node.has_error()\n            || node.is_missing()\n            || !self\n                .index\n                .source\n                .covers_with_budget(node.byte_range(), budget)?",
       "new": "        if node.has_error()\n            || node.is_missing()\n            || (self.index.profile != Some(Profile::BcaPhpSource)\n                && !self.index.source.covers_with_budget(node.byte_range(), budget)?)",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_single_name_queries_and_excluded_gap"
+        "documentation::collector::php_tests::php_single_name_queries_and_excluded_gap"
       ]
     },
     {
@@ -154,7 +163,7 @@
       "old": "if node.has_error()\n            || node.is_missing()\n            || !self",
       "new": "if (node.has_error() && node.kind() != \"const_declaration\")\n            || node.is_missing()\n            || !self",
       "expect": [
-        "documentation::collector::php_tests::php_unit2_errors_keep_both_declaration_kinds_pending"
+        "documentation::collector::php_tests::php_errors_keep_both_declaration_kinds_pending"
       ]
     }
   ]

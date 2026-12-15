@@ -8,7 +8,7 @@
     "big-code-analysis",
     "--all-features",
     "--lib",
-    "documentation_csharp_unit2_declarations_keep_loc_rows"
+    "documentation_csharp_field_and_event_slots_declarations_keep_loc_rows"
   ],
   "cases": [
     {
@@ -17,7 +17,7 @@
       "old": "DocComment { owns [Comment(text_gated_by opens_with_xml_doc_marker no_chain)] }",
       "new": "DocComment { owns [] }",
       "expect": [
-        "metrics::loc::documentation_tests::documentation_csharp_unit2_declarations_keep_loc_rows"
+        "metrics::loc::documentation_tests::documentation_csharp_field_and_event_slots_declarations_keep_loc_rows"
       ]
     }
   ]

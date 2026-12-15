@@ -405,7 +405,7 @@ fn rust_included_literal_seed(
 }
 
 #[test]
-fn unit1_additions_preserve_every_previous_tagged_and_raw_rust_seed() {
+fn frozen_tagged_and_raw_rust_corpora_preserve_names_and_bytes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     for (directory, count, expected) in [
         (

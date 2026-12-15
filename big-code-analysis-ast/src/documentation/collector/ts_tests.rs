@@ -1462,7 +1462,7 @@ fn tsx_grammar_shapes_the_unit_relies_on() {
 }
 
 #[cfg(feature = "typescript")]
-fn unit2_ambient_comment_control(language: LANG) {
+fn comment_inside_an_ambient_declaration_stays_unattached(language: LANG) {
     check_retained(
         language,
         b"/** above */\ndeclare /** inside */ function f(): void;\n",
@@ -1478,7 +1478,7 @@ fn unit2_ambient_comment_control(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[allow(clippy::too_many_lines)]
-fn unit2_restricted_keywords(language: LANG) {
+fn line_break_after_a_restricted_keyword_leaves_the_block_pending(language: LANG) {
     for (source, kind, range, extras) in [
         (
             b"/** d */\nnamespace /*\n*/ N {}\n".as_slice(),
@@ -1587,17 +1587,17 @@ fn unit2_restricted_keywords(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_restricted_keywords() {
-    unit2_restricted_keywords(LANG::Typescript);
+fn typescript_line_break_after_a_restricted_keyword_leaves_the_block_pending() {
+    line_break_after_a_restricted_keyword_leaves_the_block_pending(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_restricted_keywords() {
-    unit2_restricted_keywords(LANG::Tsx);
+fn tsx_line_break_after_a_restricted_keyword_leaves_the_block_pending() {
+    line_break_after_a_restricted_keyword_leaves_the_block_pending(LANG::Tsx);
 }
 
 #[cfg(feature = "typescript")]
-fn unit2_declare_global_stays_pending(language: LANG) {
+fn declare_global_stays_pending(language: LANG) {
     check(
         language,
         b"/** d */\ndeclare global { }\n",
@@ -1611,29 +1611,29 @@ fn unit2_declare_global_stays_pending(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_declare_global_stays_pending() {
-    unit2_declare_global_stays_pending(LANG::Typescript);
+fn typescript_declare_global_stays_pending() {
+    declare_global_stays_pending(LANG::Typescript);
 }
 
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_declare_global_stays_pending() {
-    unit2_declare_global_stays_pending(LANG::Tsx);
+fn tsx_declare_global_stays_pending() {
+    declare_global_stays_pending(LANG::Tsx);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_ambient_comment_control() {
-    unit2_ambient_comment_control(LANG::Typescript);
+fn typescript_comment_inside_an_ambient_declaration_stays_unattached() {
+    comment_inside_an_ambient_declaration_stays_unattached(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_ambient_comment_control() {
-    unit2_ambient_comment_control(LANG::Tsx);
+fn tsx_comment_inside_an_ambient_declaration_stays_unattached() {
+    comment_inside_an_ambient_declaration_stays_unattached(LANG::Tsx);
 }
 
 #[cfg(feature = "typescript")]
 #[allow(clippy::too_many_lines)]
-fn unit2_owner_forms(language: LANG) {
+fn default_exports_namespaces_and_bindings_own_their_block(language: LANG) {
     let rows: [(&[u8], Doc, Site, Site); 19] = [
         (
             b"/**audit*/\nexport default function() {}\n",
@@ -1874,18 +1874,18 @@ fn unit2_owner_forms(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_owner_forms() {
-    unit2_owner_forms(LANG::Typescript);
+fn typescript_default_exports_namespaces_and_bindings_own_their_block() {
+    default_exports_namespaces_and_bindings_own_their_block(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_owner_forms() {
-    unit2_owner_forms(LANG::Tsx);
+fn tsx_default_exports_namespaces_and_bindings_own_their_block() {
+    default_exports_namespaces_and_bindings_own_their_block(LANG::Tsx);
 }
 
 #[cfg(feature = "typescript")]
 #[allow(clippy::too_many_lines)]
-fn unit2_literal_boundaries(language: LANG) {
+fn comment_lookalikes_in_literals_and_jsx_are_not_documents(language: LANG) {
     let sources: [&[u8]; 3] = [
         b"const x = '\\n/** audit */\\nexport default function() {}\\n';\n/**real*/\nconst f = 1;\n",
         b"const x = \"\\n/** audit */\\nexport default function() {}\\n\";\n/**real*/\nconst f = 1;\n",
@@ -2004,13 +2004,13 @@ fn unit2_literal_boundaries(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_literal_boundaries() {
-    unit2_literal_boundaries(LANG::Typescript);
+fn typescript_comment_lookalikes_in_literals_and_jsx_are_not_documents() {
+    comment_lookalikes_in_literals_and_jsx_are_not_documents(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_literal_boundaries() {
-    unit2_literal_boundaries(LANG::Tsx);
+fn tsx_comment_lookalikes_in_literals_and_jsx_are_not_documents() {
+    comment_lookalikes_in_literals_and_jsx_are_not_documents(LANG::Tsx);
 }
 
 #[cfg(feature = "typescript")]
@@ -2052,7 +2052,7 @@ impl WorkBudget for TsSteps {
 }
 
 #[cfg(feature = "typescript")]
-fn unit2_budgeted_binding_scan(language: LANG) {
+fn binding_declarator_scan_charges_and_cancels_each_step(language: LANG) {
     for (source, expected_steps, expected_owner) in [
         (b"/**audit*/\nconst x = 1;\n".as_slice(), 3, Some(17..22)),
         (b"/**audit*/\nconst /* gap */ a = 1;\n", 4, Some(27..32)),
@@ -2096,17 +2096,17 @@ fn unit2_budgeted_binding_scan(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_budgeted_binding_scan() {
-    unit2_budgeted_binding_scan(LANG::Typescript);
+fn typescript_binding_declarator_scan_charges_and_cancels_each_step() {
+    binding_declarator_scan_charges_and_cancels_each_step(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_budgeted_binding_scan() {
-    unit2_budgeted_binding_scan(LANG::Tsx);
+fn tsx_binding_declarator_scan_charges_and_cancels_each_step() {
+    binding_declarator_scan_charges_and_cancels_each_step(LANG::Tsx);
 }
 
 #[cfg(feature = "typescript")]
-fn unit2_budgeted_await_scan(language: LANG) {
+fn await_using_scan_charges_and_cancels_each_step(language: LANG) {
     for (source, expected_steps, expected_bytes) in [
         (b"/**audit*/\nawait using h = open();\n".as_slice(), 3, 2),
         (
@@ -2177,17 +2177,17 @@ fn unit2_budgeted_await_scan(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_budgeted_await_scan() {
-    unit2_budgeted_await_scan(LANG::Typescript);
+fn typescript_await_using_scan_charges_and_cancels_each_step() {
+    await_using_scan_charges_and_cancels_each_step(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_budgeted_await_scan() {
-    unit2_budgeted_await_scan(LANG::Tsx);
+fn tsx_await_using_scan_charges_and_cancels_each_step() {
+    await_using_scan_charges_and_cancels_each_step(LANG::Tsx);
 }
 
 #[cfg(feature = "typescript")]
-fn unit2_restricted_keyword_costs(language: LANG) {
+fn restricted_keyword_gap_scans_charge_and_cancel_each_step(language: LANG) {
     for (source, expected_steps, expected_bytes) in [
         (
             b"/** d */\nexport default async function() {}\n".as_slice(),
@@ -2299,17 +2299,17 @@ fn unit2_restricted_keyword_costs(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_restricted_keyword_costs() {
-    unit2_restricted_keyword_costs(LANG::Typescript);
+fn typescript_restricted_keyword_gap_scans_charge_and_cancel_each_step() {
+    restricted_keyword_gap_scans_charge_and_cancel_each_step(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_restricted_keyword_costs() {
-    unit2_restricted_keyword_costs(LANG::Tsx);
+fn tsx_restricted_keyword_gap_scans_charge_and_cancel_each_step() {
+    restricted_keyword_gap_scans_charge_and_cancel_each_step(LANG::Tsx);
 }
 
 #[cfg(feature = "typescript")]
-fn unit2_binding_collection_cancels(language: LANG) {
+fn binding_projection_cancels_during_collection(language: LANG) {
     use crate::documentation::budget;
     let source = format!("/**audit*/\nconst {}x = 1;\n", "/* gap */ ".repeat(2_048));
     let parser = clean(language, source.as_bytes());
@@ -2325,17 +2325,17 @@ fn unit2_binding_collection_cancels(language: LANG) {
 
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_binding_collection_cancels() {
-    unit2_binding_collection_cancels(LANG::Typescript);
+fn typescript_binding_projection_cancels_during_collection() {
+    binding_projection_cancels_during_collection(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_binding_collection_cancels() {
-    unit2_binding_collection_cancels(LANG::Tsx);
+fn tsx_binding_projection_cancels_during_collection() {
+    binding_projection_cancels_during_collection(LANG::Tsx);
 }
 
 #[cfg(feature = "typescript")]
-fn unit2_controls(language: LANG) {
+fn unsupported_binding_forms_stay_unattached(language: LANG) {
     for source in [
         b"/**audit*/\nconst { x } = o;\n".as_slice(),
         b"/**audit*/\nx = 1;\n",
@@ -2364,11 +2364,11 @@ fn unit2_controls(language: LANG) {
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn typescript_unit2_controls() {
-    unit2_controls(LANG::Typescript);
+fn typescript_unsupported_binding_forms_stay_unattached() {
+    unsupported_binding_forms_stay_unattached(LANG::Typescript);
 }
 #[cfg(feature = "typescript")]
 #[test]
-fn tsx_unit2_controls() {
-    unit2_controls(LANG::Tsx);
+fn tsx_unsupported_binding_forms_stay_unattached() {
+    unsupported_binding_forms_stay_unattached(LANG::Tsx);
 }
