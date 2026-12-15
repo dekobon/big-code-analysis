@@ -684,25 +684,29 @@ same binding kernels (`lang_helpers/doc_comment.rs`) through
 `streaming::{markers, positional}::source_comment_with_budget`, with a source
 `CandidateView` (which reads included ranges) and a collection budget.
 
-`recognition.rs` holds the two implementations of the `SourceRules` trait. Each
-answers what a comment's marker, target, binding direction, run opener and run end
-are. `PublicRules` reads the `Checker` trait's public hooks, and serves the
-released DLOC path. `NativeRules` is what the collector runs: it answers from
+`recognition.rs` holds the two rule sets, the two implementations of the
+`RecognitionRules` trait that the LOC and source views share. Each answers what a
+comment's marker, target, binding direction, run opener and run end are.
+`CheckerRules` adapts the infallible `Checker` hooks to that fallible interface.
+It serves the released DLOC path, and the other rule set falls back to it.
+`SourceProfileRules` is what the collector runs: it answers from budget-aware
 per-language source rules (Doxygen, Go, Ruby, Lua, Bash, PHP, the JavaScript
-family, Python) and falls back to `PublicRules` for the rest. The stream tests
-call `NativeRules` too. A change to a `Checker` hook moves both consumers where
-`NativeRules` falls back.
+family, Python) and falls back to `CheckerRules` for the rest. The stream tests
+call `SourceProfileRules` too. A collector call site that names `CheckerRules`
+instead reads only the `Checker` hooks, and skips the per-language rules and
+their budget charges. A change to a `Checker` hook moves both consumers where
+`SourceProfileRules` falls back.
 
 Lua is the exception to the split. Its LOC `Checker` and role rows
 (`checker/lua.rs`, `roles/lua.rs`) build runs with
-`run_continues_with_budget::<NativeRules<LuaCode>, _>`, which calls
-`NativeRules::ends` and `NativeRules::joins`
+`run_continues_with_budget::<SourceProfileRules<LuaCode>, _>`, which calls
+`SourceProfileRules::ends` and `SourceProfileRules::joins`
 (`lang_helpers/doc_comment.rs`). So a change to either method that reaches its
 Lua case can move Lua DLOC. Run the Lua LOC parity tests in the root crate
 (`documentation_lua_source_and_loc_views_are_independent` and
 `documentation_lua_tagged_owner_projections_sources_keep_their_loc_rows` in
 `src/metrics/loc/documentation_tests.rs`) after such a change. A change to any
-other `NativeRules` arm does not move DLOC.
+other `SourceProfileRules` arm does not move DLOC.
 
 ### The work budget
 
@@ -777,7 +781,7 @@ Elixir attributes are read after the walk, from the recorded tree
 | `roles/<lang>.rs` | Kind membership, including the `DocComment` and `DocTarget` rows, and the budgeted target twins |
 | `checker/<lang>.rs` | The LOC doc-run hooks of `Checker`, the source hooks (`is_source_doc_comment`, `SOURCE_POSITIONAL`, `source_doc_run_opener`), and some source-only rules (Ruby, Lua, PHP) |
 | `lang_helpers/` | Byte and token scans shared by the checkers and the collector, such as `doc_text.rs`, `doxygen.rs`, `shdoc.rs` and `tcl_scan.rs` |
-| `recognition.rs` | The `NativeRules` dispatch over `T::lang()` |
+| `recognition.rs` | The `SourceProfileRules` dispatch over `T::lang()` |
 | `documentation/forms.rs` | Per-profile tables of carriers and owner kinds that stay pending |
 | `documentation/collector/projections.rs`, `assembly.rs` | Owner projection and document assembly for every profile |
 | `documentation/collector/<lang>.rs` | Adapters large enough for their own file: Elixir, iRules, Perl (`pod*.rs`), Python, Rust, Bash (`shdoc.rs`) and Tcl |

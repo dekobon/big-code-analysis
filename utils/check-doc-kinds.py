@@ -166,8 +166,9 @@ SCOPE = ("documentation.rs", "documentation/")
 
 # `lang_helpers.rs` says of these two modules that only the source
 # documentation view reads them: the collector, and for `shdoc` also the
-# Bash arms of `recognition.rs`, which `NativeRules` runs for the
-# collector alone. The scope follows who reads them, so both stay in it.
+# Bash arms of `recognition.rs`, which `SourceProfileRules` runs for
+# the collector alone. The scope follows who reads them, so both stay in
+# it.
 # Neither compares a kind string today; they are scanned so that a later
 # one is checked.
 HELPER_SCOPE = (

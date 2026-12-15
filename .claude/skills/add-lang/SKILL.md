@@ -701,8 +701,9 @@ The doc-run family of 3b feeds `dloc`. Source documentation extraction
 (`Ast::documentation`) is a second consumer with its own adapter. Read
 the "Implementation architecture" section of
 `docs/development/documentation_extraction.md` first: it names the
-layers, the two rule sets (`PublicRules` for `dloc`, `NativeRules` for
-the index), the work budget and the collector this step touches.
+layers, the two rule sets (`CheckerRules` for `dloc`,
+`SourceProfileRules` for the index), the work budget and the collector
+this step touches.
 
 **Decide the convention first.** Either the language has a
 documentation tool whose attachment rules the adapter follows (a
@@ -740,7 +741,7 @@ Where each piece goes:
   `DOC_BINDING`, `source_doc_binds_forward`, `is_source_doc_target`,
   `SOURCE_LOCAL_DOCS`, `SOURCE_POSITIONAL` and `source_doc_run_opener`
   (`checker.rs` documents each). A rule that needs a budget or that
-  must not move `dloc` goes in a `NativeRules` arm in
+  must not move `dloc` goes in a `SourceProfileRules` arm in
   `big-code-analysis-ast/src/recognition.rs` instead.
 - **Collector hooks and forms** (`big-code-analysis-ast/src/documentation/`):
   owner projection in `collector/projections.rs` (`is_wrapper`,
