@@ -16,7 +16,7 @@ use std::ops::Range;
 
 // What one dialect's search reads.
 struct Declarations {
-    // Kinds whose body the unit reads with the recovery nodes in it: a
+    // Kinds whose body the adapter reads with the recovery nodes in it: a
     // recovery node inside one hides no command of this search.
     bodies: &'static [u16],
     // Kinds the walk reads, whose bytes are not searched.

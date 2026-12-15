@@ -3,7 +3,7 @@
 //! returns, and the buffer and tree the index refers to.
 //!
 //! Values that the extraction contract (`docs/development/documentation_extraction.md`)
-//! or the source bytes fix are written out. What a language unit may still change
+//! or the source bytes fix are written out. What a language adapter may still change
 //! (pending assessments, roles, publication) is compared with the collector called
 //! directly on the same tree and bytes, never written out.
 

@@ -162,7 +162,7 @@ fn unlisted<B: WorkBudget>(
     )
 }
 
-// Whether the procedure is an owner this unit can name. Scopes other than
+// Whether the procedure is an owner this adapter can name. Scopes other than
 // the file are not decided yet.
 fn standing<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
@@ -314,7 +314,7 @@ impl Builder<'_> {
     }
 
     /// At a node's exit: a TclOO method body or a namespace preamble, whose
-    /// Ruff! documentation this unit does not read yet, is pending evidence.
+    /// Ruff! documentation this adapter does not read, is pending evidence.
     pub(super) fn ruff_pending_forms(
         &mut self,
         id: NodeId,

@@ -118,7 +118,7 @@ enum Fate {
 /// close. Tcl, reading the whole buffer, then reads a later command as text
 /// of that word, and the scan lists it: a procedure there can become an
 /// owner that Tcl never defines. This false-owner direction is a named limit
-/// of the Tcl unit, and iRules reads its owners through the same scan.
+/// of the Tcl adapter, and iRules reads its owners through the same scan.
 #[derive(Debug, Default)]
 pub(crate) struct CommandScan {
     // The included range that holds the next byte, and that byte.

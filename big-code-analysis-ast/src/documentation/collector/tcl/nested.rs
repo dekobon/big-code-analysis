@@ -1,6 +1,6 @@
 //! The `#ruff` rows of a Tcl procedure body that its own rows do not hold:
 //! rows nested in commands, in words, and in inner procedures. Ruff! reads
-//! them as rows of the body text; this unit composes the body's own rows
+//! them as rows of the body text; this adapter composes the body's own rows
 //! only, so the first such row leaves a pending Composition assessment. The
 //! walk notes them as it enters each node.
 
@@ -11,7 +11,7 @@ const NESTED: &str = "Nested #ruff rows of a procedure body await source composi
 
 /// A `proc` the walk is inside. Ruff! reads the rows of the body text, so it
 /// reads a `#ruff` row anywhere in it, an inner `proc`'s included, while this
-/// unit composes the body's own rows only.
+/// adapter composes the body's own rows only.
 pub(in crate::documentation::collector) struct OpenProcedure<'s> {
     id: NodeId,
     /// The first `#ruff` row deeper than the body's own rows.

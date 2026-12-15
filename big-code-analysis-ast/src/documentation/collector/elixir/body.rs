@@ -33,7 +33,7 @@ pub(super) struct Group {
 pub(super) struct Reading {
     pub(super) groups: Vec<Group>,
     pub(super) moduledocs: Vec<Carrier>,
-    // Documentation attributes that no owner of this unit takes.
+    // Documentation attributes that no owner this adapter recognizes takes.
     pub(super) unowned: Vec<Carrier>,
     // Documentation attributes that hold a syntax error or are joined to the
     // statement before them.
@@ -200,7 +200,7 @@ impl<B: WorkBudget<Error = SourceError>> Reader<'_, '_, B> {
     // Whether `child` takes the waiting `@doc`: the compiler stores it for
     // the first clause of a callback kind, name and arity only ("store doc
     // only once in case callback has multiple clauses", kernel/typespec.ex).
-    // A clause whose key this unit cannot read takes it too.
+    // A clause whose key this adapter cannot read takes it too.
     fn first_callback(&mut self, child: NodeId) -> Result<bool, SourceError> {
         match callback(self.index, child, self.budget)? {
             Some(key) => self.new_callback(key),

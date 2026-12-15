@@ -1103,7 +1103,7 @@ fn tcl_other_words_that_start_with_ruff_are_ordinary_rows() {
             ),
         ),
         // A no-break space is no Tcl blank. Ruff!'s reading of one depends on the encoding
-        // `source` reads the file in, so this unit keeps the row an ordinary row.
+        // `source` reads the file in, so this adapter keeps the row an ordinary row.
         (
             b"proc f {} {\n#ruff\xc2\xa0x\n}\n",
             owned(
@@ -1140,7 +1140,7 @@ fn tcl_comment_that_does_not_start_its_row_is_no_row() {
 #[cfg(feature = "tcl")]
 #[test]
 fn tcl_rows_nested_in_a_command_are_not_read() {
-    // Ruff! reads rows of the body text and finds both nested markers. This unit reads the
+    // Ruff! reads rows of the body text and finds both nested markers. This adapter reads the
     // direct children of the body only, which is a known difference and no final design,
     // so the first nested marker leaves a composition assessment on the procedure.
     let nested = |node: Range<usize>| {
@@ -2062,7 +2062,7 @@ fn tcl_recovery_among_the_rows_ends_a_block_as_a_command_does() {
 #[test]
 fn tcl_recovery_that_may_hold_rows_withholds_the_document() {
     // Ruff! reads `a`, an empty line and `later` in the first source. The parser hides
-    // the first row in a recovery node, so this unit publishes no part of the document
+    // the first row in a recovery node, so this adapter publishes no part of the document
     // and says so. A recovery node may hold rows when it starts a row with `#` or
     // reaches a later row. This pins a proposed rule, not a final design.
     let check = |source: &[u8], procedure: Range<usize>, kind: &'static str, node| {
@@ -2186,7 +2186,7 @@ fn tcl_procedure_name_decides_whether_the_procedure_is_an_owner() {
                 Some(UnresolvedReason::Dynamic),
             ),
         ),
-        // A quoted or braced name is a static word that this unit does not read yet. The
+        // A quoted or braced name is a static word that this adapter does not read. The
         // procedure is pending, which is not a final design.
         (
             b"proc \"g\" {} {\n# q\n}\n",
@@ -2350,7 +2350,7 @@ fn tcl_row_below_a_continued_line_is_no_procedure() {
             ]),
         ),
         // Tcl reads the whole continued row as comment text here and defines nothing.
-        // Above, where the body of `a` spans rows, it defines `b`; the unit does not
+        // Above, where the body of `a` spans rows, it defines `b`; the adapter does not
         // tell the two apart.
         (
             b"# c \\\nproc a {} {};proc b {} {\n# b\n}\n",
@@ -3000,7 +3000,7 @@ fn tcl_procedure_behind_a_recovery_node_is_pending_evidence() {
 #[test]
 fn tcl_carriage_return_alone_ends_a_line_between_two_nodes() {
     // Tcl reads a CR that no LF follows as a line end when it reads a script file. The
-    // grammar reads white space. Between two nodes the unit reads what Tcl reads.
+    // grammar reads white space. Between two nodes the adapter reads what Tcl reads.
     assert_views([
         // Between two words of the procedure: Tcl ends the command there.
         (
@@ -3038,8 +3038,8 @@ fn tcl_carriage_return_alone_ends_a_line_between_two_nodes() {
 #[test]
 fn tcl_named_limits_keep_todays_outcome() {
     // Named limits. Each case pins today's outcome and is no design. In the first five Tcl
-    // defines no procedure when it runs the file, and the unit names an owner. In the last
-    // three Tcl defines the procedure, and the unit names no owner.
+    // defines no procedure when it runs the file, and the adapter names an owner. In the last
+    // three Tcl defines the procedure, and the adapter names no owner.
     assert_views([
         // `never-reached`: the scan lists the command, and a plain `source` stops at a run-time
         // error before it: an invalid command name, or a wrong number of words of `set`.
@@ -3128,7 +3128,7 @@ fn tcl_procedure_whose_braced_word_tcl_ends_elsewhere_has_no_owner_and_no_text()
     // Tcl ends a word that starts with `{` where the raw brace count returns to zero. A
     // backslash hides the next byte, and nothing else is special. The grammar reads a
     // comment, a quoted word and a bracket inside the word first, so a brace in one of
-    // them moves the end of the node away from the end of Tcl's word. The rows the unit
+    // them moves the end of the node away from the end of Tcl's word. The rows the adapter
     // reads are then not known to be rows of Tcl's body.
     assert_views([
         // Tcl ends the body after `# a ` and then runs the command `}`.
@@ -3393,7 +3393,7 @@ fn tcl_procedure_inside_an_earlier_braced_word_is_no_owner() {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn tcl_braces_that_tcl_and_the_grammar_count_alike_withhold_nothing() {
-    // Tcl defines every procedure that is an owner here, with the body the unit reads.
+    // Tcl defines every procedure that is an owner here, with the body the adapter reads.
     assert_views([
         // A balanced pair in a comment row, and a pair over two comment rows of one body.
         (
@@ -4497,7 +4497,7 @@ fn tcl_excluded_bytes_that_open_a_word_are_a_named_limit() {
     // the rest of the file as that word, reports a missing close-brace and defines no `g`.
     // The included bytes are those of the case in `tcl_excluded_bytes_withhold_what_they_cut`
     // whose byte 16 is `t`: after the line end at 19 the scan takes its state to be known
-    // again, lists `proc g`, and the unit names `g` an owner.
+    // again, lists `proc g`, and the adapter names `g` an owner.
     let source: &[u8] = b"set s {a b}\nset { 1\nset u 2\nproc g {} {\n# doc\n}\n";
     let ranges = [0..16, 17..48];
     let twin: &[u8] = b"set s {a b}\nset t 1\nset u 2\nproc g {} {\n# doc\n}\n";

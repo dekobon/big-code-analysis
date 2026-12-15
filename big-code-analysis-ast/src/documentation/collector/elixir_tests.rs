@@ -181,7 +181,7 @@ fn document_text<'s>(
     )
 }
 
-// Builds the view and asserts what is the same for every source of the unit.
+// Builds the view and asserts what is the same for every source the Elixir adapter reads.
 #[cfg(feature = "elixir")]
 fn published(index: &DocumentationIndex<'_>) -> View {
     // bca: suppress(abc, halstead) -- one reading of every record kind of the index.
@@ -189,7 +189,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
     assert_eq!(index.capability(), Capability::Partial);
     // expected: no documentation command names its declaration.
     assert_eq!(index.qualifications().len(), 0);
-    // expected: the unit retains no candidate, whatever the options are.
+    // expected: the Elixir adapter retains no candidate, whatever the options are.
     assert_eq!(index.evidence().len(), 0);
     let mut owners = index.facts().owners();
     assert!(matches!(owners.next().unwrap().get(), Owner::File(_)));
@@ -402,7 +402,7 @@ fn elixir_primary_fixture_documents_its_definition_group() {
     ];
     let options = DocumentationOptions::default();
     assert_eq!(collected(&source, &options), expected(rows));
-    // expected: the unit retains no candidate, so no retention option changes the view.
+    // expected: the adapter retains no candidate, so no retention option changes the view.
     for (retain_unbound, retain_directives) in [(true, false), (false, true), (true, true)] {
         let options = DocumentationOptions {
             retain_unbound,
@@ -1003,7 +1003,7 @@ fn elixir_attribute_is_read_past_comments_and_other_attributes() {
 }
 
 // This placement is undecided: by the reading of the compiler the next definition
-// takes the attribute whatever stands between. The unit publishes no owner and one
+// takes the attribute whatever stands between. The adapter publishes no owner and one
 // assessment until the placement is decided.
 #[cfg(feature = "elixir")]
 #[test]
@@ -1396,7 +1396,7 @@ fn elixir_definitions_that_are_not_read_stay_pending() {
     ]);
 }
 
-// Every value but one plain string is a pending outcome of this unit.
+// Every value but one plain string is a pending outcome of this adapter.
 #[cfg(feature = "elixir")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -2450,7 +2450,7 @@ fn elixir_error_node_above_a_module_leaves_its_associations_unresolved() {
     ]);
 }
 
-// These spellings set or define the same things for the compiler. The unit does not see
+// These spellings set or define the same things for the compiler. The adapter does not see
 // them; the rows pin that nothing is claimed for them.
 #[cfg(feature = "elixir")]
 #[test]

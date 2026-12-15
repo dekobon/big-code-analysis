@@ -52,7 +52,7 @@ impl<'s> Builder<'s> {
         }
     }
 
-    /// A run after an assignment gives no document in this unit: one assessment
+    /// A run after an assignment gives no document in this adapter: one assessment
     /// names its first statement, on the owner's own list or, where the owner has
     /// no projection yet, on its node.
     fn python_attribute_run(
@@ -176,7 +176,7 @@ impl<'s> Builder<'s> {
 
     /// Records that the text of `document` waits for line-ending normalization, on
     /// each resolved owner or, without one, on the target node. Every Python draft
-    /// names its owner node, so a draft without a target is none of this unit's.
+    /// names its owner node, so a draft without a target is none of this adapter's.
     pub(super) fn python_pending_text(
         &mut self,
         document: DocumentId,

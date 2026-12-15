@@ -3986,7 +3986,7 @@ fn bash_here_document_text_is_never_documentation() {
 
 // `w11` pins an outcome for a source that is no valid Bash: Bash ends the text at the
 // first row `EOF` and rejects the `)` behind it, the grammar reads the text on to the
-// second `EOF` and reports nothing. The unit reads the text as Bash does, has no command
+// second `EOF` and reports nothing. The adapter reads the text as Bash does, has no command
 // grammar, and publishes the document.
 #[cfg(feature = "bash")]
 #[test]
@@ -5307,7 +5307,7 @@ fn bash_shell_text_and_uncertain_context_do_not_publish_documentation() {
 
 // `i15` and `i23` pin an outcome and no decision. Bash ends a here-document where the
 // grammar does not: the rows behind it are commands for Bash and text for the grammar,
-// which gives no node there. The unit has nothing to read and says nothing.
+// which gives no node there. The adapter has nothing to read and says nothing.
 #[cfg(feature = "bash")]
 #[test]
 fn bash_text_that_only_the_grammar_reads_gives_no_node_and_no_assessment() {
@@ -5368,7 +5368,7 @@ fn bash_rows_inside_a_form_or_a_text_give_no_document_and_no_assessment() {
 }
 
 // `n01` pins an outcome that silently leaves out a row Bash reads as a comment: the
-// unit does not split a run in which the grammar and Bash disagree.
+// adapter does not split a run in which the grammar and Bash disagree.
 #[cfg(feature = "bash")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -6335,7 +6335,10 @@ fn probe_rows(source: &[u8]) -> Vec<Range<usize>> {
 // Each source is one rule of the scan. The scan is asked, without a tree, what it
 // reads at every row `# @file rN`: a comment that opens its line, a place behind
 // the stop, or anything else. The expected rows are derived by `scan_rows.py` from
-// `bash -n` and from the first bytes the rule says the scan does not read.
+// `bash -n` and from the first bytes the rule says the scan does not read. The
+// `R10.…` label that starts a row's comment is an opaque id of the scan rule the row
+// exercises, kept so that the rows of one rule can be found together; the words after
+// it state the rule.
 #[test]
 #[allow(clippy::too_many_lines)]
 fn bash_scan_reads_rows_as_bash_does() {
@@ -7032,7 +7035,7 @@ fn bash_reading_charges_the_budget_it_is_given() {
     });
     // expected: every byte of the source once.
     assert_eq!(read, source.len());
-    // expected: to start the scan, the unit takes one step for each included range it
+    // expected: to start the scan, the Bash adapter takes one step for each included range it
     // copies, one here; the scan takes one for the form `$(a)`.
     assert_eq!(steps, 1 + 1);
 
@@ -7070,7 +7073,7 @@ fn bash_reading_charges_the_budget_it_is_given() {
     assert_eq!(read, 3);
 }
 
-// The grammar ends a comment at the end of its row, and so does the scan. The unit
+// The grammar ends a comment at the end of its row, and so does the scan. The adapter
 // does not rely on that: a node that starts where the scan reads a comment and ends
 // elsewhere is no row.
 #[cfg(feature = "bash")]

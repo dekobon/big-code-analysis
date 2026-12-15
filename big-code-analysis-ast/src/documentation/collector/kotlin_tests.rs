@@ -1,6 +1,6 @@
 //! Kotlin KDoc source-view tests compare documents, associations, retained candidates and
 //! pending assessments through both entry points. The grammar test collects nothing and
-//! pins the tree shapes the unit relies on. Node queries are checked beside the view.
+//! pins the tree shapes the adapter relies on. Node queries are checked beside the view.
 
 #[cfg(feature = "kotlin")]
 use crate::documentation::budget::WorkBudget;

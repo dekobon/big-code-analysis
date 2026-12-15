@@ -799,7 +799,7 @@ fn python_raw_literal_keeps_the_escape_pairs_of_its_end_token() {
 #[test]
 fn python_undecodable_text_is_unavailable_and_keeps_raw_bytes() {
     // CPython decodes the first source to `@audit`. Named escapes are deliberately
-    // not decoded in this unit, and the document says so by its text state.
+    // not decoded by this adapter, and the document says so by its text state.
     let source = b"def f():\n    \"\\N{COMMERCIAL AT}audit\"\n    return 1\n";
     collected(source, |index, tree, view| {
         assert_eq!(
@@ -1476,7 +1476,7 @@ fn python_excluded_gap_makes_text_unavailable_and_pending_wins() {
         );
         assert_eq!(view.links, [link(0, Owned::File(0..21), ("module", 0..21))]);
         // Nodes that hold the gap are pending owners of their own; only the
-        // composition assessment is this unit's.
+        // composition assessment is this adapter's.
         let composition: Vec<_> = view
             .assessments
             .iter()

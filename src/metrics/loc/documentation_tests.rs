@@ -3338,7 +3338,7 @@ fn documentation_go_member_sources_keep_their_loc_rows() {
     }
 }
 
-/// One Perl source of the POD unit with its LOC values, measured before the collector
+/// One Perl source that the POD adapter reads, with its LOC values, measured before the collector
 /// read any of them: name, bytes, `[sloc, ploc, lloc, cloc, blank, dloc]` and the
 /// zero-based documentation rows.
 #[cfg(feature = "perl")]
@@ -8826,7 +8826,7 @@ fn documentation_python_docstring_source_and_loc_views_are_independent() {
     }
     let rows = [
         // Rows 7 and 9, the `#:` comment and the string after `x = 1`, are LOC
-        // documentation rows and no source documents in this unit.
+        // documentation rows and no source documents of the Python adapter.
         // expected: 2 pending owners, the `#:` comment and the string after it.
         Row {
             fixture: "python-runs.py",
@@ -8849,7 +8849,7 @@ fn documentation_python_docstring_source_and_loc_views_are_independent() {
             loc: [6, 2, 2, 4, 0, 2],
             dloc_rows: &[1, 4],
         },
-        // The named escape is not decoded in this unit: a document without text.
+        // The named escape is not decoded by the Python adapter: a document without text.
         Row {
             fixture: "python-named.py",
             documents: &[(Primary, None)],
@@ -11081,7 +11081,7 @@ fn documentation_bash_source_and_loc_views_are_independent() {
         // expected: default options build one member for every fragment of a document;
         // one for every row of a withheld run, which the shared rules read to tell
         // that they would select it; and one for every row of a run that they select
-        // and the unit does not confirm. None for another comment.
+        // and the Bash adapter does not confirm. None for another comment.
         assert_eq!(
             built,
             index

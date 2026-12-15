@@ -104,7 +104,7 @@ type Doubts = Vec<(usize, Option<&'static str>)>;
 /// The included byte ranges of a restricted parse.
 #[cfg(feature = "perl")]
 type Included = &'static [Range<usize>];
-/// The line that ends a format, in its body, where the unit knows it.
+/// The line that ends a format, in its body, where the Perl adapter knows it.
 // test-lang-gates: hand-written(perl) — named by the test of the scans only, which is
 //     built with the Perl tests
 #[cfg(feature = "perl")]
@@ -1793,7 +1793,7 @@ fn perl_pod_block_documents_the_file() {
         assert!(!file.projection_pending());
         assert_eq!(file.associations().collect::<Vec<_>>(), [association]);
         assert_eq!(file.assessments().count(), 0);
-        // Today's outcome, expected to change: no `sub` is an owner in this unit, so a
+        // Today's outcome, expected to change: no `sub` is an owner for this adapter, so a
         // query for one is unsupported and not an empty answer.
         let sub = node_at(root, "function_definition", 23..31);
         assert!(matches!(
@@ -2048,7 +2048,7 @@ fn perl_pod_with_a_comment_region_has_pending_text() {
             },
         ),
         // A comment command line inside a paragraph is ordinary text for `Pod::Simple`.
-        // The text of this unit does not tell paragraphs apart and waits.
+        // The text this adapter builds does not tell paragraphs apart and waits.
         (
             b"=head1 A\n\ntext\n=for comment x\n\nmore\n\n=cut\n",
             View {
@@ -2174,7 +2174,7 @@ fn perl_pod_block_with_a_foreign_opener_is_withheld() {
         (b"my $x = 1; =head1 NAME\n\ntext\n\n=cut\n", 11..34),
         (b"my $x;\r=pod\n\nx\n\n=cut\n", 7..20),
         // perl and `Pod::Simple` skip a byte order mark at the start of the input and
-        // read this block. This unit does not.
+        // read this block. This adapter does not.
         (b"\xef\xbb\xbf=pod\n\nx\n\n=cut\n", 3..16),
     ];
     for (source, block) in cases {
@@ -2304,7 +2304,7 @@ fn perl_pod_beside_excluded_bytes_is_withheld() {
             },
         ),
         // Excluded bytes elsewhere withhold no block. Today's outcome of the core, not a
-        // rule of this unit: the statement that the gap cuts is reported as a pending
+        // rule of this adapter: the statement that the gap cuts is reported as a pending
         // declaration.
         (
             &[0..5, 6..58],
@@ -2421,7 +2421,7 @@ fn perl_pod_after_a_recovery_node_is_withheld() {
 #[test]
 fn perl_pod_before_the_first_recovery_node_is_read() {
     // A recovery node says nothing about the lines before it. perl rejects each of these
-    // files; `Pod::Simple` reads the block, and so does this unit. In the last source the
+    // files; `Pod::Simple` reads the block, and so does this adapter. In the last source the
     // block after the node is withheld.
     assert_views([
         (
@@ -2559,7 +2559,7 @@ fn perl_pod_after_a_format_whose_end_is_not_known_is_withheld() {
     // Behind a picture line that holds `@` or `^` perl reads one line of values, which is
     // code: a here-document or a literal that opens there runs over the dot line, and
     // the format ends at a later dot. In the first two sources perl reads the block as
-    // text of that here-document and of that literal. The unit reads a value line only
+    // text of that here-document and of that literal. The adapter reads a value line only
     // if it is a list of named variables. Any other value line makes the end of the
     // format unknown, and every later block is withheld. perl rejects the third file: a
     // dot and a blank end no format where values are read.
@@ -2894,7 +2894,7 @@ fn perl_pod_beside_a_misread_here_document_is_withheld() {
 #[cfg(feature = "perl")]
 #[test]
 fn perl_pod_after_a_literal_perl_reads_differently_is_withheld() {
-    // Where a literal starts and ends is a claim of the grammar. The unit reads the
+    // Where a literal starts and ends is a claim of the grammar. The adapter reads the
     // spelling of each literal node by perl's rule: a backslash hides the next byte,
     // brackets of the delimiter's kind nest, any other delimiter ends the literal at its
     // next occurrence. Where perl ends the literal before or behind the last byte of the
@@ -3245,7 +3245,7 @@ fn perl_literal_text_the_grammar_reads_holds_no_pod_block() {
 fn perl_end_marker_as_a_hash_key_is_pinned() {
     // This test pins today's outcome, not a decision: `__END__` and `__DATA__` before
     // `=>` are hash keys for perl, which compiles the lines behind them and reads the
-    // block as POD. The grammar gives a data leaf there, and the unit reports a data
+    // block as POD. The grammar gives a data leaf there, and the adapter reports a data
     // section that perl does not have.
     assert_views([
         (
@@ -3389,7 +3389,7 @@ fn perl_pod_hidden_behind_a_literal_perl_ends_early_is_reported() {
 #[allow(clippy::too_many_lines)]
 fn perl_known_over_withholding_is_pinned() {
     // Today's outcomes, not decisions: perl reads each of these blocks as POD, and the
-    // unit withholds it. A real block after a here-document with an empty tag; after a
+    // adapter withholds it. A real block after a here-document with an empty tag; after a
     // name with the old package separator, which the grammar does not parse; after a
     // string that holds `<<` and a word; after a here-document inside a literal has
     // ended; after a here-document whose body the grammar starts late; and after a shift
@@ -3399,7 +3399,7 @@ fn perl_known_over_withholding_is_pinned() {
     // string or by a bareword behind a variable; after a `q` literal that the grammar
     // ends late, with the string behind it closed on its row; after an operator word
     // before `=>` or in a subscript, which the grammar reads as a literal; and after a
-    // pattern behind a word that the unit does not know as a keyword.
+    // pattern behind a word that the adapter does not know as a keyword.
     assert_views([
         (
             b"my $s = <<\"\";\nlit\n\nprint \"MARK\";\n\n=pod\n\nreal\n\n=cut\n",
@@ -3485,7 +3485,7 @@ fn perl_known_over_withholding_is_pinned() {
 #[test]
 fn perl_source_filter_is_a_named_limitation() {
     // Today's outcome, not a decision: code that runs while perl compiles can change
-    // what perl reads after it. The unit reads the bytes of the file and publishes the
+    // what perl reads after it. The adapter reads the bytes of the file and publishes the
     // block.
     assert_views([(
         b"use Filter::Util::Call;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
@@ -3885,7 +3885,7 @@ fn pod_doubt_scans_charge_what_they_read() {
             after.escape_ascii()
         );
     }
-    // A body, and the line that ends the format for perl 5.34.0, where the unit knows
+    // A body, and the line that ends the format for perl 5.34.0, where the adapter knows
     // it. Where picture text may stand: a dot at the start of a line, then only blanks,
     // tabs and carriage returns, with or without a line feed. Text, `;`, `#`, a form
     // feed or a vertical tab behind the dot, a second dot, and white space before the
@@ -4764,7 +4764,7 @@ fn pod_doubt_heredoc_body_children_are_charged_one_step_each() {
 #[test]
 fn perl_operator_behind_core_is_read_as_a_literal() {
     // `CORE::q` and the other quote-like operators behind `CORE::` are operators for
-    // perl. The grammar reads a name and a call, and no literal node. The unit takes an
+    // perl. The grammar reads a name and a call, and no literal node. The adapter takes an
     // identifier that spells such an operator directly behind `CORE::` for a literal
     // whose end it does not know: every later block is withheld. The tenth source starts
     // with `CORE::`. Controls: another name behind `CORE::`; an operator word behind
@@ -5542,10 +5542,10 @@ fn perl_empty_source_has_the_file_owner_and_nothing_else() {
 #[allow(clippy::too_many_lines)]
 fn perl_literal_forms_that_perl_reads_as_text_are_known_differences() {
     // Today's outcome, not a decision: in each source perl 5.34.0 reads the lines of the
-    // block as text of a literal, Pod::Simple reads them as a POD block, and the unit
+    // block as text of a literal, Pod::Simple reads them as a POD block, and the adapter
     // publishes the block. The provenance record names the seven forms.
     assert_views([
-        // A comment between a term and a `/`: perl reads a division, the unit a pattern.
+        // A comment between a term and a `/`: perl reads a division, the adapter a pattern.
         (
             b"my $z = time # =\n/ 2; my $s = \"/; 1; \"; my $u = \";\n\
               =pod\n\nmy $inside = 6 * 7;\n\n=cut\n\";\n# \";\nprint \"MARK\";\n",
