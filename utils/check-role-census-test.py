@@ -232,7 +232,13 @@ class CensusTests(unittest.TestCase):
         bl.write_text("# x\n")
         subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
         subprocess.run(
-            ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@x", "commit", "-q", "-m", "b"],
+            [
+                "git", "-C", str(repo),
+                "-c", "user.name=t", "-c", "user.email=t@x",
+                # A scratch commit must not need the developer's signing key.
+                "-c", "commit.gpgsign=false",
+                "commit", "-q", "-m", "b",
+            ],
             check=True,
         )
         bl.unlink()

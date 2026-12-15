@@ -57,7 +57,9 @@ SETUP = _load_module()
 # Identity and protocol settings the fixtures need. `protocol.file` is
 # denied by default since CVE-2022-39253 and a local submodule clone is
 # exactly the use it was denied for, so it is re-enabled per invocation
-# rather than written into any config.
+# rather than written into any config. Signing is off because a fixture
+# commit would otherwise inherit the developer's `commit.gpgsign` and
+# fail whenever the signing key is locked.
 GIT_ENV_ARGS = [
     "-c",
     "user.email=test@example.invalid",
@@ -65,6 +67,8 @@ GIT_ENV_ARGS = [
     "user.name=worktree-setup test",
     "-c",
     "protocol.file.allow=always",
+    "-c",
+    "commit.gpgsign=false",
 ]
 
 
