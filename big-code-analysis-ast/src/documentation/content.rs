@@ -110,7 +110,7 @@ pub enum Content<'s> {
 }
 
 impl<'s> Content<'s> {
-    pub(super) fn complete(&self) -> Option<CompleteText<'_, 's>> {
+    pub(super) fn complete(&self) -> Option<MappedText<'_, 's>> {
         match self {
             Self::Complete(content) => Some(content.view()),
             _ => None,
@@ -145,22 +145,27 @@ impl<'s> CompleteContent<'s> {
     ///
     /// [`DocumentationIndex::complete_text`]: super::DocumentationIndex::complete_text
     #[must_use]
-    pub fn view(&self) -> CompleteText<'_, 's> {
-        CompleteText {
+    pub fn view(&self) -> MappedText<'_, 's> {
+        MappedText {
             text: &self.text,
             mappings: &self.mappings,
         }
     }
 }
 
-/// Borrowed, builder-validated local text and forward mappings from one index.
+/// Borrowed UTF-8 text with validated source mappings; its producing method
+/// determines whether it is fully decoded documentation or cleaned source
+/// spelling.
+///
+/// The text and its forward mappings are builder-validated and borrowed from
+/// one index.
 #[derive(Clone, Copy, Debug)]
-pub struct CompleteText<'i, 's> {
+pub struct MappedText<'i, 's> {
     pub(super) text: &'i str,
     pub(super) mappings: &'i [Mapping<'s>],
 }
 
-impl<'i, 's> CompleteText<'i, 's> {
+impl<'i, 's> MappedText<'i, 's> {
     /// Retained UTF-8 local markup, without reconstruction.
     #[must_use]
     pub fn text(self) -> &'i str {

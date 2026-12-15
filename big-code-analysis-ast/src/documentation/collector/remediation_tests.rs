@@ -80,10 +80,7 @@ fn rust_same_target_composition_and_roles_are_independent_of_placement() {
                 assert_eq!(document.get().fragment_count(), fragments);
                 assert_eq!(document.get().role(), role);
                 assert_eq!(
-                    index
-                        .complete_text(document)
-                        .unwrap()
-                        .map(CompleteText::text),
+                    index.complete_text(document).unwrap().map(MappedText::text),
                     expected
                 );
                 if expected.is_none() {

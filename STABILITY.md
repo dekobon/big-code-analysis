@@ -119,7 +119,10 @@ section.
     else by reference (`&TextRange`, `&Origin`, `&OriginView`,
     `&SourcePieces`, `&str`, a slice). `Content::Complete` holds an opaque
     `CompleteContent`, read through `text()`, `mappings()` and `view()`, the
-    last returning the `CompleteText` that `complete_text` returns.
+    last returning the `MappedText` that `complete_text` returns.
+    `complete_text` and `source_cleaned_text` both return this mapped-text
+    view; the method that produced it, not the type, says whether the text
+    is decoded documentation or cleaned source spelling.
     `Assessment::reason()` borrows from the assessment. The result enums name
     only states, roles, forms, owner kinds and reasons that an adapter
     produces; a later adapter adds a variant, in the shape its data needs,

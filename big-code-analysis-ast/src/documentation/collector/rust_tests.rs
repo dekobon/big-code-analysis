@@ -32,7 +32,7 @@ fn indexes(source: &[u8], check: impl Fn(&DocumentationIndex<'_>)) {
 }
 
 #[cfg(feature = "rust")]
-fn text<'i, 's>(index: &'i DocumentationIndex<'s>) -> CompleteText<'i, 's> {
+fn text<'i, 's>(index: &'i DocumentationIndex<'s>) -> MappedText<'i, 's> {
     assert_eq!(index.documents().len(), 1);
     index
         .complete_text(index.documents().next().unwrap())
@@ -44,7 +44,7 @@ fn text<'i, 's>(index: &'i DocumentationIndex<'s>) -> CompleteText<'i, 's> {
 type ExpectedMapping = (Range<usize>, &'static str, Vec<Range<usize>>);
 
 #[cfg(feature = "rust")]
-fn maps(complete: CompleteText<'_, '_>) -> Vec<ExpectedMapping> {
+fn maps(complete: MappedText<'_, '_>) -> Vec<ExpectedMapping> {
     complete
         .mappings()
         .iter()

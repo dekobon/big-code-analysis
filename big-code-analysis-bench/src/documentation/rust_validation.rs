@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use big_code_analysis_ast::documentation::{
-    AssessmentAxis, CompleteText, Composition, DocumentRole, DocumentationIndex, FragmentForm,
+    AssessmentAxis, Composition, DocumentRole, DocumentationIndex, FragmentForm, MappedText,
     Mapping, NodeEvidence, Origin, OriginView, Owner, Publication, Resolution, SourcePiece,
     SourcePieces,
 };
@@ -214,7 +214,7 @@ pub(super) fn mappings(
 }
 
 pub(super) fn late_map(
-    text: CompleteText<'_, '_>,
+    text: MappedText<'_, '_>,
     n: usize,
     source: &[u8],
 ) -> Result<(), HarnessError> {

@@ -271,7 +271,7 @@ fn pieces(fragment: &Fragment<'_>) -> Vec<Range<usize>> {
 }
 
 #[cfg(feature = "python")]
-fn maps(complete: &CompleteText<'_, '_>) -> Vec<Map> {
+fn maps(complete: &MappedText<'_, '_>) -> Vec<Map> {
     complete
         .mappings()
         .iter()

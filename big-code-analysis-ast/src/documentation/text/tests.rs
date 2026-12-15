@@ -2,10 +2,10 @@
 
 use super::*;
 use crate::documentation::budget::{CollectionBudget, NoBudget};
-use crate::documentation::{CompleteText, OriginView, TextRangeError};
+use crate::documentation::{MappedText, OriginView, TextRangeError};
 use crate::{AnyParser, LANG};
 
-fn complete<'i, 's>(content: &'i Content<'s>) -> CompleteText<'i, 's> {
+fn complete<'i, 's>(content: &'i Content<'s>) -> MappedText<'i, 's> {
     content
         .complete()
         .unwrap_or_else(|| panic!("expected complete local text, got {content:?}"))

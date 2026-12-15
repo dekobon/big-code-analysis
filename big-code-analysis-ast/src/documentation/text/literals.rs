@@ -250,11 +250,11 @@ mod tests {
     #![allow(clippy::similar_names)]
     use super::*;
     use crate::documentation::budget::NoBudget;
-    use crate::documentation::{CompleteContent, CompleteText, Content, OriginView};
+    use crate::documentation::{CompleteContent, Content, MappedText, OriginView};
     use crate::{AnyParser, LANG};
 
     #[cfg(any(feature = "python", feature = "tcl"))]
-    fn view<'i, 's>(content: &'i Content<'s>) -> CompleteText<'i, 's> {
+    fn view<'i, 's>(content: &'i Content<'s>) -> MappedText<'i, 's> {
         content.complete().expect("complete text")
     }
 

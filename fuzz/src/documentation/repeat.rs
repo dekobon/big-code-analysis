@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use big_code_analysis_ast::documentation::{CompleteText, DocumentationIndex, FactRef, Owner};
+use big_code_analysis_ast::documentation::{DocumentationIndex, FactRef, MappedText, Owner};
 
 use super::{
     Check,
@@ -29,8 +29,8 @@ pub(super) fn corresponding<T>(
 }
 
 pub(super) fn complete(
-    left: Option<CompleteText<'_, '_>>,
-    right: Option<CompleteText<'_, '_>>,
+    left: Option<MappedText<'_, '_>>,
+    right: Option<MappedText<'_, '_>>,
 ) -> Check {
     match (left, right) {
         (Some(left), Some(right)) => require(

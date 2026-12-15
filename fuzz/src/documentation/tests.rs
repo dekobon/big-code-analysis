@@ -13,7 +13,7 @@ fn range(value: &Value) -> std::ops::Range<usize> {
     number(&value[0])..number(&value[1])
 }
 
-fn text<'i, 's>(index: &'i DocumentationIndex<'s>) -> CompleteText<'i, 's> {
+fn text<'i, 's>(index: &'i DocumentationIndex<'s>) -> MappedText<'i, 's> {
     index
         .complete_text(index.documents().next().unwrap())
         .unwrap()
@@ -1245,7 +1245,7 @@ fn unterminated_block_comment_keeps_its_document_and_no_text() {
             assert_eq!(index.associations().len(), 1, "{bytes:?}");
             let complete = index.complete_text(document).unwrap();
             if ends {
-                assert_eq!(complete.map(CompleteText::text), Some(""));
+                assert_eq!(complete.map(MappedText::text), Some(""));
             } else {
                 assert!(complete.is_none(), "{bytes:?}");
                 assert!(matches!(

@@ -628,7 +628,7 @@ impl<'s> DocumentationIndex<'s> {
     pub fn complete_text(
         &self,
         document: FactRef<'_, Document<'s>>,
-    ) -> Result<Option<CompleteText<'_, 's>>, FactError> {
+    ) -> Result<Option<MappedText<'_, 's>>, FactError> {
         self.facts.check_scope(document)?;
         let record = self
             .facts
@@ -646,7 +646,7 @@ impl<'s> DocumentationIndex<'s> {
     pub fn source_cleaned_text(
         &self,
         document: FactRef<'_, Document<'s>>,
-    ) -> Result<Option<CompleteText<'_, 's>>, FactError> {
+    ) -> Result<Option<MappedText<'_, 's>>, FactError> {
         self.facts.check_scope(document)?;
         let cleaned = self
             .facts

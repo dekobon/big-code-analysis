@@ -1,5 +1,5 @@
 use big_code_analysis_ast::documentation::{
-    CompleteText, Origin, OriginView, SourcePiece, TextRangeError,
+    MappedText, Origin, OriginView, SourcePiece, TextRangeError,
 };
 use std::ops::Range;
 
@@ -58,7 +58,7 @@ impl<'s> Coverage<'s> {
 /// in-bounds source inside one of `owned`, the document's sorted, disjoint
 /// fragment pieces.
 pub(super) fn validate(
-    complete: CompleteText<'_, '_>,
+    complete: MappedText<'_, '_>,
     coverage: &Coverage<'_>,
     owned: &[Range<usize>],
 ) -> Check {
@@ -111,7 +111,7 @@ pub(super) fn validate(
     )
 }
 
-pub(super) fn queries(complete: CompleteText<'_, '_>, selector: u8) -> Check {
+pub(super) fn queries(complete: MappedText<'_, '_>, selector: u8) -> Check {
     let text = complete.text();
     let len = text.len();
     let boundaries: Vec<_> = text.char_indices().map(|(at, _)| at).chain([len]).collect();

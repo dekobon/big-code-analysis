@@ -69,10 +69,10 @@ use std::path::Path;
 use big_code_analysis::{
     Ast, AstCfg, FromPathError, LANG, Metric, MetricsOptions, Node, ParseCancel, Source,
     documentation::{
-        CandidateDisposition, CollectionError, CompleteText, DocumentationContext,
-        DocumentationIndex, DocumentationOptions, FactError, FactRef, Fragment, FragmentForm,
-        NodeEvidence, Origin, OriginView, Owner, OwnerError, Profile, Resolution, SourceError,
-        SourcePiece, SourcePieces, TextRange,
+        CandidateDisposition, CollectionError, DocumentationContext, DocumentationIndex,
+        DocumentationOptions, FactError, FactRef, Fragment, FragmentForm, MappedText, NodeEvidence,
+        Origin, OriginView, Owner, OwnerError, Profile, Resolution, SourceError, SourcePiece,
+        SourcePieces, TextRange,
     },
     tree_sitter,
 };
@@ -335,7 +335,7 @@ fn comment_span<'s>(fragment: &Fragment<'s>) -> (Range<usize>, tree_sitter::Node
 /// The runs of a complete text. A copied run here reads one piece, and a query for
 /// the whole text returns the same runs.
 #[cfg(feature = "rust")]
-fn runs(complete: CompleteText<'_, '_>) -> Vec<Run> {
+fn runs(complete: MappedText<'_, '_>) -> Vec<Run> {
     let map: Vec<Run> = complete
         .mappings()
         .iter()
@@ -484,7 +484,7 @@ const _: fn() = || {
         let _: FragmentForm = fragment.form();
         let _: &'r str = complete.text();
         let _: &'r [Mapping<'s>] = complete.mappings();
-        let _: CompleteText<'r, 's> = complete.view();
+        let _: MappedText<'r, 's> = complete.view();
         let _: &'r TextRange = mapping.output();
         let _: &'r Origin<'s> = mapping.origin();
         let _: &'r TextRange = portion.output();

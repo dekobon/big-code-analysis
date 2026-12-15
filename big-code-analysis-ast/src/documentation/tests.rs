@@ -455,10 +455,7 @@ fn a_handle_past_its_arena_is_a_missing_record() {
     // The control: the same record at its own ordinal has its text.
     let document = index.documents().next().unwrap();
     assert_eq!(
-        index
-            .complete_text(document)
-            .unwrap()
-            .map(CompleteText::text),
+        index.complete_text(document).unwrap().map(MappedText::text),
         Some("audit")
     );
     assert!(index.source_cleaned_text(document).unwrap().is_none());

@@ -300,7 +300,7 @@ mod tests {
     use crate::documentation::budget::NoBudget;
     use crate::documentation::text::literals::{LiteralPolicy, decode_interior};
     use crate::documentation::{
-        CompleteContent, CompleteText, OriginView, SourceContext, SourceError, SourcePiece,
+        CompleteContent, MappedText, OriginView, SourceContext, SourceError, SourcePiece,
     };
     use crate::{AnyParser, LANG};
     use std::cell::Cell;
@@ -401,7 +401,7 @@ mod tests {
             panic!("complete value")
         };
         assert_eq!(text, "first\nsecond  \n  third");
-        let view = CompleteText {
+        let view = MappedText {
             text: &text,
             mappings: &mappings,
         };

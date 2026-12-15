@@ -5,8 +5,8 @@ use std::hint::black_box;
 use big_code_analysis::{Ast, Source};
 use big_code_analysis_ast::documentation::render_probe::PreparedRender;
 use big_code_analysis_ast::documentation::{
-    CompleteText, Content, Document, DocumentationContext, DocumentationIndex,
-    DocumentationOptions, FactRef, OriginView, Owner, SourcePiece, collect,
+    Content, Document, DocumentationContext, DocumentationIndex, DocumentationOptions, FactRef,
+    MappedText, OriginView, Owner, SourcePiece, collect,
 };
 use big_code_analysis_ast::{LANG, Node, tree_sitter};
 
@@ -171,7 +171,7 @@ pub struct Prepared<'i, 's> {
     parsed: &'s Parsed,
     index: &'i DocumentationIndex<'s>,
     handle: Handle<'i, 's>,
-    text: Option<CompleteText<'i, 's>>,
+    text: Option<MappedText<'i, 's>>,
     counts: SourceCounts,
     context: DocumentationContext,
     options: DocumentationOptions,
@@ -186,8 +186,8 @@ enum Handle<'i, 's> {
     Pending(Node<'s>),
     OwnerQualifications(FactRef<'i, Owner<'s>>),
     DocumentQualifications(FactRef<'i, Document<'s>>),
-    Map(CompleteText<'i, 's>),
-    MapPieces(CompleteText<'i, 's>),
+    Map(MappedText<'i, 's>),
+    MapPieces(MappedText<'i, 's>),
     Retained(FactRef<'i, Document<'s>>),
     Render(PreparedRender<'i, 's>),
 }
@@ -500,7 +500,7 @@ impl<'i, 's> Prepared<'i, 's> {
 }
 
 pub(super) fn consume_map_pieces<'i, 's>(
-    text: CompleteText<'i, 's>,
+    text: MappedText<'i, 's>,
     mut consume: impl FnMut(&'i SourcePiece<'s>),
 ) -> Result<(), HarnessError> {
     let end = text.text().len();
