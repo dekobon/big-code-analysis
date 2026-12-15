@@ -50,7 +50,7 @@
       "file": "big-code-analysis-ast/src/documentation/collector.rs",
       "old": "positional::source_comment_with_budget::<SourceProfileRules<T>, _>(",
       "new": "positional::source_comment_with_budget::<crate::documentation::recognition::CheckerRules<T>, _>(",
-      "expect": ["documentation::collector::cancellation_tests::lua_single_line_cancels_inside_content_classifier"]
+      "expect": ["documentation::collector::cancellation_tests::ruby_single_line_cancels_inside_magic_classifier"]
     },
     {
       "name": "source-target-cache-disabled",
