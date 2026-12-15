@@ -46,7 +46,8 @@ impl<'s> Builder<'s> {
             DocumentRole::Primary
         }
     }
-    pub(super) fn combine_pending(
+    /// Merges collected Rust documentation attributes into their target drafts.
+    pub(super) fn merge_rust_attributes(
         &mut self,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
@@ -63,7 +64,7 @@ impl<'s> Builder<'s> {
                 by_target.insert(target, index);
             }
         }
-        for (node, fragment, target) in std::mem::take(&mut self.pending_attributes) {
+        for (node, fragment, target) in std::mem::take(&mut self.rust_attributes) {
             budget.step()?;
             let pending = matches!(self.rust_values.get(&fragment), Some(rust::Value::Pending));
             let binding = target

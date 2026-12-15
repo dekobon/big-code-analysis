@@ -597,12 +597,6 @@ value = 86.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
-qualified = "Builder<'s>::combine_pending"
-metric = "halstead.effort"
-value = 73165.34010572554
-
-[[entry]]
-path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "abc"
 value = 56.213877290220786
@@ -630,6 +624,12 @@ path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
 qualified = "Builder<'s>::document"
 metric = "nexits"
 value = 7.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"
+qualified = "Builder<'s>::merge_rust_attributes"
+metric = "halstead.effort"
+value = 73165.34010572554
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector/assembly.rs"

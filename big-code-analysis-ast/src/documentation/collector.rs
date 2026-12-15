@@ -148,7 +148,7 @@ impl Draft<'_> {
 struct Builder<'s> {
     index: DocumentationIndex<'s>,
     drafts: Vec<Draft<'s>>,
-    pending_attributes: Vec<(NodeId, FragmentId, Option<NodeId>)>,
+    rust_attributes: Vec<(NodeId, FragmentId, Option<NodeId>)>,
     rust_values: HashMap<FragmentId, rust::Value>,
     names: super::names::Names,
     /// The Tcl or iRules scan of the commands of the file's own level.
@@ -170,7 +170,7 @@ impl<'s> Builder<'s> {
         Self {
             index,
             drafts: Vec::new(),
-            pending_attributes: Vec::new(),
+            rust_attributes: Vec::new(),
             rust_values: HashMap::new(),
             names: super::names::Names::default(),
             commands: CommandScan::default(),
@@ -1023,7 +1023,7 @@ impl<'s> Builder<'s> {
             .source
             .pieces_with_budget(node.start_byte()..node.end_byte(), budget)?;
         let fragment = self.fragment(source, evidence, FragmentForm::Attribute);
-        self.pending_attributes.push((id, fragment, target));
+        self.rust_attributes.push((id, fragment, target));
         self.rust_values.insert(fragment, value);
         Ok(())
     }
@@ -1039,7 +1039,7 @@ impl<'s> Builder<'s> {
         self.pod_end(budget)?;
         self.hidden_end(budget)?;
         self.coalesce_rust(budget)?;
-        self.combine_pending(budget)?;
+        self.merge_rust_attributes(budget)?;
         let mut resolver = std::mem::take(&mut self.names).into_resolver();
         for draft in std::mem::take(&mut self.drafts) {
             budget.step()?;
