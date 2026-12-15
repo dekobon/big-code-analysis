@@ -729,7 +729,7 @@ fn semantic_validation_rejects_a_fixture_with_its_measured_axis_removed() {
 }
 
 #[test]
-fn diagonal_probes_are_the_last_three_collections_on_the_large_ladder() {
+fn diagonal_probes_preserve_their_registry_positions_and_large_ladders() {
     // expected: appended after entry 58, in this order, each a collection on
     // [1024, 2048, 4096], where the wrapper copy fails the bound.
     let expected = [
