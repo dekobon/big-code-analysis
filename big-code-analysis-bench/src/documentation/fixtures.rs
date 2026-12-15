@@ -20,7 +20,11 @@ pub enum StatisticClass {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Operation {
     Collect,
+    /// Looks up the last function with `DocumentationIndex::node_associations`
+    /// and consumes each association it returns.
     Owner,
+    /// The same lookup, consuming each pending assessment it returns instead:
+    /// the node's own, then those of each enclosing pending scope.
     Pending,
     OwnerQualifications,
     DocumentQualifications,
