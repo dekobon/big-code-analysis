@@ -2489,8 +2489,8 @@ fn tcl_procedure_that_is_not_one_command_is_no_owner() {
 #[cfg(feature = "tcl")]
 #[test]
 fn tcl_nested_procedure_keeps_its_document_and_stays_pending() {
-    // A procedure in another scope than the file is pending until a later unit decides
-    // its owner. This pins a pending outcome, not a final design.
+    // A procedure in another scope than the file is pending until its owner is decided.
+    // This pins a pending outcome, not a final design.
     let namespace: &[u8] = b"namespace eval n {\nproc f {} {\n# audit\nreturn\n}\n}\n";
     assert_views([
         (

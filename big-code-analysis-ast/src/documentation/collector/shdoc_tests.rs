@@ -277,8 +277,8 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             assert_eq!(attachment.convention.name(), "shdoc");
             assert_eq!(attachment.publication, Publication::Unknown);
             let document = facts.associated_document(association).unwrap();
-            // The role of a document without an association is left to the unit that
-            // decides what a file document is.
+            // The role of a document without an association stays open until what a
+            // file document is has been decided.
             assert_eq!(document.get().role(), DocumentRole::Primary);
             let first = facts.document_fragment(document, 0).unwrap();
             let comment = first.get().node().unwrap().node().as_tree_sitter();
@@ -2269,8 +2269,8 @@ fn bash_rows_that_shdoc_reads_as_text_open_no_run() {
     }
 }
 
-// The four file-tag rows pin a pending outcome: the unit that decides what a file
-// document is changes it on purpose.
+// The four file-tag rows pin a pending outcome: deciding what a file document is
+// changes it on purpose.
 #[cfg(feature = "bash")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -3463,8 +3463,8 @@ fn bash_trailing_directive_behind_the_stop_is_not_the_withheld_row() {
     }
 }
 
-// A document without an owner is a pending outcome: a later unit decides whether the
-// grammar's error node is a function.
+// A document without an owner is a pending outcome: whether the grammar's error node
+// is a function is not decided yet.
 #[cfg(feature = "bash")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -3516,8 +3516,8 @@ fn bash_run_above_a_syntax_error_keeps_its_document_unresolved() {
     }
 }
 
-// The pending functions pin today's outcome; the unit that decides the other positions
-// changes it on purpose. In `n04` the position is the grammar's alone: it reads a
+// The pending functions pin today's outcome; deciding the other positions changes it
+// on purpose. In `n04` the position is the grammar's alone: it reads a
 // comment in back quotes to the end of the row and never ends the substitution, so
 // the function below, which Bash defines, is a node of the substitution.
 #[cfg(feature = "bash")]
@@ -4988,9 +4988,9 @@ fn bash_run_behind_the_place_where_the_scan_stops_is_withheld() {
     }
 }
 
-// The four inputs of finding F1. Bash reads the tag row and `f` as here-document text
-// and defines `g` only. In the fourth the grammar reads the second operator as an
-// error, which is a recovery node: its run is withheld.
+// Four here-documents whose text the grammar reads as code. Bash reads the tag row and
+// `f` as here-document text and defines `g` only. In the fourth the grammar reads the
+// second operator as an error, which is a recovery node: its run is withheld.
 #[cfg(feature = "bash")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -5715,8 +5715,8 @@ fn bash_recovery_withholds_what_follows_and_keeps_what_stands_before() {
 // word before it: for Bash the row below the comment is no function definition, and
 // `bash -n` reports a syntax error for these bytes. The grammar ends the function
 // before the CR. `Ast::from_path` replaces CRLF by LF before the parse, so only a
-// caller that parses bytes of its own reaches this outcome. The design review decides
-// the point by name (the limit `crlf`).
+// caller that parses bytes of its own reaches this outcome. It is the named limit
+// `crlf`.
 #[cfg(feature = "bash")]
 #[test]
 fn bash_crlf_rows_give_an_owner_that_bash_does_not_read() {
@@ -6370,7 +6370,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         (b"x=\"a\\\"\n# @file r1\n\"\n# @file r2\n", &[20..30], &[]),
         // R10.1c: `$'…'` over rows; `\'` does not end it.
         (b"x=$'a\\'\n# @file r1\n'\n# @file r2\n", &[21..31], &[]),
-        // R10.1c: `$'\\'` ends at its second quote (finding F6).
+        // R10.1c: `$'\\'` ends at its second quote.
         (
             b": $'\\\\''\n# @file r1\n' #'\n# @file r2\n",
             &[25..35],
@@ -6386,7 +6386,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         (b"x=`\n# @file r1\n`\n# @file r2\n", &[17..27], &[]),
         // R10.1d: in back quotes a backslash takes the back quote.
         (b"x=`a\\`\n# @file r1\n`\n# @file r2\n", &[20..30], &[]),
-        // R10.1d: back quotes that hold a quote (finding F6).
+        // R10.1d: back quotes that hold a quote.
         (b": `'`'`\n# @file r1\n' #'\n# @file r2\n", &[24..34], &[]),
         // R10.1d: back quotes in a double-quoted string, over rows.
         (b"x=\"`\n\"\n# @file r1\n`\"\n# @file r2\n", &[21..31], &[]),
@@ -6408,7 +6408,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         (b": <&3-#'\n# @file r1\n'\n# @file r2\n", &[22..32], &[]),
         // R10.1g: a here-document.
         (b"cat <<EOF\n# @file r1\nEOF\n# @file r2\n", &[25..35], &[]),
-        // R10.1g: an empty row does not end the text (finding F2).
+        // R10.1g: an empty row does not end the text.
         (
             b"cat <<EOF\n\n# @file r1\nEOF\n# @file r2\n",
             &[26..36],
@@ -6452,7 +6452,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         ),
         // R10.1g: a word with `$`.
         (b"cat <<$x\n# @file r1\n$x\n# @file r2\n", &[23..33], &[]),
-        // R10.1g: two operators across `|` (finding F5).
+        // R10.1g: two operators across `|`.
         (
             b"cat <<A | cat <<B\nB\nA\n# @file r1\nB\n# @file r2\n",
             &[35..45],
@@ -6470,7 +6470,7 @@ fn bash_scan_reads_rows_as_bash_does() {
             &[34..44],
             &[],
         ),
-        // R10.1h: unquoted word: a row with one backslash at its end is joined (finding F3).
+        // R10.1h: unquoted word: a row with one backslash at its end is joined.
         (
             b"cat <<EOF\na\\\nEOF\n# @file r1\nEOF\n# @file r2\n",
             &[32..42],
@@ -6755,7 +6755,7 @@ fn bash_scan_reads_rows_as_bash_does() {
         ),
         // R10.4d: a NUL byte.
         (b"echo a\x00b\n# @file r1\n", &[], &[9..19]),
-        // R10.1h: a joined row is the delimiter (finding F7).
+        // R10.1h: a joined row is the delimiter.
         (b"cat <<EOF\nE\\\nOF\n# @file r1\nEOF\n", &[16..26], &[]),
         // R10.1g: two operators on one command: the first text first.
         (

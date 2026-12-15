@@ -1002,9 +1002,9 @@ fn elixir_attribute_is_read_past_comments_and_other_attributes() {
     ]);
 }
 
-// Decision E5 leaves this undecided: by the reading of the compiler the next definition
+// This placement is undecided: by the reading of the compiler the next definition
 // takes the attribute whatever stands between. The unit publishes no owner and one
-// assessment; a later unit decides.
+// assessment until the placement is decided.
 #[cfg(feature = "elixir")]
 #[test]
 #[allow(clippy::too_many_lines)]
@@ -1836,7 +1836,7 @@ fn elixir_rows_the_language_continues_belong_to_the_value() {
     ]);
 }
 
-// A pending outcome: the selection among several attributes is a later unit.
+// A pending outcome: the selection among several attributes is not decided yet.
 #[cfg(feature = "elixir")]
 #[test]
 #[allow(clippy::too_many_lines)]

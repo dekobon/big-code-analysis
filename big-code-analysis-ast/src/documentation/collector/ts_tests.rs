@@ -965,7 +965,8 @@ fn tsx_function_with_a_jsx_element_owns_its_leading_block() {
     );
 }
 
-// The error in the lexical declaration is kept pending; unit 2 resolves valid owners.
+// The error in the lexical declaration is kept pending; owner projection resolves valid
+// owners.
 #[cfg(feature = "typescript")]
 fn forms_without_an_owner_keep_their_document_and_no_association(language: LANG) {
     for (source, bound, extra) in [

@@ -971,8 +971,8 @@ fn objc_comment_forms_are_cleaned_to_their_text() {
     comment_forms_are_cleaned_to_their_text(LANG::Objc);
 }
 
-// These outcomes are pinned as they are today. Later units of issue 1671 change them on
-// purpose, so this test is expected to move with them.
+// These outcomes are pinned as they are today. Owner projections that issue 1671 adds
+// change them on purpose, so this test is expected to move with them.
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 fn positions_without_a_resolved_owner_keep_their_outcome(language: LANG) {
     let conditional = ("preproc_if", 9..55);

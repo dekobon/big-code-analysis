@@ -711,7 +711,7 @@ none, the language resolves to no profile, as the helper grammars do:
 collection reports `Capability::NoDeclarationModel` and nothing below
 applies except the profile line, the tests that pin the helper outcome
 and the book row. With a convention, write down which version of the
-tool and which forms the first unit covers; everything else is a
+tool and which forms the adapter covers; everything else is a
 pending assessment, never a silent absence.
 
 The smallest existing adapter is Groovy's (`git show 4bb96330

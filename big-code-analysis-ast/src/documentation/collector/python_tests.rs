@@ -182,7 +182,8 @@ fn published(index: &DocumentationIndex<'_>) -> View {
     let facts = index.facts();
     assert_eq!(index.profile(), Some(Profile::Python));
     assert_eq!(index.capability(), Capability::Partial);
-    // Unit 1 retains no candidate, and no Python document has a qualification record.
+    // The Python adapter retains no candidate, and no Python document has a qualification
+    // record.
     assert_eq!(index.evidence().len(), 0);
     assert_eq!(index.qualifications().len(), 0);
     let mut fragments = 0;

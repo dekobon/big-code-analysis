@@ -1,7 +1,7 @@
 use super::*;
 use big_code_analysis_ast::documentation::*;
 
-/// The Rust unit-1 ladder's place in `REGISTRY`; later probes are other languages.
+/// The Rust literal ladder's place in `REGISTRY`; later probes are other languages.
 const RUST_LADDER: std::ops::Range<usize> = 46..57;
 
 #[test]

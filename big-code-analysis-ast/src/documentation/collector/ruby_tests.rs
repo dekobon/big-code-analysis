@@ -305,7 +305,7 @@ fn published(index: &DocumentationIndex<'_>, source: &[u8]) -> View {
 #[cfg(feature = "ruby")]
 #[allow(clippy::too_many_lines)]
 fn complete(index: &DocumentationIndex<'_>, source: &[u8]) -> CompleteView {
-    // bca: suppress(halstead) -- one complete view of the published facts for Ruby Unit 2.
+    // bca: suppress(halstead) -- one complete view of the published facts for Ruby.
     let facts = index.facts();
     let ordered: Vec<_> = index.documents().collect();
     let position = |document| ordered.iter().position(|known| *known == document).unwrap();
@@ -2415,7 +2415,7 @@ fn ruby_hash_marker_and_one_space_are_removed() {
     }
 }
 
-/// Pins today's double-hash outcome; a later unit changes it on purpose.
+/// Pins today's double-hash outcome; deciding the double-hash rows changes it on purpose.
 #[cfg(feature = "ruby")]
 #[test]
 fn ruby_double_hash_rows_keep_their_outcome() {
@@ -2530,7 +2530,7 @@ fn ruby_crlf_begin_block_fragment_stops_before_the_carriage_return() {
     );
 }
 
-/// Pins today's pending forms; a later unit changes their owner projections on purpose.
+/// Pins today's pending forms; owner projections for them change this on purpose.
 #[cfg(feature = "ruby")]
 #[test]
 fn ruby_pending_forms_keep_their_outcome() {

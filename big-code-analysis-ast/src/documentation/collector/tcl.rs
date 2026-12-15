@@ -163,7 +163,7 @@ fn unlisted<B: WorkBudget>(
 }
 
 // Whether the procedure is an owner this unit can name. Scopes other than
-// the file are a later unit's.
+// the file are not decided yet.
 fn standing<B: WorkBudget>(
     index: &DocumentationIndex<'_>,
     words: &ProcedureWords,

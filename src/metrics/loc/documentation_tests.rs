@@ -8353,7 +8353,8 @@ fn documentation_php_property_and_constant_slots_loc_guard_before_and_after_proj
     use big_code_analysis_ast::documentation::{
         DocumentationContext, DocumentationOptions, observations,
     };
-    // Whole LOC tuples are the measured Unit 1 guard rows; DLOC rows are source-line indices.
+    // Whole LOC tuples are the rows measured before owner projection; DLOC rows are
+    // source-line indices.
     let cases: &[(&[u8], [u64; 6], &[usize])] = &[
         (b"<?php\nclass C {\n    /** d */\n    public $p;\n}\n", [5, 4, 1, 1, 0, 1], &[2]),
         (b"<?php\nclass C {\n    /** d */\n    const K = 1;\n}\n", [5, 4, 1, 1, 0, 1], &[2]),
