@@ -601,28 +601,28 @@
     {
       "name": "elixir-excluded-gap-is-no-barrier",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        self.barrier |= gap == Some(Gap::Hidden) && !self.run.is_empty();\n",
+      "old": "        self.run_has_excluded_gap |= gap == Some(Gap::Excluded) && !self.run.is_empty();\n",
       "new": "",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },
     {
       "name": "elixir-excluded-gap-bars-without-an-attribute",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        self.barrier |= gap == Some(Gap::Hidden) && !self.run.is_empty();\n",
-      "new": "        self.barrier |= gap == Some(Gap::Hidden);\n",
+      "old": "        self.run_has_excluded_gap |= gap == Some(Gap::Excluded) && !self.run.is_empty();\n",
+      "new": "        self.run_has_excluded_gap |= gap == Some(Gap::Excluded);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },
     {
-      "name": "elixir-barrier-outlives-its-attribute",
+      "name": "elixir-excluded-gap-outlives-its-attribute",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "            group.carriers.append(&mut self.run);\n            self.barrier = false;\n",
+      "old": "            group.carriers.append(&mut self.run);\n            self.run_has_excluded_gap = false;\n",
       "new": "            group.carriers.append(&mut self.run);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },
     {
-      "name": "elixir-barrier-outlives-a-release",
+      "name": "elixir-excluded-gap-outlives-a-release",
       "file": "big-code-analysis-ast/src/documentation/collector/elixir/body.rs",
-      "old": "        self.found.unowned.append(&mut self.run);\n        self.barrier = false;\n",
+      "old": "        self.found.unowned.append(&mut self.run);\n        self.run_has_excluded_gap = false;\n",
       "new": "        self.found.unowned.append(&mut self.run);\n",
       "expect": ["documentation::collector::elixir_tests::elixir_excluded_ranges_bar_attachment_and_hide_words"]
     },

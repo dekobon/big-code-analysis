@@ -89,7 +89,8 @@ struct Visit {
 struct Attachment {
     role: DocumentRole,
     binding: Option<NodeId>,
-    hidden: bool,
+    // Excluded bytes separate an attribute from the clause that takes it.
+    has_excluded_gap: bool,
     // The grammar recovered in a statement around the owner.
     doubt: bool,
     publication: Publication,
@@ -289,7 +290,7 @@ impl Builder<'_> {
             let attachment = Attachment {
                 role: DocumentRole::FilePackage,
                 binding: None,
-                hidden: false,
+                has_excluded_gap: false,
                 doubt,
                 publication: Publication::Unknown,
             };
@@ -391,7 +392,7 @@ impl Builder<'_> {
         let attachment = Attachment {
             role: DocumentRole::Primary,
             binding: group.binding,
-            hidden: group.hidden,
+            has_excluded_gap: group.has_excluded_gap,
             doubt,
             // The compiler discards the documentation of a private definition.
             publication: if matches!(group.kind, Kind::Defp | Kind::Defmacrop) {
@@ -470,7 +471,7 @@ impl Builder<'_> {
         // An `ERROR` above the owner is a recovery in a statement around it,
         // so the doubt covers what the walk records for such a node.
         let unresolved = attachment
-            .hidden
+            .has_excluded_gap
             .then_some(UnresolvedReason::ExcludedGap)
             .or(attachment
                 .doubt

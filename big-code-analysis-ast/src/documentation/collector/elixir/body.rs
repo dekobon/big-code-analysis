@@ -25,8 +25,8 @@ pub(super) struct Group {
     pub(super) carriers: Vec<Carrier>,
     // The clause that took the first attribute.
     pub(super) binding: Option<NodeId>,
-    // Excluded bytes lie between an attribute and the clause that took it.
-    pub(super) hidden: bool,
+    // Excluded bytes separate an attribute from the clause that takes it.
+    pub(super) has_excluded_gap: bool,
 }
 
 #[derive(Default)]
@@ -60,7 +60,7 @@ struct Reader<'i, 's, B> {
     // The `@doc` attributes that wait for a definition, and whether
     // excluded bytes lie behind the first of them.
     run: Vec<Carrier>,
-    barrier: bool,
+    run_has_excluded_gap: bool,
     found: Reading,
 }
 
@@ -78,7 +78,7 @@ pub(super) fn read<B: WorkBudget<Error = SourceError>>(
         callbacks: HashMap::new(),
         hasher: RandomState::new(),
         run: Vec::new(),
-        barrier: false,
+        run_has_excluded_gap: false,
         found: Reading::default(),
     };
     for (at, &child) in index.canonical.children_of(body).iter().enumerate() {
@@ -98,7 +98,7 @@ impl<B: WorkBudget<Error = SourceError>> Reader<'_, '_, B> {
             return Ok(());
         }
         // Excluded bytes before the statement bar an attribute that waits.
-        self.barrier |= gap == Some(Gap::Hidden) && !self.run.is_empty();
+        self.run_has_excluded_gap |= gap == Some(Gap::Excluded) && !self.run.is_empty();
         let included = !recovered
             && self
                 .index
@@ -175,7 +175,7 @@ impl<B: WorkBudget<Error = SourceError>> Reader<'_, '_, B> {
 
     fn release(&mut self) {
         self.found.unowned.append(&mut self.run);
-        self.barrier = false;
+        self.run_has_excluded_gap = false;
     }
 
     fn define(&mut self, child: NodeId, kind: Kind) -> Result<(), SourceError> {
@@ -190,9 +190,9 @@ impl<B: WorkBudget<Error = SourceError>> Reader<'_, '_, B> {
         group.clauses.push(child);
         if !self.run.is_empty() {
             group.binding.get_or_insert(child);
-            group.hidden |= self.barrier;
+            group.has_excluded_gap |= self.run_has_excluded_gap;
             group.carriers.append(&mut self.run);
-            self.barrier = false;
+            self.run_has_excluded_gap = false;
         }
         Ok(())
     }
@@ -256,7 +256,7 @@ impl<B: WorkBudget<Error = SourceError>> Reader<'_, '_, B> {
             clauses: Vec::new(),
             carriers: Vec::new(),
             binding: None,
-            hidden: false,
+            has_excluded_gap: false,
         });
         Ok(self.found.groups.len() - 1)
     }

@@ -69,8 +69,8 @@ pub(super) enum Attribute {
 pub(super) enum Gap {
     // No statement stands before it, or a `;` or a line end lies between.
     Apart,
-    // Excluded bytes hide what lies between.
-    Hidden,
+    // Excluded bytes prevent checking the statement separator.
+    Excluded,
     // Nothing separates the two: the compiler reads no statement here.
     Joined,
 }
@@ -311,7 +311,7 @@ fn gap<B: WorkBudget<Error = SourceError>>(
         .source
         .covers_with_budget(leaf.start_byte()..start, budget)?
     {
-        return Ok(Gap::Hidden);
+        return Ok(Gap::Excluded);
     }
     let bytes = index.source.bytes();
     let (spelled, gap) = (&bytes[leaf.start_byte()..end], &bytes[end..start]);
