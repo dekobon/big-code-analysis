@@ -236,10 +236,13 @@ fn lookup<'a, B: WorkBudget>(
     Ok(None)
 }
 
-/// The stored set of the candidates `ids`: `cached`, or else the set built
-/// and cached now. Only the build reads the candidates, one step each, and
-/// marks each one reached. No candidate gives no set.
-fn read_candidates<B: WorkBudget>(
+/// Returns the cached candidate set, building it and marking its candidates
+/// reached on first resolution.
+///
+/// The set is that of the candidates `ids`: `cached`, or else the set built
+/// and cached now. Only the build reads the candidates, one step each. No
+/// candidate gives no set.
+fn resolve_candidate_set<B: WorkBudget>(
     candidates: &[NamedOwner],
     reached: &mut [bool],
     ids: &[CandidateId],
@@ -408,7 +411,7 @@ impl NameResolver {
                 pending = !entry.complex.is_empty();
                 unowned = entry.unowned;
             }
-            first = read_candidates(
+            first = resolve_candidate_set(
                 &names.candidates,
                 reached,
                 &entry.owners,
@@ -426,7 +429,7 @@ impl NameResolver {
             )? {
                 pending = !entry.complex.is_empty();
                 unowned = entry.unowned;
-                second = read_candidates(
+                second = resolve_candidate_set(
                     &names.candidates,
                     reached,
                     &entry.complex,
