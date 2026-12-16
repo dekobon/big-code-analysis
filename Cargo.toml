@@ -62,7 +62,7 @@ authors = [
 # entries via `.workspace = true`, so any grammar bump here MUST be
 # applied to enums/Cargo.toml in lockstep (see recreate-grammars.sh).
 [workspace.dependencies]
-serde-saphyr = { version = "^2.0", default-features = false, features = [
+serde-saphyr = { version = "^3.0", default-features = false, features = [
   "serialize",
   "deserialize",
 ] }
@@ -387,12 +387,12 @@ big-code-analysis-ast = { path = "big-code-analysis-ast", version = "=2.6.1", de
   "test-support",
 ] }
 insta = { version = "1.49.0", features = ["yaml", "json", "redactions"] }
-jsonschema = "^0.61"
+jsonschema = "^0.66"
 tempfile.workspace = true
 quick-xml = "^0.42"
 # Test-only: the integration corpus harness and the concurrent_files
 # unit tests walk fixture trees; production code no longer walks (#495).
-walkdir = "^2.3"
+walkdir = "^3.0"
 # Test-only: the integration corpus harness builds include/exclude
 # globsets to filter the resolved corpus file list; production code no
 # longer filters via globsets (the CLI owns the walk seam) (#495).
