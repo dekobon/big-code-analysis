@@ -514,7 +514,7 @@ jobs:
           submodules: false
       # The action's `1.95` branch installs 1.95.0 and takes no
       # `toolchain` input.
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.95
+      - uses: dtolnay/rust-toolchain@79536f047a033aa558f358128a1e991ee36b3583 # 1.95
       # See the `test` job for why the interpreter is provisioned and keyed.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
