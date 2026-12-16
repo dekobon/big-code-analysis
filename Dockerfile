@@ -22,7 +22,7 @@
 
 # Digest-pinned (OpenSSF Scorecard Pinned-Dependencies); Dependabot's
 # `docker` entry in .github/dependabot.yml moves the digest.
-FROM ubuntu:noble@sha256:2198e4c65076e9cb0b3d695219df667c0e3b0072da64ca3c2648aca17dcecaf5
+FROM ubuntu:noble@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 
 # UID/GID for the in-container `dev` user. Defaults match the maintainer's
 # host (2424); `make dev-env-build` overrides them with the caller's
