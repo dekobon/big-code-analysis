@@ -1060,7 +1060,7 @@ corpus big-code-analysis-output 5fbe03bf005b9b03a1928273faa477a9c1be5ed7
 106
 107
 
-[Irules tree-sitter-irules 0.2.0 sampled attempted=1 parsed=1 failed=0]
+[Irules tree-sitter-irules 0.2.1 sampled attempted=1 parsed=1 failed=0]
 1
 5
 6
