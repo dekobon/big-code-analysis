@@ -2737,7 +2737,7 @@ corpus big-code-analysis-output 5fbe03bf005b9b03a1928273faa477a9c1be5ed7
 367
 369
 
-[Php tree-sitter-php 0.25.1 sampled attempted=1 parsed=1 failed=0]
+[Php tree-sitter-php 0.25.2 sampled attempted=1 parsed=1 failed=0]
 1
 2
 6
@@ -2745,15 +2745,15 @@ corpus big-code-analysis-output 5fbe03bf005b9b03a1928273faa477a9c1be5ed7
 10
 14
 15
-18
-19
+23
 24
-27
-33
-39
-40
+29
+32
+38
+44
 45
-47
+50
+52
 72
 80
 81
@@ -2826,20 +2826,20 @@ corpus big-code-analysis-output 5fbe03bf005b9b03a1928273faa477a9c1be5ed7
 313
 316
 321
-324
+323
+325
 326
-327
-338
+337
+344
 345
-346
-356
-368
-370
-377
-384
+355
+367
+369
+376
+383
+385
 386
 387
-388
 
 [Ruby tree-sitter-ruby 0.23.1 sampled attempted=1 parsed=1 failed=0]
 1
