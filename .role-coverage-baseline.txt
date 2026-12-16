@@ -1961,7 +1961,7 @@
 320 anon hidden '_dollar_slashy_string_repeat1'
 321 named visible 'quoted_identifier'
 
-[Irules tree-sitter-irules 0.2.0]
+[Irules tree-sitter-irules 0.2.1]
 1 named visible 'simple_word'
 2 anon visible '\n'
 3 anon visible ';'
