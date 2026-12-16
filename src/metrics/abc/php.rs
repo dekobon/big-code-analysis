@@ -37,7 +37,7 @@ fn php_wrapper_operand<'a>(node: &Node<'a>) -> Option<(Node<'a>, bool)> {
         ParenthesizedExpression | ErrorSuppressionExpression => {
             wrapped_operand(node).map(|o| (o, false))
         }
-        CastExpression | CastExpression2 => node.child_by_field_name("value").map(|o| (o, false)),
+        CastExpression => node.child_by_field_name("value").map(|o| (o, false)),
         AssignmentExpression | ReferenceAssignmentExpression => {
             node.child_by_field_name("right").map(|o| (o, false))
         }
