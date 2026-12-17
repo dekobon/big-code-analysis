@@ -747,7 +747,7 @@ mod groovy {
 
     #[test]
     fn rows_answer_the_table() {
-        let source = b"class A {\n  int f(int a, List xs) {\n    if (a == 1) { return 1 } else if (a == 2) { return 2 } else { if (a == 3) { throw new RuntimeException() } }\n    for (int i = 0; i < 3; i++) { }\n    for (x in xs) { }\n    while (a > 0) { a-- }\n    do { a++ } while (a < 0)\n    switch (a) { case 1: return 1; default: break }\n    int y = switch (a) { case 2 -> 2; default -> { yield 0 } }\n    try { } catch (RuntimeException e) { } finally { }\n    return y\n  }\n}\n";
+        let source = b"class A {\n  int f(int a, List xs) {\n    if (a == 1) { return 1 } else if (a == 2) { return 2 } else { if (a == 3) { throw new RuntimeException() } }\n    for (int i = 0; i < 3; i++) { }\n    for (x in xs) { }\n    while (a > 0) { a-- }\n    do { a++ } while (a < 0)\n    switch (a) { case 1: return 1; default: break }\n    int y = switch (a) { case 2 -> 2; default -> { yield 0 } }\n    try { } catch (RuntimeException e) { } finally { }\n    yield return y\n  }\n}\n";
         let expected: &[(&str, Answers)] = &[
             ("if_statement", at(&[BRANCH])),
             ("if", at(&[BRANCH_LEAF])),
@@ -774,7 +774,7 @@ mod groovy {
             ("yield_statement", at(&[EXIT])),
             ("catch_clause", at(&[CATCH])),
             ("catch", at(&[CATCH_LEAF])),
-            ("return_statement", at(&[EXIT])),
+            ("yield_return_statement", at(&[EXIT])),
         ];
         check::<GroovyCode>(
             source,

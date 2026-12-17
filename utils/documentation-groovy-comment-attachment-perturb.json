@@ -48,7 +48,7 @@
     {
       "name": "groovy-method-is-not-a-target",
       "file": "big-code-analysis-ast/src/roles/groovy.rs",
-      "old": "            MethodDeclaration,\n",
+      "old": "            MethodDeclaration3,\n",
       "new": "",
       "expect": ["documentation::collector::groovy_tests::groovy_method_constructor_and_enum_constant_own_the_block_above_them", "documentation::collector::groovy_tests::groovy_annotation_between_block_and_declaration_does_not_detach", "documentation::collector::groovy_tests::groovy_blank_row_between_block_and_declaration_does_not_detach", "documentation::collector::groovy_tests::groovy_script_level_method_owns_the_block_above_it", "documentation::collector::groovy_tests::groovy_block_text_over_several_lines"]
     },

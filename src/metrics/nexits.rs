@@ -171,8 +171,9 @@ impl_exit_from_row!(ObjcCode, crate::roles::objc);
 // counts identically to Groovy and C#. Implicit final-expression
 // returns are not counted — only explicit return / throw / yield.
 impl_exit_from_row!(JavaCode, crate::roles::java);
-// Groovy's `yield` is the Java-14+ switch-expression yield, identical
-// to Java's; implicit-return-from-closure is not an exit — the row says so.
+// Groovy's `yield` (Java-14+ switch-expression yield) and `yield return`
+// (Groovy 6 generator); implicit-return-from-closure is not an exit — the
+// row says so.
 impl_exit_from_row!(GroovyCode, crate::roles::groovy);
 
 // Explicit `return` and `?`, the `Exit` row's owners; the implicit
@@ -2743,8 +2744,9 @@ end",
     #[cfg(feature = "groovy")]
     #[test]
     fn groovy_yield_in_switch_expression() {
-        // Groovy inherits Java-14+ switch-expression `yield`. Each
-        // explicit `yield` counts as one exit.
+        // Groovy inherits Java-14+ switch-expression `yield`, and
+        // Groovy 6 adds generator `yield return expr`. Each explicit
+        // `yield` or `yield return` counts as one exit.
         check_metrics::<GroovyParser>(
             "class A {
                 int describe(int n) {
@@ -2753,10 +2755,14 @@ end",
                         default: yield 200;
                     }
                 }
+                def gen(int n) {
+                    yield return n
+                    yield return n + 1
+                }
             }",
             "foo.groovy",
             |metric| {
-                assert_eq!(metric.nexits.nexits_sum(), 3);
+                assert_eq!(metric.nexits.nexits_sum(), 5);
             },
         );
     }

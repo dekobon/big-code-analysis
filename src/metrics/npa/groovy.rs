@@ -7,7 +7,7 @@
 )]
 
 use super::*;
-use crate::macros::groovy_var_declarator_kinds;
+use crate::macros::{groovy_class_body_kinds, groovy_var_declarator_kinds};
 
 // Groovy uses the dekobon grammar, which models class/interface/trait/
 // annotation-type/record bodies as a single `class_body` node and
@@ -27,10 +27,9 @@ impl Npa for GroovyCode {
         stats: &mut Stats,
     ) {
         use crate::roles::groovy::member;
-        use Groovy::*;
 
         match node.kind_id().into() {
-            ClassBody | EnumBody => {
+            groovy_class_body_kinds!() => {
                 let is_interface_like = groovy_body_is_interface_like(node, ancestors);
 
                 // Each member is asked under its own chain, the body's
@@ -38,8 +37,9 @@ impl Npa for GroovyCode {
                 let under = ancestors.of_children(node);
                 let members = under.get();
                 for declaration in node.children().filter(|n| member::owns(n, code, members)) {
-                    // Both declarator ids; the parser reports the `2`
-                    // one since dekobon-tree-sitter-groovy 0.6.0.
+                    // All declarator ids (`groovy_var_declarator_kinds!`);
+                    // the parser reports the `3` id since
+                    // dekobon-tree-sitter-groovy 0.8.0.
                     let attributes = declaration
                         .children()
                         .filter(|n| matches!(n.kind_id().into(), groovy_var_declarator_kinds!()))

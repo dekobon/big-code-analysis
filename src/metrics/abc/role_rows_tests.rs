@@ -1133,11 +1133,18 @@ fn groovy_case_arms_pay_at_the_case_label() {
     assert_rows(
         LANG::Groovy,
         "class C { int f(int x, Object o) { BODY } }\n",
-        &[(
-            "switch (x) { case 1: return 1; case 2: return 2; default: return 0 }",
-            2,
-            2,
-        )],
+        &[
+            (
+                "switch (x) { case 1: return 1; case 2: return 2; default: return 0 }",
+                2,
+                2,
+            ),
+            (
+                "return switch (x) { case 1, 2 -> 1; case 3 -> 2; default -> 0 }",
+                2,
+                2,
+            ),
+        ],
     );
 }
 
@@ -1519,8 +1526,12 @@ fn groovy_null_safe_row_pays_elvis_and_navigations() {
         &[
             ("def c = a ?: b; return c", 1, 1),
             ("if (a ?: b) { }; return a", 1, 2),
-            // `?.`, `??.` and `?[`, one decision each
-            ("def c = o?.p; def d = o??.q; def e = x?[0]; return c", 0, 3),
+            // `?.`, `?.@`, `??.`, `??.@` and `?[`, one decision each
+            (
+                "def c = o?.p; def d = o?.@p; def e = o??.q; def g = o??.@q; def h = x?[0]; return c",
+                0,
+                5,
+            ),
         ],
     );
 }

@@ -2639,13 +2639,13 @@ mod tests {
             &[
                 (Groovy::EnumConstant as u16, 4, "enum constants"),
                 (
-                    Groovy::ArgumentList as u16,
+                    Groovy::ArgumentList2 as u16,
                     5,
                     "argument lists: three constants', `@SuppressWarnings`'s, `Outer.f()`'s",
                 ),
                 (Groovy::Annotation as u16, 2, "annotations on constants"),
                 (
-                    Groovy::MethodInvocation as u16,
+                    Groovy::MethodInvocation2 as u16,
                     1,
                     "`D`'s nested `Outer.f()` call",
                 ),
@@ -2694,13 +2694,13 @@ mod tests {
             &[
                 (Groovy::EnumDeclaration as u16, 1, "enum declaration"),
                 (Groovy::EnumConstant as u16, 3, "enum constants"),
-                (Groovy::ArgumentList as u16, 2, "constant argument lists"),
+                (Groovy::ArgumentList2 as u16, 2, "constant argument lists"),
                 (
                     Groovy::ConstructorDeclaration as u16,
                     2,
                     "constructor declarations",
                 ),
-                (Groovy::MethodInvocation as u16, 0, "method invocations"),
+                (Groovy::MethodInvocation2 as u16, 0, "method invocations"),
                 (Groovy::Closure as u16, 0, "closures"),
                 (Groovy::SEMI as u16, 0, "`;` tokens"),
             ],
@@ -2858,7 +2858,10 @@ mod tests {
     // closures; the parent check is the 0.3.0 tell, where each closure
     // hung off the statement beside a bare `field_access` `xs.each`.
     //
-    // expected: 2 branches, one per call; the closures are not calls.
+    // expected: 3 branches — `xs.each { … }`, `println it` (a
+    // `command_chain` since dekobon-tree-sitter-groovy 0.7.0 accepts a
+    // name as a parenthesis-free call's first argument), and
+    // `xs.inject(0) { … }`; the closures are not calls.
     #[cfg(feature = "groovy")]
     #[test]
     fn groovy_trailing_closure_call_is_a_branch() {
@@ -2869,7 +2872,8 @@ mod tests {
             src,
             "foo.groovy",
             &[
-                (Groovy::MethodInvocation as u16, 2, "method invocations"),
+                (Groovy::MethodInvocation2 as u16, 2, "method invocations"),
+                (Groovy::CommandChain as u16, 1, "the `println it` call"),
                 (Groovy::Closure as u16, 2, "closures"),
             ],
         );
@@ -2884,7 +2888,7 @@ mod tests {
             .filter(|n| n.kind_id() == Groovy::Closure as u16)
             .filter(|n| {
                 n.parent()
-                    .is_some_and(|p| p.kind_id() == Groovy::MethodInvocation as u16)
+                    .is_some_and(|p| p.kind_id() == Groovy::MethodInvocation2 as u16)
             })
             .count();
         assert_eq!(
@@ -2892,7 +2896,7 @@ mod tests {
             "each closure is the call's argument"
         );
         check_metrics::<GroovyParser>(src, "foo.groovy", |metric| {
-            assert_eq!(metric.abc.branches_sum(), 2);
+            assert_eq!(metric.abc.branches_sum(), 3);
         });
     }
 
@@ -2935,16 +2939,20 @@ mod tests {
                     "object creation",
                 ),
                 (
-                    Groovy::ClassBody as u16,
+                    Groovy::ClassBody2 as u16,
                     2,
                     "`X`'s body and the anonymous class's",
                 ),
                 (
-                    Groovy::MethodDeclaration as u16,
+                    Groovy::MethodDeclaration3 as u16,
                     1,
                     "`run` in the anonymous body",
                 ),
-                (Groovy::MethodInvocation as u16, 0, "the 0.4.0 phantom call"),
+                (
+                    Groovy::MethodInvocation2 as u16,
+                    0,
+                    "the 0.4.0 phantom call",
+                ),
                 (
                     Groovy::Closure as u16,
                     0,
@@ -2961,9 +2969,9 @@ mod tests {
             call_src,
             "foo.groovy",
             &[
-                (Groovy::MethodInvocation as u16, 1, "the `with` call"),
+                (Groovy::MethodInvocation2 as u16, 1, "the `with` call"),
                 (Groovy::Closure as u16, 1, "its trailing closure"),
-                (Groovy::ClassBody as u16, 0, "class bodies"),
+                (Groovy::ClassBody2 as u16, 0, "class bodies"),
             ],
         );
         check_metrics::<GroovyParser>(call_src, "foo.groovy", |metric| {
@@ -3741,14 +3749,14 @@ mod tests {
         });
     }
 
-    /// dekobon-tree-sitter-groovy 0.6.0 added an alias of each kind —
-    /// `_placeholder_declarator` and `_statement_assignment` — that took
-    /// the unsuffixed variant, so the parser reports every
+    /// dekobon-tree-sitter-groovy 0.8.0 reports every
     /// `variable_declarator` and `assignment_expression` as
-    /// `VariableDeclarator2` and `AssignmentExpression2`, which the ABC,
-    /// NPA and `final`-binding arms must name (grammar-dispatch §1).
-    /// With the unsuffixed ids every field read zero attributes and no
-    /// declarator or assignment value was a boolean slot.
+    /// `VariableDeclarator3` and `AssignmentExpression4`, which the ABC,
+    /// NPA and `final`-binding arms must name through
+    /// `groovy_var_declarator_kinds!` and `groovy_assignment_kinds!`
+    /// (grammar-dispatch §1). With the unsuffixed ids every field read
+    /// zero attributes and no declarator or assignment value was a
+    /// boolean slot.
     ///
     /// The fixture spells each position that reaches either rule. The
     /// first line is the one production the unsuffixed declarator id
@@ -3762,7 +3770,7 @@ mod tests {
     /// all but the first line, which needs Jenkins' annotation.
     ///
     /// expected: 11 declarators and 9 assignments, each reported as the
-    /// `2` id only, and every `identifier` as `Identifier`.
+    /// `3` / `4` id only, and every `identifier` as `Identifier`.
     #[cfg(feature = "groovy")]
     #[test]
     fn groovy_declarators_and_assignments_reach_kind_id_as_the_alias() {
@@ -3792,13 +3800,44 @@ mod tests {
         };
         assert_eq!(
             ids("variable_declarator"),
-            [Groovy::VariableDeclarator2 as u16; 11]
+            [Groovy::VariableDeclarator3 as u16; 11]
         );
         assert_eq!(
             ids("assignment_expression"),
-            [Groovy::AssignmentExpression2 as u16; 9]
+            [Groovy::AssignmentExpression4 as u16; 9]
         );
         assert_eq!(ids("identifier"), [Groovy::Identifier as u16; 28]);
+    }
+
+    /// dekobon-tree-sitter-groovy 0.7.0–0.9.0 added Java-style arrow
+    /// lambdas (`lambda_expression`), `multi_assignment_declaration`,
+    /// `multi_assignment_expression`, `spread_arguments` (`*!a`), and
+    /// `yield_return_statement` (`yield return !a`). Each routes its
+    /// negated value or body operand through `groovy_count_negated`, and
+    /// a `final` multi-assignment declaration skips its initializer `=`
+    /// as a `final` local or field does.
+    ///
+    /// expected: assignments = 3 (`def (a, b) = !x`, `(a, b) = !y`,
+    /// `def l = z -> !z`; `final (c, d) = !w` is skipped); branches = 1
+    /// (`foo(*!u)`); conditions = 6 (`!x`, `!y`, `!w`, `!z`, `*!u`,
+    /// `yield return !v`).
+    #[cfg(feature = "groovy")]
+    #[test]
+    fn groovy_lambda_multi_assignment_spread_and_yield_return_negated_slots() {
+        let src = "def g(u, v, w, x, y) {
+            def (a, b) = !x
+            (a, b) = !y
+            final (c, d) = !w
+            def l = z -> !z
+            foo(*!u)
+            yield return !v
+        }\n";
+        assert_parses_cleanly::<GroovyParser>(src, "foo.groovy");
+        check_metrics::<GroovyParser>(src, "foo.groovy", |metric| {
+            assert_eq!(metric.abc.assignments_sum(), 3);
+            assert_eq!(metric.abc.branches_sum(), 1);
+            assert_eq!(metric.abc.conditions_sum(), 6);
+        });
     }
 
     #[cfg(feature = "csharp")]
@@ -20048,7 +20087,7 @@ mod literal_bool_operands {
                 &[
                     ("\"s\"", crate::Groovy::StringLiteral as u16),
                     ("null", crate::Groovy::NullLiteral as u16),
-                    ("[]", crate::Groovy::ListLiteral as u16),
+                    ("[]", crate::Groovy::ListLiteral2 as u16),
                     ("[:]", crate::Groovy::MapLiteral as u16),
                 ],
                 4,

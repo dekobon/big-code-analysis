@@ -3174,9 +3174,9 @@ mod tests {
             None,
         );
         assert!(
-            ast_has_kind_id(&parser, Groovy::QualifiedType2 as u16),
+            ast_has_kind_id(&parser, Groovy::QualifiedType3 as u16),
             "the dekobon grammar no longer emits `qualified_type` as the \
-             alias `QualifiedType2`; re-derive the Groovy operand arm \
+             alias `QualifiedType3`; re-derive the Groovy operand arm \
              before trusting the counts below",
         );
         assert!(
@@ -3240,37 +3240,26 @@ mod tests {
                 def r3 = 0<..<10
                 def cast = a as String
                 def safe = list?[0]
+                def sdf = a?.@field
+                def scdf = a??.@field
+                def spdf = list*.@field
                 return x
             }",
             "foo.groovy",
             |metric| {
                 // Exact pin: with the dekobon Groovy grammar this
-                // fixture exercises 16 Groovy-specific tokens (`?:`,
-                // `?.`, `??.`, `*.`, `.&`, `.@`, `===`, `!==`, `<=>`,
-                // `=~`, `==~`, `..<`, `<..`, `<..<`, `as`, `?[`) plus
+                // fixture exercises 19 Groovy-specific tokens (`?:`,
+                // `?.`, `??.`, `*.`, `?.@`, `??.@`, `*.@`, `.&`, `.@`,
+                // `===`, `!==`, `<=>`, `=~`, `==~`, `..<`, `<..`,
+                // `<..<`, `as`, `?[`) plus
                 // 6 ambient Java-shaped operators the fixture also
                 // uses (`def`, `=`, `,`, `{}`, `()`, `return`), for a
-                // total of 22 distinct operator kinds. A regression
-                // that drops any one of the 16 #247 operators would
-                // push the count below 22 and fail this assertion. The
-                // complementary AST walk below pins each #247
-                // operator's identity individually so a grammar change
-                // that adds an unrelated operator (lifting
-                // `u_operators` to 23) still flags the loss of a #247
-                // operator at the per-token level.
-                //
-                // Was 23 until #1314. The extra entry was a `/` — the
-                // fixture's two slashy literals (`/pat/`, `/^pat\$/`)
-                // each spelled their closing delimiter with the
-                // division kind, and the arm now guards them. The
-                // enumeration above was wrong in two ways at that
-                // count: it listed an ambient `[`, which this fixture
-                // never emits (`list?[0]` is the single `?[` token),
-                // and omitted the fabricated `/` that made up the
-                // difference. Both are corrected here.
+                // total of 25 distinct operator kinds. A regression
+                // that drops any one of the 19 #247 / 0.7.0 operators
+                // would push the count below 25 and fail this assertion.
                 assert_eq!(
                     metric.halstead.unique_operators(),
-                    22,
+                    25,
                     "u_operators changed; check whether a #247 operator was dropped or an unrelated operator added (and update the comment / token list above accordingly)",
                 );
             },
@@ -5103,7 +5092,7 @@ mod tests {
             .filter(|n| n.kind() == "type_arguments")
             .map(|n| n.kind_id())
             .collect();
-        assert_eq!(ids, [Groovy::TypeArguments2 as u16; 4]);
+        assert_eq!(ids, [Groovy::TypeArguments3 as u16; 4]);
     }
 
     #[cfg(feature = "objc")]
@@ -7078,24 +7067,23 @@ end",
             ("record", "record R(int x) {}\n", [4, 4]),
             // `def`, `=`, `.` — no `class`
             ("class reference", "def a = String.class\n", [3, 3]),
-            // `=` twice: a script-level `trait` used as a name falls into
-            // error recovery with the keyword leaf, which is not a
-            // declaration and bills nothing. `record` used as a name is
-            // a plain identifier, an operand: see below.
+            // `=`: a script-level `record` or `trait` used as a name is a
+            // plain identifier, an operand: see below.
             ("contextual names", "record = 3\ntrait = 4\n", [1, 2]),
-            // `<`: a line the scanner takes for a record header and the
-            // grammar then rejects strands the `record` leaf under an
-            // `ERROR`, where it bills nothing
+            // `<`: a line the scanner takes for a record or trait header
+            // and the grammar then rejects strands the keyword leaf under
+            // an `ERROR`, where it bills nothing
             ("header look-alike", "record a<b\n", [1, 1]),
+            ("trait header look-alike", "trait a<b\n", [1, 1]),
         ];
         assert_operator_rows::<GroovyParser>("foo.groovy", ROWS);
 
-        // Since dekobon-tree-sitter-groovy 0.5.0 the `record` keyword
-        // comes from the external scanner only before a record header,
-        // so the name never strands the leaf; `trait` still does. The
-        // `Record` gate keeps one reachable negative: the scanner emits
-        // the keyword before a name and `(` or `<`, so `record a<b`
-        // strands the leaf, and without the gate that row reads [2, 2].
+        // Since dekobon-tree-sitter-groovy 0.5.0 (`record`) and 0.7.0
+        // (`trait`) the keyword comes from the external scanner only
+        // before a header, so the name never strands the leaf. Each gate
+        // keeps one reachable negative: the scanner emits the keyword
+        // before a name and `(` or `<`, so `record a<b` and `trait a<b`
+        // strand the leaf, and without the gate those rows read [2, 2].
         let stranded = |source: &str, keyword: Groovy| {
             let parser = GroovyParser::new(
                 source.as_bytes().to_vec(),
@@ -7107,7 +7095,9 @@ end",
         assert!(!stranded("record = 3\n", Groovy::Record));
         assert!(stranded("record a<b\n", Groovy::Record));
         assert!(stranded("record R(int x) {}\n", Groovy::Record));
-        assert!(stranded("trait = 4\n", Groovy::Trait));
+        assert!(!stranded("trait = 4\n", Groovy::Trait));
+        assert!(stranded("trait a<b\n", Groovy::Trait));
+        assert!(stranded("trait T {}\n", Groovy::Trait));
     }
 
     /// #1704: Groovy's `var` bills as `def` does — the keyword leaf of a
@@ -7233,6 +7223,9 @@ end",
             ("prefix", "class C { variant v }\n", [3, 3]),
             // `x`: no `var` operand
             ("script static var", "static var x\n", [1, 1]),
+            // `R`, `x`: a record component's `var` is a `type_identifier`
+            // spelling the keyword
+            ("record component", "record R(var x) {}\n", [2, 2]),
         ];
         // The type-position rows again, as operator rows: no `var`
         // operator in any of them.
@@ -7289,48 +7282,50 @@ end",
             // `def`, `()`, `{}`, `final`: so is a parameter's untyped
             // `final`, which 0.5.0 read as its type
             ("final parameter", "def m(final x) { x }\n", [4, 4]),
-            // `class`, `{}` x2, `var` x2, `=` x2, `;`, `def`, `()`: a
-            // field's `type_identifier` and a local's keyword leaf, one
-            // `var` — keyed by kind and by text they would be two
+            // `record`, `()`, `{}`, `var`: a record component's `var` is
+            // a `type_identifier` and bills with a local's keyword leaf
             (
                 "mixed spellings",
-                "class C { var field = 1; def f() { var x = 1 } }\n",
-                [7, 10],
+                "record R(var field) { def f() { var x = 1 } }\n",
+                [6, 9],
             ),
             // `def`, `()`, `{}`, `var`, `=`: `var var = 6` declares a
             // local named `var`, one keyword and one name
             ("var named var", "def f() { var var = 6 }\n", [5, 5]),
-            // `static`, `var`: the script-level modified declaration, which
-            // the grammar recovers into an `ERROR` holding the word
+            // `static`, `var`: the script-level modified declaration, a
+            // `field_declaration` since dekobon-tree-sitter-groovy 0.8.0
             ("script static var", "static var x\n", [2, 2]),
         ];
-        // The premise of the "script static var" rows, the last spelling
-        // `spells_var` reads under an `ERROR` parent since 0.6.0: the word
-        // is a `type_identifier` directly under one.
+        // The premise of the "record component" and "mixed spellings"
+        // rows, the spelling `spells_var` reads since 0.7.0 moved a
+        // field's `var` to the keyword leaf: a record component's `var`
+        // is a `type_identifier` directly under `record_component`.
         let parser = GroovyParser::new(
-            b"static var x\n".to_vec(),
+            b"record R(var x) {}\n".to_vec(),
             &PathBuf::from("foo.groovy"),
             None,
         );
-        let under_error = parser
+        let under_component = parser
             .root()
             .preorder()
             .filter(|node| {
                 node.kind_id() == Groovy::TypeIdentifier as u16
-                    && node.parent().is_some_and(|parent| parent.is_error())
+                    && node
+                        .parent()
+                        .is_some_and(|parent| parent.kind_id() == Groovy::RecordComponent as u16)
             })
             .count();
         assert_eq!(
-            under_error, 1,
-            "`static var x` no longer recovers into an `ERROR` holding a `var` type_identifier"
+            under_component, 1,
+            "`record R(var x)` no longer holds a `var` type_identifier under `record_component`"
         );
-        // The premise of the rows that read the keyword leaf since 0.6.0:
+        // The premise of the rows that read the keyword leaf:
         // each parses with no error and holds its `var` under the node
         // named. Up to 0.5.0 the closure parameter and the `final` local
         // read the same counts through an `ERROR`, so those two rows
         // alone would stay green on a grammar that went back.
         for (source, parent) in [
-            ("def m(var x) { x }\n", Groovy::FormalParameter),
+            ("class C { var field = 1 }\n", Groovy::FieldDeclaration),
             ("class D { D(var a) { } }\n", Groovy::FormalParameter),
             ("def c = { var x -> x }\n", Groovy::ClosureParameter),
             ("def f() { try (var r = open()) { } }\n", Groovy::Resource),
@@ -7342,12 +7337,21 @@ end",
                 "def f() { final var q = 5 }\n",
                 Groovy::LocalVariableDeclaration,
             ),
+            ("static var x\n", Groovy::LocalVariableDeclaration),
+            (
+                "def f() { var (a, b) = [1, 2] }\n",
+                Groovy::MultiAssignmentDeclaration,
+            ),
         ] {
             assert_parses_cleanly::<GroovyParser>(source, "foo.groovy");
             let parser = GroovyParser::new(
                 source.as_bytes().to_vec(),
                 &PathBuf::from("foo.groovy"),
                 None,
+            );
+            assert!(
+                !ast_has_kind_id(&parser, Groovy::Var2 as u16),
+                "the hidden alias `Var2` is now emitted in {source:?}; verify its row gates"
             );
             let parents: Vec<u16> = parser
                 .root()
@@ -9010,22 +9014,23 @@ end",
     #[test]
     fn groovy_text_keyed_operators_are_the_primitives_1599() {
         use crate::test_support::for_each_node_with_chain;
-        const SOURCE: &str = "class C {\n  int a = 1\n  double b = 2.0\n  String s = 'x'\n  var v = 3\n  void m(List list) { int c = list.size(); var d = c }\n}\n";
+        // `record`, `{}` x2, `()` x2, `=`, `;`, `def`, `var` x2 (one
+        // `type_identifier` on the record component and one `Var` leaf on
+        // the local, keyed by text so they count as one operator), and
+        // the primitive spellings `int`, `double`, `void`.
+        const SOURCE: &str = "record C(var v) {\n  int a = 1\n  double b = 2.0\n  String s = 'x'\n  void m(List list) { int c = list.size(); var d = c }\n}\n";
         let ops = ops_of::<GroovyParser>(SOURCE, "foo.groovy");
-        // `class`, `{}` x2, `=` x6, `()` x2, `.`, `;`, and the three
-        // primitive spellings `int`, `double`, `void` and `var` by text;
-        // `String`, `List`, `list`, `size` and the names are operands.
         assert_eq!(
             ops.operators,
             [
-                "()", ".", ";", "=", "class", "double", "int", "var", "void", "{}"
+                "()", ".", ";", "=", "double", "int", "record", "var", "void", "{}"
             ]
         );
         assert_eq!(
             ops.operands,
             [
-                "'x'", "1", "2.0", "3", "C", "List", "String", "a", "b", "c", "d", "list", "m",
-                "s", "size", "v"
+                "'x'", "1", "2.0", "C", "List", "String", "a", "b", "c", "d", "list", "m", "s",
+                "size", "v"
             ]
         );
         let (mut keyed, mut names) = (Vec::new(), Vec::new());
@@ -9040,7 +9045,7 @@ end",
                 names.push(GroovyCode::is_primitive(node));
             }
         });
-        assert_eq!(keyed, ["int", "double", "var", "void", "int", "var"]);
+        assert_eq!(keyed, ["var", "int", "double", "void", "int", "var"]);
         // A second consumer asking `is_primitive` of a plain name: the
         // byte-less answer is the kind table, every name — the recorded
         // limitation — not the row's text gate.

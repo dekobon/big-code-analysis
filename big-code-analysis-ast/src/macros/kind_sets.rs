@@ -56,19 +56,25 @@ macro_rules! csharp_var_declarator_kinds {
 }
 
 // Aliased Groovy `kind_id` unions. Since dekobon-tree-sitter-groovy
-// 0.6.0 the parser reports every `variable_declarator` and
-// `assignment_expression` as the `2` id; the unsuffixed id of each
-// belongs to a hidden rule and is never reported
+// 0.8.0 the parser reports every `variable_declarator` as the `3` id,
+// `assignment_expression` as the `4` id, `argument_list`, `class_body`,
+// `expression_statement` and `parenthesized_expression` as the `2` id,
+// and `type_arguments` as the `3` id; the other ids of each belong to
+// hidden rules and are never reported
 // (`groovy_declarators_and_assignments_reach_kind_id_as_the_alias` pins
-// that). Consumers that named the unsuffixed id alone compiled and
-// matched nothing after the bump, so both are named here, once: which of
-// the two a later grammar reports is the enum generator's ordering, not
-// a fact about the rule (#1907).
+// the declarator and assignment sets). Consumers that named one id
+// alone compiled and matched nothing when a grammar bump moved which id
+// the parser reports, and which one it reports is the enum generator's
+// ordering, not a fact about the rule (#1907).
 #[macro_export]
 #[doc(hidden)]
 macro_rules! groovy_var_declarator_kinds {
     () => {
-        $crate::Groovy::VariableDeclarator | $crate::Groovy::VariableDeclarator2
+        $crate::Groovy::VariableDeclarator
+            | $crate::Groovy::VariableDeclarator2
+            | $crate::Groovy::VariableDeclarator3
+            | $crate::Groovy::VariableDeclarator4
+            | $crate::Groovy::VariableDeclarator5
     };
 }
 
@@ -76,7 +82,72 @@ macro_rules! groovy_var_declarator_kinds {
 #[doc(hidden)]
 macro_rules! groovy_assignment_kinds {
     () => {
-        $crate::Groovy::AssignmentExpression | $crate::Groovy::AssignmentExpression2
+        $crate::Groovy::AssignmentExpression
+            | $crate::Groovy::AssignmentExpression2
+            | $crate::Groovy::AssignmentExpression3
+            | $crate::Groovy::AssignmentExpression4
+    };
+}
+
+#[macro_export]
+#[doc(hidden)]
+macro_rules! groovy_arg_list_kinds {
+    () => {
+        $crate::Groovy::ArgumentList | $crate::Groovy::ArgumentList2
+    };
+}
+
+// Class-like and enum body kinds for Groovy's `Npa` and `Npm` body
+// walkers.
+#[macro_export]
+#[doc(hidden)]
+macro_rules! groovy_class_body_kinds {
+    () => {
+        $crate::Groovy::ClassBody
+            | $crate::Groovy::ClassBody2
+            | $crate::Groovy::ClassBody3
+            | $crate::Groovy::EnumBody
+    };
+}
+
+#[macro_export]
+#[doc(hidden)]
+macro_rules! groovy_value_slot_kinds {
+    () => {
+        $crate::Groovy::VariableDeclarator
+            | $crate::Groovy::VariableDeclarator2
+            | $crate::Groovy::VariableDeclarator3
+            | $crate::Groovy::VariableDeclarator4
+            | $crate::Groovy::VariableDeclarator5
+            | $crate::Groovy::MultiAssignmentDeclaration
+            | $crate::Groovy::MultiAssignmentDeclaration2
+            | $crate::Groovy::MultiAssignmentExpression
+    };
+}
+
+#[macro_export]
+#[doc(hidden)]
+macro_rules! groovy_paren_expr_kinds {
+    () => {
+        $crate::Groovy::ParenthesizedExpression
+            | $crate::Groovy::ParenthesizedExpression2
+            | $crate::Groovy::SpreadArguments
+    };
+}
+
+#[macro_export]
+#[doc(hidden)]
+macro_rules! groovy_record_decl_kinds {
+    () => {
+        $crate::Groovy::RecordDeclaration | $crate::Groovy::RecordDeclaration2
+    };
+}
+
+#[macro_export]
+#[doc(hidden)]
+macro_rules! groovy_ctor_decl_kinds {
+    () => {
+        $crate::Groovy::ConstructorDeclaration | $crate::Groovy::ConstructorDeclaration2
     };
 }
 

@@ -204,6 +204,34 @@ for historical reference.
   from the wall clock and so is not reproducible; use RFC 3339 or
   `@unix` for a pinned run. The `gix-date` 0.19 changelog lists further
   git spellings it now accepts; only the ones named here were run.
+- `serde-saphyr` 2.2 → 3.1, `jsonschema` 0.61 → 0.66, `walkdir` 2.5 →
+  3.1, `ruff` 0.17.4 → 0.17.7, and lockfile updates across the root,
+  excluded crates, and Python bindings (`actix-web` 4.23.1, `tokio`
+  1.54.2, `tracing` 0.1.45, `cc` 1.14.0). YAML serialization output
+  (`-O yaml` and `/v1/…?format=yaml`) and SARIF schema validation are
+  unchanged.
+- **`dekobon-tree-sitter-groovy` 0.6.0 → 0.9.0.** Releases 0.7.0, 0.8.0
+  and 0.9.0 parse record compact constructors (`R { … }`,
+  `public R { … }`), Java-style arrow lambdas (`x -> x + 1`,
+  `(int a, int b) -> { … }`), Groovy 6's generator `yield return expr`
+  (`yield_return_statement`), modifiers on `@interface` and `default`
+  values on annotation elements, modifiers on local and multi-assignment
+  declarations (`@Field static int x = 1`, `static def (a, b) = l`),
+  safe and spread direct-field access (`?.@`, `??.@`, `*.@`), explicit
+  type arguments on member calls (`C.<String>m()`), array creation
+  (`new T[n][m]`), multi-assignment expressions (`(a, b) = l`) and
+  parenthesized / value-position command chains, and contextual `trait`
+  / `sealed` / `record` type names after modifiers or `def`. A record's
+  compact constructor now opens a `Function` space, closes the record
+  header, and redirects `nargs` to the record's components (instead of
+  parsing as an `ERROR` or a phantom public field in `npa`); arrow
+  lambdas count as closures in `nom`, `nargs`, `cognitive` and `abc`;
+  `yield return` counts as an exit in `nexits` and a logical line in
+  `loc`; `?.@` and
+  `??.@` count as null-safe decisions and operators alongside `?.` and
+  `??.`; `*.@` bills as an operator alongside `*.`; and a line opening
+  with `(` after a command chain is now a separate statement rather than
+  an argument list applied to the last argument.
 
 ### Fixed
 

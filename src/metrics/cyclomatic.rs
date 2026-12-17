@@ -3319,15 +3319,22 @@ mod tests {
     fn groovy_safe_chain_dot_cyclomatic() {
         // Issue #452: Groovy's `??.` (QMARKQMARKDOT, the spread-safe
         // chain-dot operator) is also a short-circuit decision point,
-        // counted once per occurrence like `?.`.
-        check_metrics::<GroovyParser>("def read(a){ return a??.b }", "foo.groovy", |metric| {
-            // unit(1) + fn(base 1 + ??. 1) = sum 3, max 2.
-            let s = &metric.cyclomatic;
-            assert_eq!(s.cyclomatic_sum(), 3);
-            assert_eq!(s.cyclomatic_max(), 2);
-            assert_eq!(s.cyclomatic_modified_sum(), 3);
-            assert_eq!(s.cyclomatic_modified_max(), 2);
-        });
+        // counted once per occurrence like `?.`. Since
+        // dekobon-tree-sitter-groovy 0.7.0, the direct-field spellings
+        // `?.@` (QMARKDOTAT) and `??.@` (QMARKQMARKDOTAT) are distinct
+        // tokens and each adds +1 the same way.
+        check_metrics::<GroovyParser>(
+            "def read(a){ return a??.b ?: a?.@c?.@d ?: a??.@e }",
+            "foo.groovy",
+            |metric| {
+                // unit(1) + fn(base 1 + ??. 1 + ?: 2 + ?.@(2) + ??.@(1)) = sum 8, max 7.
+                let s = &metric.cyclomatic;
+                assert_eq!(s.cyclomatic_sum(), 8);
+                assert_eq!(s.cyclomatic_max(), 7);
+                assert_eq!(s.cyclomatic_modified_sum(), 8);
+                assert_eq!(s.cyclomatic_modified_max(), 7);
+            },
+        );
     }
 
     #[cfg(feature = "perl")]

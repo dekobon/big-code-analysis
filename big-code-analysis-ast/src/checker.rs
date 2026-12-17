@@ -2386,7 +2386,7 @@ mod tests {
             "object_creation_expression must not be a call"
         );
         let method =
-            find_first_kind(&parser, Groovy::MethodInvocation as u16).expect("method_invocation");
+            find_first_kind(&parser, Groovy::MethodInvocation2 as u16).expect("method_invocation");
         assert!(
             GroovyCode::is_call(&method),
             "method_invocation must be a call"

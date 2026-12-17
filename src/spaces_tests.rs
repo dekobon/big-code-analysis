@@ -3478,26 +3478,18 @@ mod grammar_bump_shapes {
         assert_eq!(reading(&groovy_root), reading(&java_root));
     }
 
-    /// FIXME(tree-sitter-groovy#90): a newline does not end the last
-    /// argument of a parenthesis-free call. Since
-    /// dekobon-tree-sitter-groovy 0.6.0 `foo 1, 2` is a `command_chain`
-    /// of any expressions (tree-sitter-groovy#57), and a `(a)` opening
-    /// the next line is read as an argument list applied to the `2`:
-    /// one statement, and a call `2(a)` the source does not hold, with
-    /// no `ERROR` to say so. groovyc 4.0.32 reads two statements, and so
-    /// did 0.5.0. A line opening with `(` joins a parenthesised call
-    /// before it on both pins; the command call is what 0.6.0 added.
+    /// dekobon-tree-sitter-groovy 0.7.0 ends a parenthesis-free call's
+    /// arguments at a newline before a line that opens with `(`
+    /// (tree-sitter-groovy#90): `foo 1, 2` and `(a).toString()` are two
+    /// statements and two calls. At 0.6.0 the `(a)` was read as an
+    /// argument list applied to `2`.
     ///
-    /// The correct reading of `check` is lloc 2 and two calls (`foo`,
-    /// `toString`). The clean parse is the premise, and the pinned
-    /// reading follows it, so an upstream fix fails here first.
-    ///
-    /// expected (pinned, wrong): lloc 1, abc branches 3.
+    /// expected: lloc 2, abc branches 2 (`foo`, `toString`).
     #[test]
-    fn groovy_line_after_a_command_call_joins_its_last_argument() {
+    fn groovy_line_after_a_command_call_is_a_separate_statement() {
         let source = "def check(a) {\n    foo 1, 2\n    (a).toString()\n}\n\n\
                       def foo(Object... xs) { xs }\n";
-        assert!(!has_error(source), "the joined statement parses clean");
+        assert!(!has_error(source), "the two statements parse clean");
         let root = analyse(source);
         assert_eq!(
             shape(&root),
@@ -3508,36 +3500,32 @@ mod grammar_bump_shapes {
             ]
         );
         let check = &root.spaces[0].metrics;
-        assert_eq!(
-            (check.loc.lloc(), check.abc.branches_sum()),
-            (1, 3),
-            "the grammar ends a command call's argument at the newline now: \
-             re-derive `check` (lloc 2, branches 2) and drop the FIXME"
-        );
+        assert_eq!((check.loc.lloc(), check.abc.branches_sum()), (2, 2));
     }
 
-    /// FIXME(tree-sitter-groovy#73): since dekobon-tree-sitter-groovy
-    /// 0.5.0 `trait` and `sealed` are keywords wherever a class member
-    /// can start, so a field so named after a modifier — valid Groovy,
-    /// and a plausible property name — is an `ERROR`, and the recovery
-    /// opens a `trait_declaration` that takes the members after it:
-    /// `describe` is no space and an interface named `String` appears.
-    /// At 0.3.0 the field was a field and `describe` a method. The
-    /// correct shape is `[Unit, Hero, describe, train]`; the error
-    /// assertion is the premise, so the upstream fix fails here first.
+    /// dekobon-tree-sitter-groovy 0.7.0 emits `trait` and `sealed` from
+    /// the external scanner only before a header (tree-sitter-groovy#73),
+    /// so `private String trait` parses as a field and `describe` after
+    /// it stays a method. At 0.5.0 and 0.6.0 the word was reserved at
+    /// member start and the recovery lost `describe`.
     #[test]
-    fn groovy_field_named_trait_after_a_modifier_loses_the_next_method() {
+    fn groovy_field_named_trait_after_a_modifier_parses_clean() {
         let source = "class Hero {\n    private String trait\n    private int level\n    \
                       String describe() {\n        if (level > 3) { return trait }\n        \
                       return 'novice'\n    }\n    void train() { level++ }\n}\n";
         assert!(
-            has_error(source),
-            "`private String trait` parses clean: the grammar no longer reserves `trait` \
-             there, so re-derive the shape below (`describe` is a method) and drop the FIXME"
+            !has_error(source),
+            "`private String trait` parses clean as a field"
         );
         let root = analyse(source);
-        let names: Vec<_> = shape(&root).into_iter().map(|(name, _)| name).collect();
-        assert!(!names.contains(&Some("describe")), "{names:?}");
-        assert!(names.contains(&Some("train")), "{names:?}");
+        assert_eq!(
+            shape(&root),
+            [
+                (None, SpaceKind::Unit),
+                (Some("Hero"), SpaceKind::Class),
+                (Some("describe"), SpaceKind::Function),
+                (Some("train"), SpaceKind::Function),
+            ]
+        );
     }
 }

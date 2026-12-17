@@ -790,7 +790,7 @@ mod groovy {
     const EMPTY_GROOVYDOC: Answers = at(&[IS_COMMENT]);
     const BODY: Answers = at(&[HOLDS_IN_BODY]);
 
-    pub(super) const SOURCE: &[u8] = b"/** c */\nclass C {\n  /** f */\n  int f\n  /** ctor */\n  C() { }\n  /**/\n  // line\n  /* block */\n  /*** three */\n  static { /** in static */ int s = 1 }\n  { /** in block */ int b = 1 }\n  /** m */\n  def m() { def c = { /** in closure */ 1 } }\n}\ntrait T { }\ninterface I { }\nenum E { /** k */ K }\nrecord R(int a) { }\n@interface An { }\n";
+    pub(super) const SOURCE: &[u8] = b"/** c */\nclass C {\n  /** f */\n  int f\n  /** ctor */\n  C() { }\n  /**/\n  // line\n  /* block */\n  /*** three */\n  static { /** in static */ int s = 1 }\n  { /** in block */ int b = 1 }\n  /** m */\n  def m() { def c = { /** in closure */ 1 } }\n}\ntrait T { }\ninterface I { }\nenum E { /** k */ K }\nrecord R(int a) { /** cc */\n  R { } }\n@interface An { }\n";
 
     #[test]
     fn rows_answer_the_table() {
@@ -831,7 +831,10 @@ mod groovy {
             ("enum_declaration", "enum E { /** k */ K }", TARGET),
             ("groovydoc_comment", "/** k */", DOC),
             ("enum_constant", "K", TARGET),
-            ("record_declaration", "record R(int a) { }", TARGET),
+            ("record_declaration", "record R(int a) { /** cc */", TARGET),
+            ("groovydoc_comment", "/** cc */", DOC),
+            ("compact_constructor_declaration", "R { }", TARGET),
+            ("block", "{ }", BODY),
             ("annotation_type_declaration", "@interface An { }", TARGET),
         ];
         check::<GroovyCode>(
@@ -839,7 +842,21 @@ mod groovy {
             answers!(crate::roles::groovy, GroovyCode),
             expected,
             &declared!(crate::roles::groovy),
-            &[],
+            &[
+                crate::Groovy::ClassDeclaration2 as u16,
+                crate::Groovy::TraitDeclaration2 as u16,
+                crate::Groovy::InterfaceDeclaration2 as u16,
+                crate::Groovy::EnumDeclaration2 as u16,
+                crate::Groovy::RecordDeclaration2 as u16,
+                crate::Groovy::AnnotationTypeDeclaration2 as u16,
+                crate::Groovy::MethodDeclaration as u16,
+                crate::Groovy::MethodDeclaration2 as u16,
+                crate::Groovy::MethodDeclaration4 as u16,
+                crate::Groovy::MethodDeclaration5 as u16,
+                crate::Groovy::MethodDeclaration6 as u16,
+                crate::Groovy::MethodDeclaration7 as u16,
+                crate::Groovy::ConstructorDeclaration2 as u16,
+            ],
         );
     }
 

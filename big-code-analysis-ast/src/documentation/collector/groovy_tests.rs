@@ -390,7 +390,7 @@ fn groovy_type_declarations_own_the_block_above_them() {
 #[cfg(feature = "groovy")]
 #[test]
 fn groovy_method_constructor_and_enum_constant_own_the_block_above_them() {
-    let members: [(&[u8], Doc, &str, Range<usize>); 3] = [
+    let members: [(&[u8], Doc, &str, Range<usize>); 4] = [
         (
             b"class C {\n    /** d */\n    void m() {}\n}\n",
             comment(14..22, "d", [(0..1, Copied(18..19))]),
@@ -402,6 +402,12 @@ fn groovy_method_constructor_and_enum_constant_own_the_block_above_them() {
             comment(14..22, "d", [(0..1, Copied(18..19))]),
             "constructor_declaration",
             27..33,
+        ),
+        (
+            b"record R(int x) {\n    /** d */\n    R {}\n}\n",
+            comment(22..30, "d", [(0..1, Copied(26..27))]),
+            "compact_constructor_declaration",
+            35..39,
         ),
         (
             b"enum E {\n    /** d */\n    A\n}\n",
@@ -940,9 +946,9 @@ fn groovy_literal_and_comment_lines_do_not_make_field_documents() {
         ),
         (
             b"class C { def s = /\n  /** doc */\n  int x\n/ }\n",
-            10..38,
-            None,
-            &[("class_declaration", 0..44), ("field_declaration", 10..38)],
+            10..42,
+            Some(14..15),
+            &[],
         ),
         (
             b"class C { def s = $/\n  /** doc */\n  int x\n/$ }\n",
@@ -1024,44 +1030,19 @@ fn groovy_literal_and_comment_lines_do_not_make_field_documents() {
         };
         assert_eq!(retained, expected, "{}", source.escape_ascii());
     }
-    // Characterization: grammar recovery exposes a Groovydoc inside what Groovy
-    // 4.0.32's lexer reads as slashy strings. This Resolved owner is today's
-    // named lexer/grammar limitation, not an intended Groovy attachment.
+    // Since dekobon-tree-sitter-groovy 0.7.0 a multi-line slashy string
+    // parses cleanly without exposing a Groovydoc inside it.
     let slashy = b"class C { def s = /a\n  /** doc */\n  int x\n/ }\n";
-    let parser = AnyParser::parse(LANG::Groovy, slashy.to_vec(), None, None).unwrap();
-    assert!(parser.ts_tree().root_node().has_error());
-    let expected = View {
-        documents: vec![comment(23..33, "doc", [(0..3, Copied(27..30))])],
-        owners: vec![(0, Resolution::Resolved, vec![field(0, 40..41, 36..41)])],
-        pending: unordered([
-            Pending {
-                axis: AssessmentAxis::Owner,
-                reason: PENDING_OWNER,
-                node: ("class_declaration", 0..45),
-                document: None,
-            },
-            Pending {
-                axis: AssessmentAxis::Owner,
-                reason: PENDING_OWNER,
-                node: ("field_declaration", 10..20),
-                document: None,
-            },
-        ]),
-        ..View::default()
-    };
-    assert_eq!(
-        agreed(&indexes(&parser, &DocumentationOptions::default())),
-        expected
-    );
+    assert_eq!(view(slashy), View::default());
     assert_eq!(
         agreed(&indexes(
-            &parser,
+            &clean(slashy),
             &DocumentationOptions {
                 retain_unbound: true,
                 ..DocumentationOptions::default()
             }
         )),
-        expected
+        View::default()
     );
     let control = b"class C {\n  /** doc */\n  int x\n}\n";
     assert_eq!(
@@ -1436,16 +1417,13 @@ fn groovy_slashy_recovery_field_is_pending_and_clean_fields_beside_errors_have_s
         node,
         document: None,
     };
-    let slashy = b"class C { def s = /\n  /** doc */\n  int x\n/ }\n";
-    let parser = AnyParser::parse(LANG::Groovy, slashy.to_vec(), None, None).unwrap();
+    let unclosed = b"class C { def s = '\n  /** doc */\n  int x\n' }\n";
+    let parser = AnyParser::parse(LANG::Groovy, unclosed.to_vec(), None, None).unwrap();
     assert!(parser.ts_tree().root_node().has_error());
     let indices = indexes(&parser, &DocumentationOptions::default());
     let actual = agreed(&indices);
     let expected = View {
-        pending: unordered([
-            pending_owner(("class_declaration", 0..44)),
-            pending_owner(("field_declaration", 10..38)),
-        ]),
+        pending: unordered([pending_owner(("field_declaration", 10..38))]),
         ..View::default()
     };
     assert_eq!(actual, expected);
