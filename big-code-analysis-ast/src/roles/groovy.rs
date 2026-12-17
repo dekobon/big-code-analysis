@@ -46,46 +46,50 @@ fn has_no_keyword_token<'a>(node: &Node<'a>, _ancestors: Ancestors<'a, '_>) -> b
 /// Whether a contextual keyword leaf (`trait`, `record`, `sealed`,
 /// `permits`, `var`) sits directly under the construct it introduces.
 ///
-/// Valid Groovy may use any of the five as a name. The grammar parses
-/// most such names as an `identifier`, but some fail into an `ERROR`
-/// holding the keyword leaf: a script-level statement that opens with
-/// `sealed` or `trait` (`trait = 4`, `sealed.call()`), a class member
-/// that puts either after a modifier (`private boolean sealed`, `static
-/// trait = 1`), and a statement opening with `var` as a name anywhere
-/// (`var = 4`, `var++`). Billing the leaf there would make a variable
-/// an operator (#1552, #1565, #1704).
+/// Valid Groovy may use any of the five as a name. Since
+/// dekobon-tree-sitter-groovy 0.5.0 (`record`) and 0.7.0 (`trait`,
+/// `sealed`, `var`) the keywords come from the external scanner only
+/// before a header or declaration, so a name is an `identifier`
+/// everywhere, and `permits` is emitted only after a type header. Each
+/// leaf still strands under an `ERROR` when the scanner takes a line
+/// for a header or declaration and the grammar then rejects it
+/// (`record a<b`, `trait a<b`, `sealed class {`, `class S permits {`,
+/// `var @A <`, `def m(var @A <`), where billing the leaf would count an
+/// uncompleted header or a broken statement (#1552, #1565, #1704);
+/// `groovy_declaration_keywords_are_operators_1552` pins the header
+/// look-alikes.
 ///
-/// `var` introduces a local, and since dekobon-tree-sitter-groovy 0.6.0
-/// every parameter-like declaration too: a method's or constructor's
-/// `formal_parameter`, a try-with-resources `resource` and a `catch`
-/// parameter each hold the keyword leaf where 0.5.0 read the word as
-/// their `type_identifier` (which [`spells_var`] claimed), and so does
-/// a `closure_parameter`, which 0.5.0 did not parse with a `var` at
-/// all. A parameter *named* `var` is an `identifier` there.
-///
-/// `record` is the exception since dekobon-tree-sitter-groovy 0.5.0:
-/// its keyword comes from the external scanner only before a record
-/// header, so a `record` used as a name is an `identifier` everywhere.
-/// The leaf still strands on a line the scanner takes for a header and
-/// the grammar rejects (`record a<b`), which is what its pair below
-/// leaves unbilled; `groovy_declaration_keywords_are_operators_1552`
-/// pins both.
+/// `var` introduces a field, a local, a multi-assignment declaration,
+/// and every parameter-like declaration (a method's or constructor's
+/// `formal_parameter`, a `closure_parameter`, a try-with-resources
+/// `resource` and a `catch` parameter). Only a `record_component`
+/// (`record R(var x)`) still reads `var` as its `type_identifier`,
+/// which [`spells_var`] claims. A parameter or variable *named* `var`
+/// is an `identifier` everywhere.
 fn contextual_keyword_owns<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
     use Groovy::*;
 
     ancestors.parent(node).is_some_and(|parent| {
         matches!(
             (node.kind_id().into(), parent.kind_id().into()),
-            (Trait, TraitDeclaration)
-                | (Record, RecordDeclaration)
+            (Trait, TraitDeclaration | TraitDeclaration2)
+                | (Record, RecordDeclaration | RecordDeclaration2)
                 | (Permits, PermitsClause)
                 | (
                     Sealed,
-                    ClassDeclaration | InterfaceDeclaration | TraitDeclaration
+                    ClassDeclaration
+                        | ClassDeclaration2
+                        | InterfaceDeclaration
+                        | InterfaceDeclaration2
+                        | TraitDeclaration
+                        | TraitDeclaration2
                 )
                 | (
-                    Var,
-                    LocalVariableDeclaration
+                    Var | Var2,
+                    FieldDeclaration
+                        | LocalVariableDeclaration
+                        | MultiAssignmentDeclaration
+                        | MultiAssignmentDeclaration2
                         | FormalParameter
                         | ClosureParameter
                         | Resource
@@ -130,16 +134,14 @@ fn groovy_parameter_type(param: &Node<'_>, code: &[u8]) -> Option<Vec<u8>> {
 /// `R`'s body, where arity and types alone would read it as `R`'s
 /// canonical constructor.
 ///
-/// Two grammar limitations shape what reaches this. The pinned
-/// grammar parses a variable-arity component (`String... xs`) with the
-/// `...` in an `ERROR` outside the `type` field while the constructor's
+/// One grammar limitation shapes what reaches this: the pinned grammar
+/// parses a variable-arity component (`String... xs`) with the `...` in
+/// an `ERROR` outside the `type` field while the constructor's
 /// parameter has a `varargs_type`, so the two never agree and such a
-/// record's header opens a space beside its canonical constructor;
-/// and a compact constructor (`R { … }`) does not parse
-/// (tree-sitter-groovy#72): the bare `R` is an `ERROR`, or after a
-/// modifier a typeless field, and its `{ … }` an instance initializer
-/// `block` of the body, so a record that writes one declares no
-/// constructor here and its header opens.
+/// record's header opens a space beside its canonical constructor. A
+/// compact constructor (`R { … }`) is a `compact_constructor_declaration`
+/// since dekobon-tree-sitter-groovy 0.7.0 (tree-sitter-groovy#72) and
+/// closes the header in [`opens_record_header`].
 fn is_record_canonical_constructor(
     ctor: &Node<'_>,
     record: &Node<'_>,
@@ -176,9 +178,12 @@ fn is_record_canonical_constructor(
 #[inline]
 #[must_use]
 pub fn record_header<'a>(record: &Node<'a>) -> Option<Node<'a>> {
-    (record.kind_id() == Groovy::RecordDeclaration as u16)
-        .then(|| record.child_by_field_name("components"))
-        .flatten()
+    matches!(
+        record.kind_id().into(),
+        crate::macros::groovy_record_decl_kinds!()
+    )
+    .then(|| record.child_by_field_name("components"))
+    .flatten()
 }
 
 /// Whether `list` is `record`'s [`record_header`]: the same node, not
@@ -217,9 +222,12 @@ fn opens_record_header<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a
             .map(|p| groovy_parameter_type(&p, code))
             .collect::<Vec<_>>()
     });
-    !body.children().any(|member| {
-        member.kind_id() == Groovy::ConstructorDeclaration as u16
-            && is_record_canonical_constructor(&member, &record, &components, code)
+    !body.children().any(|member| match member.kind_id().into() {
+        Groovy::CompactConstructorDeclaration => true,
+        crate::macros::groovy_ctor_decl_kinds!() => {
+            is_record_canonical_constructor(&member, &record, &components, code)
+        }
+        _ => false,
     })
 }
 
@@ -255,13 +263,34 @@ fn spells_primitive_type<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<
         let is_first_child = parent.child(0).is_some_and(|first| first.id() == node.id());
         match parent.kind_id().into() {
             FieldAccess
+            | FieldAccess2
+            | FieldAccess3
             | SafeNavigationExpression
+            | SafeNavigationExpression2
+            | SafeNavigationExpression3
             | SafeChainDotExpression
+            | SafeChainDotExpression2
+            | SafeChainDotExpression3
             | SpreadDotExpression
+            | SpreadDotExpression2
+            | SpreadDotExpression3
             | DirectFieldAccessExpression
+            | DirectFieldAccessExpression2
+            | DirectFieldAccessExpression3
+            | SafeDirectFieldAccessExpression
+            | SafeDirectFieldAccessExpression2
+            | SafeDirectFieldAccessExpression3
+            | SafeChainDirectFieldAccessExpression
+            | SafeChainDirectFieldAccessExpression2
+            | SafeChainDirectFieldAccessExpression3
+            | SpreadDirectFieldAccessExpression
+            | SpreadDirectFieldAccessExpression2
+            | SpreadDirectFieldAccessExpression3
             | MethodPointerExpression
+            | MethodPointerExpression2
+            | MethodPointerExpression3
             | MethodReferenceExpression => is_first_child,
-            MapEntry | NamedArgument => !is_first_child,
+            MapEntry | NamedArgument | NamedArgument2 | NamedArgument3 => !is_first_child,
             _ => true,
         }
     })
@@ -270,34 +299,24 @@ fn spells_primitive_type<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<
 /// Whether a `type_identifier` spells `var` as the declaration
 /// placeholder (#1706).
 ///
-/// The pinned grammar emits `var` as its keyword leaf under a
-/// `local_variable_declaration` and every parameter-like declaration
-/// (see [`contextual_keyword_owns`]). In a field (`var field = 1`,
-/// `static var s = 2`) and in the recovery of a script-level modified
-/// one (`static var x`, which fails into an `ERROR` holding the word)
-/// it is a `type_identifier` directly under the declaration or the
-/// `ERROR`: the two parents admitted. Up to dekobon-tree-sitter-groovy
-/// 0.5.0 a parameter, a resource, a `catch` parameter and a `final var`
-/// local spelled it that way too. Groovy cannot declare a
-/// type named `var` (`class var {}` is a compile error), but the word
-/// is a legal *segment* of a qualified type (`a.var.B`, with `package
-/// a.var`) and a legal import alias (`import java.lang.String as var`),
-/// and both spell a `type_identifier` that names a real type wherever a
-/// type is written out — a `qualified_type`, a cast, an `instanceof`, a
-/// type argument, an array or generic type — so a `var` under any of
-/// those stays the operand it was. An aliased `var` used bare as a
-/// field's type is the one spelling the shape cannot tell from the
-/// placeholder, and it bills as the keyword, as the grammar itself
-/// reads one on a parameter; a `var` used as a name is an `identifier`
-/// and never reaches this gate.
-///
-/// A `method_declaration` parent is not admitted: the invalid return
-/// type `var m() {}` lands there.
+/// Since dekobon-tree-sitter-groovy 0.7.0 and 0.8.0, `var` is emitted
+/// as its keyword leaf under every field, local, multi-assignment and
+/// parameter-like declaration (see [`contextual_keyword_owns`]). Only a
+/// `record_component` (`record R(var x)`) still reads `var` as its
+/// `type_identifier`, directly under `RecordComponent` — the one parent
+/// admitted here. Groovy cannot declare a type named `var` (`class var
+/// {}` is a compile error), but the word is a legal *segment* of a
+/// qualified type (`a.var.B`, with `package a.var`) and a legal import
+/// alias (`import java.lang.String as var`), and both spell a
+/// `type_identifier` that names a real type wherever a type is written
+/// out — a `qualified_type`, a cast, an `instanceof`, a type argument,
+/// an array or generic type — so a `var` under any of those stays the
+/// operand it was.
 fn spells_var<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
     node_bytes(node, code) == b"var"
-        && ancestors.parent(node).is_some_and(|parent| {
-            parent.is_error() || parent.kind_id() == Groovy::FieldDeclaration as u16
-        })
+        && ancestors
+            .parent(node)
+            .is_some_and(|parent| parent.kind_id() == Groovy::RecordComponent as u16)
 }
 
 // `else if` is an `if_statement` whose previous sibling is the bare `else`
@@ -340,7 +359,12 @@ role_table! {
     // counting method / function call sites only — constructor
     // invocations are an ABC concern, where Groovy's `branches` counts
     // `New` on its own (`groovy_count_token_branch`).
-    Call { owns [MethodInvocation, CommandChain] }
+    Call {
+        owns [
+            MethodInvocation, MethodInvocation2,
+            CommandChain, CommandChain2, CommandChain3, CommandChain4,
+        ]
+    }
     // One `string_literal` kind for every quoting. A GString `wraps` an
     // interpolation in either form — the long `${expr}` and the short
     // `$name` / `$obj.field` — whose inner expression is billed on its
@@ -412,28 +436,42 @@ role_table! {
         pays [QMARK under TernaryExpression]
         project "operator"
     }
-    // Four structural forms, each one decision per token (#452): the
+    // Six structural forms, each one decision per token (#452): the
     // elvis `a ?: b` (`elvis_expression` / `?:`), the safe navigation
-    // `a?.b` (`safe_navigation_expression` / `?.`), the safe chain
-    // `a??.b` (`safe_chain_dot_expression` / `??.`) and the safe
-    // subscript `a?[0]` (`safe_subscript_expression` / `?[`). Which of
-    // the four each consumer scores is the consumer's to say
+    // `a?.b` (`safe_navigation_expression` / `?.`), the safe direct
+    // field access `a?.@b` (`safe_direct_field_access_expression` /
+    // `?.@`), the safe chain `a??.b` (`safe_chain_dot_expression` /
+    // `??.`), the safe chain direct field access `a??.@b`
+    // (`safe_chain_direct_field_access_expression` / `??.@`) and the
+    // safe subscript `a?[0]` (`safe_subscript_expression` / `?[`).
+    // Which of the six each consumer scores is the consumer's to say
     // (`src/metrics/{abc,cyclomatic}/groovy.rs`).
     NullSafe {
         owns [
             ElvisExpression(holds_payer),
             SafeNavigationExpression(holds_payer),
+            SafeNavigationExpression2(holds_payer),
+            SafeNavigationExpression3(holds_payer),
+            SafeDirectFieldAccessExpression(holds_payer),
+            SafeDirectFieldAccessExpression2(holds_payer),
+            SafeDirectFieldAccessExpression3(holds_payer),
             SafeChainDotExpression(holds_payer),
+            SafeChainDotExpression2(holds_payer),
+            SafeChainDotExpression3(holds_payer),
+            SafeChainDirectFieldAccessExpression(holds_payer),
+            SafeChainDirectFieldAccessExpression2(holds_payer),
+            SafeChainDirectFieldAccessExpression3(holds_payer),
             SafeSubscriptExpression(holds_payer),
         ]
-        pays [QMARKCOLON, QMARKDOT, QMARKQMARKDOT, QMARKLBRACK]
+        pays [QMARKCOLON, QMARKDOT, QMARKDOTAT, QMARKQMARKDOT, QMARKQMARKDOTAT, QMARKLBRACK]
         project "operator"
     }
-    // A `switch_case` owns a decision and its `case` keyword pays; the
+    // A `switch_case` (`case X:`) or `switch_arrow_case` (`case X ->`)
+    // owns a decision and its `case` keyword pays; the
     // `switch_default` and its `default` keyword are the fallback and
     // pay nothing (lesson 11, #469).
     CaseArm {
-        owns [SwitchCase(holds_payer)]
+        owns [SwitchCase(holds_payer), SwitchArrowCase(holds_payer)]
         pays [Case]
         excludes [
             SwitchDefault "the fallback arm, no decision (lesson 11, #469)",
@@ -470,9 +508,10 @@ role_table! {
     // previous sibling is the bare `else` token. Recognition only; the
     // `Else` token pays cognitive's +1 and the `if` keyword `Branch`'s.
     ElseIf { owns [IfStatement(gated_by follows_else_keyword)] pays [] }
-    // `return`, `throw`, and the Java 14+ switch-expression `yield`.
-    // Implicit-return-from-closure is not an exit (consistent with Java).
-    Exit { owns [ReturnStatement, ThrowStatement, YieldStatement] }
+    // `return`, `throw`, the Java 14+ switch-expression `yield`, and
+    // Groovy 6's generator `yield return`. Implicit-return-from-closure
+    // is not an exit (consistent with Java).
+    Exit { owns [ReturnStatement, ThrowStatement, YieldStatement, YieldReturnStatement] }
     // Every modifier (#1565). The grammar has no `modifiers` wrapper —
     // each modifier leaf sits directly under its declaration — so each
     // bills once. `sealed` and `permits` are contextual and bill only
@@ -498,13 +537,13 @@ role_table! {
     // `identifier`. `trait` and `record` are contextual, as `sealed` is.
     // `def` declares a method, a field or a local, as Kotlin's `fun` /
     // `val` and Perl's `my` do; it is one kind in every position. `var`
-    // is the same kind of leaf under a `local_variable_declaration` or a
-    // parameter-like declaration, as Kotlin's `var` is, and bills with
-    // it (#1704) — gated, as `trait` and `record` are, because a
-    // statement that opens with `var` as a name (`var = 4`) fails into
-    // an `ERROR` holding the same leaf. Only that leaf: a `var` used as
-    // a name elsewhere (`def var = 3`, `[var: 1]`, `m(var)`) is an
-    // `identifier`. A field's `var field = 1` parses the word as a
+    // is the same kind of leaf under a field, a local, a
+    // multi-assignment or a parameter-like declaration, as Kotlin's
+    // `var` is, and bills with it (#1704) — gated, as `trait` and
+    // `record` are, so a leaf stranded under an `ERROR` bills nothing.
+    // Only that leaf: a `var` used as a name elsewhere (`def var = 3`,
+    // `var = 4`, `[var: 1]`, `m(var)`) is an `identifier`. A record
+    // component's `record R(var x)` parses the word as a
     // `type_identifier`, which the `spells_var` gate claims as the
     // same keyword where it is the placeholder (#1706);
     // `Checker::keys_operator_by_text` then keys both spellings by
@@ -512,7 +551,8 @@ role_table! {
     // reading had been Java's before #1560 gated its own.
     DeclKeyword {
         owns [
-            Class, Interface, Enum, Def, Var(gated_by contextual_keyword_owns),
+            Class, Interface, Enum, Def,
+            Var(gated_by contextual_keyword_owns), Var2(gated_by contextual_keyword_owns),
             TypeIdentifier(text_gated_by spells_var),
             Trait(gated_by contextual_keyword_owns), Record(gated_by contextual_keyword_owns),
         ]
@@ -528,13 +568,13 @@ role_table! {
             TypeIdentifier(text_gated_by spells_primitive_type),
         ]
     }
-    // A method and a constructor are the callables, and so is a
+    // A method, a constructor and a record's compact constructor are
+    // the callables, and so is a
     // record's header — its `record_components`, the `components`
     // field of the `record_declaration` and a sibling of the
     // `class_body` — where the body writes no canonical constructor
     // and the header stands for the implicit one (#1842, Java's shape
-    // in `roles/java.rs`; the grammar has no compact-constructor kind,
-    // see `opens_record_header`). `static { … }`
+    // in `roles/java.rs`; see `opens_record_header`). `static { … }`
     // opens a space without being one (#1184). A closure opens no
     // space: the walk never promoted one (`is_func_space` left it out),
     // though the byte-less `get_space_kind` labelled it `Function` if
@@ -549,12 +589,20 @@ role_table! {
     FuncOpener {
         owns [
             MethodDeclaration(callable opens Function),
+            MethodDeclaration2(callable opens Function),
+            MethodDeclaration3(callable opens Function),
+            MethodDeclaration4(callable opens Function),
+            MethodDeclaration5(callable opens Function),
+            MethodDeclaration6(callable opens Function),
+            MethodDeclaration7(callable opens Function),
             ConstructorDeclaration(callable opens Function),
+            ConstructorDeclaration2(callable opens Function),
+            CompactConstructorDeclaration(callable opens Function),
             RecordComponents(callable opens Function text_gated_by opens_record_header),
             StaticInitializer(opens Function),
         ]
     }
-    Closure { owns [Closure] }
+    Closure { owns [Closure, LambdaExpression, LambdaExpression2] }
     // A trait is an interface with default method bodies (#247), so
     // it opens `Interface` as an annotation type does (#280). Gated
     // mapping, as Java's: `new Runnable() { … }` opens a `Class` space
@@ -563,11 +611,17 @@ role_table! {
         owns [
             SourceFile(opens Unit),
             ClassDeclaration(opens Class),
+            ClassDeclaration2(opens Class),
             EnumDeclaration(opens Class),
+            EnumDeclaration2(opens Class),
             RecordDeclaration(opens Class),
+            RecordDeclaration2(opens Class),
             InterfaceDeclaration(opens Interface),
+            InterfaceDeclaration2(opens Interface),
             TraitDeclaration(opens Interface),
+            TraitDeclaration2(opens Interface),
             AnnotationTypeDeclaration(opens Interface),
+            AnnotationTypeDeclaration2(opens Interface),
             ObjectCreationExpression(opens Class gated_by has_class_body no_chain),
         ]
     }
@@ -592,12 +646,22 @@ role_table! {
     DocTarget {
         owns [
             ClassDeclaration,
+            ClassDeclaration2,
             TraitDeclaration,
+            TraitDeclaration2,
             InterfaceDeclaration,
+            InterfaceDeclaration2,
             EnumDeclaration,
+            EnumDeclaration2,
             RecordDeclaration,
+            RecordDeclaration2,
             AnnotationTypeDeclaration,
-            MethodDeclaration,
+            AnnotationTypeDeclaration2,
+            MethodDeclaration, MethodDeclaration2,
+            MethodDeclaration3,
+            MethodDeclaration4, MethodDeclaration5, MethodDeclaration6, MethodDeclaration7,
+            ConstructorDeclaration2,
+            CompactConstructorDeclaration,
             ConstructorDeclaration,
             FieldDeclaration,
             EnumConstant,

@@ -1369,21 +1369,15 @@ mod tests {
         });
     }
 
-    // FIXME(tree-sitter-groovy#72): the grammar has no compact
-    // constructor. Spelled with a modifier, as Groovy's own documentation
-    // spells it (`public Warning { … }`), it parses with no error node
-    // as a modifier-only field named after the record followed by an
-    // instance initializer `block`, so `npa` counts a public attribute
-    // the record does not have. Java's `compact_constructor_declaration`
-    // reads 0 / 0 here, and so did dekobon-tree-sitter-groovy 0.3.0,
-    // which lost the whole body to error recovery. The correct values
-    // are 0 / 0; the ones below are the 0.5.0 parse. The clean-parse
-    // assertion and the census are the premise: the bare `Warning { … }`
-    // spelling still errors (`groovy_compact_constructor_does_not_parse`
-    // in `nargs.rs`), so this is the form no error check can see.
+    // dekobon-tree-sitter-groovy 0.7.0 parses a compact constructor
+    // (`public Warning { … }`, tree-sitter-groovy#72) as a
+    // `compact_constructor_declaration`. Up to 0.6.0 it parsed as a
+    // modifier-only field named after the record followed by an instance
+    // initializer `block`, so `npa` counted a public attribute the
+    // record does not have. It now reads 0 / 0, matching Java.
     #[cfg(feature = "groovy")]
     #[test]
-    fn groovy_compact_constructor_with_a_modifier_reads_as_a_public_field() {
+    fn groovy_compact_constructor_with_a_modifier_is_not_a_field() {
         use crate::traits::ParserTrait;
         let src = "record Warning(String message) {
                 public Warning {
@@ -1397,16 +1391,19 @@ mod tests {
         );
         assert!(
             !parser.root().has_error(),
-            "the compact constructor errors now; re-derive the values below"
+            "the compact constructor parses clean"
         );
         assert!(
-            ast_has_kind_id(&parser, Groovy::FieldDeclaration as u16),
-            "the grammar no longer reads the compact constructor as a field: \
-             it may parse it now, so re-derive the values below (0 / 0) and drop the FIXME"
+            ast_has_kind_id(&parser, Groovy::CompactConstructorDeclaration as u16),
+            "expected a compact_constructor_declaration node"
+        );
+        assert!(
+            !ast_has_kind_id(&parser, Groovy::FieldDeclaration as u16),
+            "the compact constructor must not parse as a field"
         );
         check_metrics::<GroovyParser>(src, "foo.groovy", |metric| {
-            assert_eq!(metric.npa.class_na_sum(), 1);
-            assert_eq!(metric.npa.class_npa_sum(), 1);
+            assert_eq!(metric.npa.class_na_sum(), 0);
+            assert_eq!(metric.npa.class_npa_sum(), 0);
         });
     }
 
@@ -1436,11 +1433,11 @@ mod tests {
     fn groovy_annotation_type_counts_constants_as_implicit_public() {
         // Mirror of `java_annotation_type_counts_constants_as_implicit_public`.
         // A constant is a `field_declaration` in the shared `class_body`,
-        // public because the body is an annotation type's. The pinned
-        // grammar takes no modifier before `@interface`
-        // (tree-sitter-groovy#92): `public @interface` recovers as an
-        // `interface_declaration`, whose fields read the same 2/2, so
-        // the premise holds the fixture to a clean annotation type
+        // public because the body is an annotation type's. Up to
+        // dekobon-tree-sitter-groovy 0.6.0 `public @interface` recovered
+        // as an `interface_declaration` (tree-sitter-groovy#92), whose
+        // fields read the same 2/2, so `assert_clean_groovy_annotation_type`
+        // holds the fixture to a clean `annotation_type_declaration`
         // (#1865). With no `Marker` space the body walker counts the
         // same two at the file level, so the counts are read on
         // `Marker`'s own space, whose `Interface` kind catches a revert

@@ -2765,7 +2765,7 @@ value = 5.0
 path = "src/metrics/nargs.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 524.0
+value = 548.0
 
 [[entry]]
 path = "src/metrics/npa/groovy.rs"

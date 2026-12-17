@@ -388,7 +388,16 @@ fn groovy_call_and_string_rows() {
             ("\"\"\"tri\"\"\"", S),
         ],
     );
-    owners_covered(&seen, &[call::OWNERS, string_lit::OWNERS], &[]);
+    owners_covered(
+        &seen,
+        &[call::OWNERS, string_lit::OWNERS],
+        &[
+            crate::Groovy::MethodInvocation as u16,
+            crate::Groovy::CommandChain2 as u16,
+            crate::Groovy::CommandChain3 as u16,
+            crate::Groovy::CommandChain4 as u16,
+        ],
+    );
 }
 
 #[cfg(feature = "kotlin")]

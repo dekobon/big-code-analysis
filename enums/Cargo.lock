@@ -208,9 +208,9 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 
 [[package]]
 name = "dekobon-tree-sitter-groovy"
-version = "0.6.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2d72848614192db59dd415975736160b17728facd9ec4ad6677acc50a650b79"
+checksum = "040d5ddbfe523b53f354c5c86f60bbedcf7eab55fff53a51ad96bb7788be9032"
 dependencies = [
  "cc",
  "tree-sitter-language",

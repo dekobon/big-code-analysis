@@ -1768,8 +1768,8 @@ mod tests {
             None,
         );
         assert!(
-            crate::test_support::ast_has_kind_id(&parser, crate::Groovy::TypeArguments2 as u16),
-            "the grammar no longer emits `type_arguments` as the alias `TypeArguments2`; \
+            crate::test_support::ast_has_kind_id(&parser, crate::Groovy::TypeArguments3 as u16),
+            "the grammar no longer emits `type_arguments` as the alias `TypeArguments3`; \
              re-derive `GENERIC_ANGLES.lists` in getter/groovy.rs"
         );
         assert!(

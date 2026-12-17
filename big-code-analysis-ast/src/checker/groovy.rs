@@ -94,10 +94,9 @@ impl Checker for GroovyCode {
     }
 
     // `var` is keyed by text as well (#1706): the `DeclKeyword` row owns
-    // it as the keyword leaf of a local, modified or not, and of every
+    // it as the keyword leaf of a field, local, multi-assignment or
     // parameter-like declaration, and as the `type_identifier` of a
-    // field or of the `ERROR` a script-level `static var x` recovers
-    // into — two kinds that spell one keyword, and
+    // `record_component` — two kinds that spell one keyword, and
     // Halstead's `u_operators` sums the kind-keyed and the text-keyed
     // maps — so left kind-keyed the two spellings would count as two
     // distinct operators. The byte test is what keeps the row's other
@@ -124,6 +123,16 @@ impl Checker for GroovyCode {
     // the byte-less spellings are their kind tables, gates aside.
     impl_row_predicates!(groovy, call, is_call, is_call_with_code);
     impl_row_predicates!(groovy, string_lit, is_string, is_string_with_code);
+
+    // `x -> x` (Groovy 3+ Java-style lambda) puts a bare `identifier`
+    // in the `parameters` field rather than a `formal_parameters` list,
+    // matching Java's `lambda_expression` (#1185).
+    fn is_bare_param(node: &Node) -> bool {
+        // role-bypass: allow(Primitive) — whether a lambda's `parameters`
+        // field holds a bare parameter name rather than a parameter list,
+        // not whether the identifier spells a primitive type
+        node.kind_id() == Groovy::Identifier as u16
+    }
 
     fn is_non_arg(node: &Node) -> bool {
         matches!(

@@ -33,7 +33,12 @@ pub(crate) fn groovy_body_is_interface_like<'a>(
         // for the interface bucket; not whether it opens a space
         matches!(
             p.kind_id().into(),
-            InterfaceDeclaration | TraitDeclaration | AnnotationTypeDeclaration
+            InterfaceDeclaration
+                | InterfaceDeclaration2
+                | TraitDeclaration
+                | TraitDeclaration2
+                | AnnotationTypeDeclaration
+                | AnnotationTypeDeclaration2
         )
     })
 }

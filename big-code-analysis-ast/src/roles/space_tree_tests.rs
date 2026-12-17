@@ -837,7 +837,7 @@ fn kotlin_space_tree_rows() {
 fn groovy_space_tree_rows() {
     use crate::roles::groovy::{closure, container, func_opener, member};
     let headers = check_gated::<crate::GroovyCode>(
-        b"interface I { void m() }\nenum E { A, B }\ntrait Tr { def tm() {} }\n@interface An { int v() }\nrecord R(int x) {}\nrecord S(int y) { S(int y) { } }\nclass C implements I {\n  int f\n  static { int s = 1 }\n  C() { }\n  void m() { def c = { x -> x }; c(1); def r = new Runnable() { void run() { } } }\n}\n",
+        b"interface I { void m() }\nenum E { A, B }\ntrait Tr { def tm() {} }\n@interface An { int v() }\nrecord R(int x) {}\nrecord S(int y) { S(int y) { } }\nrecord T(int z) { T { } }\nclass C implements I {\n  int f\n  static { int s = 1 }\n  C() { }\n  void m() { def c = { x -> x }; def l = y -> y; c(1); l(2); def r = new Runnable() { void run() { } } }\n}\n",
         &[
             ("source_file", container(SpaceKind::Unit)),
             ("class_declaration", container(SpaceKind::Class)),
@@ -859,21 +859,45 @@ fn groovy_space_tree_rows() {
             ),
             ("method_declaration", F),
             ("constructor_declaration", F),
+            ("compact_constructor_declaration", F),
             (
                 "static_initializer",
                 (false, false, true, SpaceKind::Function, false),
             ),
             ("closure", (false, true, false, SpaceKind::Unknown, false)),
+            (
+                "lambda_expression",
+                (false, true, false, SpaceKind::Unknown, false),
+            ),
             ("field_declaration", M),
         ],
         member::owns,
         &[func_opener::OWNERS, closure::OWNERS, container::OWNERS, member::OWNERS],
-        &[],
+        &[
+            crate::Groovy::ClassDeclaration2 as u16,
+            crate::Groovy::TraitDeclaration2 as u16,
+            crate::Groovy::InterfaceDeclaration2 as u16,
+            crate::Groovy::EnumDeclaration2 as u16,
+            crate::Groovy::RecordDeclaration2 as u16,
+            crate::Groovy::AnnotationTypeDeclaration2 as u16,
+            crate::Groovy::MethodDeclaration as u16,
+            crate::Groovy::MethodDeclaration2 as u16,
+            crate::Groovy::MethodDeclaration4 as u16,
+            crate::Groovy::MethodDeclaration5 as u16,
+            crate::Groovy::MethodDeclaration6 as u16,
+            crate::Groovy::MethodDeclaration7 as u16,
+            crate::Groovy::ConstructorDeclaration2 as u16,
+            crate::Groovy::LambdaExpression2 as u16,
+        ],
         Some("record_components"),
     );
     assert_eq!(
         headers,
-        [("(int x)".to_owned(), F), ("(int y)".to_owned(), NONE)]
+        [
+            ("(int x)".to_owned(), F),
+            ("(int y)".to_owned(), NONE),
+            ("(int z)".to_owned(), NONE),
+        ]
     );
 }
 

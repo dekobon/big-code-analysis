@@ -891,12 +891,36 @@ impl NArgs for JavaCode {
 // (`record R(int a,)`) would read as a second argument (#1863). Every
 // other callable holds its list in the `parameters` field.
 impl NArgs for GroovyCode {
+    fn params_owner<'tree>(node: &Node<'tree>, ancestors: Ancestors<'tree, '_>) -> Node<'tree> {
+        use crate::languages::language_groovy::Groovy;
+
+        let record = (node.kind_id() == Groovy::CompactConstructorDeclaration)
+            .then(|| {
+                ancestors
+                    .iter(node)
+                    .nth(1)
+                    .map(|(grandparent, _)| grandparent)
+                    .filter(|grandparent| {
+                        matches!(
+                            grandparent.kind_id().into(),
+                            crate::macros::groovy_record_decl_kinds!()
+                        )
+                    })
+            })
+            .flatten();
+        record.unwrap_or(*node)
+    }
+
     fn compute<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>, stats: &mut Stats) {
         use crate::languages::language_groovy::Groovy;
 
         if Self::is_func_with_code(node, code, ancestors) {
-            if node.kind_id() == Groovy::RecordComponents {
-                stats.fn_nargs += node
+            let owner = Self::params_owner(node, ancestors);
+            let header = (node.kind_id() == Groovy::RecordComponents)
+                .then_some(*node)
+                .or_else(|| crate::roles::groovy::record_header(&owner));
+            if let Some(components) = header {
+                stats.fn_nargs += components
                     .children()
                     .filter(|n| n.kind_id() == Groovy::RecordComponent)
                     .count();
@@ -906,14 +930,16 @@ impl NArgs for GroovyCode {
             return;
         }
 
-        if Self::is_closure(node, ancestors)
-            && let Some(params) = node.first_child(|id| id == Groovy::ClosureParameters)
-        {
-            params.act_on_child(&mut |n| {
-                if n.kind_id() == Groovy::ClosureParameter {
-                    stats.closure_nargs += 1;
-                }
-            });
+        if Self::is_closure(node, ancestors) {
+            if let Some(params) = node.first_child(|id| id == Groovy::ClosureParameters) {
+                params.act_on_child(&mut |n| {
+                    if n.kind_id() == Groovy::ClosureParameter {
+                        stats.closure_nargs += 1;
+                    }
+                });
+            } else {
+                compute_args::<Self>(node, code, &mut stats.closure_nargs);
+            }
         }
     }
 }
@@ -3050,20 +3076,25 @@ mod tests {
     #[cfg(feature = "groovy")]
     #[test]
     fn groovy_lambda_args() {
-        // Two-parameter Groovy closure inside a method body. Groovy's
-        // primary lambda-shaped construct is the closure
-        // (`{ params -> body }`); the dekobon grammar does not model
-        // Java's `(params) -> body` arrow form because real-world
-        // Groovy code rarely uses it.
+        // Two-parameter Groovy closure and Java-style arrow lambdas
+        // (bare single-parameter `x -> x` and parenthesised `(a, b) -> …`,
+        // parsed since dekobon-tree-sitter-groovy 0.7.0) inside a
+        // method body.
+        // expected: 2 (closure) + 1 (bare lambda) + 3 (parenthesised
+        // lambda) + 0 (empty `() -> 1`) = 6.
         check_metrics::<GroovyParser>(
             "class Foo {
                 void run() {
                     def f = { int a, int b -> a + b }
+                    def g = x -> x + 1
+                    def h = (int a, var b, c) -> { a + b + c }
+                    def z = () -> 1
                 }
             }",
             "foo.groovy",
             |metric| {
-                assert_eq!(metric.nargs.closure_args_sum(), 2);
+                assert_eq!(metric.nargs.closure_args_sum(), 6);
+                assert_eq!(metric.nom.closures_sum(), 4);
             },
         );
     }
@@ -4833,8 +4864,8 @@ record A(int x) {}",
         );
     }
 
-    /// Groovy's owner rule, Java's without the compact form (the pinned
-    /// grammar cannot parse one — `groovy_compact_constructor_does_not_parse`):
+    /// Groovy's owner rule, Java's including the compact form
+    /// (`groovy_compact_constructor_counts_record_components`):
     /// implicit (`I`), explicit canonical (`N`, closing the header),
     /// alternative only (`A`, a callable of its own beside the header),
     /// no body at all (`B`, Groovy allows it), no components (`E`), a
@@ -4890,25 +4921,16 @@ record A(int x) {}",
         );
     }
 
-    /// The pinned dekobon grammar does not parse a compact constructor.
-    /// In `record R(int a) { R { assert a > 0 } }` the bare `R` is an
+    /// dekobon-tree-sitter-groovy 0.7.0 parses a compact constructor
+    /// (`compact_constructor_declaration`, tree-sitter-groovy#72): the
+    /// compact constructor is the callable, closes the header, and
+    /// redirects to the record's components via `params_owner`, matching
+    /// Java's reading (#1160, #1842). Up to 0.6.0 the bare `R` was an
     /// `ERROR` and the `{ … }` after it an instance initializer `block`
-    /// of the record's body, so no constructor is written and the header
-    /// opens: one owner, the right count — but a limitation, not
-    /// support, since the compact body is no function of its own.
-    /// Before 0.5.0 the `record_declaration` ended at the header's `)`
-    /// and every member after the compact body was read at file level;
-    /// the body is intact now and `m` stays in the record. Spelled
-    /// `public R { … }` the name is a typeless field and nothing errors,
-    /// which `groovy_compact_constructor_with_a_modifier_reads_as_a_public_field`
-    /// (`npa.rs`) pins; the header opens the same way. Recorded so a
-    /// grammar bump that starts parsing the form
-    /// (tree-sitter-groovy#72) moves this row and the book's limitation
-    /// note together, and so no one reads the header-only pass above as
-    /// compact support.
+    /// of the record's body, so the header opened instead.
     #[cfg(feature = "groovy")]
     #[test]
-    fn groovy_compact_constructor_does_not_parse() {
+    fn groovy_compact_constructor_counts_record_components() {
         let source = "record R(int a, int b) { R { assert a > 0 } }";
         let parser = GroovyParser::new(
             source.as_bytes().to_vec(),
@@ -4916,8 +4938,15 @@ record A(int x) {}",
             None,
         );
         assert!(
-            parser.root().has_error(),
-            "the grammar learned the compact form: revisit the owner rule and the book"
+            !parser.root().has_error(),
+            "a compact constructor parses clean"
+        );
+        assert!(
+            crate::test_support::ast_has_kind_id(
+                &parser,
+                Groovy::CompactConstructorDeclaration as u16
+            ),
+            "expected a compact_constructor_declaration node"
         );
         check_spaces::<GroovyParser, _>(source, "compact.groovy", |space| {
             assert_eq!(

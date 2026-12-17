@@ -7,6 +7,7 @@
 )]
 
 use super::*;
+use crate::macros::{groovy_class_body_kinds, groovy_record_decl_kinds};
 
 // Groovy uses the dekobon grammar, which models all class-like bodies
 // as `class_body` and flattens modifiers as direct children of the
@@ -26,7 +27,6 @@ impl Npm for GroovyCode {
             groovy_body_is_interface_like, groovy_has_explicit_public,
             groovy_interface_member_is_public, groovy_record_is_public,
         };
-        use Groovy::*;
 
         match node.kind_id().into() {
             // The record header's implicit canonical constructor
@@ -35,7 +35,7 @@ impl Npm for GroovyCode {
             // role-bypass: allow(Container) — a traversal step from the
             // record to the list the `FuncOpener` row then judges, not
             // whether the record opens a space
-            RecordDeclaration
+            groovy_record_decl_kinds!()
                 if record_header_is_a_method::<Self>(
                     node,
                     crate::roles::groovy::record_header(node),
@@ -46,7 +46,7 @@ impl Npm for GroovyCode {
                 stats.class_nm += 1;
                 stats.class_npm += usize::from(groovy_record_is_public(node, ancestors));
             }
-            ClassBody | EnumBody => {
+            groovy_class_body_kinds!() => {
                 let is_interface_like = groovy_body_is_interface_like(node, ancestors);
                 let under = ancestors.of_children(node);
 

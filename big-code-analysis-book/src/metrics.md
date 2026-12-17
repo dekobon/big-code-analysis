@@ -1829,19 +1829,8 @@ a record with no written constructor at 0 and counted only a compact
 constructor; #1842 revisits it, since the component list is declared
 code whether or not the constructor is.
 
-Three grammar limitations, all Groovy's; Java has none of them.
+Two grammar limitations, both Groovy's; Java has neither of them.
 
-- **A compact constructor does not parse**
-  ([tree-sitter-groovy#72](https://github.com/dekobon/tree-sitter-groovy/issues/72)).
-  In `record R(int a) { R { assert a > 0 } }` the bare `R` is an error
-  node and the `{ … }` after it is read as an initializer block of the
-  record. The record writes no constructor that `bca` can see, so its
-  header opens and reports the right count, but the compact body is
-  not a function of its own: its code is charged to the record's class
-  space. The members after it stay in the record. Spelled with a
-  modifier, `public R { … }`, nothing errors: the name is read as a
-  field, so [NPA](#npa) also counts one public attribute the record
-  does not have.
 - **A variable-arity component** (`String... xs`) parses with its
   `...` outside the component's type, so it never matches a written
   canonical constructor's `String... xs` parameter, and the header
@@ -1904,13 +1893,6 @@ A metric that silently reports 0 reads as "no offenders" rather than
 - **Perl anonymous subs**: a gap, and an upstream one. The grammar
   parses an anonymous sub's signature inside an error node, so
   `my $f = sub ($x) {…}` reads 0 even though it has a signature.
-- **Groovy compact constructors**: a gap, and an upstream one
-  ([tree-sitter-groovy#72](https://github.com/dekobon/tree-sitter-groovy/issues/72)).
-  The grammar does not parse `record R(int a) { R { … } }`: the count
-  is still right, on the header (see
-  [Record headers](#nargs-record-headers)), but the compact body is
-  read as an initializer block of the record, not as a function of
-  its own.
 
 A `nargs` limit is therefore inert on a Bash codebase and sparse on
 Perl written before `use v5.36`. Gate it per language rather than
@@ -2028,17 +2010,7 @@ as it does an interface's abstract method. So
 an interface WMC of 2 and a cyclomatic sum of 4 in Groovy, and 0, 0
 and 2 in Java. The Groovy values match what a plain `interface` with
 the same two methods reports in either language. In both languages
-NPM counts the two elements as public methods. The Groovy grammar
-also fails to parse two valid spellings: a modifier before
-`@interface`
-([tree-sitter-groovy#92](https://github.com/dekobon/tree-sitter-groovy/issues/92))
-and an element's `default` value
-([tree-sitter-groovy#101](https://github.com/dekobon/tree-sitter-groovy/issues/101)).
-The modifier leaves an error node and the counts the annotation type
-reports without it. A `default` value is read as an error node or as a
-field named `default`, depending on the value: it can add an attribute
-to NPA, and one written before another element can drop that element
-from NOM, NPM and WMC.
+NPM counts the two elements as public methods.
 
 ### How to read it
 

@@ -4,23 +4,29 @@
 use super::*;
 
 // `method_type_parameters` is the method-level spelling of
-// `type_parameters` (`<T> T id(T x)`). `TypeArguments2` is the alias
-// the grammar emits for every `type_arguments` since 0.4.0 added the
-// diamond (`new ArrayList<>()`) as a second spelling of `generic_type`;
-// the unsuffixed id is no longer reached, and
-// `groovy_generic_angles_are_one_pair_1559` fails by name if either
-// changes. `LT2` is the `token.immediate` `<` that `type_parameters`
-// and `type_arguments` open with; the parser reports it as `LT`, so it
-// is listed defensively, here and in the operator arm, and its absence
-// is pinned by `groovy_generic_opener_alias_never_reaches_kind_id`.
+// `type_parameters` (`<T> T id(T x)`). `TypeArguments3` is the alias
+// the grammar emits for every `type_arguments` since 0.8.0 (the other
+// three ids are hidden rules); `groovy_generic_angles_are_one_pair_1559`
+// fails by name if that changes. `LT2`, `LT3` and `LT4` are the
+// `token.immediate` / external-scanner `<` openers; the parser reports
+// them as `LT`, so they are listed defensively, here and in the operator
+// arm, and their absence is pinned by
+// `groovy_generic_opener_alias_never_reaches_kind_id`.
 const GENERIC_ANGLES: GenericAngleKinds = GenericAngleKinds {
     lists: &[
         Groovy::TypeArguments as u16,
         Groovy::TypeArguments2 as u16,
+        Groovy::TypeArguments3 as u16,
+        Groovy::TypeArguments4 as u16,
         Groovy::TypeParameters as u16,
         Groovy::MethodTypeParameters as u16,
     ],
-    openers: &[Groovy::LT as u16, Groovy::LT2 as u16],
+    openers: &[
+        Groovy::LT as u16,
+        Groovy::LT2 as u16,
+        Groovy::LT3 as u16,
+        Groovy::LT4 as u16,
+    ],
     closers: &[Groovy::GT as u16],
     is_misparse: never_misparsed,
 };
@@ -209,7 +215,7 @@ impl Getter for GroovyCode {
             // are the `Comparison` row's; the elvis `?:`, safe-nav `?.`,
             // safe-chain `??.` and safe-index `?[` the `NullSafe` row's).
             | DOTDOT | DOTDOTLT | LTDOTDOT | LTDOTDOTLT | QMARKEQ
-            | STARDOT | DOTAMP | DOTAT
+            | STARDOT | STARDOTAT | DOTAMP | DOTAT
             | EQEQGT | STARCOLON => TokenRole::Operator,
 
             // `QualifiedName` (a `package` / `import` path) and

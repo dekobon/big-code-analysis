@@ -58,16 +58,19 @@ impl Loc for GroovyCode {
             // statements like `expression_statement (command_chain)`
             // for `println(x)` keep firing because their child is not
             // a bare `Closure`.
-            ExpressionStatement if node.child(0).is_some_and(|c| c.kind_id() == Closure) => {
+            ExpressionStatement | ExpressionStatement2
+                if node.child(0).is_some_and(|c| c.kind_id() == Closure) =>
+            {
                 // No-op: do not count as LLOC.
             }
-            AssertStatement | BreakStatement | CommandChain | ContinueStatement
-            | DoWhileStatement | ExpressionStatement | ForInStatement | ForStatement
-            | IfStatement | PipelineStatement | ReturnStatement | SwitchExpression
-            | ThrowStatement | TryStatement | WhileStatement | YieldStatement => {
+            AssertStatement | BreakStatement | CommandChain | CommandChain2 | CommandChain3
+            | CommandChain4 | ContinueStatement | DoWhileStatement | ExpressionStatement
+            | ExpressionStatement2 | ForInStatement | ForStatement | IfStatement
+            | PipelineStatement | ReturnStatement | SwitchExpression | ThrowStatement
+            | TryStatement | WhileStatement | YieldStatement | YieldReturnStatement => {
                 stats.lloc.count_logical_line();
             }
-            LocalVariableDeclaration => {
+            LocalVariableDeclaration | MultiAssignmentDeclaration | MultiAssignmentDeclaration2 => {
                 // Skip the initializer slot of a classic `for` loop —
                 // same reason as Java's impl, and the same test: the
                 // parent's `init` field, which the grammar gives

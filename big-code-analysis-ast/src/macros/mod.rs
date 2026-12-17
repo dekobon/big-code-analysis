@@ -763,7 +763,9 @@ mod kind_sets;
 // the `crate::macros::<name>` spelling the classifiers use keeps working.
 pub use crate::{
     csharp_paren_expr_kinds, csharp_prefix_unary_expr_kinds, csharp_var_decl_kinds,
-    csharp_var_declarator_kinds, go_bool_terminal_kinds, groovy_assignment_kinds,
+    csharp_var_declarator_kinds, go_bool_terminal_kinds, groovy_arg_list_kinds,
+    groovy_assignment_kinds, groovy_class_body_kinds, groovy_ctor_decl_kinds,
+    groovy_paren_expr_kinds, groovy_record_decl_kinds, groovy_value_slot_kinds,
     groovy_var_declarator_kinds, with_any_parser,
 };
 pub(crate) use {

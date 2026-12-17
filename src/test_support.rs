@@ -356,16 +356,14 @@ pub(crate) fn assert_perl_fixture_spells(src: &str, kinds: &[(u16, usize, &str)]
 /// `ERROR` to one `annotation_type_declaration` and no
 /// `interface_declaration`.
 ///
-/// The pinned grammar parses neither a modifier before `@interface` nor
-/// an element's `default` value, and its recovery can read the counts a
-/// clean parse does: `public @interface` becomes an
-/// `interface_declaration`, which opens the same `Interface` space, and
-/// the `default` values of the earlier fixtures (a string, then a last
-/// element's integer) each land in an `ERROR` beside their element. A
-/// metric assertion alone passes on either spelling, which is how those
-/// fixtures passed through recovery (#1865). Other `default` values
-/// read as a field or drop the element after them
-/// (tree-sitter-groovy#101).
+/// Up to dekobon-tree-sitter-groovy 0.6.0 the grammar parsed neither a
+/// modifier before `@interface` nor an element's `default` value, and
+/// its recovery could read the counts a clean parse does: `public
+/// @interface` became an `interface_declaration`, which opens the same
+/// `Interface` space, and the `default` values of the earlier fixtures
+/// each landed in an `ERROR` beside their element (#1865). Both parse
+/// cleanly since 0.7.0 (tree-sitter-groovy#92, #101); this helper keeps
+/// pinning that the fixture produces a real `annotation_type_declaration`.
 #[cfg(feature = "groovy")]
 #[track_caller]
 pub(crate) fn assert_clean_groovy_annotation_type(src: &str) {

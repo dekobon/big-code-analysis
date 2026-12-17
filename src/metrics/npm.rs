@@ -789,13 +789,12 @@ mod tests {
     /// reads Java's two public interface methods by that other route,
     /// which also makes each element a function for `nom` and `wmc`
     /// where Java's is not (`groovy_annotation_type_elements_are_weighted_methods`,
-    /// `wmc.rs`). The fixture spells no `default` value and no modifier
-    /// before `@interface`, neither of which the grammar parses
-    /// (`groovy_annotation_type_gaps_do_not_parse`), and the premise
-    /// holds it to a clean annotation type. With no `Marker` space the
-    /// body walker counts the same two at the file level, so the counts
-    /// are read on `Marker`'s own space, whose `Interface` kind catches
-    /// a revert of its `Container` row (#280).
+    /// `wmc.rs`). Modifiers before `@interface` and `default` values on
+    /// elements are covered by
+    /// `groovy_annotation_type_modifiers_and_defaults_parse` below. With
+    /// no `Marker` space the body walker counts the same two at the file
+    /// level, so the counts are read on `Marker`'s own space, whose
+    /// `Interface` kind catches a revert of its `Container` row (#280).
     #[cfg(feature = "groovy")]
     #[test]
     fn groovy_annotation_type_counts_elements() {
@@ -812,28 +811,16 @@ mod tests {
         });
     }
 
-    /// Two valid spellings of an annotation type that the pinned grammar
-    /// does not parse; groovyc compiles both. `annotation_type_declaration`
-    /// takes annotations and no modifier
-    /// ([tree-sitter-groovy#92](https://github.com/dekobon/tree-sitter-groovy/issues/92)),
-    /// so `public @interface`, at the top level or as a class member, is
-    /// an `interface_declaration` with its `@` in an `ERROR`. Nor does an
-    /// element take a `default` value: in the spelling here, a string
-    /// and then the last element's integer, each value lands in an
-    /// `ERROR` after its element (`default true` reads as a field, and
-    /// an integer before another element drops that element:
-    /// tree-sitter-groovy#101). Each recovery pinned here keeps both
-    /// elements and opens the
-    /// `Interface` space a clean parse does, so `npm` reads the 2/2 of
-    /// `groovy_annotation_type_counts_elements`. Recorded so a grammar
-    /// bump that parses a form, or recovers it differently, moves this
-    /// test and the book's NOM note together.
+    /// dekobon-tree-sitter-groovy 0.7.0 parses modifiers on `@interface`
+    /// (tree-sitter-groovy#92) and `default` values on annotation elements
+    /// (tree-sitter-groovy#101) cleanly. Each element is a bodiless
+    /// `method_declaration`, counted as a public interface method.
     #[cfg(feature = "groovy")]
     #[test]
-    fn groovy_annotation_type_gaps_do_not_parse() {
+    fn groovy_annotation_type_modifiers_and_defaults_parse() {
         // Each source with the names of the spaces from the root down
         // to its annotation type.
-        let gaps: [(&str, &[&str]); 3] = [
+        let cases: [(&str, &[&str]); 3] = [
             (
                 "public @interface Marker {
                     String value()
@@ -858,15 +845,15 @@ mod tests {
                 &["Marker"],
             ),
         ];
-        for (source, path) in gaps {
+        for (source, path) in cases {
             let parser = GroovyParser::new(
                 source.as_bytes().to_vec(),
                 std::path::Path::new("foo.groovy"),
                 None,
             );
             assert!(
-                parser.root().has_error(),
-                "the grammar parses {source:?} now: revisit this test and the book's NOM note"
+                !parser.root().has_error(),
+                "expected clean parse for {source:?}"
             );
             check_func_space::<GroovyParser, _>(source, "foo.groovy", |space| {
                 let marker = path

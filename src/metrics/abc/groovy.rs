@@ -13,7 +13,10 @@ use super::{
     Abc, Stats, count_boolean_slot, count_each_operand, count_field_operands,
     count_negated_operand, peel, rows_own, rows_own_inventory, wrapped_operand,
 };
-use crate::macros::{groovy_assignment_kinds, groovy_var_declarator_kinds};
+use crate::macros::{
+    groovy_arg_list_kinds, groovy_assignment_kinds, groovy_paren_expr_kinds,
+    groovy_value_slot_kinds, groovy_var_declarator_kinds,
+};
 use crate::roles::groovy::{
     branch, case_arm, catch, comparison, null_safe, short_circuit, ternary,
 };
@@ -55,8 +58,9 @@ fn groovy_wrapper_operand<'a>(node: &Node<'a>) -> Option<(Node<'a>, bool)> {
     use Groovy::*;
 
     match node.kind_id().into() {
-        // `(expr)` — the inner expression follows the `(` token.
-        ParenthesizedExpression => wrapped_operand(node).map(|o| (o, false)),
+        // `(expr)` and `*expr` (`spread_arguments`) — the inner
+        // expression follows the `(` or `*` token.
+        groovy_paren_expr_kinds!() => wrapped_operand(node).map(|o| (o, false)),
         CastExpression | ParenthesizedTypeCast => {
             node.child_by_field_name("value").map(|o| (o, false))
         }
@@ -170,8 +174,8 @@ fn groovy_count_negated_slot(slot: Option<Node>, code: &[u8], conditions: &mut f
 // (assignments / branches / conditions / walked) with the dekobon
 // Groovy grammar's specific deltas — `CommandChain` as a branch
 // alongside `MethodInvocation` (#247); `DoWhileStatement` replacing
-// Java's `DoStatement`; no `LambdaExpression` (Groovy closures take
-// block bodies, no implicit-return arm); and `if (…)` / `while (…)` /
+// Java's `DoStatement`; `LambdaExpression` for Groovy 3+ Java-style
+// arrow lambdas alongside `Closure`; and `if (…)` / `while (…)` /
 // `do { … } while (…)` parens inlined as token children rather than
 // wrapped in `parenthesized_expression`, so the condition slot holds
 // the bare expression and goes through `groovy_count_condition`.
@@ -199,7 +203,10 @@ fn groovy_eq_initializes_final_binding<'a>(
     fn declares_final(declaration: &Node) -> bool {
         matches!(
             declaration.kind_id().into(),
-            FieldDeclaration | LocalVariableDeclaration
+            FieldDeclaration
+                | LocalVariableDeclaration
+                | MultiAssignmentDeclaration
+                | MultiAssignmentDeclaration2
         ) && declaration
             .children()
             .take_while(|child| {
@@ -284,7 +291,9 @@ fn groovy_count_token_branch<'a>(
         // `method_invocation` is the only other node counted (§5).
         // role-bypass: allow(DocTarget) — whether the constant calls a
         // constructor, an ABC branch reading, not whether it takes a doc comment
-        EnumConstant => node.is_child(ArgumentList as u16),
+        EnumConstant => node
+            .first_child(|id| matches!(id.into(), groovy_arg_list_kinds!()))
+            .is_some(),
         _ => false,
     };
     if is_branch {
@@ -297,7 +306,10 @@ fn groovy_count_token_branch<'a>(
         // receiver, no negation, scores nothing.
         // role-bypass: allow(Call) — which call spells its arguments with no
         // `argument_list`, not whether the node is a call
-        if kind == CommandChain as u16 {
+        if matches!(
+            kind.into(),
+            CommandChain | CommandChain2 | CommandChain3 | CommandChain4
+        ) {
             count_each_operand(
                 node,
                 |operand, conds| groovy_count_negated(operand, code, conds),
@@ -400,19 +412,24 @@ fn groovy_walk_for_conditions<'a>(
         return;
     }
     match kind.into() {
-        ArgumentList => count_each_operand(
+        groovy_arg_list_kinds!() => count_each_operand(
             node,
             |operand, conds| groovy_count_negated(operand, code, conds),
             conds,
         ),
-        // Both ids of each kind: the parser reports the `2` one since
-        // dekobon-tree-sitter-groovy 0.6.0 and never the unsuffixed
+        // All ids of each kind: the parser reports the `3` / `4` one since
+        // dekobon-tree-sitter-groovy 0.8.0 and never the others
         // (`groovy_declarators_and_assignments_reach_kind_id_as_the_alias`).
-        groovy_var_declarator_kinds!() => {
+        groovy_value_slot_kinds!() => {
             groovy_count_negated_slot(node.child_by_field_name("value"), code, conds);
         }
         groovy_assignment_kinds!() => {
             groovy_count_negated_slot(node.child_by_field_name("right"), code, conds);
+        }
+        // role-bypass: allow(Closure) — a lambda's body as a boolean slot, not
+        // whether the lambda is a closure
+        LambdaExpression | LambdaExpression2 => {
+            groovy_count_negated_slot(node.child_by_field_name("body"), code, conds);
         }
         // The dekobon grammar inlines the parens of `if` / `while` /
         // `do … while` as anonymous tokens (tree-sitter-java wraps them
@@ -429,9 +446,13 @@ fn groovy_walk_for_conditions<'a>(
             groovy_count_slot(node.child_by_field_name("condition"), code, conds);
         }
         // `return value` names no field; the value is its only operand.
+        // `yield return value` (Groovy 6 generator) names a `value`
+        // field; `wrapped_operand` reaches the expression in both.
         // role-bypass: allow(Exit) — a return's value as a boolean slot,
         // not whether the node is an exit
-        ReturnStatement => groovy_count_negated_slot(wrapped_operand(node), code, conds),
+        ReturnStatement | YieldReturnStatement => {
+            groovy_count_negated_slot(wrapped_operand(node), code, conds);
+        }
         // role-bypass: allow(Loop) — the one loop owner with a three-part
         // head, not whether the node is a loop
         ForStatement => groovy_walk_for_statement(node, code, stats),

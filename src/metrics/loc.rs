@@ -13871,14 +13871,23 @@ class A {
         // The variable declaration inside a classic `for` init slot
         // does NOT count as an LLOC (it's an expression part of the
         // for-loop). Same gating as Java's `java_for_lloc`.
+        // Multi-assignment declarations (`def (a, b) = l`) and
+        // `yield return` statements outside a `for` init each count as
+        // one LLOC; a `multi_assignment_declaration` in a `for` init
+        // is skipped just like `local_variable_declaration`.
         check_metrics::<GroovyParser>(
             "for (int i = 0; i < 10; i++) {
                 println(i)
+            }
+            for (def (a, b) = [1, 2]; a < b; a++) {
+                def (x, y) = [a, b]
+                yield return x + y
             }",
             "foo.groovy",
             |metric| {
-                // for-statement (1) + expression-statement `println(i)` (1) = 2
-                assert_eq!(metric.loc.lloc(), 2);
+                // for-statement × 2 (2) + `println(i)` (1) +
+                // `def (x, y) = …` (1) + `yield return …` (1) = 5.
+                assert_eq!(metric.loc.lloc(), 5);
             },
         );
     }
