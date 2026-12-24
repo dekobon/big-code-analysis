@@ -18,7 +18,7 @@ TS_JS_CRATE="tree-sitter-javascript"
 JSON_CRATE_FILENAME=".cargo_vcs_info.json"
 
 # Get the current tree-sitter-javascript crate version
-TS_JS_VERSION=$(grep -m 1 "$TS_JS_CRATE" tree-sitter-mozjs/Cargo.toml | cut -f2 -d "," | cut -f2 -d "=" | tr -d ' ' | tr -d '}' | tr -d \")
+TS_JS_VERSION=$(./generate-grammars/pinned-version.sh "$TS_JS_CRATE" tree-sitter-mozjs/Cargo.toml)
 
 # Name assigned to the compressed binary crate downloaded from crates.io
 CRATE_OUTPUT="$TS_JS_CRATE-download.gz"
@@ -37,6 +37,10 @@ CRATE_DIR="$TS_JS_CRATE-$TS_JS_VERSION"
 
 # Get the sha1 of the commit associated to the current tree-sitter-javascript crate version
 TS_JS_SHA1=$(grep "sha1" "$CRATE_DIR/$JSON_CRATE_FILENAME" | cut -f2 -d ":" | tr -d ' ' | tr -d \")
+if [[ ! $TS_JS_SHA1 =~ ^[0-9a-f]{40}$ ]]; then
+	echo "${0##*/}: no commit sha1 in $CRATE_DIR/$JSON_CRATE_FILENAME" >&2
+	exit 1
+fi
 
 # Remove compressed binary file and the relative uncompressed directory
 rm -rf "$CRATE_OUTPUT" "$CRATE_DIR"

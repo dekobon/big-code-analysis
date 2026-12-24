@@ -26,8 +26,12 @@ TS_CPP_CRATE="tree-sitter-cpp"
 # the current tree-sitter-cpp crate version
 JSON_CRATE_FILENAME=".cargo_vcs_info.json"
 
+# Local fixes to the upstream scanner.c, in the renamed form produced
+# by the `sed` below. Absolute, because it is applied from a subdirectory.
+SCANNER_PATCH="$PWD/generate-grammars/patches/mozcpp-scanner-deserialize-bounds.patch"
+
 # Get the current tree-sitter-cpp crate version from the tree-sitter-mozcpp grammar
-TS_CPP_VERSION=$(grep -m 1 "$TS_CPP_CRATE" tree-sitter-mozcpp/Cargo.toml | cut -f2 -d "," | cut -f2 -d "=" | tr -d ' ' | tr -d '}' | tr -d \")
+TS_CPP_VERSION=$(./generate-grammars/pinned-version.sh "$TS_CPP_CRATE" tree-sitter-mozcpp/Cargo.toml)
 
 # Name assigned to the compressed binary crate downloaded from crates.io
 CRATE_OUTPUT="$TS_CPP_CRATE-download.gz"
@@ -46,6 +50,10 @@ CRATE_DIR="$TS_CPP_CRATE-$TS_CPP_VERSION"
 
 # Get the sha1 of the commit associated to the current tree-sitter-cpp crate version
 TS_CPP_SHA1=$(grep "sha1" "$CRATE_DIR/$JSON_CRATE_FILENAME" | cut -f2 -d ":" | tr -d ' ' | tr -d \")
+if [[ ! $TS_CPP_SHA1 =~ ^[0-9a-f]{40}$ ]]; then
+	echo "${0##*/}: no commit sha1 in $CRATE_DIR/$JSON_CRATE_FILENAME" >&2
+	exit 1
+fi
 
 # Remove compressed binary file and the relative uncompressed directory
 rm -rf "$CRATE_OUTPUT" "$CRATE_DIR"
@@ -103,14 +111,29 @@ rm -f "$TS_C_TARBALL"
 # Exit tree-sitter-cpp directory
 popd || exit
 
-# Copy tree-sitter-cpp `scanner.c` functions into the `src` directory
-cp --verbose "$TS_CPP_CRATE/src/scanner.c" ./src/scanner.c
+# The tree-sitter-cpp `scanner.c` is prepared inside the clone and only
+# copied into `src` once every step succeeded, so a failed patch never
+# leaves an unpatched scanner in place.
 
 # Since the tree-sitter-mozcpp `scanner.c` file contains the very same functions
 # present in the tree-sitter-cpp `scanner.c` file, to avoid having a
 # multiple symbol definition error during the linking phase,
 # those functions will be assigned a new prefix.
-sed -i 's/tree_sitter_cpp/tree_sitter_mozcpp/g' ./src/scanner.c
+sed -i 's/tree_sitter_cpp/tree_sitter_mozcpp/g' "$TS_CPP_CRATE/src/scanner.c"
+
+# Apply the local scanner fixes. `git apply` changes nothing unless every
+# hunk applies; `--whitespace=nowarn` keeps upstream's bytes exactly.
+if ! git -C "$TS_CPP_CRATE" apply --whitespace=nowarn "$SCANNER_PATCH"; then
+	if git -C "$TS_CPP_CRATE" apply --reverse --check "$SCANNER_PATCH" 2>/dev/null; then
+		echo "${0##*/}: tree-sitter-cpp $TS_CPP_VERSION already contains $SCANNER_PATCH; delete the patch and the step that applies it" >&2
+	else
+		echo "${0##*/}: $SCANNER_PATCH does not apply to tree-sitter-cpp $TS_CPP_VERSION; update the patch for the new scanner.c" >&2
+	fi
+	exit 1
+fi
+
+# Copy tree-sitter-cpp `scanner.c` functions into the `src` directory
+cp --verbose "$TS_CPP_CRATE/src/scanner.c" ./src/scanner.c
 
 # Exit tree-sitter-mozcpp directory
 popd || exit
