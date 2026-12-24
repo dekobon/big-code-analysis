@@ -34,6 +34,14 @@ for historical reference.
   (`big-code-analysis-py/src/sarif.rs`, `mi_is_empty`), which exists
   only because the wire cannot yet say "empty". (#1621)
 
+### Fixed
+
+- The opt-in Mozilla C++ grammar now discards invalid saved raw-string
+  delimiters when restoring parser state. This backports
+  [tree-sitter-cpp#370](https://github.com/tree-sitter/tree-sitter-cpp/pull/370)
+  to the vendored scanner (#1058, #1202). The default C++ grammar still
+  uses upstream `tree-sitter-cpp` 0.23.4.
+
 ## [2.7.0] - 2026-12-17
 
 ### Added

@@ -91,6 +91,8 @@ TEST_CMD       = $(if $(NEXTEST),$(NEXTEST) nextest run --workspace --all-featur
 .PHONY: role-census role-census-test role-coverage role-coverage-test role-coverage-observe role-coverage-claimed role-parity-corpus role-corpus-refresh role-bypass role-bypass-test mutation-report-test mutation-workflow-test drift-common-test drift-oracle-test drift-compare-test recovery-oracle-test perturb-test fuzz-seeds-check fuzz-producers-anchors fuzz-producers-anchors-test check-release-features coverage-diff-test self-scan-bca-test _pc-role-census _pc-role-census-test _pc-role-coverage _pc-role-coverage-test _pc-role-bypass _pc-role-bypass-test _ci-role-census _ci-role-census-test _ci-role-coverage _ci-role-coverage-test _ci-role-bypass _ci-role-bypass-test help check-tools worktree-setup worktree-setup-test build build-release check test test-doc chain-audit fmt fmt-check markdown-fmt markdown-lint shellcheck sh-fmt sh-fmt-check toml-fmt toml-fmt-check toml-lint makefile-check actionlint snapshot-anchors snapshot-anchors-test rustfmt-bail rustfmt-bail-test grammar-marker-sync grammar-marker-sync-test check-versions check-excluded-manifests check-excluded-manifests-test check-ruff-lockstep check-ruff-lockstep-test check-rumdl-lockstep check-rumdl-lockstep-test check-publish-metadata check-publish-metadata-test check-manpage-assets check-manpage-drift-test check-diagnostic-prefix check-diagnostic-prefix-test check-layering check-layering-test check-doc-kinds check-doc-kinds-test check-feature-gates check-feature-gates-test check-test-lang-gates check-test-lang-gates-compare check-test-lang-gates-test check-safety-doc-pin check-safety-doc-pin-test check-grammar-build-watch check-grammar-build-watch-test check-deny-manifests-test gate-status-test check-tools-test enums-check enums-codegen-drift enums-codegen-drift-test self-scan self-scan-headroom self-scan-write-baseline self-scan-write-baseline-headroom self-scan-baseline-fresh self-scan-profile-parity vcs lint clippy udeps insta-review insta-accept clean distclean install install-cli install-web doc doc-open doc-check doc-check-docsrs book book-serve book-pot book-po-update book-ja book-deploy all pre-commit ci release-check verify-changelog pkg-deb-local pkg-rpm-local dev-env-build dev-env-run dev-env-shell dev-env-rm py-bootstrap py-sync py-relock py-clean py-fmt py-fmt-check py-lint py-typecheck py-test py-stubtest smoke smoke-cli smoke-lib bench bench-scaling bench-walk fuzz-check fuzz-smoke fuzz-replay fuzz-run fuzz-tmin _check-find _pc-all _pc-fmt _pc-clippy _pc-test _pc-doc-check _pc-udeps _pc-shellcheck _pc-markdown-lint _pc-toml-lint _pc-makefile-check _pc-actionlint _pc-snapshot-anchors _pc-snapshot-anchors-test _pc-rustfmt-bail _pc-rustfmt-bail-test _pc-role-census _pc-role-census-test _pc-role-coverage _pc-role-coverage-test _pc-role-bypass _pc-role-bypass-test _pc-mutation-report-test _pc-mutation-workflow-test _pc-drift-common-test _pc-drift-oracle-test _pc-drift-compare-test _pc-recovery-oracle-test _pc-perturb-test _pc-fuzz-seeds-check _pc-fuzz-producers-anchors _pc-fuzz-producers-anchors-test _pc-check-release-features _pc-coverage-diff-test _pc-self-scan-bca-test _pc-grammar-marker-sync _pc-grammar-marker-sync-test _pc-check-versions _pc-check-versions-test _pc-check-grammar-crate-test _pc-check-excluded-manifests _pc-check-excluded-manifests-test _pc-check-ruff-lockstep _pc-check-ruff-lockstep-test _pc-check-rumdl-lockstep _pc-check-rumdl-lockstep-test _pc-check-publish-metadata _pc-check-publish-metadata-test _pc-check-manpage-assets _pc-check-manpage-drift-test _pc-check-diagnostic-prefix _pc-check-diagnostic-prefix-test _pc-check-layering _pc-check-layering-test _pc-check-doc-kinds _pc-check-doc-kinds-test _pc-check-feature-gates-test _pc-check-test-lang-gates _pc-check-test-lang-gates-test _pc-check-safety-doc-pin _pc-check-safety-doc-pin-test _pc-check-grammar-build-watch _pc-check-grammar-build-watch-test _pc-check-deny-manifests-test _pc-worktree-setup-test _pc-gate-status-test _pc-check-tools-test _pc-enums-check _pc-enums-codegen-drift _pc-enums-codegen-drift-test _pc-self-scan _pc-self-scan-headroom _pc-py-fmt _pc-py-typecheck _pc-py-test _pc-py-stubtest _ci-all _ci-fmt-check _ci-clippy _ci-test _ci-doc-check _ci-build _ci-udeps _ci-shellcheck _ci-markdown-lint _ci-toml-lint _ci-makefile-check _ci-actionlint _ci-snapshot-anchors _ci-snapshot-anchors-test _ci-rustfmt-bail _ci-rustfmt-bail-test _ci-role-census _ci-role-census-test _ci-role-coverage _ci-role-coverage-test _ci-role-bypass _ci-role-bypass-test _ci-mutation-report-test _ci-mutation-workflow-test _ci-drift-common-test _ci-drift-oracle-test _ci-drift-compare-test _ci-recovery-oracle-test _ci-perturb-test _ci-fuzz-seeds-check _ci-fuzz-producers-anchors _ci-fuzz-producers-anchors-test _ci-check-release-features _ci-coverage-diff-test _ci-self-scan-bca-test _ci-grammar-marker-sync _ci-grammar-marker-sync-test _ci-check-versions _ci-check-versions-test _ci-check-grammar-crate-test _ci-check-excluded-manifests _ci-check-excluded-manifests-test _ci-check-ruff-lockstep _ci-check-ruff-lockstep-test _ci-check-rumdl-lockstep _ci-check-rumdl-lockstep-test _ci-check-publish-metadata _ci-check-publish-metadata-test _ci-check-manpage-assets _ci-check-manpage-drift-test _ci-check-diagnostic-prefix _ci-check-diagnostic-prefix-test _ci-check-layering _ci-check-layering-test _ci-check-doc-kinds _ci-check-doc-kinds-test _ci-check-feature-gates-test _ci-check-test-lang-gates _ci-check-test-lang-gates-test _ci-check-safety-doc-pin _ci-check-safety-doc-pin-test _ci-check-grammar-build-watch _ci-check-grammar-build-watch-test _ci-check-deny-manifests-test _ci-worktree-setup-test _ci-gate-status-test _ci-check-tools-test _ci-enums-check _ci-enums-codegen-drift _ci-enums-codegen-drift-test _ci-enums-codegen-drift-test _ci-self-scan _ci-self-scan-headroom _ci-cargo-pipeline _ci-py-fmt-check _ci-py-lint _ci-py-typecheck _ci-py-test _ci-py-stubtest
 
 .PHONY: plugin-test _pc-plugin-test _ci-plugin-test
+.PHONY: check-cpp-scanner check-cpp-scanner-test
+.PHONY: check-cpp-scanner-behavior-test _pc-check-cpp-scanner-behavior-test _ci-check-cpp-scanner-behavior-test
 
 # Default target
 help:
@@ -185,6 +187,7 @@ help:
 	@echo "  check-test-lang-gates-test           Self-tests for the test-language gate"
 	@echo "  check-safety-doc-pin                 Assert node.rs's unsafe soundness doc cites the live tree-sitter pin"
 	@echo "  check-safety-doc-pin-test            Self-tests for the safety-doc-pin gate"
+	@echo "  check-cpp-scanner-behavior-test      Run check-cpp-scanner, check-cpp-scanner-test and the Mozcpp state tests"
 	@echo "  check-grammar-build-watch            Assert every vendored grammar build.rs watches src/tree_sitter/ headers"
 	@echo "  check-grammar-build-watch-test       Self-tests for the grammar-build-watch gate"
 	@echo "  check-deny-manifests-test            Self-tests for the per-lockfile cargo-deny script CI runs"
@@ -800,6 +803,27 @@ check-rumdl-lockstep:
 check-rumdl-lockstep-test:
 	@echo "Running check-rumdl-lockstep self-tests..."
 	@(cd $(BASE_DIR) && python3 -m unittest -q utils/check-rumdl-lockstep-test.py)
+
+# Pin vendored deserialize functions to fixed upstream behavior; registry
+# dependencies are intentionally not checked until an upstream release.
+check-cpp-scanner:
+	@python3 $(BASE_DIR)utils/check-cpp-scanner.py
+
+check-cpp-scanner-test:
+	@(cd $(BASE_DIR) && python3 -m unittest -q utils/check-cpp-scanner-test.py)
+
+# Compile the independent scanner serialization test only after the static
+# lint has accepted the vendored source. The temporary binaries never enter
+# the checkout, and the lint remains runnable without compiling any scanner.
+check-cpp-scanner-behavior-test: check-cpp-scanner check-cpp-scanner-test
+	@binary=$$(mktemp "$${TMPDIR:-/tmp}/bca-cpp-scanner.XXXXXX") || exit 1; \
+	  trap 'rm -f "$$binary"' EXIT INT TERM; \
+	  $(CC) -std=c11 -Wall -Werror -I"$(BASE_DIR)tree-sitter-mozcpp/src" -o "$$binary" \
+	    "$(BASE_DIR)tree-sitter-mozcpp/tests/scanner_serialization.c" \
+	    "$(BASE_DIR)tree-sitter-mozcpp/src/scanner.c" && "$$binary" && \
+	  $(CC) -std=c11 -Wall -Werror -DNDEBUG -I"$(BASE_DIR)tree-sitter-mozcpp/src" -o "$$binary" \
+	    "$(BASE_DIR)tree-sitter-mozcpp/tests/scanner_serialization.c" \
+	    "$(BASE_DIR)tree-sitter-mozcpp/src/scanner.c" && "$$binary"
 
 # Publish-metadata gate (#1224). `cargo publish --dry-run` is the
 # natural pre-tag check, but it cannot run for the four top-level
@@ -1802,6 +1826,7 @@ udeps:
 lint:
 	$(MAKE) -j --output-sync=target \
 	  _ci-clippy _ci-plugin-test \
+	  _ci-check-cpp-scanner-behavior-test \
 	  _ci-shellcheck _ci-markdown-lint _ci-toml-lint _ci-makefile-check \
 	  _ci-actionlint _ci-snapshot-anchors _ci-snapshot-anchors-test _ci-rustfmt-bail _ci-rustfmt-bail-test _ci-role-census _ci-role-census-test _ci-role-coverage _ci-role-coverage-test _ci-role-bypass _ci-role-bypass-test _ci-mutation-report-test _ci-mutation-workflow-test _ci-drift-common-test _ci-drift-oracle-test _ci-drift-compare-test _ci-recovery-oracle-test _ci-perturb-test _ci-fuzz-seeds-check _ci-fuzz-producers-anchors _ci-fuzz-producers-anchors-test _ci-check-release-features _ci-coverage-diff-test _ci-self-scan-bca-test _ci-grammar-marker-sync _ci-grammar-marker-sync-test _ci-check-versions _ci-check-versions-test _ci-check-grammar-crate-test _ci-check-excluded-manifests _ci-check-excluded-manifests-test _ci-check-ruff-lockstep _ci-check-ruff-lockstep-test _ci-check-rumdl-lockstep _ci-check-rumdl-lockstep-test _ci-check-publish-metadata _ci-check-publish-metadata-test _ci-check-manpage-assets _ci-check-manpage-drift-test _ci-check-diagnostic-prefix _ci-check-diagnostic-prefix-test _ci-check-layering _ci-check-layering-test _ci-check-doc-kinds _ci-check-doc-kinds-test _ci-check-feature-gates-test _ci-check-test-lang-gates _ci-check-test-lang-gates-test _ci-check-safety-doc-pin _ci-check-safety-doc-pin-test _ci-check-grammar-build-watch _ci-check-grammar-build-watch-test _ci-check-deny-manifests-test _ci-worktree-setup-test _ci-gate-status-test _ci-check-tools-test _ci-enums-check _ci-enums-codegen-drift _ci-enums-codegen-drift-test
 
@@ -1988,6 +2013,7 @@ ci:
 _pc-all:
 	$(MAKE) -j --output-sync=target \
 	  _pc-test _pc-plugin-test \
+	  _pc-check-cpp-scanner-behavior-test \
 	  _pc-shellcheck _pc-markdown-lint _pc-toml-lint _pc-makefile-check \
 	  _pc-actionlint _pc-snapshot-anchors _pc-snapshot-anchors-test _pc-rustfmt-bail _pc-rustfmt-bail-test _pc-role-census _pc-role-census-test _pc-role-coverage _pc-role-coverage-test _pc-role-bypass _pc-role-bypass-test _pc-mutation-report-test _pc-mutation-workflow-test _pc-drift-common-test _pc-drift-oracle-test _pc-drift-compare-test _pc-recovery-oracle-test _pc-perturb-test _pc-fuzz-seeds-check _pc-fuzz-producers-anchors _pc-fuzz-producers-anchors-test _pc-check-release-features _pc-coverage-diff-test _pc-self-scan-bca-test _pc-grammar-marker-sync _pc-grammar-marker-sync-test _pc-check-versions _pc-check-versions-test _pc-check-grammar-crate-test _pc-check-excluded-manifests _pc-check-excluded-manifests-test _pc-check-ruff-lockstep _pc-check-ruff-lockstep-test _pc-check-rumdl-lockstep _pc-check-rumdl-lockstep-test _pc-check-publish-metadata _pc-check-publish-metadata-test _pc-check-manpage-assets _pc-check-manpage-drift-test _pc-check-diagnostic-prefix _pc-check-diagnostic-prefix-test _pc-check-layering _pc-check-layering-test _pc-check-doc-kinds _pc-check-doc-kinds-test _pc-check-feature-gates-test _pc-check-test-lang-gates _pc-check-test-lang-gates-test _pc-check-safety-doc-pin _pc-check-safety-doc-pin-test _pc-check-grammar-build-watch _pc-check-grammar-build-watch-test _pc-check-deny-manifests-test _pc-worktree-setup-test _pc-gate-status-test _pc-check-tools-test _pc-enums-check _pc-enums-codegen-drift _pc-enums-codegen-drift-test \
 	  _pc-manpages \
@@ -1998,6 +2024,7 @@ _ci-all:
 	$(MAKE) _ci-fmt-check
 	$(MAKE) -j --output-sync=target \
 	  _ci-cargo-pipeline _ci-plugin-test \
+	  _ci-check-cpp-scanner-behavior-test \
 	  _ci-shellcheck _ci-markdown-lint _ci-toml-lint _ci-makefile-check \
 	  _ci-actionlint _ci-snapshot-anchors _ci-snapshot-anchors-test _ci-rustfmt-bail _ci-rustfmt-bail-test _ci-role-census _ci-role-census-test _ci-role-coverage _ci-role-coverage-test _ci-role-bypass _ci-role-bypass-test _ci-mutation-report-test _ci-mutation-workflow-test _ci-drift-common-test _ci-drift-oracle-test _ci-drift-compare-test _ci-recovery-oracle-test _ci-perturb-test _ci-fuzz-seeds-check _ci-fuzz-producers-anchors _ci-fuzz-producers-anchors-test _ci-check-release-features _ci-coverage-diff-test _ci-self-scan-bca-test _ci-grammar-marker-sync _ci-grammar-marker-sync-test _ci-check-versions _ci-check-versions-test _ci-check-grammar-crate-test _ci-check-excluded-manifests _ci-check-excluded-manifests-test _ci-check-ruff-lockstep _ci-check-ruff-lockstep-test _ci-check-rumdl-lockstep _ci-check-rumdl-lockstep-test _ci-check-publish-metadata _ci-check-publish-metadata-test _ci-check-manpage-assets _ci-check-manpage-drift-test _ci-check-diagnostic-prefix _ci-check-diagnostic-prefix-test _ci-check-layering _ci-check-layering-test _ci-check-doc-kinds _ci-check-doc-kinds-test _ci-check-feature-gates-test _ci-check-test-lang-gates _ci-check-test-lang-gates-test _ci-check-safety-doc-pin _ci-check-safety-doc-pin-test _ci-check-grammar-build-watch _ci-check-grammar-build-watch-test _ci-check-deny-manifests-test _ci-worktree-setup-test _ci-gate-status-test _ci-check-tools-test _ci-enums-check _ci-enums-codegen-drift _ci-enums-codegen-drift-test \
 	  _ci-py-fmt-check _ci-py-lint _ci-py-typecheck _ci-py-test _ci-py-stubtest
@@ -2050,6 +2077,7 @@ _ci-all:
 #    ├── _pc-role-coverage-test
 #    ├── _pc-role-bypass
 #    ├── _pc-role-bypass-test
+#    ├── _pc-check-cpp-scanner-behavior-test
 #    ├── _pc-grammar-marker-sync
 #    ├── _pc-grammar-marker-sync-test
 #    ├── _pc-check-versions
@@ -2215,6 +2243,9 @@ _pc-role-bypass: _pc-fmt
 
 _pc-role-bypass-test: _pc-fmt
 	$(MAKE) role-bypass-test
+
+_pc-check-cpp-scanner-behavior-test: _pc-fmt
+	$(MAKE) check-cpp-scanner-behavior-test
 
 _pc-grammar-marker-sync: _pc-fmt
 	$(MAKE) grammar-marker-sync
@@ -2516,6 +2547,9 @@ _ci-role-bypass:
 
 _ci-role-bypass-test:
 	$(MAKE) role-bypass-test
+
+_ci-check-cpp-scanner-behavior-test:
+	$(MAKE) check-cpp-scanner-behavior-test
 
 _ci-grammar-marker-sync:
 	$(MAKE) grammar-marker-sync
