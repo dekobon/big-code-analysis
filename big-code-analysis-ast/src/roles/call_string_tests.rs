@@ -598,7 +598,7 @@ fn perl_call_and_string_rows() {
             byteless += 1;
         }
     });
-    assert_eq!(byteless, 6);
+    assert_eq!(byteless, 5); // foo, bar, baz, &q and name
 }
 
 #[cfg(feature = "php")]

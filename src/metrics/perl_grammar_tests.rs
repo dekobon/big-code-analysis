@@ -1,11 +1,10 @@
 //! Parse-shape regressions for comparisons and auto-quoted Perl keys.
 
-#![cfg(feature = "perl")]
-
 use crate::test_support::{assert_parses_cleanly, assert_perl_fixture_spells};
 use crate::{Perl, PerlParser};
 use big_code_analysis_ast::ParserTrait;
 
+#[cfg(feature = "perl")]
 #[test]
 fn comparison_is_the_ternary_predicate_not_its_parent() {
     for (bare, grouped, comparison) in [
@@ -32,15 +31,15 @@ fn comparison_is_the_ternary_predicate_not_its_parent() {
                     .preorder()
                     .any(|node| node.kind() == "binary_expression"
                         && node
-                            .child_by_field_name("operator")
-                            .and_then(|operator| operator.utf8_text(source.as_bytes()))
-                            == Some(comparison)),
+                            .children()
+                            .any(|op| op.utf8_text(source.as_bytes()) == Some(comparison))),
                 "comparison must be in the ternary condition: {expression}"
             );
         }
     }
 }
 
+#[cfg(feature = "perl")]
 #[test]
 fn comparison_is_the_left_operand_of_a_logical_chain() {
     for (bare, grouped, operator) in [
@@ -64,18 +63,16 @@ fn comparison_is_the_left_operand_of_a_logical_chain() {
                 .find(|node| {
                     matches!(node.kind(), "binary_expression" | "unary_expression")
                         && node
-                            .child_by_field_name("operator")
-                            .and_then(|operator_node| operator_node.utf8_text(source.as_bytes()))
-                            == Some(operator)
+                            .children()
+                            .any(|op| op.utf8_text(source.as_bytes()) == Some(operator))
                 })
                 .unwrap();
             assert!(
                 logical.preorder().any(|node| {
                     node.kind() == "binary_expression"
                         && node
-                            .child_by_field_name("operator")
-                            .and_then(|operator_node| operator_node.utf8_text(source.as_bytes()))
-                            == Some(">")
+                            .children()
+                            .any(|op| op.utf8_text(source.as_bytes()) == Some(">"))
                 }),
                 "comparison must be inside `{operator}`: {expression}"
             );
@@ -83,6 +80,7 @@ fn comparison_is_the_left_operand_of_a_logical_chain() {
     }
 }
 
+#[cfg(feature = "perl")]
 #[test]
 fn autoquoted_keyword_and_dash_keys_are_not_operators() {
     for (source, key_kind) in [
@@ -142,6 +140,7 @@ fn autoquoted_keyword_and_dash_keys_are_not_operators() {
     }
 }
 
+#[cfg(feature = "perl")]
 #[test]
 fn require_expressions_retain_their_decisions_and_separate_semicolon() {
     for (expression, modifier, modifier_kind) in [

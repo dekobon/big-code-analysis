@@ -205,57 +205,10 @@ pub(crate) fn perl_bareword_key_sign<'a>(
 /// Whether `dash` signs a spaced or comment-separated keyword key.
 /// Contiguous dashed keys are already one `dash_bareword` node.
 ///
-/// The chain supplies the `-`'s parent and the token after the `-`,
-/// through the walk's sibling cache where the parent is a wide `ERROR`
-/// (#1584). A consumer that holds the parent and no chain asks
-/// [`perl_dash_signs_keyword_key_under`]; the two differ only in how
-/// they find that token, and feed one `signs_keyword_key`.
-#[must_use]
-pub fn perl_dash_signs_keyword_key<'a>(dash: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
-    ancestors
-        .parent(dash)
-        .is_some_and(|parent| signs_keyword_key(&parent, || next_non_extra(dash, ancestors)))
-}
-
-/// [`perl_dash_signs_keyword_key`] for a consumer holding the `-`'s
-/// `parent` and no ancestor chain: ABC's value peel, which descends from
-/// a slot through the wrappers it reads and keeps no chain. Both forms
-/// hand the parent and the token after the `-` to `signs_keyword_key`,
-/// so what the sign *means* is decided once. What each form *reads* is
-/// its own: nothing stops this one calling `parent.parent()`, or the
-/// chain form climbing, before the core — keeping every read inside
-/// the core is a convention, and the parity test below is what holds
-/// the two forms to the same answer on each `-` shape it spells. A
-/// test that came to need the grandparent belongs in the core, with
-/// this form widened to supply it. Before this form, a one-node
-/// [`Ancestors::known`] stood in for the ancestry the peel did not
-/// have and would have answered "no grandparent" (#1603).
-///
-/// The token is found with [`Node::children_after`], an `O(index)` seek
-/// (#1584), which is bounded here: the only caller hands a
-/// `unary_expression` of at most three children, never a wide node. A
-/// `-` under a wide `ERROR` reaches the chain form through the walk,
-/// whose sibling cache answers it.
-#[must_use]
-pub fn perl_dash_signs_keyword_key_under<'a>(dash: &Node<'a>, parent: &Node<'a>) -> bool {
-    signs_keyword_key(parent, || next_non_extra_under(dash, parent))
-}
-
-// Whether the `-` whose parent is `parent` signs a spaced keyword key,
-// given `next`, the way to the token after it: the one core both
-// `perl_dash_signs_keyword_key` and `perl_dash_signs_keyword_key_under`
-// reduce to. The semantics live here; the two forms differ in how they
-// find `next`, and by convention in nothing else — a read either form
-// added before calling in would not be shared, and only the parity
-// test would notice, on the shapes it spells.
-//
-// A sign is a prefix `-` under a `unary_expression`. An infix `-`
-// is real subtraction even before an auto-quoted key
-// (`(1 - and => 2)`), and is by far the commonest `-`, so it is
-// answered first and `next` is never asked for it.
-fn signs_keyword_key<'a>(parent: &Node<'a>, next: impl FnOnce() -> Option<Node<'a>>) -> bool {
-    parent.kind_id() != Perl::BinaryExpression as u16
-        && next().is_some_and(|next| keyword_key_follows_sign(&next))
+/// Only a prefix sign belongs to the key: `1 - and => 2` is subtraction.
+fn perl_dash_signs_keyword_key<'a>(dash: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
+    ancestors.parent_has_kind(dash, Perl::UnaryExpression as u16)
+        && next_non_extra(dash, ancestors).is_some_and(|next| keyword_key_follows_sign(&next))
 }
 
 // Whether `next`, the token after a prefix `-`, is or leads an
@@ -362,15 +315,6 @@ fn next_non_extra<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> Option<N
         .find(|sibling| !sibling.is_extra())
 }
 
-// `next_non_extra` for a caller holding `node`'s `parent` and no chain:
-// the same filter over `Node::children_after`, which is what the chain
-// form runs when it has no sibling cache to ask.
-fn next_non_extra_under<'a>(node: &Node<'a>, parent: &Node<'a>) -> Option<Node<'a>> {
-    parent
-        .children_after(node)
-        .find(|sibling| !sibling.is_extra())
-}
-
 fn first_non_extra<'a>(node: &Node<'a>) -> Option<Node<'a>> {
     node.children().find(|child| !child.is_extra())
 }
@@ -380,18 +324,9 @@ mod tests {
     use super::*;
     use crate::test_support::for_each_node_with_chain_tolerating_errors;
 
-    // The two spellings of the sign test answer alike for every `-` in
-    // the tree: the chain form, which the getter and the metrics walk
-    // ask with the walk's chain, and the parent form the ABC peel asks
-    // with the node in hand. Both reduce to `signs_keyword_key`, so the
-    // sibling derivation is what differs by design; this pins that the
-    // answers agree on each `-` shape spelled here. The hash-subscript
-    // forms still recover as unary operators; only fat-comma spaced
-    // keys have a `keywords_in_hash_key` child. The fixture also
-    // includes infix subtraction and unary negation.
     #[cfg(feature = "perl")]
     #[test]
-    fn parent_form_of_the_sign_test_agrees_with_the_chain_form() {
+    fn only_spaced_keyword_keys_consume_their_dash() {
         let source = b"my %h; my $r;\n\
                        f($h{- not}, $r->{- and});\n\
                        f(- not => 1, - and => 2, 1 - and => 3, $x - not => 4);\n\
@@ -404,24 +339,8 @@ mod tests {
                 if node.kind_id() != Perl::DASH as u16 {
                     return;
                 }
-                let parent = chain.last().expect("a `-` token is never the root");
-                // `for_walk_chain_only`, not `known`: the walk's chain
-                // discipline is asserted at every `-`, so a desync fails
-                // here rather than as a wrong answer below. Such a chain
-                // lends an empty sibling record, and the key test asks
-                // for the token after the `-`: that holds because every
-                // parent in this fixture is narrow (#1601).
                 let walk = Ancestors::for_walk_chain_only(chain, node);
-                let with_chain = perl_dash_signs_keyword_key(node, walk);
-                let with_parent = perl_dash_signs_keyword_key_under(node, parent);
-                assert_eq!(
-                    with_chain,
-                    with_parent,
-                    "`-` at byte {} under a {}",
-                    node.start_byte(),
-                    parent.kind()
-                );
-                dashes.push(with_chain);
+                dashes.push(perl_dash_signs_keyword_key(node, walk));
             },
         );
         assert_eq!(

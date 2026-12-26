@@ -2117,8 +2117,16 @@ mod keyword_role_tests {
         assert_eq!(
             operands,
             [
-                "$a", "$!", "$b", "$^O", "$c", "${^GLOBAL_PHASE}", "-foo::bar", "and",
-                "not", "require"
+                "$a",
+                "$!",
+                "$b",
+                "$^O",
+                "$c",
+                "${^GLOBAL_PHASE}",
+                "-foo::bar",
+                "and",
+                "not",
+                "require"
             ]
         );
     }

@@ -17,13 +17,6 @@ fn pod_documents(node: &Node<'_>, code: &[u8]) -> bool {
     !pod_comment_region(node_bytes(node, code))
 }
 
-/// Whether an expression holds one of the `ShortCircuit` payers among
-/// its tokens. Auto-quoted keys have their own node kind.
-fn short_circuit_operator(node: &Node<'_>) -> bool {
-    node.children()
-        .any(|token| short_circuit::PAYERS.contains(&token.kind_id()))
-}
-
 /// A bareword-only call (`shift`, `time`, …) that is a call: only when
 /// this node is the outermost dispatch site — when the bareword sits
 /// inside one of the argument-bearing wrappers, the outer node is the
@@ -37,7 +30,7 @@ fn bareword_is_call<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
 /// Whether a bareword call spells `die` or `exit` — the abrupt-exit
 /// builtins — or their `CORE::` spellings (the way code that has
 /// overridden `die` reaches the real one), and is not an auto-quoted
-/// hash key (`(die => 1)`, FIXME(#1571 upstream)). The text test runs
+/// hash key (`(die => 1)`). The text test runs
 /// first: nearly every bareword fails it, and the key test reads a
 /// sibling off the chain. Invalid UTF-8 in the word reads as no match.
 fn die_or_exit_not_key<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a, '_>) -> bool {
@@ -115,10 +108,10 @@ role_table! {
     // is `EagerLogical`'s: it does not short-circuit (#1536).
     ShortCircuit {
         owns [
-            BinaryExpression(gated_by short_circuit_operator no_chain),
-            UnaryExpression(gated_by short_circuit_operator no_chain),
+            BinaryExpression(holds_payer),
+            UnaryExpression(holds_payer),
         ]
-        pays [AMPAMP, PIPEPIPE, Or, And]
+        pays [AMPAMP, PIPEPIPE, Or, And under UnaryExpression]
         project "operator"
     }
     // `xor` evaluates both operands, so it is a value as `^` is, not a
@@ -134,9 +127,7 @@ role_table! {
     }
     // The `ternary_expression` owns it and its `?` pays, ungated: the
     // grammar spells the bare token nowhere else (a regex quantifier is
-    // inside its pattern token). The ABC consumer pays at the node
-    // rather than the token, for the #1273 misparse it has to route
-    // around; one pays per ternary either way.
+    // inside its pattern token). ABC visits the node to read its three slots.
     Ternary {
         owns [TernaryExpression]
         pays [QMARK]
@@ -170,6 +161,7 @@ role_table! {
         owns [
             IfStatement, UnlessStatement, IfSimpleStatement, UnlessSimpleStatement,
         ]
+        excludes [RequireStatement "require is an expression; its statement modifier owns the branch"]
     }
     // `given` / `when` are not productions of the pinned grammar:
     // `given ($x) { when (1) { … } }` parses as a bareword call
@@ -215,7 +207,9 @@ role_table! {
     // `__SUB__` / `__PACKAGE__` literals, operands) and the four
     // declarators `my` / `our` / `local` / `state`, each the leaf of an
     // unlisted `*_declaration` / `variable_declaration`.
-    DeclKeyword { owns [Sub, Package, My, Our, Local, State] }
+    DeclKeyword {
+        owns [Sub(not_under [KeywordsInHashKey2]), Package, My, Our, Local, State(not_under [KeywordsInHashKey2])]
+    }
     Primitive { absent "Perl has no type names" }
     // A `sub f { }` in both grammar spellings is the callable; an
     // anonymous `sub { }` is the closure and opens a space. A `package`

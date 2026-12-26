@@ -1604,9 +1604,8 @@ mod perl {
         // In walk order. A bareword call that is not `die` / `exit`
         // (`shift`, `print`, `Carp::croak`, `$obj->die`'s callee is an
         // identifier, not listed) answers all-false and is listed so a
-        // widened text gate shows. The modifier forms wrap the other way
-        // round from the block forms: `return 4 if $a` is a
-        // `return_expression` holding the `if_simple_statement`.
+        // widened text gate shows. Each `single_line_statement` holds
+        // the expression and its modifier as siblings.
         let expected: &[(&str, Answers)] = &[
             ("call_expression_with_bareword", NONE), // shift
             ("if_statement", branch),
@@ -1617,8 +1616,10 @@ mod perl {
             ("call_expression_with_bareword", at(&[EXIT])), // die
             ("unless_statement", branch),
             ("call_expression_with_bareword", at(&[EXIT])), // exit
+            ("single_line_statement", NONE),
             ("return_expression", at(&[EXIT])),
             ("if_simple_statement", branch),
+            ("single_line_statement", NONE),
             ("return_expression", at(&[EXIT])),
             ("unless_simple_statement", branch),
             ("single_line_statement", NONE),
@@ -1629,8 +1630,11 @@ mod perl {
             ("until_statement", lp),
             ("for_statement_2", lp),
             ("for_statement_1", lp),
+            ("single_line_statement", NONE),
             ("while_simple_statement", lp),
+            ("single_line_statement", NONE),
             ("until_simple_statement", lp),
+            ("single_line_statement", NONE),
             ("call_expression_with_bareword", NONE), // print
             ("for_simple_statement", lp),
             ("call_expression_with_bareword", at(&[EXIT])), // CORE::die

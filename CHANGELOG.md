@@ -44,6 +44,8 @@ for historical reference.
 
 - Perl `require` expressions now expose their statement modifiers and
   logical operators to ABC, cognitive and cyclomatic complexity (#1917).
+- Perl calls with and without parentheses now count negated arguments
+  consistently in ABC conditions and magnitude (#1920).
 - Perl now recognizes an indented heredoc after a plain one. LOC counts
   the code and comments after the second terminator again (#2017).
   None of the 1,145 Perl source files checked in the Perl 5.34.0 core

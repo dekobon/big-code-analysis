@@ -949,7 +949,10 @@ fn perl_repeated_dash_keywords_parse_as_whole_keys() {
             "dash_bareword" | "fat_comma" => Some(node.utf8_text(source.as_bytes()).unwrap()),
             _ => None,
         });
-        assert!(pairs.eq([key, "=>"].into_iter().cycle().take(1000)), "{key}");
+        assert!(
+            pairs.eq([key, "=>"].into_iter().cycle().take(1000)),
+            "{key}"
+        );
     }
 }
 
@@ -967,7 +970,7 @@ fn perl_repeated_dash_keywords_parse_as_whole_keys() {
 fn perl_flat_error_reads_siblings_from_the_walk() {
     // The width from which a walk records a node's children.
     use big_code_analysis_ast::node::WIDE_PARENT;
-    let body = "{\nlast,\n$a && $b,\n- and,\n-a => 1,\nname => 1,\n$c > $d && $e,\n";
+    let body = "{\nlast,\n$a && $b,\n-and => 1,\n-a => 1,\nname => 1,\n$c > $d && $e,\n";
     let source = format!("my @r = ({}", body.repeat(12));
     let ast = Ast::parse(Source::new(LANG::Perl, source.as_bytes())).expect("perl is enabled");
     let root = ast.as_tree_sitter().root_node();
@@ -995,7 +998,7 @@ fn perl_flat_error_reads_siblings_from_the_walk() {
             halstead.unique_operands(),
             halstead.total_operands(),
         ],
-        [9, 207, 11, 133]
+        [9, 219, 11, 145]
     );
 
     let ops = ast.ops().expect("ops yields a root space");

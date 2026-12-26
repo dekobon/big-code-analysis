@@ -30,8 +30,7 @@ use super::*;
 /// row.
 fn compute_perl_booleans(node: &Node, code: &[u8], stats: &mut Stats) {
     use crate::roles::perl::short_circuit;
-    // Each child's parent is `node`, which is all the row's `applied_and`
-    // gate reads.
+    // The `and` payer needs only its direct parent.
     let chain = [*node];
     let under_node = Ancestors::known(&chain);
     compute_booleans_by_node(node, node.end_byte(), stats, |child| {

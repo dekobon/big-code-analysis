@@ -10,7 +10,7 @@
 )]
 
 use super::{
-    Abc, Stats, count_boolean_slot, count_each_operand, count_negated_operand, is_operand, peel,
+    Abc, Stats, count_boolean_slot, count_each_operand, count_negated_operand, is_operand,
     rows_own, rows_own_inventory, wrapped_operand,
 };
 use crate::roles::perl::{

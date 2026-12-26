@@ -25,10 +25,10 @@ impl Getter for PerlCode {
     fn get_op_type<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> TokenRole {
         use Perl as P;
 
-        if let Some(role) = auto_quoted_key_role(node, ancestors) {
-            return role;
-        }
         match node.kind_id().into() {
+            // The key owns the spelling, including any keyword token under it.
+            _ if ancestors.parent_has_kind(node, P::KeywordsInHashKey2 as u16) => TokenRole::Unknown,
+            P::DASH if perl_dash_signs_key(node, ancestors) => TokenRole::Unknown,
             // Regex delimiter punctuation. The bare match form is the
             // only one of Perl's five regex literals that spells its
             // delimiters with an operator token kind: `bca dump` at the
@@ -271,9 +271,17 @@ impl Getter for PerlCode {
             // and `word_list_qw` admits no `interpolation`.
             // role-bypass: allow(StringLit) — the operand classification of the literals
             // under the row's `wraps` list, a projection the row does not answer
+            P::PatternMatcherM | P::RegexPatternQr => {
+                // Both forms put the interpolation one level below the pattern.
+                node.first_child(|id| id == P::RegexPatternContent as u16)
+                    .map_or(TokenRole::Operand, |content| {
+                        Self::string_operand_type(&content, crate::roles::perl::string_lit::WRAPS)
+                    })
+            }
+            // role-bypass: allow(StringLit) — the literal's operand depends on interpolation
             P::StringDoubleQuoted | P::StringQqQuoted | P::BacktickQuoted
             | P::CommandQxQuoted | P::HeredocBodyStatement
-            | P::PatternMatcher | P::PatternMatcherM | P::RegexPatternQr | P::WordListQw => {
+            | P::PatternMatcher | P::WordListQw => {
                 Self::string_operand_type(node, crate::roles::perl::string_lit::WRAPS)
             }
             _ => TokenRole::Unknown,
@@ -291,13 +299,13 @@ impl Getter for PerlCode {
     ) -> &'a [u8] {
         let (start, end) = (node.start_byte(), node.end_byte());
         match node.kind_id().into() {
-            Perl::FileHandleOperator => {
-                let word = code[start + 1..end]
-                    .iter()
-                    .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'_')
-                    .count();
-                &code[start..=start + word]
-            }
+            Perl::KeywordsInHashKey2 => ancestors
+                .parent(node)
+                // role-bypass: allow(ShortCircuit) — read the sign of a spaced key
+                .filter(|parent| {
+                    parent.kind_id() == Perl::UnaryExpression && parent.is_child(Perl::DASH as u16)
+                })
+                .map_or(&code[start..end], |signed| &code[signed.start_byte()..end]),
             Perl::Identifier => perl_bareword_key_sign(node, ancestors)
                 .map_or(&code[start..end], |dash| &code[dash.start_byte()..end]),
             _ => &code[start..end],
@@ -329,14 +337,4 @@ impl Getter for PerlCode {
             _ => typ.into(),
         }
     }
-}
-
-/// The sign of a spaced or comment-separated hash key belongs to its
-/// operand spelling, not to the operator vocabulary.
-fn auto_quoted_key_role<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> Option<TokenRole> {
-    let role = match node.kind_id().into() {
-        Perl::DASH if perl_dash_signs_key(node, ancestors) => TokenRole::Unknown,
-        _ => return None,
-    };
-    Some(role)
 }
