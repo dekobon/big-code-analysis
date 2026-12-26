@@ -1118,9 +1118,9 @@ fn perl_each_call_spelling_is_one_call_1580() {
     }
 }
 
-/// An auto-quoted key is a string, so it reports the calls its quoted
-/// twin does — none of its own. A word Perl does not quote keeps its
-/// call: a package-qualified word, one with arguments, and a value.
+/// A literal key reports the calls its quoted twin does. The grammar
+/// treats a signed qualified name as a key without consulting declarations.
+/// Explicit parentheses distinguish the call even in that position.
 /// Every count is checked against ABC's branches as well.
 #[cfg(feature = "perl")]
 #[test]
