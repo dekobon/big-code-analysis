@@ -88,10 +88,8 @@ fn perl_keyword_children_do_not_bill_the_keyword_twice() {
 #[cfg(feature = "perl")]
 #[test]
 fn perl_and_key_scores_like_an_or_key() {
-    // `(or_twin, and_key, decisions)`. Three rows read the key's *value*:
-    // the ABC peel steps through an `and` key to it, as it does through a
-    // `not` key, so a negated value pays its condition. The last is a
-    // real subtraction before the key, whose `-` still bills.
+    // `(or_twin, and_key, decisions)`. ABC visits the value as a separate
+    // argument, so a negated value still contributes a condition.
     let rows: [(&str, &str, Decisions); 12] = [
         ("my %h; return $h{or};", "my %h; return $h{and};", [2, 0, 0]),
         (
@@ -216,8 +214,7 @@ fn perl_and_operator_still_scores_like_ampamp() {
 /// does. Before #1541 each billed `not` as an operator where the twin
 /// bills an operand, and a `=>` key outside a boolean slot also scored
 /// an ABC condition, the peel reading it as `!` applied to its value.
-/// The peel must still reach that value, which a negation there proves
-/// boolean like any other.
+/// A negation on the value itself still contributes a condition.
 #[cfg(feature = "perl")]
 #[test]
 fn perl_not_key_scores_like_an_or_key() {
@@ -289,8 +286,7 @@ fn perl_not_key_scores_like_an_or_key() {
             [2, 0, 0],
             [8, 10, 5, 6],
         ),
-        // A `not` key after an earlier keyword key parses as `not` applied
-        // to a zero-width bareword the recovery invents.
+        // A second keyword key used to introduce a zero-width bareword.
         (
             "f(and => 1, or => 2);",
             "f(and => 1, not => 2);",
@@ -437,7 +433,7 @@ const DASH_KEY_ROWS: [(&str, &str, [u64; 4], Halstead); 20] = [
         [2, 0, 0, 0],
         [7, 12, 6, 7],
     ),
-    // The swallowed value is still billed, call and all.
+    // The bareword in value position is still a call.
     (
         "f('-x' => foo);",
         "f(-x => foo);",
@@ -480,8 +476,7 @@ const DASH_KEY_ROWS: [(&str, &str, [u64; 4], Halstead); 20] = [
         [2, 1, 0, 0],
         [6, 7, 5, 6],
     ),
-    // The ABC peel steps through the sign to the key and on to its
-    // value, so a negated value pays its condition, as its twin's does.
+    // The signed key and its negated value are separate arguments.
     (
         "f('-and' => !$a);",
         "f(-and => !$a);",
@@ -849,8 +844,7 @@ const BAREWORD_KEY_ROWS: [(&str, &str, [u64; 4], Halstead); 23] = [
         [2, 1, 0, 0],
         [9, 11, 5, 7],
     ),
-    // After a keyword or file-test key, whose recovery leaves an
-    // `ERROR` in the same list.
+    // After another auto-quoted key in the same list.
     (
         "f(not => 1, 'name' => 2);",
         "f(not => 1, name => 2);",
@@ -975,9 +969,9 @@ fn perl_repeated_dash_keywords_parse_as_whole_keys() {
 /// lend the `SiblingCache` that answers them from the children they
 /// recorded rather than by a scan from the `ERROR`'s start (#1584); a
 /// walk that stopped recording trips the debug assertion in the lookup
-/// here, since the answers themselves would not change. Every value is
-/// `main`'s, measured before #1584: twelve `last` calls, the `name`
-/// keys none, and `-a` / `-and` billed whole. `find` and `count` walk
+/// here, since the answers themselves would not change. Each copy has
+/// one `last` call, no call for `name`, and whole `-a` and `-and`
+/// operands. `find` and `count` walk
 /// with `act_on_node`, which lends the same cache.
 #[cfg(feature = "perl")]
 #[test]
@@ -1067,9 +1061,8 @@ fn perl_calls(source: &str) -> (Vec<(String, String)>, usize) {
     (found, branches)
 }
 
-/// #1580's fixture: three auto-quoted keys the grammar parses as
-/// bareword calls, and one call whose name it parses as a second. Before
-/// the fix `find` reported all five; `foo(1)` is the only call.
+/// #1580's fixture: `find` used to report the three keys, the call and
+/// the callee. Only `foo(1)` is a call.
 #[cfg(feature = "perl")]
 #[test]
 fn perl_find_call_reports_one_node_per_call_1580() {

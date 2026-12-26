@@ -105,10 +105,9 @@ fn perl_unparenthesized(node: Node<'_>) -> Node<'_> {
 // tree-sitter-perl spells a low-precedence `$a and $b` as a two-operand
 // `unary_expression`, which is a chain rather than a wrapper. Do NOT
 // match the hidden `_unary_not` supertype (`P::UnaryNot`), which the
-// parser never emits (grammar-dispatch item 2). An auto-quoted `not` /
-// `and` key is a `keywords_in_hash_key` leaf and a `-and` key a
-// `dash_bareword`, so neither reaches this peel; a spaced `- not => 1`
-// is a real unary minus on the quoted word, a value like `-$x`.
+// parser never emits (grammar-dispatch item 2). Auto-quoted keys
+// (`keywords_in_hash_key` and `dash_bareword`) and their values are
+// separate list elements, so the key never wraps its value.
 //
 // No operand is read by index: a comment may sit before or after it
 // (`(# c` / `! # c`, #1455).
@@ -151,9 +150,7 @@ fn perl_wrapper_operand<'a>(node: &Node<'a>) -> Option<(Node<'a>, bool)> {
 // and asking which row's it is is the same answer at a third of the
 // scans (#1695): a comparison payer *is* the `Comparison` row's
 // projection, so that row owns the node and only the binding question
-// is left; a chain payer is handed to `perl_is_logical_chain`, whose
-// `ShortCircuit` gate still decides an auto-quoted `and` key. A
-// `unary_expression` is only the chain rows'.
+// is left. Only the chain rows can own a `unary_expression`.
 fn perl_condition_scores_itself(expr: &Node, code: &[u8]) -> bool {
     use Perl as P;
 

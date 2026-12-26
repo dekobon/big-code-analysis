@@ -1378,11 +1378,11 @@ mod tests {
     }
 
     /// Each auto-quoted `die` / `exit` key scores exactly as its quoted
-    /// twin does (#1585). tree-sitter-perl reads `die` before `=>` as a
-    /// bareword call (#1571 upstream), so the `=>` rows each counted one
+    /// twin does (#1585). The grammar reads `die` before `=>` as a
+    /// bareword call, so the `=>` rows each counted one
     /// exit per key before the fix: the first row read 3. The subscript
     /// and dash rows never parse to a `die` / `exit` bareword at all
-    /// (`$h{die}` is an `identifier`, `-exit` a file test on `xit`); they
+    /// (`$h{die}` is an `identifier`, `-exit` a `dash_bareword`); they
     /// pin that the gate keeps them at the twin's reading. `- die =>`
     /// negates the quoted string, and a newline before the `=>` does not
     /// stop it quoting.
