@@ -15282,12 +15282,7 @@ end
         );
     }
 
-    // Issue #1273. tree-sitter-perl 1.1.2 parsed `$a > $b ? 1 : 2` as
-    // `$a > ($b ? 1 : 2)`, and the ternary's condition slot then paid
-    // for `$b`: 3 against JavaScript's 2 for `a > b ? 1 : 2`. Every
-    // chaining comparison did it; dekobon-tree-sitter-perl 2.0.0 binds
-    // them correctly, and each row must also equal its parenthesised
-    // spelling.
+    // A comparison in a ternary predicate contributes one condition (#1273).
     #[cfg(feature = "perl")]
     #[test]
     fn perl_comparison_conditioned_ternary_counts_the_comparison_once() {
@@ -15303,15 +15298,10 @@ end
         }
     }
 
-    // Issue #1273, the general shape: at 1.1.2 a chaining comparison
-    // swallowed every lower-precedence operator to its right, so a
-    // logical chain misparsed too — `$a > $b && $c` was
-    // `$a > ($b && $c)`, and the chain walker paid for `$b`. Expected values are the JavaScript
-    // twins (`a > b && c ? 1 : 2` = 3, …) or, where JavaScript has no
-    // spelling, the parenthesised Perl one.
+    // In `$a > $b && $c`, the comparison and `$c` each contribute one condition.
     #[cfg(feature = "perl")]
     #[test]
-    fn perl_misparsed_comparison_operand_is_not_a_condition() {
+    fn perl_comparison_followed_by_logical_chain_counts_each_operator() {
         let cases = [
             // `<` `<` `?`; `($a < $b < $c) ? 1 : 2` is 3.
             ("my $m = $a < $b < $c ? 1 : 2;", 3),
@@ -15321,16 +15311,15 @@ end
             ("if ($a > $b ? $c : $d) { } return $a == $b ? 1 : 0;", 4),
             // The chain is the ternary's condition: `>` `?` `$c`.
             ("my $m = $a > $b && $c ? 1 : 2;", 3),
-            // The ternary hangs off the chain's right comparison.
+            // The two comparisons and the logical chain each pay once.
             ("my $m = $x > 0 && $y > 0 ? 1 : 2;", 3),
             ("my $m = $x && $a > $b ? 1 : 2;", 3),
             ("if ($a > $b && $c) { }", 2),
             ("if ($a eq $b && $c eq $d) { }", 2),
-            // `&&` is the first operand of `||`: the climb crosses it.
+            // A comparison followed by both `&&` and `||` pays three times.
             ("if ($a > $b && $c || $d) { }", 3),
             ("if ($a > $b && $c && $d) { }", 3),
-            // `and` is a two-operand `unary_expression`, which the
-            // climb crosses too: `(($a > $b) && $c) and $d` is 3.
+            // `and` remains a logical operator after a comparison.
             ("if ($a > $b and $c) { }", 2),
             ("if ($a > $b && $c and $d) { }", 3),
             // A comment between the operator and the ternary is an
@@ -15343,11 +15332,7 @@ end
         }
     }
 
-    // Issue #1273: shapes where the right operand really is the
-    // condition. The explicit `$a > ($b ? 1 : 2)` puts an `array`
-    // between the comparison and the ternary, so `$b` is a condition:
-    // 3, as `a > (b ? 1 : 2)` in JavaScript. `<=>`, `cmp` and `=~` do
-    // not chain and always parsed correctly.
+    // Explicit grouping in `$a > ($b ? 1 : 2)` makes `$b` a separate condition.
     #[cfg(feature = "perl")]
     #[test]
     fn perl_correctly_parsed_ternaries_keep_their_condition_slot() {
@@ -19699,23 +19684,27 @@ mod perl_statement_modifier_parity {
         );
     }
 
-    fn assert_spells_a_require_and_no_modifier_node(source: &str) {
+    fn assert_spells_a_require_and_modifier(source: &str, modifier_count: usize) {
         assert_perl_fixture_spells(
             source,
             &[
                 (Perl::RequireStatement as u16, 1, "require_statement"),
-                (Perl::IfSimpleStatement as u16, 0, "if_simple_statement"),
+                (
+                    Perl::IfSimpleStatement as u16,
+                    modifier_count,
+                    "if_simple_statement",
+                ),
+                (
+                    Perl::SingleLineStatement as u16,
+                    modifier_count,
+                    "single_line_statement",
+                ),
             ],
         );
     }
 
-    /// A `require` under the `if` modifier has no `if_simple_statement`:
-    /// tree-sitter-perl inlines the modifier into the
-    /// `require_statement`, which carries the `condition` itself, and
-    /// the slot scored nothing while no arm read it there (#1889). It is
-    /// the same slot, so each predicate scores what it does under any
-    /// other statement: the `g()` twin, whose `if_simple_statement` the
-    /// tests above pin against the block form.
+    /// The `if_simple_statement` owns the condition for `require` as it
+    /// does for the `g()` twin.
     #[test]
     fn a_require_under_the_if_modifier_scores_like_any_statement_under_it() {
         // expected: a scalar, bare or parenthesised, is the slot's one
@@ -19730,7 +19719,7 @@ mod perl_statement_modifier_parity {
         ] {
             let require = format!("sub f {{ my $x = shift; require Foo::Bar if {predicate}; }}");
             let twin = format!("sub f {{ my $x = shift; g() if {predicate}; }}");
-            assert_spells_a_require_and_no_modifier_node(&require);
+            assert_spells_a_require_and_modifier(&require, 1);
             assert_eq!(
                 conditions(&require),
                 expected,
@@ -19753,7 +19742,7 @@ mod perl_statement_modifier_parity {
     #[test]
     fn a_plain_require_is_not_a_condition() {
         let source = "sub f { my $x = shift; require Foo::Bar; }";
-        assert_spells_a_require_and_no_modifier_node(source);
+        assert_spells_a_require_and_modifier(source, 0);
         let abc = metrics_verbatim(LANG::Perl, source.as_bytes(), MetricsOptions::default()).abc;
         // expected: no slot, so no condition; the `=` and the `shift`
         // call still score, so the fixture parsed.
@@ -19767,21 +19756,21 @@ mod perl_statement_modifier_parity {
         );
     }
 
-    /// FIXME(#1917 upstream): `if` is the one modifier the grammar gives
-    /// a `require_statement`. `unless`, `while` and `until` are valid
-    /// Perl there too, and the pin recovers each through an `ERROR`
-    /// that holds no `condition`, so the slot the `g()` twin pays for
-    /// scores nothing. A pin that parses them moves the zero to one.
-    /// (`for` / `foreach` recover the same way and carry no condition
-    /// in either spelling.)
+    /// Other modifiers retain the same condition slot as their call twins.
     #[test]
-    fn a_require_under_another_modifier_is_lost_to_recovery() {
+    fn a_require_under_another_modifier_counts_like_a_call() {
         for keyword in ["unless", "while", "until"] {
             let require = format!("sub f {{ my $x = shift; require Foo::Bar {keyword} $x; }}");
             let twin = format!("sub f {{ my $x = shift; g() {keyword} $x; }}");
-            assert_spells_a_require_and_no_modifier_node(&require);
+            assert_perl_fixture_spells(
+                &require,
+                &[
+                    (Perl::RequireStatement as u16, 1, "require_statement"),
+                    (Perl::SingleLineStatement as u16, 1, "single_line_statement"),
+                ],
+            );
             assert_eq!(conditions(&twin), 1, "`g() {keyword} $x`");
-            assert_eq!(conditions(&require), 0, "`require Foo::Bar {keyword} $x`");
+            assert_eq!(conditions(&require), 1, "`require Foo::Bar {keyword} $x`");
         }
     }
 }

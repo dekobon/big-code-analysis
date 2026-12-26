@@ -118,6 +118,9 @@ mod derived_parity_tests;
 #[path = "function_population_tests.rs"]
 mod function_population_tests;
 #[cfg(test)]
+#[path = "perl_grammar_tests.rs"]
+mod perl_grammar_tests;
+#[cfg(test)]
 #[path = "perl_keyword_key_tests.rs"]
 mod perl_keyword_key_tests;
 

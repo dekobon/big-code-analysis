@@ -3458,12 +3458,7 @@ mod tests {
         [f.cyclomatic(), f.cyclomatic_modified()]
     }
 
-    /// A `require` under the `if` modifier is one decision, as any other
-    /// statement under it is. tree-sitter-perl inlines the modifier into
-    /// the `require_statement` — there is no `if_simple_statement` — so
-    /// the statement pays where it carries the modifier, and it scored
-    /// nothing while the `Branch` row did not own it (#1889). A plain
-    /// `require` stays at the base.
+    /// The modifier owns the decision; a plain `require` stays at the base.
     #[cfg(feature = "perl")]
     #[test]
     fn perl_require_under_the_if_modifier_is_one_decision() {
@@ -3484,19 +3479,28 @@ mod tests {
         }
     }
 
-    /// FIXME(#1917 upstream): `if` is the one modifier the grammar gives
-    /// a `require_statement`. The other five spellings are valid Perl
-    /// too, and the pin recovers each through an `ERROR` no row owns, so
-    /// the decision the `g()` twin pays for is lost. A pin that parses
-    /// them moves each `1` here to the twin's `2`.
+    /// Every modifier pays the same decision for `require` and a call.
     #[cfg(feature = "perl")]
     #[test]
-    fn perl_require_under_another_modifier_is_lost_to_recovery() {
+    fn perl_require_under_another_modifier_counts_like_a_call() {
         for modifier in ["unless $a", "while $a", "until $a", "for @_", "foreach @_"] {
             let twin = format!("g() {modifier};");
             let require = format!("require Foo::Bar {modifier};");
             assert_eq!(perl_sub_cyclomatic(&twin, 0), [2; 2], "{twin}");
-            assert_eq!(perl_sub_cyclomatic(&require, 1), [1; 2], "{require}");
+            assert_eq!(perl_sub_cyclomatic(&require, 1), [2; 2], "{require}");
+        }
+    }
+
+    #[cfg(feature = "perl")]
+    #[test]
+    fn perl_require_as_an_expression_is_not_a_decision() {
+        // expected: the sub's base 1; `require` itself is not a branch.
+        for (expression, twin) in [
+            ("my $loaded = require $file;", "my $loaded = g($file);"),
+            ("my $loaded = require 5.010;", "my $loaded = g(5.010);"),
+        ] {
+            assert_eq!(perl_sub_cyclomatic(twin, 0), [1; 2], "{twin}");
+            assert_eq!(perl_sub_cyclomatic(expression, 1), [1; 2], "{expression}");
         }
     }
 

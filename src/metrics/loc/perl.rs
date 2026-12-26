@@ -152,6 +152,35 @@ mod tests {
         [loc.sloc(), loc.ploc(), loc.cloc(), loc.dloc(), loc.blank()]
     }
 
+    #[test]
+    fn require_expression_and_modifiers_each_count_as_one_logical_line() {
+        use crate::Perl;
+        use crate::test_support::assert_perl_fixture_spells;
+
+        for expression in ["Foo::Bar", "5.010", "$file", "($a ? $file : $other)"] {
+            for modifier in ["", " if $a", " unless $a", " while $a", " until $a"] {
+                let source = format!("sub f {{ require {expression}{modifier}; }}\n");
+                assert_perl_fixture_spells(
+                    &source,
+                    &[
+                        (Perl::RequireStatement as u16, 1, "require_statement"),
+                        (
+                            Perl::SingleLineStatement as u16,
+                            usize::from(!modifier.is_empty()),
+                            "single_line_statement",
+                        ),
+                    ],
+                );
+                let options = MetricsOptions::default().with_only(&[Metric::Loc]);
+                let loc = metrics_verbatim(LANG::Perl, source.as_bytes(), options).loc;
+                assert_eq!(loc.lloc(), 1, "{source}");
+                let twin = format!("sub f {{ g(){modifier}; }}\n");
+                let twin_loc = metrics_verbatim(LANG::Perl, twin.as_bytes(), options).loc;
+                assert_eq!(loc.lloc(), twin_loc.lloc(), "{source} vs {twin}");
+            }
+        }
+    }
+
     /// The grammar holds everything after `__END__` / `__DATA__` as one
     /// leaf (#1608). A POD block there is billed as POD before the marker
     /// is: every row from its command to its `=cut` is a comment row, and
