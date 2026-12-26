@@ -495,7 +495,7 @@
     {
       "name": "perl-sources-are-parsed-with-another-grammar",
       "file": "big-code-analysis-ast/src/langs.rs",
-      "old": "        tree_sitter_perl,\n",
+      "old": "        dekobon_tree_sitter_perl,\n",
       "new": "        tree_sitter_python,\n",
       "expect": ["documentation::collector::perl_tests::perl_pod_parse_shapes_the_reader_relies_on", "documentation::collector::perl_tests::perl_literal_parse_shapes_the_doubt_rules_rely_on", "documentation::collector::perl_tests::perl_pod_block_documents_the_file"]
     },

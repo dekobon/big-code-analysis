@@ -93,7 +93,7 @@ EXTENSIONS = {
     "tree-sitter-python": ["*.py"],
     "tree-sitter-typescript": ["*.ts", "*.tsx", "*.jsw", "*.jsmw"],
     "tree-sitter-bash": ["*.sh", "*.bash"],
-    "tree-sitter-perl": ["*.pl", "*.pm", "*.t"],
+    "dekobon-tree-sitter-perl": ["*.pl", "*.pm", "*.t"],
     "tree-sitter-php": [
         "*.php",
         "*.phtml",

@@ -342,8 +342,9 @@ mod tests {
     #[test]
     fn every_kind_with_a_condition_field_is_listed_by_a_row() {
         type ListsKind = fn(u16) -> bool;
-        let node_types: serde_json::Value = serde_json::from_str(tree_sitter_perl::NODE_TYPES)
-            .expect("the grammar crate ships valid node-types.json");
+        let node_types: serde_json::Value =
+            serde_json::from_str(dekobon_tree_sitter_perl::NODE_TYPES)
+                .expect("the grammar crate ships valid node-types.json");
         let carriers: Vec<&str> = node_types
             .as_array()
             .into_iter()
