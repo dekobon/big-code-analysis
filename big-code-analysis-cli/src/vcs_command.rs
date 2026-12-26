@@ -280,13 +280,13 @@ pub(crate) fn build_options(args: &VcsArgs) -> Options {
         .map(|raw| parse_timestamp(raw).unwrap_or_else(|e| die(format_args!("{e}"))));
     // `--file-types` (or the manifest `[vcs] file_types` it was filled
     // from) replaces the default scope; an unset flag keeps `Metrics`.
-    let file_types = args.file_types.as_deref().map_or_else(
-        || vcs::FileTypeScope::Metrics,
-        |raw| {
+    let file_types = args
+        .file_types
+        .as_deref()
+        .map_or(vcs::FileTypeScope::Metrics, |raw| {
             raw.parse()
                 .unwrap_or_else(|e| die(format_args!("--file-types: {e}")))
-        },
-    );
+        });
 
     let mut options = Options::default();
     options.long_window_secs = long_window_secs;
