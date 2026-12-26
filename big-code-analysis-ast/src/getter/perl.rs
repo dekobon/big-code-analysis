@@ -25,9 +25,11 @@ impl Getter for PerlCode {
     fn get_op_type<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> TokenRole {
         use Perl as P;
 
+        let parent = ancestors.parent(node).map(|p| Perl::from(p.kind_id()));
         match node.kind_id().into() {
-            // The key owns the spelling, including any keyword token under it.
-            _ if ancestors.parent_has_kind(node, P::KeywordsInHashKey2 as u16) => {
+            // Keyword keys and regex text own their spelling. In particular,
+            // `and` in `$h{and}` and `[` in `/[a]/` are not operators.
+            _ if matches!(parent, Some(P::KeywordsInHashKey2 | P::RegexPatternContent)) => {
                 TokenRole::Unknown
             }
             P::DASH if perl_dash_signs_key(node, ancestors) => TokenRole::Unknown,
@@ -45,138 +47,8 @@ impl Getter for PerlCode {
             // contributing what its three synonyms already contribute
             // (#1314 made that "one operand" rather than "nothing";
             // see the pattern-value arm below).
-            P::SLASH if ancestors.parent_has_kind(node, P::PatternMatcher as u16) => {
-                TokenRole::Unknown
-            }
-            // The bare form's pattern text is one operand, billed on the
-            // `PatternMatcher` wrapper, but the grammar spells four of its
-            // characters as anonymous tokens under `regex_pattern_content`:
-            // `[`, `]`, `\` and `#`. They are literal regex text, which
-            // `m//` and `qr//` emit no node for, so `/[a]/` billed a `[]`
-            // operator that `m/[a]/` does not (#1549). `#` is also in no
-            // operator arm, because its only other position is a comment's
-            // leading `#` under `comments`, and a comment is not code.
-            // `$#a` and the `#` delimiters of `qw#…#` / `s#a#b#` are
-            // distinct token kinds.
-            _ if ancestors.parent_has_kind(node, P::RegexPatternContent as u16) => {
-                TokenRole::Unknown
-            }
-            // The comparison and short-circuit tokens — numeric, string,
-            // the bindings and the word forms — sit in this arm for the
-            // spellings the `Comparison` / `ShortCircuit` rows' gates
-            // leave out, such as a readline's `<FH>` brackets. The rows
-            // pay the applied spellings through `get_paying_role`
-            // (#1695), so the vocabulary is the union of the two.
-            // `xor`, the ternary `?` and defined-or `//` are not here:
-            // the `EagerLogical`, `Ternary` and `NullSafe` rows pay
-            // them ungated; `//=` is excluded on the last and bills
-            // below as an assignment.
-            // This arm also bills control flow, punctuation, arithmetic,
-            // logical, bitwise and assignment operators. `get_keyword_role`
-            // handles declaration keywords (`sub`, `package`, `my`, …).
-            // Substitution and transliteration modify a target (#1314).
-            // `y///` shares `TransliterationTrOrY` with its synonym `tr///`.
-            //
-            // Their pattern and replacement nodes are not themselves
-            // Halstead operands; interpolation inside them is billed
-            // separately. `get_operator_id_as_str` below renders them
-            // `s///` and `tr///` rather than as raw kind names.
-            // role-bypass: allow(Comparison, ShortCircuit) — the operator classification of the
-            // spellings the rows' gates leave out
-            P::EQTILDE
-            | P::BANGTILDE
-            | P::EQEQ
-            | P::BANGEQ
-            | P::LT
-            | P::GT
-            | P::LTEQ
-            | P::GTEQ
-            | P::LTEQGT
-            | P::AMPAMP
-            | P::PIPEPIPE
-            | P::And
-            | P::Or
-            | P::Eq
-            | P::Ne
-            | P::Lt
-            | P::Gt
-            | P::Le
-            | P::Ge
-            | P::Cmp
-            | P::If
-            | P::Unless
-            | P::Else
-            | P::Elsif
-            | P::While
-            | P::Until
-            | P::For
-            | P::Foreach
-            | P::When
-            | P::Continue
-            | P::Next
-            | P::Last
-            | P::Redo
-            | P::Goto
-            | P::Return
-            | P::Use
-            | P::No
-            | P::Require
-            | P::Bless
-            | P::Not
-            | P::SEMI
-            | P::COMMA
-            | P::COLON
-            | P::COLONCOLON
-            | P::LBRACE
-            | P::LBRACK
-            | P::LPAREN
-            | P::DOT
-            | P::DOTDOT
-            | P::DOTDOTDOT
-            | P::FatComma
-            | P::DASHGT
-            | P::BSLASH
-            | P::DOLLAR
-            | P::DOLLARHASH
-            | P::AT
-            | P::PERCENT
-            | P::EQ
-            | P::PLUS
-            | P::DASH
-            | P::STAR
-            | P::SLASH
-            | P::STARSTAR
-            | P::BANG
-            | P::TILDE
-            | P::PIPE
-            | P::CARET
-            | P::LTLT
-            | P::GTGT
-            | P::TILDETILDE
-            | P::PLUSPLUS
-            | P::DASHDASH
-            | P::PLUSEQ
-            | P::DASHEQ
-            | P::STAREQ
-            | P::SLASHEQ
-            | P::PERCENTEQ
-            | P::STARSTAREQ
-            | P::AMPEQ
-            | P::PIPEEQ
-            | P::CARETEQ
-            | P::LTLTEQ
-            | P::GTGTEQ
-            | P::AMPAMPEQ
-            | P::PIPEPIPEEQ
-            | P::SLASHSLASHEQ
-            | P::DOTEQ
-            | P::XEQ
-            | P::AMPDOTEQ
-            | P::PIPEDOTEQ
-            | P::CARETDOTEQ
-            | P::Isa
-            | P::SubstitutionPatternS
-            | P::TransliterationTrOrY => TokenRole::Operator,
+            P::SLASH if matches!(parent, Some(P::PatternMatcher)) => TokenRole::Unknown,
+            ref kind if is_operator(kind) => TokenRole::Operator,
             // `package_name`, `package_variable` and `typeglob` each
             // spell a whole name — `Data::Dumper`, `$Foo::count`,
             // `*STDOUT` — and are operands in their own right below, so
@@ -251,7 +123,7 @@ impl Getter for PerlCode {
             // the issue thought it shared. It stays an operand, pinned
             // by `perl_qualified_name_leaves_still_count_elsewhere_1355`.
             _ if matches!(
-                ancestors.parent(node).map(|p| p.kind_id().into()),
+                parent,
                 Some(P::PackageName | P::PackageVariable | P::Typeglob)
             ) =>
             {
@@ -427,4 +299,126 @@ impl Getter for PerlCode {
             _ => typ.into(),
         }
     }
+}
+
+// The comparison and short-circuit tokens — numeric, string,
+// the bindings and the word forms — are included here for the
+// spellings the `Comparison` / `ShortCircuit` rows' gates
+// leave out, such as a readline's `<FH>` brackets. The rows
+// pay the applied spellings through `get_paying_role`
+// (#1695), so the vocabulary is the union of the two.
+// `xor`, the ternary `?` and defined-or `//` are not here:
+// the `EagerLogical`, `Ternary` and `NullSafe` rows pay
+// them ungated; `//=` is excluded on the last and bills
+// below as an assignment.
+// Also include control flow, punctuation, arithmetic,
+// logical, bitwise and assignment operators. `get_keyword_role`
+// handles declaration keywords (`sub`, `package`, `my`, …).
+// Substitution and transliteration modify a target (#1314).
+// `y///` shares `TransliterationTrOrY` with its synonym `tr///`.
+//
+// Their pattern and replacement nodes are not themselves
+// Halstead operands; interpolation inside them is billed
+// separately. `get_operator_id_as_str` renders them
+// `s///` and `tr///` rather than as raw kind names.
+fn is_operator(kind: &Perl) -> bool {
+    use Perl as P;
+    // role-bypass: allow(Comparison, ShortCircuit) — also bill tokens outside the rows' gates
+    matches!(
+        kind,
+        P::EQTILDE
+            | P::BANGTILDE
+            | P::EQEQ
+            | P::BANGEQ
+            | P::LT
+            | P::GT
+            | P::LTEQ
+            | P::GTEQ
+            | P::LTEQGT
+            | P::AMPAMP
+            | P::PIPEPIPE
+            | P::And
+            | P::Or
+            | P::Eq
+            | P::Ne
+            | P::Lt
+            | P::Gt
+            | P::Le
+            | P::Ge
+            | P::Cmp
+            | P::If
+            | P::Unless
+            | P::Else
+            | P::Elsif
+            | P::While
+            | P::Until
+            | P::For
+            | P::Foreach
+            | P::When
+            | P::Continue
+            | P::Next
+            | P::Last
+            | P::Redo
+            | P::Goto
+            | P::Return
+            | P::Use
+            | P::No
+            | P::Require
+            | P::Bless
+            | P::Not
+            | P::SEMI
+            | P::COMMA
+            | P::COLON
+            | P::COLONCOLON
+            | P::LBRACE
+            | P::LBRACK
+            | P::LPAREN
+            | P::DOT
+            | P::DOTDOT
+            | P::DOTDOTDOT
+            | P::FatComma
+            | P::DASHGT
+            | P::BSLASH
+            | P::DOLLAR
+            | P::DOLLARHASH
+            | P::AT
+            | P::PERCENT
+            | P::EQ
+            | P::PLUS
+            | P::DASH
+            | P::STAR
+            | P::SLASH
+            | P::STARSTAR
+            | P::BANG
+            | P::TILDE
+            | P::PIPE
+            | P::CARET
+            | P::LTLT
+            | P::GTGT
+            | P::TILDETILDE
+            | P::PLUSPLUS
+            | P::DASHDASH
+            | P::PLUSEQ
+            | P::DASHEQ
+            | P::STAREQ
+            | P::SLASHEQ
+            | P::PERCENTEQ
+            | P::STARSTAREQ
+            | P::AMPEQ
+            | P::PIPEEQ
+            | P::CARETEQ
+            | P::LTLTEQ
+            | P::GTGTEQ
+            | P::AMPAMPEQ
+            | P::PIPEPIPEEQ
+            | P::SLASHSLASHEQ
+            | P::DOTEQ
+            | P::XEQ
+            | P::AMPDOTEQ
+            | P::PIPEDOTEQ
+            | P::CARETDOTEQ
+            | P::Isa
+            | P::SubstitutionPatternS
+            | P::TransliterationTrOrY
+    )
 }
