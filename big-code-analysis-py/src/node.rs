@@ -55,12 +55,14 @@
 //! the iterator's own keep-alive.
 //!
 //! `tree_sitter::Tree`, `Node`, and `TreeCursor` are `Send + Sync` under
-//! the pinned `=0.26.13`, so the pyclasses are sendable (no `unsendable`)
+//! the pinned `=0.27.3`, so the pyclasses are sendable (no `unsendable`)
 //! and compose with `ThreadPoolExecutor` fan-out like [`PyAst`] itself.
 //! That version literal is a premise, not decoration — the layouts and
 //! the `&mut self` on `Tree::edit` are what make the argument above
 //! checkable, and only at a named release. `utils/check-safety-doc-pin.py`
 //! fails the build when the pin moves and this line does not (#1057).
+//! Kind and field names now borrow the tree. Getters bound those borrows
+//! to the handle or copy the name before releasing a Python borrow.
 //!
 //! ## What has been checked
 //!
@@ -400,7 +402,7 @@ impl PyNode {
     /// kind [`PyAst::dump`] emits — the two intentionally disagree on
     /// altered nodes (string literals, etc.).
     #[getter]
-    fn kind(&self) -> &'static str {
+    fn kind(&self) -> &str {
         self.node().kind()
     }
 
@@ -410,7 +412,7 @@ impl PyNode {
     /// `Node::kind()` and the CLI `count` / `dump` vocabulary); `type` is the
     /// py-tree-sitter spelling so an existing matcher ports over unchanged.
     #[getter]
-    fn r#type(&self) -> &'static str {
+    fn r#type(&self) -> &str {
         self.node().kind()
     }
 
@@ -512,7 +514,7 @@ impl PyNode {
     /// (e.g. `"declarator"`), or `None` for the root and for nodes their
     /// parent reaches without a field.
     #[getter]
-    fn field_name(&self, py: Python<'_>) -> Option<&'static str> {
+    fn field_name(&self, py: Python<'_>) -> Option<String> {
         let node = self.node();
         let ast = self.ast().bind(py).get();
         let parent = parent_within(ast.ast_ref().root_node().as_tree_sitter(), node)?;
@@ -523,7 +525,7 @@ impl PyNode {
         }
         loop {
             if cursor.node().id() == id {
-                return cursor.field_name();
+                return cursor.field_name().map(str::to_owned);
             }
             if !cursor.goto_next_sibling() {
                 return None;
@@ -534,7 +536,7 @@ impl PyNode {
     /// The number of direct children (named and anonymous).
     #[getter]
     fn child_count(&self) -> usize {
-        self.node().child_count()
+        self.node().child_count() as usize
     }
 
     /// The number of direct *named* children.
@@ -633,7 +635,7 @@ impl PyNode {
     /// The grammar field name through which this node reaches its child at
     /// `index`, or `None`.
     #[pyo3(signature = (index, /))]
-    fn field_name_for_child(&self, index: usize) -> Option<&'static str> {
+    fn field_name_for_child(&self, index: usize) -> Option<&str> {
         u32::try_from(index)
             .ok()
             .and_then(|i| self.node().field_name_for_child(i))

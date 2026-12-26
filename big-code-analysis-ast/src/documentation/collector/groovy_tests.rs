@@ -113,7 +113,10 @@ fn span(pieces: &SourcePieces<'_>) -> Range<usize> {
 
 #[cfg(feature = "groovy")]
 fn site(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 #[cfg(feature = "groovy")]
@@ -313,7 +316,7 @@ fn shapes(nodes: &[tree_sitter::Node<'_>]) -> Vec<(&'static str, Range<usize>)> 
 }
 
 #[cfg(feature = "groovy")]
-fn parts(parent: tree_sitter::Node<'_>) -> Vec<(&'static str, Range<usize>)> {
+fn parts(parent: tree_sitter::Node<'_>) -> Vec<(&str, Range<usize>)> {
     parent.children(&mut parent.walk()).map(site).collect()
 }
 

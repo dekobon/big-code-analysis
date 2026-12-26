@@ -136,11 +136,9 @@ LINTS_EXEMPT_CRATES = frozenset(
 #
 # The `tree-sitter` runtime itself is deliberately NOT exempt, though
 # the "not a grammar" half of the rationale fits it too. The exemption
-# is about unification pressure, and the runtime has none: the lockfile
-# shows 25 crates depending on `tree-sitter-language` but only one
-# external crate (`tree-sitter-perl`) depending on `tree-sitter`, and
-# every manifest here already pins it at `=0.26.13` with the workspace
-# resolving. The runtime's ABI version is also what a grammar's
+# is about unification pressure. The external grammars use the shared
+# language shim, so they do not constrain our runtime pin. The runtime's
+# supported ABI range must include the version each grammar's
 # generated `parser.c` is built against, so an accidental bump is
 # exactly the drift this gate exists to catch.
 PIN_EXEMPT_DEPS = frozenset({"tree-sitter-language"})

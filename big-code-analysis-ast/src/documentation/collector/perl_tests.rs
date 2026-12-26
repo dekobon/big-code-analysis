@@ -88,7 +88,7 @@ const MIXED_FIXTURE: &[u8] =
 
 /// A node as kind, byte range and kind of its parent.
 #[cfg(feature = "perl")]
-type Leaf = (&'static str, Range<usize>, &'static str);
+type Leaf<'t> = (&'t str, Range<usize>, &'t str);
 #[cfg(feature = "perl")]
 type Ranges = Vec<Range<usize>>;
 /// Steps and bytes that a reading charged.
@@ -97,7 +97,7 @@ type Charged = (usize, usize);
 /// A node as label, byte range and start row. The label is `ERROR` or `MISSING` for a
 /// recovery node and the kind otherwise.
 #[cfg(feature = "perl")]
-type Shape = (&'static str, Range<usize>, usize);
+type Shape<'t> = (&'t str, Range<usize>, usize);
 /// The start of each block and the reason that withholds it.
 #[cfg(feature = "perl")]
 type Doubts = Vec<(usize, Option<&'static str>)>;
@@ -327,7 +327,10 @@ fn origin_run(origin: &Origin<'_>) -> Run {
 
 #[cfg(feature = "perl")]
 fn site(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 /// The pieces of a POD fragment. Its node is the block that starts where it starts, and
@@ -577,7 +580,7 @@ fn restricted_view(source: &[u8], ranges: &[Range<usize>], retain: Retain) -> Vi
 
 /// Every node of the given kinds, in source order, with the kind of its parent.
 #[cfg(feature = "perl")]
-fn nodes_of(root: tree_sitter::Node<'_>, kinds: &[&str]) -> Vec<Leaf> {
+fn nodes_of<'t>(root: tree_sitter::Node<'t>, kinds: &[&str]) -> Vec<Leaf<'t>> {
     let mut found = Vec::new();
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
@@ -600,7 +603,7 @@ fn nodes_of(root: tree_sitter::Node<'_>, kinds: &[&str]) -> Vec<Leaf> {
 /// blocks, the data leaf, here-document nodes, `<<` and `.` tokens, quote-like literals,
 /// and identifiers spelled `format` or like a quote-like operator.
 #[cfg(feature = "perl")]
-fn shapes_of(root: tree_sitter::Node<'_>, source: &[u8]) -> Vec<Shape> {
+fn shapes_of<'t>(root: tree_sitter::Node<'t>, source: &[u8]) -> Vec<Shape<'t>> {
     const KINDS: [&str; 19] = [
         "pod_statement",
         "data_not_for_compiler",
@@ -4723,7 +4726,7 @@ fn pod_doubt_heredoc_body_children_are_charged_one_step_each() {
         // to the end of `EOT`, behind `rows` lines of 5 bytes each.
         let body = node_at(root, "heredoc_body_statement", 14..5 * rows + 18);
         // expected: an interpolation and an escape for each line, and the end tag.
-        assert_eq!(body.child_count(), 2 * rows + 1);
+        assert_eq!(body.child_count() as usize, 2 * rows + 1);
         let budget = Counting::default();
         // expected: the block stands behind `EOT` and an empty line, at 5 * rows + 20,
         // and perl ends the body where the grammar does: nothing withholds the block.

@@ -75,7 +75,7 @@ pub(super) enum Gap {
     Joined,
 }
 
-pub(super) fn kind(canonical: &CanonicalNodes<'_>, id: NodeId) -> &'static str {
+pub(super) fn kind<'s>(canonical: &CanonicalNodes<'s>, id: NodeId) -> &'s str {
     canonical.node(id).kind()
 }
 

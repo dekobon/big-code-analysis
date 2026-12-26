@@ -1682,13 +1682,14 @@ mod perl {
             assert_eq!(answered, [owner], "{source}");
         }
         let source = b"require Foo::Bar;\n";
-        let mut answered = Vec::new();
         for_each_node_with_chain::<PerlCode>(source, |node, chain| {
-            if read(node, source, Ancestors::known(chain)) != NONE {
-                answered.push(node.kind());
-            }
+            assert_eq!(
+                read(node, source, Ancestors::known(chain)),
+                NONE,
+                "{}",
+                node.kind()
+            );
         });
-        assert!(answered.is_empty());
     }
 
     #[test]

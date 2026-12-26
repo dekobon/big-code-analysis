@@ -467,7 +467,7 @@ value = 13.0
 path = "big-code-analysis-ast/src/documentation/collector.rs"
 qualified = "Builder<'s>::record_children"
 metric = "halstead.effort"
-value = 126478.60253429551
+value = 127986.76689499749
 
 [[entry]]
 path = "big-code-analysis-ast/src/documentation/collector.rs"
@@ -1384,8 +1384,14 @@ value = 76343.62516430535
 [[entry]]
 path = "big-code-analysis-ast/src/getter/perl.rs"
 qualified = "PerlCode::get_op_type"
+metric = "cyclomatic"
+value = 15.0
+
+[[entry]]
+path = "big-code-analysis-ast/src/getter/perl.rs"
+qualified = "PerlCode::get_op_type"
 metric = "halstead.effort"
-value = 114615.11034682626
+value = 122201.91382503384
 
 [[entry]]
 path = "big-code-analysis-ast/src/getter/php.rs"
@@ -2141,7 +2147,7 @@ value = 49443.19551903411
 path = "big-code-analysis-cli/src/markdown_report.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 566.0
+value = 569.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/markdown_report.rs"
@@ -2452,6 +2458,12 @@ value = 87801.57184376812
 [[entry]]
 path = "big-code-analysis-web/src/web/server.rs"
 qualified = "run_with_timeout"
+metric = "nargs"
+value = 5.0
+
+[[entry]]
+path = "big-code-analysis-web/src/web/server.rs"
+qualified = "serve"
 metric = "nargs"
 value = 5.0
 

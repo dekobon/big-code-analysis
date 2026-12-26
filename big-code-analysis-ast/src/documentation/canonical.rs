@@ -26,7 +26,7 @@ pub(super) struct CanonicalNode<'s> {
     pub(super) evidence: NodeEvidence<'s>,
     pub(super) parent: Option<NodeId>,
     pub(super) ordinal: usize,
-    pub(super) field: Option<&'static str>,
+    pub(super) field: Option<&'s str>,
     pub(super) children: Range<usize>,
     pub(super) projection: Projection,
     pub(super) pending: Vec<AssessmentId>,

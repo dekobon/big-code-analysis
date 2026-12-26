@@ -5541,8 +5541,9 @@ static TCL_RUFF_SOURCES: [(&[u8], [u64; 6], &[usize]); 327] = [
     (b"proc f {} {\r# doc\r}\r", [1, 1, 0, 1, 0, 0], &[0]),
     // v01_a_line_end_ends_a_command
     (b"a b\nc", [2, 2, 1, 0, 0, 0], &[]),
-    // v02_and_so_does
-    (b"a;b ;c", [1, 1, 2, 0, 0, 0], &[]),
+    // v02_and_so_does: without a final newline the grammar recovers `a` and
+    // `c` as errors. Only `b` supplies a command for LLOC (#2042).
+    (b"a;b ;c", [1, 1, 1, 0, 0, 0], &[]),
     // v03_a_comment_where_a_command_starts
     (b"# c\na", [2, 1, 0, 1, 0, 0], &[0]),
     // v04_a_in_a_command_is_a_word

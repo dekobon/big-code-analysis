@@ -159,7 +159,10 @@ fn span(pieces: &SourcePieces<'_>) -> Range<usize> {
 
 #[cfg(feature = "php")]
 fn site(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 #[cfg(feature = "php")]
@@ -367,7 +370,7 @@ fn node_at<'a>(parser: &'a AnyParser, kind: &str, range: Range<usize>) -> tree_s
 }
 
 #[cfg(feature = "php")]
-fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&'static str>, &'static str, Range<usize>)> {
+fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&str>, &str, Range<usize>)> {
     let mut cursor = parent.walk();
     let mut result = Vec::new();
     if cursor.goto_first_child() {

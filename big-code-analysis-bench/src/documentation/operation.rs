@@ -230,7 +230,7 @@ impl SourceCounts {
             depth: nodes.iter().map(|(_, depth)| *depth).max().unwrap_or(0),
             width: nodes
                 .iter()
-                .map(|(node, _)| node.child_count())
+                .map(|(node, _)| node.child_count() as usize)
                 .max()
                 .unwrap_or(0),
             fragments: index.facts().fragments().len(),

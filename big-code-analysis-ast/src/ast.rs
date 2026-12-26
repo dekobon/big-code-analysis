@@ -704,6 +704,16 @@ mod tests {
         parent.children.iter().find(|c| c.field_name == Some(field))
     }
 
+    #[cfg(feature = "rust")]
+    #[test]
+    fn ast_metadata_remains_available_after_parser_drop() {
+        let ast = build_ast::<crate::RustParser>(b"fn f() {}", "test.rs");
+        let function = find_first(&ast, "function_item").unwrap();
+        let name = find_child(function, "name").unwrap();
+        assert_eq!(name.r#type, "identifier");
+        assert_eq!(name.field_name, Some("name"));
+    }
+
     /// A node `FIELD_PROBE_WIDTH` children wide or more is asked whether
     /// any child has a field before its children's fields are read, and
     /// one whose children do must still report each (#1938). A tuple

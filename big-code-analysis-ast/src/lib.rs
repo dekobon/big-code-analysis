@@ -106,6 +106,7 @@ pub mod langs;
 pub mod languages;
 pub mod macros;
 pub mod node;
+mod node_metadata;
 pub mod observation;
 pub mod parser;
 pub mod preproc;

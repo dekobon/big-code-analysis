@@ -128,20 +128,21 @@ fn operations(events: &[Event]) -> Vec<Event> {
 /// A JavaScript source on which one property pass makes `QUERY_CEILING`
 /// calls: every sampled owner is an associated node owner, and every sampled
 /// node projects one owner. The unclosed object literal is recovered, and its
-/// shorthand `qR` is the last owner and the last node.
+/// shorthand `qS` is the last owner and the last node.
 #[test]
 fn one_property_pass_reaches_the_query_ceiling() {
-    let mut source = String::new();
+    // The leading space and final `S` select distinct owners and nodes (indices below).
+    let mut source = String::from(" ");
     for at in 0..7 {
         write!(source, "/**d*/\nfunction f{at}() {{}}\n").unwrap();
     }
-    source.push_str("o = {/**d*/ p0, /**d*/ qR");
+    source.push_str("({a:1, /**d*/ qS");
     let bytes = [&[7, 0, 0][..], source.as_bytes()].concat();
     let (result, events) = observation::capture(|| {
         exercise_with(&bytes, |index, tree| {
-            // expected: the file, the seven functions and `qR`; 80 tree nodes.
-            assert_eq!(index.unwrap().facts().owners().len(), 9);
-            assert_eq!(properties::preorder(tree).len(), 80);
+            // expected: the file, seven functions, pair `a:1` and `qS`; 81 nodes.
+            assert_eq!(index.unwrap().facts().owners().len(), 10);
+            assert_eq!(properties::preorder(tree).len(), 81);
             Ok(())
         })
     });
@@ -153,10 +154,10 @@ fn one_property_pass_reaches_the_query_ceiling() {
         Event::NodeOwners,
     ]
     .map(|kind| events.iter().filter(|event| **event == kind).count());
-    // expected: the first byte `/` (47) picks owners 8, 2, 4 and 6 of 9 (`qR`,
-    // f1, f3, f5), each associated: 4 owner queries and 4 queries of their
-    // nodes' owners. The last byte `R` (82) picks nodes 79, 2, 22 and 42 of 80
-    // (`qR`, f0, f2, f4), each projecting one owner: 4 projections, owners and
+    // expected: the leading space (32) picks owners 9, 2, 4 and 7 of 10 (`qS`,
+    // f1, f3, f6), each associated: 4 owner queries and 4 queries of their
+    // nodes' owners. The last byte `S` (83) picks nodes 80, 2, 22 and 42 of 81
+    // (`qS`, f0, f2, f4), each projecting one owner: 4 projections, owners and
     // associations, and 4 owner queries more. 8 + 4 + 4 + 8 = 24.
     assert_eq!(queries, [8, 4, 4, 8]);
     assert_eq!(queries.iter().sum::<usize>(), QUERY_CEILING);

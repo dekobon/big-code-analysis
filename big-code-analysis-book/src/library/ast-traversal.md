@@ -66,8 +66,8 @@ use big_code_analysis::tree_sitter;
 
 /// Visit every node in `tree` in pre-order, root first, passing each
 /// node to `visit`. Allocation-free apart from the cursor itself.
-fn walk_preorder<F: FnMut(tree_sitter::Node<'_>)>(
-    tree: &tree_sitter::Tree,
+fn walk_preorder<'tree, F: FnMut(tree_sitter::Node<'tree>)>(
+    tree: &'tree tree_sitter::Tree,
     mut visit: F,
 ) {
     let mut cursor = tree.walk();

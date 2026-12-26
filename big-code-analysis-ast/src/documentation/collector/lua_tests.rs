@@ -144,7 +144,10 @@ fn origin_run(origin: &Origin<'_>) -> Run {
 
 #[cfg(feature = "lua")]
 fn site(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 #[cfg(feature = "lua")]
@@ -329,7 +332,7 @@ fn retained(source: &[u8]) -> View {
 }
 
 #[cfg(feature = "lua")]
-fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&'static str>, &'static str, Range<usize>)> {
+fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&str>, &str, Range<usize>)> {
     let mut cursor = parent.walk();
     let mut result = Vec::new();
     if cursor.goto_first_child() {

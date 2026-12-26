@@ -195,7 +195,10 @@ fn run_of(origin: &Origin<'_>) -> Run {
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
 fn site(found: tree_sitter::Node<'_>) -> Site {
-    (found.kind(), found.byte_range())
+    (
+        crate::Node::from_tree_sitter(found).kind(),
+        found.byte_range(),
+    )
 }
 
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
@@ -394,7 +397,7 @@ fn node_at<'a>(parser: &'a AnyParser, kind: &str, range: Range<usize>) -> tree_s
 
 /// Every child of `parent` in order, named or not: its field name, kind and byte range.
 #[cfg(any(feature = "c", feature = "cpp", feature = "mozcpp", feature = "objc"))]
-fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&'static str>, &'static str, Range<usize>)> {
+fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&str>, &str, Range<usize>)> {
     let mut cursor = parent.walk();
     let mut found = Vec::new();
     if cursor.goto_first_child() {

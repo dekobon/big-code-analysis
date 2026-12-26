@@ -137,7 +137,10 @@ fn link(document: usize, owner: Owned, scope: Site) -> Link {
 
 #[cfg(feature = "python")]
 fn site(node: tree_sitter::Node<'_>) -> Site {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 #[cfg(feature = "python")]

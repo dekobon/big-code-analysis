@@ -132,7 +132,10 @@ fn span(pieces: &SourcePieces<'_>) -> Range<usize> {
 
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
 fn site(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
@@ -340,7 +343,7 @@ fn node_at<'a>(parser: &'a AnyParser, kind: &str, range: Range<usize>) -> tree_s
 }
 
 #[cfg(any(feature = "javascript", feature = "mozjs"))]
-fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&'static str>, &'static str, Range<usize>)> {
+fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&str>, &str, Range<usize>)> {
     let mut cursor = parent.walk();
     let mut result = Vec::new();
     if cursor.goto_first_child() {
@@ -1620,9 +1623,7 @@ fn grammar_shapes_the_adapter_relies_on(language: LANG) {
     ] {
         let declaration = node_at(&parser, kind, range);
         assert!(parts(declaration).contains(&(None, "variable_declarator", declarator)));
-        let last = declaration
-            .child((declaration.child_count() - 1).try_into().unwrap())
-            .unwrap();
+        let last = declaration.child(declaration.child_count() - 1).unwrap();
         assert_eq!(site(last), (";", semicolon));
         assert!(!last.is_named());
     }

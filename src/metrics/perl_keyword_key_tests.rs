@@ -975,7 +975,7 @@ fn perl_flat_error_reads_siblings_from_the_walk() {
     let ast = Ast::parse(Source::new(LANG::Perl, source.as_bytes())).expect("perl is enabled");
     let root = ast.as_tree_sitter().root_node();
     assert!(
-        root.is_error() && root.child_count() > WIDE_PARENT,
+        root.is_error() && root.child_count() as usize > WIDE_PARENT,
         "the fixture must parse to a wide flat ERROR root"
     );
 

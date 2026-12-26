@@ -194,9 +194,9 @@ impl Builder<'_> {
         // body is read from the tree. A procedure without a braced body has
         // no body to search: all of its text is this body's.
         let to = if node.kind_id() == Tcl::Procedure as u16 {
-            u32::try_from(node.child_count())
-                .ok()
-                .and_then(|count| node.child(count.checked_sub(1)?))
+            node.child_count()
+                .checked_sub(1)
+                .and_then(|index| node.child(index))
                 .filter(|body| body.kind_id() == Tcl::BracedWord as u16)
                 .map_or(node.end_byte(), |body| body.start_byte())
         } else {

@@ -1457,7 +1457,7 @@ mod tests {
         let ast = parse_named(LANG::Perl, "foo.pl", &key);
         let root = ast.as_tree_sitter().root_node();
         assert!(
-            root.is_error() && root.child_count() > WIDE_PARENT,
+            root.is_error() && root.child_count() as usize > WIDE_PARENT,
             "the fixture must parse to a wide flat ERROR root"
         );
         assert_eq!(perl_nexits(&twin), 12);

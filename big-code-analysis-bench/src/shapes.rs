@@ -5197,7 +5197,7 @@ mod tests {
         let mut stack = vec![ast.as_tree_sitter().root_node()];
         let mut widest = 0;
         while let Some(node) = stack.pop() {
-            widest = widest.max(node.child_count());
+            widest = widest.max(node.child_count() as usize);
             let mut cursor = node.walk();
             stack.extend(node.children(&mut cursor));
         }
@@ -5332,7 +5332,7 @@ mod tests {
                     .unwrap_or_else(|| panic!("{}: the command has arguments", probe.name));
                 assert_eq!(list.kind(), "word_list", "{}", probe.name);
                 assert_eq!(
-                    list.child_count(),
+                    list.child_count() as usize,
                     max_child_count(&ast),
                     "{}: the argument list must be the widening node",
                     probe.name
@@ -6304,8 +6304,9 @@ mod tests {
             let [block] = blocks[..] else {
                 panic!("one method body, found {}", blocks.len());
             };
-            assert_eq!(block.child_count(), size + 2, "`{{`, N ifs, `}}`");
-            assert!(block.child_count() > WIDE_PARENT, "the block must be wide");
+            let width = block.child_count() as usize;
+            assert_eq!(width, size + 2, "`{{`, N ifs, `}}`");
+            assert!(width > WIDE_PARENT, "the block must be wide");
             let mut cursor = block.walk();
             let outer = block
                 .children(&mut cursor)

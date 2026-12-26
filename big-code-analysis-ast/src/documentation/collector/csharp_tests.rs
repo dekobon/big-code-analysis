@@ -241,7 +241,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             (
                 (
                     attachment.resolution,
-                    declaration.kind(),
+                    crate::Node::from_tree_sitter(declaration).kind(),
                     declaration.byte_range(),
                 ),
                 slots,
@@ -340,7 +340,7 @@ fn named_children(parent: tree_sitter::Node<'_>) -> Vec<tree_sitter::Node<'_>> {
 }
 
 #[cfg(feature = "csharp")]
-fn shapes(nodes: &[tree_sitter::Node<'_>]) -> Vec<(&'static str, Range<usize>)> {
+fn shapes<'t>(nodes: &[tree_sitter::Node<'t>]) -> Vec<(&'t str, Range<usize>)> {
     nodes
         .iter()
         .map(|found| (found.kind(), found.byte_range()))
