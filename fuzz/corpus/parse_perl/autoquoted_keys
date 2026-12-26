@@ -1,0 +1,2 @@
+my %h = (-and => 1, -not => 2, -x => 3);
+require Foo unless $h{-x};

@@ -28,7 +28,7 @@ mk_langs!(
     Preproc,  // -> bca-tree-sitter-preproc (vendored fork)
     Mozjs,    // -> bca-tree-sitter-mozjs (vendored Mozilla JS grammar)
     Javascript,
-    Perl,
+    Perl, // -> dekobon_tree_sitter_perl
     Php, // -> tree_sitter_php::LANGUAGE_PHP
     Ruby,
     Groovy // -> dekobon_tree_sitter_groovy

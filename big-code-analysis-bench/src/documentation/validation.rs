@@ -13,7 +13,7 @@ use big_code_analysis_ast::tree_sitter::{Node, Point};
 
 /// Canonical parse nodes by kind and byte range, so two kinds that share a
 /// range never overwrite each other.
-pub(super) type Nodes<'s> = HashMap<(&'static str, usize, usize), Node<'s>>;
+pub(super) type Nodes<'s> = HashMap<(&'s str, usize, usize), Node<'s>>;
 
 pub(super) fn node_at<'s>(
     nodes: &Nodes<'s>,
@@ -144,7 +144,7 @@ pub(super) fn fixture(
             documents(index, 1, 1, 1, "audit")?;
         }
         Fixture::Width => {
-            require(root.child_count() == size * 2, "sibling width")?;
+            require(root.child_count() as usize == size * 2, "sibling width")?;
             documents(index, size, 1, 1, "audit")?;
         }
         Fixture::Fragments => {
@@ -168,7 +168,7 @@ pub(super) fn fixture(
                 .find(Node::is_error)
                 .ok_or("wide ERROR absent")?;
             require(
-                error.child_count() >= size && count("field_declaration") == size,
+                error.child_count() as usize >= size && count("field_declaration") == size,
                 "wide recovery fields",
             )?;
             require(index.documents().len() == 1, "recovery document count")?;

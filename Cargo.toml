@@ -72,7 +72,7 @@ serde-saphyr = { version = "^3.0", default-features = false, features = [
 # rather than in the root `[dependencies]` because the CLI needs the
 # same pin twice over (its build script and its tests).
 sha2 = "=0.11.3"
-tree-sitter = "=0.26.13"
+tree-sitter = "=0.27.3"
 tree-sitter-bash = "=0.25.1"
 tree-sitter-c-sharp = "=0.23.5"
 tree-sitter-elixir = "=0.3.5"
@@ -84,7 +84,7 @@ tree-sitter-javascript = "=0.25.0"
 tree-sitter-kotlin-ng = "=1.1.0"
 tree-sitter-lua = "=0.5.0"
 tree-sitter-objc = "=3.0.2"
-tree-sitter-perl = "=1.1.2"
+dekobon-tree-sitter-perl = "=2.0.0"
 tree-sitter-php = "=0.25.2"
 tree-sitter-python = "=0.25.0"
 tree-sitter-ruby = "=0.23.1"

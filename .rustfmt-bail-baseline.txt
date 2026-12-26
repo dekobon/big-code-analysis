@@ -12,9 +12,9 @@
 #      above the arm, outside the pattern — never by deleting it. See
 #      docs/development/formatting.md.
 #   2. A `macro_rules!` body rustfmt cannot parse, typically a
-#      metavariable in a non-Rust position such as `mk_langs!`'s
-#      `LANG::$camel => …` arms. No comment is involved; hoisting
-#      fixes nothing and the entry is permanent.
+#      metavariable in a non-Rust position such as the pattern
+#      repetition `$ternary $(| $short_circuit)+`. No comment is
+#      involved; hoisting fixes nothing and the entry is permanent.
 #   3. An arm wider than rustfmt's `max_width` of 100 columns. One
 #      over-long arm header makes rustfmt emit the whole match
 #      verbatim, with no comment and no macro in sight. Wrap or
@@ -133,7 +133,6 @@ big-code-analysis-ast/src/getter/js_family.rs 3
 big-code-analysis-ast/src/getter/kotlin.rs 4
 big-code-analysis-ast/src/getter/lua.rs 3
 big-code-analysis-ast/src/getter/mozcpp.rs 4
-big-code-analysis-ast/src/getter/perl.rs 4
 big-code-analysis-ast/src/getter/php.rs 11
 big-code-analysis-ast/src/getter/python.rs 6
 big-code-analysis-ast/src/getter/ruby.rs 4

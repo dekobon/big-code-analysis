@@ -3488,24 +3488,24 @@ fn elixir_pass_charges_every_loop_and_byte_scan() {
             [109, 1, 0],
         ),
         // x19_bare_question_mark_and_line_feed_at_file_level
-        // expected: steps: tear 5 + walk 81 + children 17 + gaps 3 + tail 1 + recovery 2 +
+        // expected: steps: tear 6 + walk 81 + children 17 + gaps 3 + tail 1 + recovery 2 +
         //     coverage 4; bytes: gap 1.
         (
             concat!(
                 "?\ndefmodule M do\n  @moduledoc \"module\"\n  @doc \"function\"",
                 "\n  def f(), do: :ok\nend\n"
             ),
-            [113, 1, 0],
+            [114, 1, 0],
         ),
         // x21_bare_question_mark_after_a_character_token
-        // expected: steps: tear 6 + walk 83 + children 17 + gaps 4 + tail 1 + recovery 3 +
+        // expected: steps: tear 7 + walk 83 + children 17 + gaps 4 + tail 1 + recovery 3 +
         //     coverage 4; bytes: gap 1.
         (
             concat!(
                 "???\ndefmodule M do\n  @moduledoc \"module\"\n  @doc \"function",
                 "\"\n  def f(), do: :ok\nend\n"
             ),
-            [118, 1, 0],
+            [119, 1, 0],
         ),
         // x23_line_feed_after_a_comma
         // expected: steps: tear 6 + walk 83 + children 17 + gaps 4 + tail 1 + recovery 3 +
@@ -6800,7 +6800,7 @@ fn elixir_parse_shapes_the_attribute_reader_relies_on() {
             0,
             "identifier = char",
         ),
-        // `?` before a line feed: an `ERROR` leaf of one byte
+        // `?` before a line feed: an inner `ERROR` marked as containing an error.
         (
             concat!(
                 "?\ndefmodule M do\n  @moduledoc \"module\"\n  @doc \"function\"",
@@ -6808,7 +6808,7 @@ fn elixir_parse_shapes_the_attribute_reader_relies_on() {
             ),
             "ERROR",
             0,
-            "ERROR",
+            "ERROR?",
         ),
         // `???` before a line feed: an `ERROR` with `char` and an inner `ERROR`
         (
@@ -6818,7 +6818,7 @@ fn elixir_parse_shapes_the_attribute_reader_relies_on() {
             ),
             "ERROR",
             0,
-            "char ERROR",
+            "char ERROR?",
         ),
         // `foo,` before a line feed: the last leaf of the `ERROR` is `,`
         (

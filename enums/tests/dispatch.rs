@@ -204,8 +204,12 @@ fn lang_javascript_resolves_to_tree_sitter_javascript() {
 }
 
 #[test]
-fn lang_perl_resolves_to_tree_sitter_perl() {
-    assert_dispatch(&Lang::Perl, "Perl", &tree_sitter_perl::LANGUAGE.into());
+fn lang_perl_resolves_to_dekobon_tree_sitter_perl() {
+    assert_dispatch(
+        &Lang::Perl,
+        "Perl",
+        &dekobon_tree_sitter_perl::LANGUAGE.into(),
+    );
 }
 
 // PHP uses `LANGUAGE_PHP` (not the bare `LANGUAGE`), since the crate

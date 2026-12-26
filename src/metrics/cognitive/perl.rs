@@ -16,8 +16,8 @@ use super::*;
 /// Folds a Perl `binary_expression`'s (or, for low-precedence `and`,
 /// `unary_expression`'s) short-circuit operator children into the
 /// boolean-sequence counter: the `ShortCircuit` row's payers, read
-/// through the row so an auto-quoted `and` key (#1539) is left out by
-/// its `applied_and` gate, and the two compound short-circuit
+/// through the row (an auto-quoted `and` key is a
+/// `keywords_in_hash_key`, no payer), and the two compound short-circuit
 /// assignments (`&&=`, `||=`), which the row excludes as the
 /// consumers' own. The grammar exposes each `op=` as a distinct
 /// operator token inside the same `binary_expression`, so they fold
@@ -30,8 +30,7 @@ use super::*;
 /// row.
 fn compute_perl_booleans(node: &Node, code: &[u8], stats: &mut Stats) {
     use crate::roles::perl::short_circuit;
-    // Each child's parent is `node`, which is all the row's `applied_and`
-    // gate reads.
+    // The `and` payer needs only its direct parent.
     let chain = [*node];
     let under_node = Ancestors::known(&chain);
     compute_booleans_by_node(node, node.end_byte(), stats, |child| {
@@ -126,9 +125,8 @@ impl Cognitive for PerlCode {
             // it (#1530) — and that spell the compound forms the row
             // excludes as the consumers' own. Unguarded:
             // `compute_perl_booleans` asks the row of each child and
-            // folds nothing for a node holding no payer (an auto-quoted
-            // `and` key included, #1539), so a guard here would only
-            // scan the children a second time.
+            // folds nothing for a node holding no payer, so a guard here
+            // would only scan the children a second time.
             // role-bypass: allow(ShortCircuit) — the row's owner kinds, read per child
             // inside for the keys its payers share
             P::BinaryExpression | P::UnaryExpression => {

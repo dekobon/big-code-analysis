@@ -26,6 +26,19 @@ for historical reference.
 
 ### Changed
 
+- Upgraded the re-exported `tree_sitter` runtime to [0.27.3](https://crates.io/crates/tree-sitter/0.27.3)
+  (#1652). Raw `tree_sitter::Node::child_count()` returns `u32`, and raw
+  node kinds and field names borrow the tree. The `big_code_analysis::Node`
+  accessors keep their existing signatures. Error recovery can change
+  syntax trees in C++, Tcl, Ruby, Lua, Rust, Elixir and JavaScript. Logical
+  line counts changed in C++ and Tcl recovery cases (#2042).
+
+- The `perl` feature now uses [`dekobon-tree-sitter-perl` 2.0.0](https://crates.io/crates/dekobon-tree-sitter-perl/2.0.0).
+  Perl syntax trees and numeric node IDs change. Comparisons bind before
+  logical operators and ternaries, and the grammar recognizes `and`,
+  `not` and dash-prefixed hash keys (#1570, #1571). Repeated `-and =>`
+  and `-not =>` pairs no longer take quadratic time to parse (#1940).
+
 - **(breaking), deferred to the next major (3.0):** the MI of a space
   with no code will serialize as `null` (an omitted key in TOML)
   instead of `0.0`. Throughout `2.x` the serialized value stays `0.0`;
@@ -36,11 +49,29 @@ for historical reference.
 
 ### Fixed
 
+- Perl `require` expressions now expose their statement modifiers and
+  logical operators to ABC, cognitive and cyclomatic complexity (#1917).
+- Perl calls with and without parentheses now count negated arguments
+  consistently in ABC conditions and magnitude (#1920).
+- Perl now recognizes an indented heredoc after a plain one. LOC counts
+  the code and comments after the second terminator again, and the
+  documentation index exposes following POD blocks (#2017).
+  None of the 1,145 Perl source files checked in the Perl 5.34.0 core
+  library contained `<<~`, so that sample cannot establish how often
+  the fix changes metrics in projects that use indented heredocs.
+
 - The opt-in Mozilla C++ grammar now discards invalid saved raw-string
   delimiters when restoring parser state. This backports
   [tree-sitter-cpp#370](https://github.com/tree-sitter/tree-sitter-cpp/pull/370)
   to the vendored scanner (#1058, #1202). The default C++ grammar still
   uses upstream `tree-sitter-cpp` 0.23.4.
+
+### Security
+
+- Fixed Perl scanner crashes on long heredoc words, deeply nested quote
+  delimiters and non-ASCII input after a scalar sigil (#2003, #2016,
+  Perl portion of #1289). Parsing heredocs no longer leaks scanner queues
+  (#1233). These fixes also apply to `bca-web`.
 
 ## [2.7.0] - 2026-12-17
 

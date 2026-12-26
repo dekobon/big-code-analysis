@@ -5538,12 +5538,7 @@ fn ie(x: bool) -> i32 {
             .cognitive_sum()
     }
 
-    /// A `require` under the `if` modifier is a branch, as any other
-    /// statement under it is. tree-sitter-perl inlines the modifier into
-    /// the `require_statement` — there is no `if_simple_statement` — so
-    /// the statement takes the increment and the nesting where it
-    /// carries the modifier, and it scored nothing while the `Branch`
-    /// row did not own it (#1889). A plain `require` adds nothing.
+    /// A modifier adds a branch even when its expression is `require`.
     #[cfg(feature = "perl")]
     #[test]
     fn perl_require_under_the_if_modifier_is_a_branch() {
@@ -5565,19 +5560,28 @@ fn ie(x: bool) -> i32 {
         }
     }
 
-    /// FIXME(#1917 upstream): `if` is the one modifier the grammar gives
-    /// a `require_statement`. The other five spellings are valid Perl
-    /// too, and the pin recovers each through an `ERROR` no row owns, so
-    /// the branch the `g()` twin pays for is lost. A pin that parses
-    /// them moves each `0` here to the twin's `1`.
+    /// Every modifier pays the same branch for `require` and a call.
     #[cfg(feature = "perl")]
     #[test]
-    fn perl_require_under_another_modifier_is_lost_to_recovery() {
+    fn perl_require_under_another_modifier_counts_like_a_call() {
         for modifier in ["unless $a", "while $a", "until $a", "for @_", "foreach @_"] {
             let twin = format!("g() {modifier};");
             let require = format!("require Foo::Bar {modifier};");
             assert_eq!(perl_sub_cognitive(&twin, 0), 1, "{twin}");
-            assert_eq!(perl_sub_cognitive(&require, 1), 0, "{require}");
+            assert_eq!(perl_sub_cognitive(&require, 1), 1, "{require}");
+        }
+    }
+
+    #[cfg(feature = "perl")]
+    #[test]
+    fn perl_require_as_an_expression_is_not_a_branch() {
+        // expected: no branch for a bare `require` expression.
+        for (expression, twin) in [
+            ("my $loaded = require $file;", "my $loaded = g($file);"),
+            ("my $loaded = require 5.010;", "my $loaded = g(5.010);"),
+        ] {
+            assert_eq!(perl_sub_cognitive(twin, 0), 0, "{twin}");
+            assert_eq!(perl_sub_cognitive(expression, 1), 0, "{expression}");
         }
     }
 

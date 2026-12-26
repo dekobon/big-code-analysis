@@ -386,7 +386,7 @@ impl<'s> Builder<'s> {
         id: NodeId,
         cursor: &mut tree_sitter::TreeCursor<'s>,
         children: &mut Vec<Node<'s>>,
-        fields: &mut Vec<Option<&'static str>>,
+        fields: &mut Vec<Option<&'s str>>,
         budget: &CollectionBudget,
     ) -> Result<(), CollectionError> {
         // bca: suppress(abc, cognitive, nexits) -- the canonical batch records fields, following targets and coverage barriers in one reverse pass.

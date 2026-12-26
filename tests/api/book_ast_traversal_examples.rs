@@ -23,7 +23,10 @@ fn ast_node_contains_kind(node: &AstNode, kind: &str) -> bool {
 
 /// Visit every node in `tree` in pre-order, root first.
 #[cfg(feature = "rust")]
-fn walk_preorder<F: FnMut(tree_sitter::Node<'_>)>(tree: &tree_sitter::Tree, mut visit: F) {
+fn walk_preorder<'tree, F: FnMut(tree_sitter::Node<'tree>)>(
+    tree: &'tree tree_sitter::Tree,
+    mut visit: F,
+) {
     let mut cursor = tree.walk();
     'walk: loop {
         visit(cursor.node());

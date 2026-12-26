@@ -15,8 +15,8 @@ use super::*;
 // modifier forms (`return 1 if $c;`, `$a++ while $c;`, `print for
 // @l;`) are each one decision at their own kind.
 //
-// - `&&` / `||` / `or`, and an `and` that is the operator rather than
-//   an auto-quoted key (#1539): `ShortCircuit`'s payers, at the leaf.
+// - `&&` / `||` / `and` / `or`: `ShortCircuit`'s payers, at the leaf.
+//   An auto-quoted `and` key is a `keywords_in_hash_key`, no payer.
 // - The `ternary_expression` from `Ternary` at its wrapper — not its
 //   ungated `?`, which recovery can strand (`my $x = a ?;`).
 // - The `when` statement from `CaseArm` at its **owner**, scoring

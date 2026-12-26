@@ -281,15 +281,11 @@ fn documentation_ruby_positional_prefix_matches_the_old_backward_scan_on_recover
     check_recovered::<crate::RubyCode>(
         LANG::Ruby,
         &[
-            // expected: the root `ERROR`, the `1` of `x = 1` and the missing
-            // `)` before `# d`.
+            // expected: the root `ERROR`, the `1` of `x = 1` and the first `end`.
             (
                 "comments-in-the-root-error",
                 b"# a\n# b\ndef f(\n  x = 1\n# c\nend\n# d\nclass C\n  # e\n  def g; end\n",
-                Recovery {
-                    errors: 2,
-                    missing: 1,
-                },
+                errors(3),
                 5,
             ),
             // expected: the stray `)`.
@@ -352,12 +348,11 @@ fn documentation_lua_positional_prefix_matches_the_old_backward_scan_on_recovere
             ),
             // expected: the stray `)`.
             ("error-on-the-row", b"-- a\n) -- b\n-- c\nfunction f() end\n", errors(1), 3),
-            // expected: the table's `ERROR`, the trailing `end` and the
-            // missing `}` before it.
+            // expected: the unclosed table and the inner error from `2` through `function`.
             (
                 "comments-in-an-unterminated-table",
                 b"local t = { 1, 2 -- c\n-- d\n-- e\nfunction f() end\n",
-                Recovery { errors: 2, missing: 1 },
+                errors(2),
                 3,
             ),
             // expected: the unterminated `if`.

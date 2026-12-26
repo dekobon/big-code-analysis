@@ -183,7 +183,10 @@ fn span(pieces: &SourcePieces<'_>) -> Range<usize> {
 
 #[cfg(feature = "typescript")]
 fn site(node: tree_sitter::Node<'_>) -> Site {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 #[cfg(feature = "typescript")]
@@ -1093,7 +1096,7 @@ fn node_at<'a>(parser: &'a AnyParser, kind: &str, range: Range<usize>) -> tree_s
 }
 
 #[cfg(feature = "typescript")]
-fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&'static str>, Site)> {
+fn parts(parent: tree_sitter::Node<'_>) -> Vec<(Option<&str>, Site)> {
     let mut cursor = parent.walk();
     let mut found = Vec::new();
     if cursor.goto_first_child() {

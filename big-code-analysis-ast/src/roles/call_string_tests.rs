@@ -550,6 +550,7 @@ fn perl_call_and_string_rows() {
                 | "call_expression_with_bareword"
                 | "call_expression_recursive"
                 | "method_invocation"
+                | "dash_bareword"
                 | "string_single_quoted"
                 | "string_double_quoted"
                 | "string_q_quoted"
@@ -575,9 +576,7 @@ fn perl_call_and_string_rows() {
             ("&q", (false, false)),
             ("__SUB__->(5)", C),
             ("name", (false, false)),
-            // `-key` parses as a file test `-k` on a bareword `ey`
-            // (#1545, #1572 — FIXME(#1571 upstream)); the word is a key.
-            ("ey", (false, false)),
+            ("-key", (false, false)),
             ("'x'", S),
             ("\"y $z\"", S),
             ("q(p)", S),
@@ -599,7 +598,7 @@ fn perl_call_and_string_rows() {
             byteless += 1;
         }
     });
-    assert_eq!(byteless, 6);
+    assert_eq!(byteless, 5); // foo, bar, baz, &q and name
 }
 
 #[cfg(feature = "php")]

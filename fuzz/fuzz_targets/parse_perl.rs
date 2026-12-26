@@ -1,10 +1,7 @@
 //! Fuzz Perl: parse, then every `Ast` walk.
 //!
-//! tree-sitter-perl carries the largest external scanner of the pinned
-//! grammars — Perl's quote-like operators, heredocs, and POD sections
-//! each need bespoke lexing — and it is the one external grammar that
-//! depends on the `tree-sitter` runtime directly rather than through the
-//! shared `tree-sitter-language` shim.
+//! Perl's quote-like operators, heredocs and POD sections each exercise
+//! a different part of the external scanner.
 
 #![no_main]
 

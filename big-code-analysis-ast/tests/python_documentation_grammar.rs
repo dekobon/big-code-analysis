@@ -112,7 +112,7 @@ fn count(tree: &Tree, kind: &str) -> usize {
 }
 
 /// The direct children of `node`: kind and byte range, in order.
-fn children(node: Node<'_>) -> Vec<(&'static str, Range<usize>)> {
+fn children(node: Node<'_>) -> Vec<(&str, Range<usize>)> {
     let mut cursor = node.walk();
     node.children(&mut cursor)
         .map(|child| (child.kind(), child.byte_range()))
@@ -404,7 +404,7 @@ fn python_documentation_grammar_owner_and_run_shapes() {
         let tree = whole(source.as_bytes());
         clean(&tree);
         let value = node(&tree, "concatenated_string", 0..source.len() - 1);
-        assert_eq!(value.child_count(), fragments);
+        assert_eq!(value.child_count() as usize, fragments);
         assert!(children(value).iter().all(|(kind, _)| *kind == "string"));
     }
     let tree = whole(b"a.x0, a.x1, a.x2 = v\n\"no\"\n");

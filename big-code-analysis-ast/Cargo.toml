@@ -44,7 +44,7 @@ tree-sitter-javascript = { workspace = true, optional = true }
 tree-sitter-kotlin-ng = { workspace = true, optional = true }
 tree-sitter-lua = { workspace = true, optional = true }
 tree-sitter-objc = { workspace = true, optional = true }
-tree-sitter-perl = { workspace = true, optional = true }
+dekobon-tree-sitter-perl = { workspace = true, optional = true }
 tree-sitter-php = { workspace = true, optional = true }
 tree-sitter-python = { workspace = true, optional = true }
 tree-sitter-ruby = { workspace = true, optional = true }
@@ -157,7 +157,7 @@ mozjs = ["dep:tree-sitter-mozjs"]
 # `.mm` Objective-C++ stays on `LANG::Cpp` (the ObjC grammar parses C
 # but not the C++ half of `.mm` files) — see #724.
 objc = ["dep:tree-sitter-objc"]
-perl = ["dep:tree-sitter-perl"]
+perl = ["dep:dekobon-tree-sitter-perl"]
 php = ["dep:tree-sitter-php"]
 python = ["dep:tree-sitter-python"]
 ruby = ["dep:tree-sitter-ruby"]

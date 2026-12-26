@@ -228,7 +228,10 @@ fn span(pieces: &SourcePieces<'_>) -> Range<usize> {
 
 #[cfg(feature = "bash")]
 fn site(node: tree_sitter::Node<'_>) -> Site {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 /// The range of a fragment, for documents and retained candidates alike: a comment

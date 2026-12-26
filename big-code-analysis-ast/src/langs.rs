@@ -335,10 +335,10 @@ mk_langs!(
         "perl",
         PerlCode,
         PerlParser,
-        tree_sitter_perl,
+        dekobon_tree_sitter_perl,
         [pl, pm, t],
         ["perl", "cperl"],
-        "1.1.2"
+        "2.0.0"
     ),
     (
         "php",
@@ -446,7 +446,7 @@ mod tests {
                 LANG::Bash => "tree-sitter-bash",
                 LANG::Ccomment => "tree-sitter-ccomment",
                 LANG::Preproc => "tree-sitter-preproc",
-                LANG::Perl => "tree-sitter-perl",
+                LANG::Perl => "dekobon-tree-sitter-perl",
                 LANG::Php => "tree-sitter-php",
                 LANG::Ruby => "tree-sitter-ruby",
                 LANG::Groovy => "dekobon-tree-sitter-groovy",

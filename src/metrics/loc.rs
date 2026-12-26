@@ -5532,7 +5532,7 @@ line two
     #[cfg(feature = "perl")]
     #[test]
     fn perl_grammar_smoke() {
-        // Pin the contract that tree-sitter-perl 1.1.2 cleanly parses every
+        // Pin the contract that the Perl grammar cleanly parses every
         // Perl construct exercised by the rest of the `perl_*` test suite.
         // If a future grammar bump turns one of these into an error tree,
         // the metric assertions might still pass numerically by coincidence;

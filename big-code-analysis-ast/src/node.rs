@@ -253,7 +253,7 @@ impl<'a> Node<'a> {
     #[inline]
     #[must_use]
     pub fn kind(&self) -> &'static str {
-        self.0.kind()
+        crate::node_metadata::static_name(self.0.kind())
     }
 
     /// The numeric kind of this node in its grammar's symbol table.
@@ -494,7 +494,7 @@ impl<'a> Node<'a> {
     #[inline]
     #[must_use]
     pub fn child_count(&self) -> usize {
-        self.0.child_count()
+        self.0.child_count() as usize
     }
 
     /// Whether this node is a named grammar production, as opposed to an
@@ -588,7 +588,9 @@ impl<'a> Node<'a> {
     #[inline]
     #[must_use]
     pub fn field_name_for_child(&self, child_index: u32) -> Option<&'static str> {
-        self.0.field_name_for_child(child_index)
+        self.0
+            .field_name_for_child(child_index)
+            .map(crate::node_metadata::static_name)
     }
 
     /// Iterator over this node's direct children.
@@ -931,7 +933,7 @@ impl<'a> Cursor<'a> {
     #[inline]
     #[must_use]
     pub fn field_name(&self) -> Option<&'static str> {
-        self.0.field_name()
+        self.0.field_name().map(crate::node_metadata::static_name)
     }
 
     /// The node the cursor currently sits on.
@@ -1284,7 +1286,7 @@ mod tests {
             let wrapped = Node(n);
 
             // Ground truth: walk children by index off the raw node.
-            let expected: Vec<_> = (0..n.child_count() as u32)
+            let expected: Vec<_> = (0..n.child_count())
                 .filter_map(|i| n.child(i))
                 .map(|c| (c.id(), c.kind_id()))
                 .collect();
@@ -1298,7 +1300,7 @@ mod tests {
                 n.kind(),
             );
 
-            for i in 0..n.child_count() as u32 {
+            for i in 0..n.child_count() {
                 if let Some(c) = n.child(i) {
                     stack.push(c);
                 }
@@ -1390,7 +1392,7 @@ mod tests {
     #[cfg(feature = "cpp")]
     fn ground_truth_preorder(node: OtherNode) -> Vec<usize> {
         let mut out = vec![node.id()];
-        for i in 0..node.child_count() as u32 {
+        for i in 0..node.child_count() {
             if let Some(child) = node.child(i) {
                 out.extend(ground_truth_preorder(child));
             }
@@ -1829,7 +1831,7 @@ mod tests {
             // against the other would pass just as happily if the shared
             // step were wrong.
             let raw = node.as_tree_sitter();
-            let expected: Vec<_> = (0..raw.child_count() as u32)
+            let expected: Vec<_> = (0..raw.child_count())
                 .filter_map(|i| raw.child(i))
                 .map(|c| (c.id(), c.kind_id()))
                 .collect();
@@ -1879,7 +1881,7 @@ mod tests {
         let (mut stray_observed, mut stray_expected) = (Vec::new(), Vec::new());
         for node in root.preorder() {
             let raw = node.as_tree_sitter();
-            let ids: Vec<_> = (0..raw.child_count() as u32)
+            let ids: Vec<_> = (0..raw.child_count())
                 .filter_map(|i| raw.child(i))
                 .map(|c| c.id())
                 .collect();

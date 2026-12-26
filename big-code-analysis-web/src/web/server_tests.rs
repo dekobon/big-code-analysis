@@ -1231,56 +1231,163 @@ async fn test_run_parse_timeout_increments_orphan_counter_and_decrements_on_comp
     assert_eq!(orphaned.load(Ordering::Acquire), 0);
 }
 
-/// `-and => ` pairs in [`slow_perl`].
-const SLOW_PAIRS: usize = 8_000;
+/// How long a test waits for an event it has already caused: a task
+/// starting, a permit returning, a result arriving. It guards against a
+/// hang; no assertion depends on an event being quick.
+const LIVE_BOUND: Duration = Duration::from_secs(10);
 
-/// `$x = ` and [`SLOW_PAIRS`] `-and => ` pairs, which the pinned Perl
-/// grammar parses in quadratic time (#1940): about 80 s in a release
-/// build, where 4,000 pairs take 19 s, so far past every bound in these
-/// tests. Each test cancels its parse, so a passing run pays nothing for
-/// the size.
-fn slow_perl() -> String {
-    format!("$x = {}1;\n", "-and => ".repeat(SLOW_PAIRS))
+/// Lines of the source [`parse_is_cancelled`] parses, enough parse
+/// operations for the runtime to call the cancellation callback.
+const PROBE_LINES: usize = 2_000;
+
+/// Whether a parse on this thread is cancelled. A cancelled parse yields
+/// the empty tree, which ends at byte 0; one that runs yields its input.
+fn parse_is_cancelled() -> bool {
+    let code = "fn f() {}\n".repeat(PROBE_LINES);
+    let ast = big_code_analysis::Ast::parse(big_code_analysis::Source::new(
+        big_code_analysis::LANG::Rust,
+        code.as_bytes(),
+    ))
+    .expect("the rust feature is enabled");
+    ast.root_node().end_byte() == 0
+}
+
+/// The probe the tests below stand on tells a cancelled parse from one
+/// that runs.
+#[actix_rt::test]
+async fn test_parse_is_cancelled_tells_cancelled_from_running() {
+    assert!(
+        !parse_is_cancelled(),
+        "an uncancelled parse reads its input"
+    );
+    let cancel = big_code_analysis::ParseCancel::new();
+    cancel.cancel();
+    assert!(
+        cancel.run(parse_is_cancelled),
+        "a parse under a cancelled scope yields the empty tree"
+    );
+}
+
+/// The blocking half of a task a test holds in flight: it reports that it
+/// started, waits for the test to release it, then reports whether its
+/// parse is cancelled. Nothing in it depends on how long a parse takes.
+struct HeldTask {
+    started: tokio::sync::mpsc::UnboundedSender<()>,
+    release: std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
+    outcome: tokio::sync::mpsc::UnboundedSender<bool>,
+}
+
+impl HeldTask {
+    fn run(&self) {
+        let _ = self.started.send(());
+        // A test that panics drops its sender, which releases the task too.
+        let _ = self
+            .release
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .recv();
+        // The server sets the flag as its handler or deadline ends, which
+        // may follow what released the task, such as the return of a
+        // permit, so look again until it reads as set.
+        let give_up = std::time::Instant::now() + LIVE_BOUND;
+        let cancelled = loop {
+            if parse_is_cancelled() {
+                break true;
+            }
+            if std::time::Instant::now() >= give_up {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        let _ = self.outcome.send(cancelled);
+    }
+}
+
+/// The test's half of a [`HeldTask`].
+struct Hold {
+    started: tokio::sync::mpsc::UnboundedReceiver<()>,
+    release: std::sync::mpsc::Sender<()>,
+    outcome: tokio::sync::mpsc::UnboundedReceiver<bool>,
+}
+
+impl Hold {
+    fn new() -> (Self, Arc<HeldTask>) {
+        let (started_tx, started) = tokio::sync::mpsc::unbounded_channel();
+        let (release, release_rx) = std::sync::mpsc::channel();
+        let (outcome_tx, outcome) = tokio::sync::mpsc::unbounded_channel();
+        let task = Arc::new(HeldTask {
+            started: started_tx,
+            release: std::sync::Mutex::new(release_rx),
+            outcome: outcome_tx,
+        });
+        (
+            Self {
+                started,
+                release,
+                outcome,
+            },
+            task,
+        )
+    }
+
+    /// Returns once the task runs on the blocking pool.
+    async fn started(&mut self) {
+        tokio::time::timeout(LIVE_BOUND, self.started.recv())
+            .await
+            .expect("the task must start within the bound")
+            .expect("the task reports that it started");
+    }
+
+    /// Lets the task go on and says whether its parse was cancelled.
+    async fn release(&mut self) -> bool {
+        self.release
+            .send(())
+            .expect("the held task is still waiting");
+        // Past the task's own bound, so a parse that never reads as
+        // cancelled fails the caller's assertion rather than this wait.
+        tokio::time::timeout(LIVE_BOUND * 2, self.outcome.recv())
+            .await
+            .expect("the released task must report within the bound")
+            .expect("the task reports its outcome")
+    }
 }
 
 /// A timed-out request's parse is asked to stop, so its orphan ends soon
 /// after the deadline rather than whenever the parse would have finished
-/// (#1939). The parse of [`slow_perl`] runs far past the bound below, so
-/// an orphan that outlived it still had its parse running.
+/// (#1939). The task is held until the deadline has passed and the request
+/// has failed, so only a cancellation made by `run_parse` can show in its
+/// parse. expected: the orphan counts once while held, then its parse
+/// reads as cancelled and the count returns to zero.
 #[actix_rt::test]
 async fn test_run_parse_timeout_stops_the_orphaned_parse() {
-    // How long the orphan may outlive the deadline. A cancelled parse
-    // checks the flag every hundred parse operations and ends far sooner.
-    const ORPHAN_BOUND: Duration = Duration::from_secs(10);
-
     let orphaned = Arc::new(AtomicUsize::new(0));
     let config = web::Data::new(ParseConfig {
-        timeout: Some(Duration::from_millis(200)),
+        timeout: Some(Duration::from_millis(50)),
         semaphore: Arc::new(Semaphore::new(4)),
         orphaned_tasks: Arc::clone(&orphaned),
         max_orphaned_tasks: 64,
         max_body_size: TEST_MAX_BODY_SIZE,
     });
-    let code = slow_perl();
-    let err = run_parse(&config, "req-stop", move || {
-        big_code_analysis::Ast::parse(big_code_analysis::Source::new(
-            big_code_analysis::LANG::Perl,
-            code.as_bytes(),
-        ))
-        .is_ok()
-    })
-    .await
-    .unwrap_err();
+    let (mut hold, task) = Hold::new();
+    let err = run_parse(&config, "req-stop", move || task.run())
+        .await
+        .unwrap_err();
     assert_eq!(err.error_response().status(), StatusCode::GATEWAY_TIMEOUT);
+    hold.started().await;
+    assert_eq!(orphaned.load(Ordering::Acquire), 1);
 
+    assert!(
+        hold.release().await,
+        "the orphaned parse must have been cancelled"
+    );
     let started = std::time::Instant::now();
-    while orphaned.load(Ordering::Acquire) != 0 && started.elapsed() < ORPHAN_BOUND {
-        tokio::time::sleep(Duration::from_millis(20)).await;
+    while orphaned.load(Ordering::Acquire) != 0 && started.elapsed() < LIVE_BOUND {
+        tokio::time::sleep(Duration::from_millis(5)).await;
     }
     assert_eq!(
         orphaned.load(Ordering::Acquire),
         0,
-        "the orphaned parse must stop within {ORPHAN_BOUND:?} of the deadline"
+        "the cancelled orphan must end within {LIVE_BOUND:?}"
     );
 }
 
@@ -1290,14 +1397,10 @@ async fn test_run_parse_timeout_stops_the_orphaned_parse() {
 /// what `test_live_server_reset_drops_the_handler` and
 /// `test_live_server_half_closed_client_gets_its_response` show. No
 /// timeout is configured, so only the drop can stop the parse. expected:
-/// the parse yields the empty tree, whose root ends at byte 0, inside the
-/// bound; without the guard it is still running there.
+/// the parse reads as cancelled; without the guard nothing sets the flag.
 #[actix_rt::test]
 async fn test_run_parse_dropped_future_stops_its_parse() {
-    // How long the future is polled before it is dropped.
-    const POLLED_FOR: Duration = Duration::from_millis(200);
-    // How long the parse may outlive its dropped future.
-    const PARSE_BOUND: Duration = Duration::from_secs(10);
+    use futures::future::{Either, select};
 
     let config = web::Data::new(ParseConfig {
         timeout: None,
@@ -1306,43 +1409,31 @@ async fn test_run_parse_dropped_future_stops_its_parse() {
         max_orphaned_tasks: 64,
         max_body_size: TEST_MAX_BODY_SIZE,
     });
-    let code = slow_perl();
-    let (parsed, parsed_end) = std::sync::mpsc::channel::<usize>();
-    let request = run_parse(&config, "req-dropped", move || {
-        let ast = big_code_analysis::Ast::parse(big_code_analysis::Source::new(
-            big_code_analysis::LANG::Perl,
-            code.as_bytes(),
-        ));
-        let end = ast.map_or(usize::MAX, |ast| ast.root_node().end_byte());
-        let _ = parsed.send(end);
-    });
+    let (mut hold, task) = Hold::new();
+    let request = Box::pin(run_parse(&config, "req-dropped", move || task.run()));
+    let started = Box::pin(hold.started());
+    match select(request, started).await {
+        Either::Left(_) => panic!("the held request must still be running"),
+        Either::Right(((), request)) => drop(request),
+    }
     assert!(
-        tokio::time::timeout(POLLED_FOR, request).await.is_err(),
-        "the parse must still be running when its future is dropped"
-    );
-    let end = tokio::task::spawn_blocking(move || parsed_end.recv_timeout(PARSE_BOUND))
-        .await
-        .expect("the waiting task must not panic")
-        .expect("the parse must stop within the bound once its future is dropped");
-    assert_eq!(
-        end, 0,
+        hold.release().await,
         "the dropped future's parse must have been cancelled"
     );
 }
 
-/// How long a sent request may take to be admitted, or a dropped handler
-/// to return its permit.
-const LIVE_BOUND: Duration = Duration::from_secs(10);
-
 /// A `bca-web` server on an ephemeral loopback port, built by the
 /// production [`serve`]: its middleware, routes and HTTP settings, HTTP/1
 /// half-close included, on a socket the test binds itself and without OS
-/// signal handling. It has one parse permit the test watches: a request's
-/// handler holds it from admission until the handler returns or is
-/// dropped. Dropping this asks the server to stop.
+/// signal handling. Besides the production routes it has `POST /held`,
+/// which runs a [`HeldTask`] through `run_parse` as the handlers do. It
+/// has one parse permit the test watches: a request's handler holds it
+/// from admission until the handler returns or is dropped. Dropping this
+/// asks the server to stop.
 struct LiveServer {
     addr: std::net::SocketAddr,
     permits: Arc<Semaphore>,
+    hold: Hold,
     handle: actix_web::dev::ServerHandle,
 }
 
@@ -1361,30 +1452,49 @@ impl LiveServer {
             max_orphaned_tasks: 64,
             max_body_size: TEST_MAX_BODY_SIZE,
         });
-        let server = serve(Listen::Socket(listener), 1, config, CorsPolicy::Disabled)
-            .expect("the test server starts");
+        let (hold, task) = Hold::new();
+        let routes = move |cfg: &mut web::ServiceConfig| {
+            configure_routes(cfg);
+            let task = Arc::clone(&task);
+            cfg.route(
+                "/held",
+                web::post().to(move |config: web::Data<ParseConfig>| {
+                    let task = Arc::clone(&task);
+                    async move {
+                        run_parse(&config, "held", move || task.run())
+                            .await
+                            .map(|()| HttpResponse::Ok().finish())
+                    }
+                }),
+            );
+        };
+        let server = serve(
+            Listen::Socket(listener),
+            1,
+            config,
+            CorsPolicy::Disabled,
+            routes,
+        )
+        .expect("the test server starts");
         let handle = server.handle();
         actix_rt::spawn(server);
         Self {
             addr,
             permits,
+            hold,
             handle,
         }
     }
 
-    /// Sends [`slow_perl`] as a whole `POST /v1/metrics` and returns once
-    /// its handler holds the permit, so the request was admitted and its
-    /// parse spawned before the caller disconnects.
-    async fn send_slow_request(&self) -> tokio::net::TcpStream {
+    /// Sends a whole `POST /held` and returns once its task runs, so the
+    /// request was admitted, holds the permit and has its parse spawned
+    /// before the caller disconnects.
+    async fn send_held_request(&mut self) -> tokio::net::TcpStream {
         use tokio::io::AsyncWriteExt as _;
 
-        let code = slow_perl();
-        let body = json!({ "file_name": "slow.pl", "code": code }).to_string();
         let request = format!(
-            "POST /v1/metrics HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\n\
-             Content-Length: {}\r\n\r\n{body}",
-            self.addr,
-            body.len()
+            "POST /held HTTP/1.1\r\nHost: {}\r\nContent-Length: 0\r\n\r\n",
+            self.addr
         );
         let mut stream = tokio::net::TcpStream::connect(self.addr)
             .await
@@ -1393,23 +1503,13 @@ impl LiveServer {
             .write_all(request.as_bytes())
             .await
             .expect("send the request");
-        assert!(
-            self.permits_reach(0).await,
-            "the request must be admitted within {LIVE_BOUND:?}"
+        self.hold.started().await;
+        assert_eq!(
+            self.permits.available_permits(),
+            0,
+            "a running request holds the permit"
         );
         stream
-    }
-
-    /// Whether the free permits reach `count` within [`LIVE_BOUND`].
-    async fn permits_reach(&self, count: usize) -> bool {
-        let started = std::time::Instant::now();
-        while self.permits.available_permits() != count {
-            if started.elapsed() > LIVE_BOUND {
-                return false;
-            }
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-        true
     }
 
     async fn stop(self) {
@@ -1426,28 +1526,31 @@ impl Drop for LiveServer {
 }
 
 /// A connection reset before the client closes its sending side drops
-/// its handler, which returns the parse permit. This reads only the
-/// permit: that a dropped handler also cancels its parse, through
-/// `CancelOnDrop`, is what `test_run_parse_dropped_future_stops_its_parse`
-/// pins, since the server shows no trace of a parse left running on its
-/// blocking pool. The parse and the deadline both run far past the bound,
-/// so only the reset can end the handler in time. expected: the permit is
-/// back within the bound. An ordinary close in place of the reset keeps
-/// the handler until its deadline and fails.
+/// its handler, which returns the parse permit and cancels its parse
+/// through `CancelOnDrop`. The task is held and the deadline is far off,
+/// so only the reset can end the handler. expected: the permit comes
+/// back within the bound and the parse then reads as cancelled. An
+/// ordinary close in place of the reset keeps the handler until its
+/// deadline and fails.
 #[actix_rt::test]
 async fn test_live_server_reset_drops_the_handler() {
     // Far past `LIVE_BOUND`, so the deadline cannot be what ends it.
     const DEADLINE: Duration = Duration::from_secs(60);
 
-    let server = LiveServer::start(DEADLINE);
-    let stream = server.send_slow_request().await;
+    let mut server = LiveServer::start(DEADLINE);
+    let stream = server.send_held_request().await;
     stream
         .set_zero_linger()
         .expect("SO_LINGER 0 makes the close a reset");
     drop(stream);
+    let permit = tokio::time::timeout(LIVE_BOUND, Arc::clone(&server.permits).acquire_owned())
+        .await
+        .expect("a reset connection must drop its handler within the bound")
+        .expect("the semaphore stays open");
+    drop(permit);
     assert!(
-        server.permits_reach(1).await,
-        "a reset connection must drop its handler within {LIVE_BOUND:?}"
+        server.hold.release().await,
+        "a dropped handler must cancel its parse"
     );
     server.stop().await;
 }
@@ -1457,7 +1560,9 @@ async fn test_live_server_reset_drops_the_handler() {
 /// it runs to its deadline, whose `504` the half-closed client receives,
 /// and only then does `CancelOnDrop` stop the parse. A client that closes
 /// both sides sends the same FIN, so its request also runs to the
-/// deadline. expected: a `504` response, read after the FIN.
+/// deadline. The task is held, so the deadline is what ends it.
+/// expected: a `504` response, read after the FIN, and then a parse that
+/// reads as cancelled.
 #[actix_rt::test]
 async fn test_live_server_half_closed_client_gets_its_response() {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -1465,8 +1570,8 @@ async fn test_live_server_half_closed_client_gets_its_response() {
     // Short, since the handler runs until it.
     const DEADLINE: Duration = Duration::from_secs(2);
 
-    let server = LiveServer::start(DEADLINE);
-    let mut stream = server.send_slow_request().await;
+    let mut server = LiveServer::start(DEADLINE);
+    let mut stream = server.send_held_request().await;
     stream.shutdown().await.expect("half-close the connection");
     let mut response = Vec::new();
     tokio::time::timeout(LIVE_BOUND, stream.read_to_end(&mut response))
@@ -1477,6 +1582,10 @@ async fn test_live_server_half_closed_client_gets_its_response() {
     assert!(
         response.starts_with("HTTP/1.1 504"),
         "a half-closed client must get the deadline's 504, got: {response}"
+    );
+    assert!(
+        server.hold.release().await,
+        "a request that ended at its deadline must cancel its parse"
     );
     server.stop().await;
 }

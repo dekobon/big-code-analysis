@@ -35,6 +35,9 @@ where
     let Ok(grammar) = lang.tree_sitter_language() else {
         return;
     };
+    tree_sitter::Parser::new()
+        .set_language(&grammar)
+        .unwrap_or_else(|err| panic!("cannot load {lang:?}: {err}"));
     let count = grammar.node_kind_count();
     for id in 0..count {
         // Node-kind ids are u16 in tree-sitter; `node_kind_count` can

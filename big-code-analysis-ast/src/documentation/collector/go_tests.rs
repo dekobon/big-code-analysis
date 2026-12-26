@@ -297,7 +297,7 @@ fn published(index: &DocumentationIndex<'_>) -> View {
             );
             (
                 attachment.resolution,
-                declaration.kind(),
+                crate::Node::from_tree_sitter(declaration).kind(),
                 declaration.byte_range(),
             )
         })
@@ -432,7 +432,7 @@ fn named_in(parent: tree_sitter::Node<'_>) -> Vec<tree_sitter::Node<'_>> {
 }
 
 #[cfg(feature = "go")]
-fn shapes(nodes: &[tree_sitter::Node<'_>]) -> Vec<(&'static str, Range<usize>)> {
+fn shapes<'t>(nodes: &[tree_sitter::Node<'t>]) -> Vec<(&'t str, Range<usize>)> {
     nodes
         .iter()
         .map(|found| (found.kind(), found.byte_range()))
@@ -1353,7 +1353,10 @@ const NEEDS_PROJECTION: &str = "Recognized declaration requires a semantic proje
 
 #[cfg(feature = "go")]
 fn site(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 /// Every document as its fragments and its text, for a parse the view does not read.
@@ -1901,7 +1904,7 @@ fn go_member_grammar_shapes_the_adapter_relies_on() {
 /// The tokens below a node, in source order, each with whether the grammar names it: a
 /// node without children, or a string literal as one token. Comments are left out.
 #[cfg(feature = "go")]
-fn tokens(node: tree_sitter::Node<'_>) -> Vec<(&'static str, bool)> {
+fn tokens(node: tree_sitter::Node<'_>) -> Vec<(&str, bool)> {
     let mut found = Vec::new();
     let mut open = vec![node];
     while let Some(next) = open.pop() {
@@ -1924,7 +1927,7 @@ fn tokens(node: tree_sitter::Node<'_>) -> Vec<(&'static str, bool)> {
 
 /// The kind of every child of a node, named or not, in order.
 #[cfg(feature = "go")]
-fn child_kinds(node: tree_sitter::Node<'_>) -> Vec<&'static str> {
+fn child_kinds(node: tree_sitter::Node<'_>) -> Vec<&str> {
     node.children(&mut node.walk())
         .map(|child| child.kind())
         .collect()

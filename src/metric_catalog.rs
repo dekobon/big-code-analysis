@@ -9,36 +9,36 @@
 //! to match any real offender id and went unnoticed for two model
 //! versions.
 //!
-//! [`METRICS`](crate::metric_catalog::METRICS) is now the canonical
+//! [`METRICS`] is now the canonical
 //! list of offender sub-metric ids (`halstead.volume`, `mi.original`,
 //! …) together with their long-form sentences and
-//! [`Direction`](crate::metric_catalog::Direction).
-//! [`FAMILIES`](crate::metric_catalog::FAMILIES) is the canonical view
+//! [`Direction`].
+//! [`FAMILIES`] is the canonical view
 //! that `bca list-metrics` renders. The library's offender formatters
 //! ([`output::sarif`], [`output::code_climate`]) read `METRICS`; the
 //! CLI's threshold engine keys its extractor table off the same ids and
 //! a parity test pins the two id-sets together, so a new metric cannot
 //! ship with a half-updated catalog.
 //!
-//! Each entry also records its [`Scale`](crate::metric_catalog::Scale):
+//! Each entry also records its [`Scale`]:
 //! ratio for the counts, interval for the Maintainability Index family,
 //! whose zero is arbitrary and whose values go negative.
-//! [`Threshold`](crate::metric_catalog::Threshold) builds on direction
+//! [`Threshold`] builds on direction
 //! and scale together. It is a validated limit that answers every value
 //! question a gate asks: whether a value breaches, by how much, how two
 //! breaches rank, where the soft tier sits, and how far a value has
 //! moved from its baseline. Those answers then mean the same thing on
 //! every surface (#1621).
 //!
-//! [`resolve_selector`](crate::metric_catalog::resolve_selector) reads
+//! [`resolve_selector`] reads
 //! both tables to turn a *selector* — a name saying what to compute — into
 //! the [`Metric`] family that computes it. `bca metrics --metrics` and the
 //! Python bindings' `metrics=` both resolve through it, so a name copied
 //! from `bca list-metrics` or `bca check --threshold` works in either or
 //! neither (#1614).
-//! [`resolve_threshold_metric`](crate::metric_catalog::resolve_threshold_metric)
+//! [`resolve_threshold_metric`]
 //! is its scalar-granular counterpart: a threshold gates one
-//! [`METRICS`](crate::metric_catalog::METRICS) entry, not a family, so
+//! [`METRICS`] entry, not a family, so
 //! `bca check --threshold` and the Python bindings' `to_sarif(thresholds=)`
 //! both resolve a threshold name through it (#1618).
 //!

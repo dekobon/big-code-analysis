@@ -877,7 +877,7 @@ mod tests {
     #[cfg(any(feature = "perl", feature = "rust"))]
     fn raw_children(parent: &Node) -> Vec<usize> {
         let raw = parent.as_tree_sitter();
-        (0..raw.child_count() as u32)
+        (0..raw.child_count())
             .filter_map(|i| raw.child(i))
             .map(|child| child.id())
             .collect()

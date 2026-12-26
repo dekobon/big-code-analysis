@@ -88,7 +88,7 @@ const MIXED_FIXTURE: &[u8] =
 
 /// A node as kind, byte range and kind of its parent.
 #[cfg(feature = "perl")]
-type Leaf = (&'static str, Range<usize>, &'static str);
+type Leaf<'t> = (&'t str, Range<usize>, &'t str);
 #[cfg(feature = "perl")]
 type Ranges = Vec<Range<usize>>;
 /// Steps and bytes that a reading charged.
@@ -97,7 +97,7 @@ type Charged = (usize, usize);
 /// A node as label, byte range and start row. The label is `ERROR` or `MISSING` for a
 /// recovery node and the kind otherwise.
 #[cfg(feature = "perl")]
-type Shape = (&'static str, Range<usize>, usize);
+type Shape<'t> = (&'t str, Range<usize>, usize);
 /// The start of each block and the reason that withholds it.
 #[cfg(feature = "perl")]
 type Doubts = Vec<(usize, Option<&'static str>)>;
@@ -327,7 +327,10 @@ fn origin_run(origin: &Origin<'_>) -> Run {
 
 #[cfg(feature = "perl")]
 fn site(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 /// The pieces of a POD fragment. Its node is the block that starts where it starts, and
@@ -577,7 +580,7 @@ fn restricted_view(source: &[u8], ranges: &[Range<usize>], retain: Retain) -> Vi
 
 /// Every node of the given kinds, in source order, with the kind of its parent.
 #[cfg(feature = "perl")]
-fn nodes_of(root: tree_sitter::Node<'_>, kinds: &[&str]) -> Vec<Leaf> {
+fn nodes_of<'t>(root: tree_sitter::Node<'t>, kinds: &[&str]) -> Vec<Leaf<'t>> {
     let mut found = Vec::new();
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
@@ -600,7 +603,7 @@ fn nodes_of(root: tree_sitter::Node<'_>, kinds: &[&str]) -> Vec<Leaf> {
 /// blocks, the data leaf, here-document nodes, `<<` and `.` tokens, quote-like literals,
 /// and identifiers spelled `format` or like a quote-like operator.
 #[cfg(feature = "perl")]
-fn shapes_of(root: tree_sitter::Node<'_>, source: &[u8]) -> Vec<Shape> {
+fn shapes_of<'t>(root: tree_sitter::Node<'t>, source: &[u8]) -> Vec<Shape<'t>> {
     const KINDS: [&str; 19] = [
         "pod_statement",
         "data_not_for_compiler",
@@ -987,15 +990,14 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
     // identifier `format` and, where the grammar keeps it, the `.` of its last line say
     // that it is there. A here-document that the grammar reads has an initializer, and
     // its body starts on the row after the initializer's row; its end tag is the last node
-    // of the body. The grammar runs a body past a line that is the tag behind a backslash
-    // at the end of a line, and behind an earlier `<<~` opener it ends a `<<~` body with a
-    // missing tag at the end of the input. One that it does not read is a `<<` operator,
-    // a recovery node, or part of a literal. A literal node holds no other literal node.
+    // of the body. An escaped line end can hide a tag. Each queued opener now uses
+    // its own indentation rule. An unrecognized opener appears as a `<<` operator,
+    // a recovery node, or part of a literal.
     // A block is a `pod_statement` wherever a statement may start.
     // Where a literal starts and ends is the grammar's claim, and the last rows show
     // claims that perl does not share: `q`, `tr` and `y` behind an escaped opening
-    // bracket end late; `CORE::q` is a name and the lines behind it are code; a `/`
-    // behind `time` starts a pattern; a `'` behind a name starts a string; an operator
+    // bracket end late; `CORE::q` is a name and the lines behind it are code; a `'`
+    // behind a name starts a string; an operator
     // word before `=>` or in a subscript starts a literal. `<<`, a blank and a quoted
     // tag is a shift. Behind a literal that the grammar does not parse, a block has no
     // node.
@@ -1018,11 +1020,7 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
         (
             b"1;\n\x04\n=pod\n\nd\n\n=cut\n",
             true,
-            vec![
-                ("ERROR", 3..4, 1),
-                ("ERROR", 3..4, 1),
-                ("pod_statement", 5..18, 2),
-            ],
+            vec![("ERROR", 3..6, 1), ("ERROR", 3..4, 1)],
         ),
         (
             b"format STDOUT =\n=pod\n.\n",
@@ -1240,10 +1238,9 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
         ),
         (
             b"print {*STDOUT} <<EOT;\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-            true,
+            false,
             vec![
                 ("<<", 16..18, 0),
-                ("MISSING", 21..21, 0),
                 ("pod_statement", 23..36, 1),
                 ("string_double_quoted", 47..53, 7),
             ],
@@ -1251,10 +1248,9 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
         (
             b"my $fh = \\*STDOUT;\nprint $fh <<EOT;\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\
           \";\n",
-            true,
+            false,
             vec![
                 ("<<", 29..31, 1),
-                ("MISSING", 34..34, 1),
                 ("pod_statement", 36..49, 2),
                 ("string_double_quoted", 60..66, 8),
             ],
@@ -1398,7 +1394,7 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
         (
             b"my $a = <<A;\nx\nA\nmy $b = <<~B;\n    y\n    B\n\n=head1 NAME\n\nReal docs\n\
           \n=cut\n\nprint \"MARK\";\n",
-            true,
+            false,
             vec![
                 ("heredoc_initializer", 8..11, 0),
                 ("<<", 8..10, 0),
@@ -1406,8 +1402,10 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
                 ("heredoc_end_identifier", 15..16, 2),
                 ("heredoc_initializer", 25..29, 3),
                 ("<<", 25..27, 3),
-                ("heredoc_body_statement", 30..88, 3),
-                ("MISSING", 88..88, 14),
+                ("heredoc_body_statement", 30..42, 3),
+                ("heredoc_end_identifier", 37..42, 5),
+                ("pod_statement", 44..72, 7),
+                ("string_double_quoted", 80..86, 13),
             ],
         ),
         (
@@ -1680,13 +1678,10 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
         (
             b"my $z = time / 2; my $s = \"/; 1; \"; my $u = \";\n=pod\n\nd\n\n=cut\n\";\n# \
           \"\nprint \"MARK\";\n",
-            true,
+            false,
             vec![
-                ("pattern_matcher", 13..28, 0),
-                ("string_double_quoted", 33..45, 0),
-                ("pod_statement", 47..60, 1),
-                ("ERROR", 61..67, 6),
-                ("string_double_quoted", 61..67, 6),
+                ("string_double_quoted", 26..34, 0),
+                ("string_double_quoted", 44..62, 0),
                 ("string_double_quoted", 74..80, 8),
             ],
         ),
@@ -2374,9 +2369,8 @@ fn perl_pod_after_a_recovery_node_is_withheld() {
     // After an `ERROR` or a missing node the grammar has lost its place, and perl may
     // read the lines that follow as literal text. In the first three sources it does: a
     // here-document with an empty tag, and a format. In the next two perl stops reading
-    // at a control byte. perl rejects the last four files. Every block that follows
-    // such a node in the tree is withheld. Each of these blocks has a node, so no file
-    // is marked for POD that the grammar hides.
+    // at a control byte. perl rejects the last four files. A block with a node is
+    // withheld; when recovery swallows it, the occurrence is marked instead.
     assert_views([
         (
             b"my $s = <<\"\";\n=pod\n\nprint \"MARK\";\n",
@@ -2392,11 +2386,11 @@ fn perl_pod_after_a_recovery_node_is_withheld() {
         ),
         (
             b"1;\n\x04\n=pod\n\nd\n\n=cut\n",
-            pending([withheld(RECOVERY, 5..18)]),
+            pending([hidden("ERROR", 3..6)]),
         ),
         (
             b"1;\n\x1a\n=pod\n\nd\n\n=cut\n",
-            pending([withheld(RECOVERY, 5..18)]),
+            pending([hidden("ERROR", 3..6)]),
         ),
         (
             b"%%%% (\n=pod\n\nx\n\n=cut\n",
@@ -2436,7 +2430,7 @@ fn perl_pod_before_the_first_recovery_node_is_read() {
             b"=pod\n\nx\n\n=cut\n}}}}\n=pod\n\ny\n\n=cut\n",
             View {
                 documents: vec![doc(0..13, "=pod\n\nx")],
-                assessments: unordered([withheld(RECOVERY, 19..32)]),
+                assessments: unordered([hidden("ERROR", 14..33)]),
                 ..View::default()
             },
         ),
@@ -2708,10 +2702,10 @@ fn perl_pod_outside_a_format_is_a_document() {
 #[allow(clippy::too_many_lines)]
 fn perl_pod_after_an_unread_here_document_opener_is_withheld() {
     // perl opens a here-document inside a literal that it evaluates: a string, `qq`,
-    // backticks, `qx`, a pattern or a substitution. The grammar reads no code in a
-    // literal. It also reads the opener behind a file handle in a variable or in braces
-    // as a shift. In both cases the lines of the here-document are code for the grammar,
-    // and every later block is withheld. In the last five sources blanks or tabs stand
+    // backticks, `qx`, a pattern or a substitution. The grammar recognizes some
+    // interpolated openers but can still miss others or read them as a shift.
+    // When it treats the body as code, the reader withholds later blocks.
+    // In the last five sources blanks or tabs stand
     // between `<<` or `<<~` and a quoted tag, which may be empty.
     assert_views([
         (
@@ -2728,7 +2722,7 @@ fn perl_pod_after_an_unread_here_document_opener_is_withheld() {
         ),
         (
             b"my $s = \"${\\ <<EOT }\";\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-            pending([withheld(UNREAD_OPENER, 23..36)]),
+            View::default(),
         ),
         (
             b"my $s = qq{@{[ <<EOT ]}};\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
@@ -2849,10 +2843,9 @@ fn perl_pod_beside_a_misread_here_document_is_withheld() {
     // The grammar starts the body of a here-document late when a blank or a carriage
     // return stands behind the statement of its opener, and it ends the body at a tag
     // line that holds a blank or a tab behind the tag, where perl reads on. It also ends
-    // a body at a tag in the middle of a line, behind a backslash or a `$` in a body
-    // that perl does not interpolate, and, after a `<<~` opener, at an indented tag of
-    // a plain here-document: perl 5.34.0 reads on to a line that is the tag. A block
-    // between an opener and its body, and every block after such a body, is withheld.
+    // a body too early in some interpolated forms. Plain bodies now retain embedded
+    // tag text, including after an indented here-document. Their POD-looking lines
+    // stay inside the body and produce no document or assessment.
     assert_views([
         (
             b"my $s = <<EOT; \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
@@ -2877,16 +2870,16 @@ fn perl_pod_beside_a_misread_here_document_is_withheld() {
         ),
         (
             b"my $s = <<'EOT';\npath\\EOT\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-            pending([withheld(HEREDOC, 26..39)]),
+            View::default(),
         ),
         (
             b"print <<'END';\nTotal: $END\n=head1 NAME\n\nFake\n\n=cut\nEND\n",
-            pending([withheld(HEREDOC, 27..50)]),
+            View::default(),
         ),
         (
             b"my $a = <<~A;\n  x\n  A\nmy $b = <<B;\nlit\n  B\n=pod\n\nd\n\n=cut\nB\nprint \"MAR\
           K\";\n",
-            pending([withheld(HEREDOC, 43..56)]),
+            View::default(),
         ),
     ]);
 }
@@ -2944,7 +2937,7 @@ fn perl_pod_after_a_literal_perl_reads_differently_is_withheld() {
         (
             b"my $z = time / 2; my $s = \"/; 1; \"; my $u = \";\n=pod\n\nd\n\n=cut\n\";\n# \
           \"\nprint \"MARK\";\n",
-            pending([withheld(LITERAL, 47..60)]),
+            View::default(),
         ),
         (
             b"my $x = Foo'bar(1); my $s = '; 1; '; my $u = ';\n=pod\n\nd\n\n=cut\n';\n# '\
@@ -3152,7 +3145,7 @@ fn perl_literal_text_the_grammar_reads_holds_no_pod_block() {
         ),
         (
             b"my %h = (a => <<EOT,\n=pod\n\nd\n\n=cut\nEOT\n  b => 2);\nprint \"MARK\";\n",
-            pending([hidden("ERROR", 0..64)]),
+            pending([hidden("ERROR", 21..25)]),
         ),
         (
             b"my $s = q{\n=pod\n\nd\n\n=cut\n};\nprint \"MARK\";\n",
@@ -3326,13 +3319,10 @@ fn perl_pod_hidden_behind_recovery_is_reported() {
 fn perl_pod_hidden_behind_a_misread_here_document_is_reported() {
     // perl 5.34.0 ends a here-document at its first line that is the tag. The grammar runs
     // a body past that line where a backslash ends a line of a body that perl
-    // interpolates; and, behind an earlier `<<~` opener, it misses the indented tag of a
-    // `<<~` body and ends that body with a missing tag at the end of the input. POD that
-    // perl reads behind its last line is then text of the body for the grammar, and no
-    // block holds it. As behind a recovery node, the file gets one assessment, on that
-    // body, where a line that starts like a POD command stands behind perl's last line and
-    // outside every block. In the third source two openers share a row; in the fourth the
-    // line stands in a data section that the body hides.
+    // interpolates. Such a body may hide a POD command; the file gets one pending
+    // occurrence assessment. The new grammar ends the later `<<~` body at its
+    // indented tag instead: the following POD is now a document. In the third source
+    // two openers share a row. In the fourth, the later data section is reported.
     assert_views([
         (
             b"my $a = <<EOT;\nfoo \\\nEOT\n\n=head1 NAME\n\nReal docs\n\n=cut\n\nmy $b = <<E\
@@ -3342,16 +3332,16 @@ fn perl_pod_hidden_behind_a_misread_here_document_is_reported() {
         (
             b"my $a = <<A;\nx\nA\nmy $b = <<~B;\n    y\n    B\n\n=head1 NAME\n\nReal docs\n\
           \n=cut\n\nprint \"MARK\";\n",
-            pending([hidden_in_body(30..88)]),
+            documents([doc(44..72, "=head1 NAME\n\nReal docs")]),
         ),
         (
             b"my @s = (<<A, <<~B);\na\nA\n  b\n  B\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-            pending([hidden_in_body(24..62)]),
+            documents([doc(34..47, "=pod\n\nd")]),
         ),
         (
             b"my $a = <<A;\nx\nA\nmy $b = <<~B;\n    y\n    B\n1;\n__END__\n\n=head1 NAME\n\nR\
           eal docs\n\n=cut\n",
-            pending([hidden_in_body(30..84)]),
+            pending([data_section(53..84)]),
         ),
     ]);
     // Not marked: behind perl's last line the lines are text of a string, and the grammar
@@ -3683,7 +3673,7 @@ fn perl_text_outside_a_pod_node_publishes_nothing() {
         ),
         (
             b"my @a = (\n1,\n=pod\n\nx\n\n=cut\n2);\n",
-            pending([hidden("ERROR", 13..26)]),
+            pending([hidden("ERROR", 11..20)]),
         ),
         (
             b"my $x = 1\n=pod\n\nx\n\n=cut\n;\n",
@@ -4461,8 +4451,8 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
         (
             b"my $a = <<A;\nx\nA\nmy $b = <<~B;\n    y\n    B\n\n=head1 NAME\n\nReal docs\n\
           \n=cut\n\nprint \"MARK\";\n",
-            vec![],
-            (4, 25),
+            vec![(44, None)],
+            (5, 25),
         ),
         (
             b"my $s = q!a\\!;\n=pod\n\nd\n\n=cut\n!;\nprint \"MARK\";\n",
@@ -4550,8 +4540,8 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
         (
             b"my $z = time / 2; my $s = \"/; 1; \"; my $u = \";\n=pod\n\nd\n\n=cut\n\";\n# \
           \"\nprint \"MARK\";\n",
-            vec![(47, Some(LITERAL))],
-            (1, 28),
+            vec![],
+            (3, 32),
         ),
         (
             b"my $x = Foo'bar(1); my $s = '; 1; '; my $u = ';\n=pod\n\nd\n\n=cut\n';\n# '\
@@ -4723,7 +4713,7 @@ fn pod_doubt_heredoc_body_children_are_charged_one_step_each() {
         // to the end of `EOT`, behind `rows` lines of 5 bytes each.
         let body = node_at(root, "heredoc_body_statement", 14..5 * rows + 18);
         // expected: an interpolation and an escape for each line, and the end tag.
-        assert_eq!(body.child_count(), 2 * rows + 1);
+        assert_eq!(body.child_count() as usize, 2 * rows + 1);
         let budget = Counting::default();
         // expected: the block stands behind `EOT` and an empty line, at 5 * rows + 20,
         // and perl ends the body where the grammar does: nothing withholds the block.
@@ -5433,17 +5423,14 @@ fn perl_hidden_pod_search_costs_linear_work() {
         (index.documents().len(), index.assessments().len(), bytes)
     };
     for rows in [64, 512] {
-        // A syntax error and many rows of code: the search reads every byte once, from
-        // the `ERROR` node at the first byte to the end, and finds no line that starts
-        // like a POD command.
-        let source = format!("}}\n{}", "my $x = 1;\n".repeat(rows));
-        assert_eq!(collected(source.as_bytes()), (0, 0, 2 + 11 * rows));
-        // The same with many blocks: each has a node and is withheld, and the search
-        // does not read it. expected: the two bytes before the first block, and the
-        // line feed behind each block (1 per block); the reader's own tests (14 per
-        // block).
+        // A malformed expression before many rows of code leaves a recovery node at
+        // the start, so the search reads every byte once and finds no POD command.
+        let source = format!("my $x = (\n{}", "my $x = 1;\n".repeat(rows));
+        assert_eq!(collected(source.as_bytes()), (0, 0, 4 + 11 * rows));
+        // The recovery swallows repeated POD-looking lines: the search marks the
+        // file once and stops at the first command, independent of the row count.
         let source = format!("}}\n{}", "=pod\n\nd\n\n=cut\n".repeat(rows));
-        assert_eq!(collected(source.as_bytes()), (0, rows, 15 * rows + 2));
+        assert_eq!(collected(source.as_bytes()), (0, 1, 4));
         // A line in a string that starts like a POD command: the search ends there, and
         // the rows behind it are not read. expected: `}`, a line feed, `my $s = "`, a
         // line feed, `=p` (14). The file is marked.

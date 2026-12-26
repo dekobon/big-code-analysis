@@ -393,7 +393,10 @@ fn body_of<'s>(fragment: &Fragment<'s>) -> tree_sitter::Node<'s> {
 
 #[cfg(feature = "tcl")]
 fn spelled(node: tree_sitter::Node<'_>) -> (&'static str, Range<usize>) {
-    (node.kind(), node.byte_range())
+    (
+        crate::Node::from_tree_sitter(node).kind(),
+        node.byte_range(),
+    )
 }
 
 #[cfg(feature = "tcl")]
@@ -6215,6 +6218,9 @@ fn children(node: tree_sitter::Node<'_>) -> Vec<String> {
 #[test]
 #[allow(clippy::too_many_lines)]
 fn tcl_parse_shapes_the_ruff_reader_relies_on() {
+    fn kinds<'t>(nodes: &[tree_sitter::Node<'t>]) -> Vec<&'t str> {
+        nodes.iter().map(tree_sitter::Node::kind).collect()
+    }
     let shape = |source: &[u8], kind: &str, range: Range<usize>| {
         let parser = parsed(source);
         children(node_at(parser.ts_tree(), kind, range))
@@ -6517,9 +6523,6 @@ fn tcl_parse_shapes_the_ruff_reader_relies_on() {
         let parser = parsed(source);
         let procedure = node_at(parser.ts_tree(), "procedure", range);
         let words: Vec<_> = procedure.children(&mut procedure.walk()).collect();
-        let kinds = |nodes: &[tree_sitter::Node<'_>]| -> Vec<_> {
-            nodes.iter().map(tree_sitter::Node::kind).collect()
-        };
         assert_eq!(kinds(&words), ["proc", name, "arguments", body]);
         assert_eq!(procedure.child_by_field_name("name"), Some(words[1]));
         assert_eq!(procedure.child_by_field_name("arguments"), Some(words[2]));

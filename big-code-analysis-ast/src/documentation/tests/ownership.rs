@@ -207,13 +207,37 @@ fn slots_have_enclosing_owner_role_ordinal_and_source_without_fabricated_nodes()
 
 #[cfg(feature = "cpp")]
 #[test]
-fn recovered_owner_retains_ordered_pieces_without_an_envelope_claim() {
+fn recovered_function_declarator_keeps_its_owner_without_attaching_docs() {
     let source = b"/**audit*/\nvoid f() ???;";
+    let parser = AnyParser::parse(LANG::Cpp, source.to_vec(), None, None).unwrap();
+    let root = parser.root_node();
+    assert!(root.has_error());
+    let declarator = root
+        .preorder()
+        .find(|node| node.kind() == "function_declarator")
+        .unwrap();
+    assert_eq!(declarator.byte_range(), 16..19);
+    let index = parser
+        .documentation(
+            &DocumentationContext::default(),
+            &DocumentationOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(index.documents().len(), 1);
+    assert_eq!(index.associations().len(), 0);
+    assert_eq!(index.facts().owners().len(), 2);
+}
+
+#[cfg(feature = "cpp")]
+#[test]
+fn recovered_owner_retains_ordered_pieces_without_an_envelope_claim() {
+    // The trailing comma keeps the recovered init_declarator ambiguous.
+    let source = b"/**audit*/\nvoid f(),;";
     let parser = AnyParser::parse(LANG::Cpp, source.to_vec(), None, None).unwrap();
     assert!(parser.root_node().has_error());
     let context = SourceContext::new(parser.ts_tree(), source);
     // expected: the collector claims no owner for the recovered declaration
-    // (11..24), neither the declaration nor an envelope; it keeps the text
+    // (11..21), neither the declaration nor an envelope; it keeps the text
     // and records the pending projection on that declaration.
     let index = parser
         .documentation(
@@ -233,7 +257,7 @@ fn recovered_owner_retains_ordered_pieces_without_an_envelope_claim() {
         .children()
         .find(|node| node.kind() == "declaration")
         .unwrap();
-    assert_eq!(declaration.as_tree_sitter().byte_range(), 11..24);
+    assert_eq!(declaration.as_tree_sitter().byte_range(), 11..21);
     let query = index.node_associations(declaration).unwrap();
     assert!(query.projection_pending());
     assert!(query.assessments().any(|assessment| {

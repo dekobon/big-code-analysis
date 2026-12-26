@@ -2040,36 +2040,95 @@ mod keyword_role_tests {
         assert_eq!(via_byte_less, [TokenRole::Operand]);
     }
 
-    /// Perl's byte-less arm tells an `and` operator from an auto-quoted
-    /// `and` key (#1539) by its own test of the token's position. On the
-    /// walk the `ShortCircuit` row's `applied_and` gate, the same test,
-    /// pays the operator first, so the arm sees only the key there; the
-    /// operator half of its test shows only when the arm is asked
-    /// directly.
+    /// The grammar gives an auto-quoted `and` key its own named kind;
+    /// a real `and` token is always an operator.
     #[cfg(feature = "perl")]
     #[test]
-    fn perl_byte_less_arm_tells_an_and_operator_from_an_and_key() {
+    fn perl_keyword_key_has_no_operator_token() {
         use crate::PerlCode;
         use crate::test_support::for_each_node_with_chain_tolerating_errors;
-        // The key's `=>` recovers into an `ERROR` (#1539), so the walk
-        // cannot require a clean parse.
         let source = b"my $c = $a and $b;\nmy %h = (and => 1);\n";
         let and_tokens = |classify: fn(&Node<'_>, &[u8], Ancestors<'_, '_>) -> TokenRole| {
             let mut out = Vec::new();
             for_each_node_with_chain_tolerating_errors::<PerlCode>(source, |node, chain| {
-                if node.kind() == "and" {
-                    out.push(classify(node, source, Ancestors::known(chain)));
+                if matches!(node.kind(), "and" | "keywords_in_hash_key") {
+                    out.push((
+                        node.kind().to_owned(),
+                        classify(node, source, Ancestors::known(chain)),
+                    ));
                 }
             });
             out
         };
-        // The operator first, then the key.
         let via_walk = and_tokens(PerlCode::get_op_type_with_code);
         let via_rows = and_tokens(PerlCode::get_paying_role);
         let via_byte_less = and_tokens(|n, _, a| PerlCode::get_op_type(n, a));
-        assert_eq!(via_walk, [TokenRole::Operator, TokenRole::Operand]);
-        assert_eq!(via_rows, [TokenRole::Operator, TokenRole::Unknown]);
-        assert_eq!(via_byte_less, [TokenRole::Operator, TokenRole::Operand]);
+        assert_eq!(
+            via_walk,
+            [
+                ("and".to_owned(), TokenRole::Operator),
+                ("keywords_in_hash_key".to_owned(), TokenRole::Operand),
+            ]
+        );
+        assert_eq!(
+            via_rows,
+            [
+                ("and".to_owned(), TokenRole::Operator),
+                ("keywords_in_hash_key".to_owned(), TokenRole::Unknown),
+            ]
+        );
+        assert_eq!(
+            via_byte_less,
+            [
+                ("and".to_owned(), TokenRole::Operator),
+                ("keywords_in_hash_key".to_owned(), TokenRole::Operand),
+            ]
+        );
+    }
+
+    #[cfg(feature = "perl")]
+    #[test]
+    fn perl_visible_variable_and_key_kinds_bill_whole_operands() {
+        use crate::PerlCode;
+        use crate::test_support::for_each_node_with_chain_tolerating_errors;
+
+        let source = b"my $a = $!; my $b = $^O; my $c = ${^GLOBAL_PHASE};\n\
+                       my %h = (-foo::bar => 1, and => 2, not => 3, require => 4);\n";
+        let mut operands = Vec::new();
+        for_each_node_with_chain_tolerating_errors::<PerlCode>(source, |node, chain| {
+            if matches!(
+                node.kind(),
+                "scalar_variable"
+                    | "special_scalar_variable"
+                    | "dash_bareword"
+                    | "keywords_in_hash_key"
+            ) {
+                let ancestors = Ancestors::known(chain);
+                assert_eq!(
+                    PerlCode::get_op_type_with_code(node, source, ancestors),
+                    TokenRole::Operand
+                );
+                operands.push(
+                    String::from_utf8_lossy(PerlCode::get_operand_id(node, source, ancestors))
+                        .into_owned(),
+                );
+            }
+        });
+        assert_eq!(
+            operands,
+            [
+                "$a",
+                "$!",
+                "$b",
+                "$^O",
+                "$c",
+                "${^GLOBAL_PHASE}",
+                "-foo::bar",
+                "and",
+                "not",
+                "require"
+            ]
+        );
     }
 
     /// The trait's default operator name is the empty string, which the

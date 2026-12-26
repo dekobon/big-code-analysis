@@ -5,8 +5,7 @@
 # Usage: ./generate-grammars/generate-mozcpp.sh
 #
 # Toolchain requirement: the tree-sitter CLI is pinned to 0.26.9 in
-# tree-sitter-mozcpp/package.json (to match the workspace
-# `tree-sitter = "=0.26.9"` runtime). The npm-distributed 0.26.9
+# tree-sitter-mozcpp/package.json. The npm-distributed 0.26.9
 # binary is built against GLIBC 2.39, so on older hosts (e.g.
 # Ubuntu 22.04 / glibc 2.35) `tree-sitter generate` aborts with
 # `version 'GLIBC_2.39' not found`. If you hit that, build the CLI

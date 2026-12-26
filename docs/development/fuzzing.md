@@ -31,13 +31,9 @@ comes with Xcode's [Clang](https://clang.llvm.org/)).
 [`rustup`](https://rust-lang.github.io/rustup/) component `llvm-tools` ships the
 rest of the LLVM binutils but **not** this one.
 
-It is a hard requirement, not a nicety:
-[LeakSanitizer](https://clang.llvm.org/docs/LeakSanitizer.html) (LSan)
-matches a `leak:` suppression against the *symbolized* stack, so
-without one every entry
-in `fuzz/lsan-suppressions.txt` stops applying and the known
-tree-sitter-perl leak fails the run. The run targets check for it up
-front and refuse to start rather than let you read that as a real leak.
+The run targets require the symbolizer so that sanitizer reports name the functions on the stack.
+[LeakSanitizer](https://clang.llvm.org/docs/LeakSanitizer.html) also uses these names to match
+any `leak:` entries in `fuzz/lsan-suppressions.txt`.
 
 Then:
 

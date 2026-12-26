@@ -199,7 +199,7 @@ fn rust_documentation_grammar_short_hex_and_underscore_unicode_recover_different
     assert!(attribute.child_by_field_name("value").is_none());
     let error = child(item, "ERROR");
     shape(error, "ERROR", 6..13, (true, true, false));
-    shape(child(error, "ERROR"), "ERROR", 9..12, (false, true, false));
+    shape(child(error, "ERROR"), "ERROR", 9..12, (true, true, false));
     shape(child(item, "]"), "]", 13..14, (false, false, false));
 
     let tree = parse(br#"#[doc = "\u{1_f600}"] fn f() {}"#, None);

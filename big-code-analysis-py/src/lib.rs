@@ -95,7 +95,7 @@ create_exception!(
     big_code_analysis._native,
     VcsError,
     PyValueError,
-    "Base class for change-history (VCS) surface errors. Subclasses ValueError."
+    "Base class for change-history (VCS) surface errors. Subclasses `ValueError`."
 );
 create_exception!(
     big_code_analysis._native,

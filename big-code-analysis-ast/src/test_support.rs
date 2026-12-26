@@ -176,8 +176,7 @@ pub fn for_each_node_with_chain<L: LanguageInfo>(
 }
 
 /// [`for_each_node_with_chain`] for a fixture that recovers into an
-/// `ERROR` on purpose: the shapes a grammar misparses (`$h{-not}`,
-/// tree-sitter-perl's subscript recovery) can only be walked this way.
+/// `ERROR` on purpose, such as an unclosed argument list.
 /// Same bookkeeping, same chain; only the clean-parse assertion is
 /// dropped, so a test that reaches for this is saying its fixture
 /// cannot parse cleanly, not that it did not check.

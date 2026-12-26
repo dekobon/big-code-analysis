@@ -1395,11 +1395,8 @@ pub fn cpp_and_chain(depth: usize) -> String {
 /// Perl: `sub f { return g(-foo => 1, -foo => 1, …); }` — one call
 /// whose argument list holds `width` dash-prefixed keys.
 ///
-/// The width shape for the #1545 dash-key workaround. tree-sitter-perl
-/// reads each `-foo` as a file test, and the workaround asks whether a
-/// `=>` follows it. Its first form found that `=>` by scanning the list
-/// from its start, `O(width)` per key and so `O(width²)` per list: 7.5 s
-/// for 4 000 keys in a release build.
+/// The grammar now emits one `dash_bareword` per key. Keep the original
+/// width regression (#1545) for the cost of reading those operands.
 #[must_use]
 pub fn perl_dash_keys(width: usize) -> String {
     format!(
@@ -1408,15 +1405,8 @@ pub fn perl_dash_keys(width: usize) -> String {
     )
 }
 
-/// Perl: `sub f { return g(foo => 1, -foo => 1, …); }` — one call whose
-/// argument list holds `width` bareword keys, alternately plain and
-/// signed.
-///
-/// The width shape for the #1572 bareword-key workaround, which asks of
-/// every bareword call, and of every `-` before one, whether a `=>`
-/// follows it. Unlike [`perl_dash_keys`], whose `-foo` the grammar reads
-/// as a file test, neither key here has a letter that is a file test, so
-/// this reaches the `-` and bareword-call path instead.
+/// Alternate bareword keys with spaced signed keys. Both require looking
+/// ahead to the fat comma, even when the list is wide (#1572).
 #[must_use]
 pub fn perl_bareword_keys(width: usize) -> String {
     let keys: Vec<&str> = (0..width)
@@ -1424,33 +1414,20 @@ pub fn perl_bareword_keys(width: usize) -> String {
             if i % 2 == 0 {
                 "name => 1"
             } else {
-                "-name => 1"
+                "- name => 1"
             }
         })
         .collect();
     format!("sub f {{ return g({}); }}\n", keys.join(", "))
 }
 
-/// Perl: `sub f { return g(-name => g(-name => … 1)); }` — `depth`
-/// calls, each the value of a signed bareword key in the one above.
-///
-/// The depth shape for the ABC value peel's sign test (#1603); its
-/// width twin, reaching the same call site, is [`perl_bareword_keys`].
-/// Every call's argument list is a negated-operand slot, and the peel
-/// asks of the `-` under each `unary_expression` whether it signs a
-/// key, a test that reads the `-`'s parent and the token after it. The
-/// peel holds no ancestor chain, so the parent is handed in; replace
-/// `perl_dash_signs_keyword_key_under(&op, node)` at `abc/perl.rs`'s
-/// `P::DASH` arm with `perl_dash_signs_keyword_key(&op,
-/// Ancestors::unknown())` and the test climbs `Node::parent` for both
-/// reads — `O(depth)` per key and `O(depth²)` over the shape, fitting
-/// ~2 against ~1 (2.02 at 1.15 s for 4 000 keys against 1.09 at
-/// 5.9 ms on one host, 2.14 against 1.06 on a slower one).
+/// Nested calls with spaced signed keys exercise the bareword lookup
+/// under a deep chain of argument lists (#1603).
 #[must_use]
 pub fn perl_nested_signed_keys(depth: usize) -> String {
     format!(
         "sub f {{ return {}1{}; }}\n",
-        "g(-name => ".repeat(depth),
+        "g(- name => ".repeat(depth),
         ")".repeat(depth)
     )
 }
@@ -1605,13 +1582,7 @@ pub fn kotlin_noinline_params(width: usize) -> String {
 
 /// Perl: `my $r = $v || $v || … || $v;`.
 ///
-/// `||` is left-associative, so the chain is a left-nested spine one
-/// `binary_expression` deeper per operand. Perl ABC asks every chain
-/// node whether a misparsed comparison (#1273) absorbed its leading
-/// operand, by climbing the spine of leading slots to its root. Every
-/// node but the bottom one leads with a chain, which scores itself, so
-/// only the bottom one climbs; climbing from each was `O(depth)` per
-/// operator: ~15 s for 8 000 operands in a release build.
+/// Each operand adds a `binary_expression` to the left spine.
 #[must_use]
 pub fn perl_or_chain(depth: usize) -> String {
     format!("my $r = {}$v;\n", "$v || ".repeat(depth))
@@ -1619,11 +1590,7 @@ pub fn perl_or_chain(depth: usize) -> String {
 
 /// Perl: `my $r = $x > $v && $v && … && $v;`.
 ///
-/// [`perl_or_chain`] behind the #1273 misparse it exists to detect:
-/// tree-sitter-perl lets `>` swallow the chain to its right, so the
-/// whole spine is the comparison's right operand and the bottom node's
-/// climb ends on the `>`, answering "absorbed". The two shapes share
-/// the climb and differ in where it stops.
+/// The comparison is the first operand of the logical chain (#1570).
 #[must_use]
 pub fn perl_misparsed_comparison(depth: usize) -> String {
     format!("my $r = $x > {}$v;\n", "$v && ".repeat(depth))
@@ -1632,12 +1599,7 @@ pub fn perl_misparsed_comparison(depth: usize) -> String {
 /// Perl: `sub f { $a && $b; $a && $b; … }` — one block of `width`
 /// two-operand chains.
 ///
-/// The width shape for the same misparse check. Each chain's leading
-/// operand is a bare variable, so each climbs, and the climb stops one
-/// step up at the block to read the operator before the chain.
-/// Scanning the block's statements from its start for it was
-/// `O(width)` per chain: 16.3 s for 10 000 statements in a release
-/// build.
+/// Each statement tests a separate pair of operands in the same block.
 #[must_use]
 pub fn perl_and_statements(width: usize) -> String {
     format!("sub f {{ {}}}\n", "$a && $b; ".repeat(width))
@@ -1650,11 +1612,9 @@ pub fn perl_and_statements(width: usize) -> String {
 /// `perl5db.pl`'s does: tree-sitter-perl gives up on the unclosed list,
 /// the root becomes an `ERROR`, and the tail's tokens are its direct
 /// children, one flat array. Perl ABC asks of each `=~` whether it binds
-/// a rewrite, of each bareword (`last`) whether a `=>` follows it, and
-/// of each `&&` chain which operator precedes it. Each question reads a
-/// neighbour in the `ERROR`, and a seek by byte over a flat array scans
-/// it from its start, so each was `O(width)` until the walk recorded the
-/// `ERROR`'s children (#1584).
+/// a rewrite and of each bareword (`last`) whether a `=>` follows it.
+/// Repeated searches from the start of the `ERROR` cost quadratic time
+/// before the walk recorded its children (#1584).
 #[must_use]
 pub fn perl_error_tail(width: usize) -> String {
     format!(
@@ -1666,9 +1626,8 @@ pub fn perl_error_tail(width: usize) -> String {
 /// Perl: `my @r = (` followed by `width` copies of
 /// `{⏎- and,⏎not,⏎-a => 1,⏎`, never closed.
 ///
-/// [`perl_error_tail`]'s flat `ERROR`, holding the key shapes Halstead
-/// asks about: whether a `=>` follows each `-a`, and whether a `-` signs
-/// each `and` / `not` key.
+/// Keep the combination of incomplete expressions and dash keys in a
+/// wide recovery node (#1584).
 #[must_use]
 pub fn perl_error_tail_keys(width: usize) -> String {
     format!("my @r = ({}", "{\n- and,\nnot,\n-a => 1,\n".repeat(width))
@@ -4679,14 +4638,9 @@ pub const PROBES: &[Probe] = &[
         render: perl_dash_keys,
         sizes: LINEAR_WIDTHS,
         max_exponent: LINEAR_BOUND,
-        rationale: "#1545's dash-key workaround asks of every `-foo` \
-                    whether a `=>` follows it. Finding that `=>` by \
-                    scanning the argument list from its start made the \
-                    walk quadratic in the key count: 1.85 s at 2 000 \
-                    keys and 7.45 s at 4 000 in a release build, against \
-                    0.02 s and 0.03 s once the sibling is found by index. \
-                    ABC asks through the same helper. The reading is the \
-                    operand count, which grows with the width.",
+        rationale: "A list of `-foo` keys once required a search from the start \
+                    of the list per key (#1545). The operand count grows with \
+                    the list.",
     },
     Probe {
         name: "abc/perl-bareword-keys",
@@ -4700,15 +4654,10 @@ pub const PROBES: &[Probe] = &[
         render: perl_bareword_keys,
         sizes: LINEAR_WIDTHS,
         max_exponent: LINEAR_BOUND,
-        rationale: "#1572's bareword-key workaround asks of every bareword \
-                    call (ABC) and of every `-` before one (Halstead) \
-                    whether a `=>` follows it, the question \
-                    `halstead/perl-dash-keys` pins for file-test keys. \
-                    Finding that `=>` by scanning the list from its start \
-                    would be quadratic in the key count, as #1545's first \
-                    form was. The reading is the operand count, which \
-                    grows with the width; the branch count would not, \
-                    since the fix leaves only `g` scoring one.",
+        rationale: "Each bareword needs its next sibling to distinguish a key \
+                    from a call. Searching from the start of the list per key \
+                    would be quadratic (#1572). The operand count grows with \
+                    width.",
     },
     Probe {
         name: "abc/perl-nested-signed-keys",
@@ -4722,21 +4671,9 @@ pub const PROBES: &[Probe] = &[
         render: perl_nested_signed_keys,
         sizes: LINEAR_DEPTHS,
         max_exponent: LINEAR_BOUND,
-        rationale: "the ABC value peel's sign test, asked of the `-` \
-                    under every `unary_expression` it steps through \
-                    (#1603); `abc/perl-bareword-keys` is the width twin \
-                    reaching the same call site. The peel keeps no \
-                    ancestor chain, so the test is handed the `-`'s \
-                    parent, which the peel holds. Perturbation: replace \
-                    `perl_dash_signs_keyword_key_under(&op, node)` at \
-                    `abc/perl.rs`'s `P::DASH` arm with \
-                    `perl_dash_signs_keyword_key(&op, \
-                    Ancestors::unknown())`, which climbs `Node::parent` \
-                    per key, `O(depth)` each; this shape then fits ~2 \
-                    against ~1 (2.02 at 1.15 s for 4 000 keys against \
-                    1.09 at 5.9 ms on one host, 2.14 against 1.06 on a \
-                    slower one). The reading is the call count, one per \
-                    level.",
+        rationale: "Recovering parents from the root per key would be quadratic \
+                    in the depth of these nested calls (#1603). Each level \
+                    contributes one branch.",
     },
     Probe {
         name: "abc/perl-pattern-list",
@@ -4853,16 +4790,9 @@ pub const PROBES: &[Probe] = &[
         render: perl_or_chain,
         sizes: LINEAR_DEPTHS,
         max_exponent: LINEAR_BOUND,
-        rationale: "#1273's misparse check climbs a chain's spine of \
-                    leading slots to ask whether a comparison absorbed \
-                    its first operand. A node whose leading slot scores \
-                    itself answers at once, so only the bottom of a \
-                    left-nested `||` spine climbs. Removing that early \
-                    answer, as before the fix, takes this probe from 1.00 \
-                    to 2.00 (8.8 ms to 2.33 s at depth 4 000) and \
-                    `abc/perl-misparsed-comparison` to 2.01, while every \
-                    other probe holds. The reading is one condition per \
-                    operand.",
+        rationale: "A left-nested logical chain scores each operand once. \
+                    Climbing to the root from every operator previously made \
+                    this quadratic (#1273).",
     },
     Probe {
         name: "abc/perl-misparsed-comparison",
@@ -4876,11 +4806,10 @@ pub const PROBES: &[Probe] = &[
         render: perl_misparsed_comparison,
         sizes: LINEAR_DEPTHS,
         max_exponent: LINEAR_BOUND,
-        rationale: "The same climb as `abc/perl-or-chain`, on a chain \
-                    the #1273 misparse really absorbed, so the bottom \
-                    node's climb ends on the `>` and answers yes. The two \
-                    probes fail together when the climb runs from every \
-                    node. The reading is one condition per operand.",
+        rationale: "The grammar used to place the chain inside the comparison \
+                    (#1273). Keep the same input to verify that scoring the \
+                    leading comparison and the remaining operands scales \
+                    linearly.",
     },
     Probe {
         name: "abc/perl-and-statements",
@@ -4894,16 +4823,9 @@ pub const PROBES: &[Probe] = &[
         render: perl_and_statements,
         sizes: LINEAR_WIDTHS,
         max_exponent: LINEAR_BOUND,
-        rationale: "The misparse check's climb from a two-operand \
-                    chain stops one step up, at the block, and asks for \
-                    the operator just before the chain. Scanning the \
-                    block from its start for it, as before the fix, takes \
-                    this probe from 1.08 to 2.01 (3.7 ms to 306 ms at \
-                    2 000 statements). The kind gate that now skips a \
-                    block is not what this probe sees: with the gate alone \
-                    removed the lookup seeks the child by byte through \
-                    the block's balanced repeat and the probe holds at \
-                    1.19. The reading is two conditions per statement.",
+        rationale: "Two conditions per statement. Searching the block from the \
+                    start for each chain previously made this quadratic \
+                    (#1273).",
     },
     Probe {
         name: "abc/perl-error-tail",
@@ -4917,16 +4839,9 @@ pub const PROBES: &[Probe] = &[
         render: perl_error_tail,
         sizes: LINEAR_WIDTHS,
         max_exponent: LINEAR_BOUND,
-        rationale: "In a file whose tail fails to parse, as in \
-                    `perl5db.pl`, every `=~`, bareword and `&&` chain of \
-                    the tail is a child of one flat `ERROR`. \
-                    `perl_binding_rewrites` reads each `=~`'s parent's \
-                    last operand, the bareword-key test the token after \
-                    each `last`, and the misparse check the token before \
-                    each chain. Reading those off the `ERROR` from its \
-                    start made this probe fit 2.09 (#1540, #1584). A \
-                    shape that does not parse (`RECOVERY_PROBES`). The \
-                    reading is four conditions per copy of the body.",
+        rationale: "The bareword-key lookup for each `last` in the flat \
+                    recovery node must use the recorded siblings (#1584). The \
+                    number of conditions grows with the tail.",
     },
     Probe {
         name: "halstead/perl-error-tail-keys",
@@ -4940,13 +4855,9 @@ pub const PROBES: &[Probe] = &[
         render: perl_error_tail_keys,
         sizes: LINEAR_WIDTHS,
         max_exponent: LINEAR_BOUND,
-        rationale: "`abc/perl-error-tail`'s flat `ERROR`, holding the \
-                    `-and`, `not` and `-a` keys Halstead bills: the key \
-                    test asks for the token after each, and the sign \
-                    test for the token beside it. Read off the `ERROR` \
-                    from its start, as before #1584, both were \
-                    quadratic in the tail. The reading is three operands \
-                    per copy of the body.",
+        rationale: "The unclosed list mixes incomplete expressions with dash \
+                    keys under a flat recovery node (#1584). The operand count \
+                    grows with the tail.",
     },
     Probe {
         name: "nexits/perl-error-tail-keys",
@@ -5286,7 +5197,7 @@ mod tests {
         let mut stack = vec![ast.as_tree_sitter().root_node()];
         let mut widest = 0;
         while let Some(node) = stack.pop() {
-            widest = widest.max(node.child_count());
+            widest = widest.max(node.child_count() as usize);
             let mut cursor = node.walk();
             stack.extend(node.children(&mut cursor));
         }
@@ -5421,7 +5332,7 @@ mod tests {
                     .unwrap_or_else(|| panic!("{}: the command has arguments", probe.name));
                 assert_eq!(list.kind(), "word_list", "{}", probe.name);
                 assert_eq!(
-                    list.child_count(),
+                    list.child_count() as usize,
                     max_child_count(&ast),
                     "{}: the argument list must be the widening node",
                     probe.name
@@ -6393,8 +6304,9 @@ mod tests {
             let [block] = blocks[..] else {
                 panic!("one method body, found {}", blocks.len());
             };
-            assert_eq!(block.child_count(), size + 2, "`{{`, N ifs, `}}`");
-            assert!(block.child_count() > WIDE_PARENT, "the block must be wide");
+            let width = block.child_count() as usize;
+            assert_eq!(width, size + 2, "`{{`, N ifs, `}}`");
+            assert!(width > WIDE_PARENT, "the block must be wide");
             let mut cursor = block.walk();
             let outer = block
                 .children(&mut cursor)

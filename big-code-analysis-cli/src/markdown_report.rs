@@ -442,7 +442,10 @@ fn mi_weight_numerator(s: &FunctionSummary) -> f64 {
 /// is nothing to average, and a `0.0` stand-in would read as the worst
 /// rating.
 fn sloc_weighted_avg_mi(mi_numerator: f64, total_sloc: usize) -> Option<f64> {
-    (total_sloc > 0).then(|| mi_numerator / total_sloc as f64)
+    if total_sloc == 0 {
+        return None;
+    }
+    Some(mi_numerator / total_sloc as f64)
 }
 
 /// The headline cell for a [`MiAverage::average`]: the value and its

@@ -1589,11 +1589,10 @@ mod perl {
     // and leaf agree), and `elsif_clause` — a direct child of the
     // `if_statement`, never a nested `if` — is the `ElseIf` row's one
     // owner, paying for itself. The block forms and the statement-
-    // modifier forms are each one owner, and a `require_statement` is
-    // one where it carries the `if` modifier the grammar inlines into
-    // it (#1889). `die` / `exit` are bareword calls told by text; the
-    // auto-quoted key `(die => 1)`, `Carp::croak` and `$obj->die` are
-    // not exits.
+    // modifier forms are each one owner, including a modifier wrapping
+    // `require_statement`. `die` / `exit` are bareword calls told by text;
+    // the auto-quoted key `(die => 1)`, `Carp::croak` and `$obj->die`
+    // are not exits.
     #[test]
     fn rows_answer_the_table() {
         let source = b"sub f { my $a = shift;\n  if ($a == 1) { return 1 } elsif ($a == 2) { return 2 } else { if ($a == 3) { die \"x\" } }\n  unless ($a) { exit 1 }\n  return 4 if $a; return 5 unless $a;\n  require Foo::Bar if $a; require Foo::Bar;\n  while ($a) { last } until ($a) { last }\n  for my $i (1..2) { } for (my $j = 0; $j < 2; $j++) { }\n  $a++ while $a < 3; $a-- until $a < 1; print for 1..2;\n  CORE::die \"y\"; CORE::exit 2; Carp::croak \"z\"; my %h = (die => 1); $obj->die;\n}\n";
@@ -1605,9 +1604,8 @@ mod perl {
         // In walk order. A bareword call that is not `die` / `exit`
         // (`shift`, `print`, `Carp::croak`, `$obj->die`'s callee is an
         // identifier, not listed) answers all-false and is listed so a
-        // widened text gate shows. The modifier forms wrap the other way
-        // round from the block forms: `return 4 if $a` is a
-        // `return_expression` holding the `if_simple_statement`.
+        // widened text gate shows. Each `single_line_statement` holds
+        // the expression and its modifier as siblings.
         let expected: &[(&str, Answers)] = &[
             ("call_expression_with_bareword", NONE), // shift
             ("if_statement", branch),
@@ -1618,18 +1616,25 @@ mod perl {
             ("call_expression_with_bareword", at(&[EXIT])), // die
             ("unless_statement", branch),
             ("call_expression_with_bareword", at(&[EXIT])), // exit
+            ("single_line_statement", NONE),
             ("return_expression", at(&[EXIT])),
             ("if_simple_statement", branch),
+            ("single_line_statement", NONE),
             ("return_expression", at(&[EXIT])),
             ("unless_simple_statement", branch),
-            ("require_statement", branch), // require Foo::Bar if $a
-            ("require_statement", NONE),   // require Foo::Bar
+            ("single_line_statement", NONE),
+            ("require_statement", NONE), // require Foo::Bar if $a
+            ("if_simple_statement", branch),
+            ("require_statement", NONE), // require Foo::Bar
             ("while_statement", lp),
             ("until_statement", lp),
             ("for_statement_2", lp),
             ("for_statement_1", lp),
+            ("single_line_statement", NONE),
             ("while_simple_statement", lp),
+            ("single_line_statement", NONE),
             ("until_simple_statement", lp),
+            ("single_line_statement", NONE),
             ("call_expression_with_bareword", NONE), // print
             ("for_simple_statement", lp),
             ("call_expression_with_bareword", at(&[EXIT])), // CORE::die
@@ -1646,33 +1651,45 @@ mod perl {
         );
     }
 
-    // FIXME(#1917 upstream): `if` is the one modifier the grammar gives
-    // a `require_statement`. The other five spellings are valid Perl
-    // too, and the pin recovers each through an `ERROR` that holds the
-    // keyword as an `identifier`, so the statement carries no
-    // `condition` and no row answers for any node: the decision is
-    // lost. Each is parsed alone, since recovery follows what surrounds
-    // it (grammar-dispatch §6). A pin that parses one of them stops
-    // spelling the `ERROR`, and the rows are then due the kind that
-    // carries the modifier.
+    // Each modifier wraps `require_statement` in `single_line_statement`;
+    // the modifier node, not the require expression, owns the decision.
     #[test]
-    fn a_require_under_any_modifier_but_if_is_lost_to_recovery() {
-        use crate::test_support::for_each_node_with_chain_tolerating_errors as walk;
+    fn a_require_under_every_modifier_has_one_branch_owner() {
         let read = answers!(crate::roles::perl);
-        for modifier in ["unless $a", "while $a", "until $a", "for @a", "foreach @a"] {
+        for (modifier, owner) in [
+            ("if $a", "if_simple_statement"),
+            ("unless $a", "unless_simple_statement"),
+            ("while $a", "while_simple_statement"),
+            ("until $a", "until_simple_statement"),
+            ("for @a", "for_simple_statement"),
+            ("foreach @a", "for_simple_statement"),
+        ] {
             let source = format!("require Foo::Bar {modifier};\n");
             let (mut kinds, mut answered) = (Vec::new(), Vec::new());
-            walk::<PerlCode>(source.as_bytes(), |node, chain| {
-                if node.is_error() || node.kind_id() == Perl::RequireStatement as u16 {
+            for_each_node_with_chain::<PerlCode>(source.as_bytes(), |node, chain| {
+                if matches!(node.kind(), "require_statement" | "single_line_statement") {
                     kinds.push(node.kind());
                 }
                 if read(node, source.as_bytes(), Ancestors::known(chain)) != NONE {
                     answered.push(node.kind());
                 }
             });
-            assert_eq!(kinds, ["require_statement", "ERROR"], "{source}");
-            assert_eq!(answered, [] as [&str; 0], "{source}");
+            assert_eq!(
+                kinds,
+                ["single_line_statement", "require_statement"],
+                "{source}"
+            );
+            assert_eq!(answered, [owner], "{source}");
         }
+        let source = b"require Foo::Bar;\n";
+        for_each_node_with_chain::<PerlCode>(source, |node, chain| {
+            assert_eq!(
+                read(node, source, Ancestors::known(chain)),
+                NONE,
+                "{}",
+                node.kind()
+            );
+        });
     }
 
     #[test]
