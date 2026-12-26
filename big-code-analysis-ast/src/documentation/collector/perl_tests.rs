@@ -990,15 +990,14 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
     // identifier `format` and, where the grammar keeps it, the `.` of its last line say
     // that it is there. A here-document that the grammar reads has an initializer, and
     // its body starts on the row after the initializer's row; its end tag is the last node
-    // of the body. The grammar runs a body past a line that is the tag behind a backslash
-    // at the end of a line, and behind an earlier `<<~` opener it ends a `<<~` body with a
-    // missing tag at the end of the input. One that it does not read is a `<<` operator,
-    // a recovery node, or part of a literal. A literal node holds no other literal node.
+    // of the body. An escaped line end can hide a tag. Each queued opener now uses
+    // its own indentation rule. An unrecognized opener appears as a `<<` operator,
+    // a recovery node, or part of a literal.
     // A block is a `pod_statement` wherever a statement may start.
     // Where a literal starts and ends is the grammar's claim, and the last rows show
     // claims that perl does not share: `q`, `tr` and `y` behind an escaped opening
-    // bracket end late; `CORE::q` is a name and the lines behind it are code; a `/`
-    // behind `time` starts a pattern; a `'` behind a name starts a string; an operator
+    // bracket end late; `CORE::q` is a name and the lines behind it are code; a `'`
+    // behind a name starts a string; an operator
     // word before `=>` or in a subscript starts a literal. `<<`, a blank and a quoted
     // tag is a shift. Behind a literal that the grammar does not parse, a block has no
     // node.
@@ -1021,10 +1020,7 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
         (
             b"1;\n\x04\n=pod\n\nd\n\n=cut\n",
             true,
-            vec![
-                ("ERROR", 3..6, 1),
-                ("ERROR", 3..4, 1),
-            ],
+            vec![("ERROR", 3..6, 1), ("ERROR", 3..4, 1)],
         ),
         (
             b"format STDOUT =\n=pod\n.\n",
@@ -2706,10 +2702,10 @@ fn perl_pod_outside_a_format_is_a_document() {
 #[allow(clippy::too_many_lines)]
 fn perl_pod_after_an_unread_here_document_opener_is_withheld() {
     // perl opens a here-document inside a literal that it evaluates: a string, `qq`,
-    // backticks, `qx`, a pattern or a substitution. The grammar reads no code in a
-    // literal. It also reads the opener behind a file handle in a variable or in braces
-    // as a shift. In both cases the lines of the here-document are code for the grammar,
-    // and every later block is withheld. In the last five sources blanks or tabs stand
+    // backticks, `qx`, a pattern or a substitution. The grammar recognizes some
+    // interpolated openers but can still miss others or read them as a shift.
+    // When it treats the body as code, the reader withholds later blocks.
+    // In the last five sources blanks or tabs stand
     // between `<<` or `<<~` and a quoted tag, which may be empty.
     assert_views([
         (
@@ -2847,10 +2843,9 @@ fn perl_pod_beside_a_misread_here_document_is_withheld() {
     // The grammar starts the body of a here-document late when a blank or a carriage
     // return stands behind the statement of its opener, and it ends the body at a tag
     // line that holds a blank or a tab behind the tag, where perl reads on. It also ends
-    // a body at a tag in the middle of a line, behind a backslash or a `$` in a body
-    // that perl does not interpolate, and, after a `<<~` opener, at an indented tag of
-    // a plain here-document: perl 5.34.0 reads on to a line that is the tag. A block
-    // between an opener and its body, and every block after such a body, is withheld.
+    // a body too early in some interpolated forms. Plain bodies now retain embedded
+    // tag text, including after an indented here-document. Their POD-looking lines
+    // stay inside the body and produce no document or assessment.
     assert_views([
         (
             b"my $s = <<EOT; \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
