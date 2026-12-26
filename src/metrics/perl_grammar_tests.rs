@@ -1,6 +1,6 @@
 //! Parse-shape regressions for comparisons and auto-quoted Perl keys.
 
-use crate::test_support::{assert_parses_cleanly, assert_perl_fixture_spells};
+use crate::test_support::assert_parses_cleanly;
 use crate::{Perl, PerlParser};
 use big_code_analysis_ast::ParserTrait;
 
@@ -153,7 +153,7 @@ fn require_expressions_retain_their_decisions_and_separate_semicolon() {
         ("$file", " while $a", Some("while_simple_statement")),
     ] {
         let source = format!("sub f {{ require {expression}{modifier}; }}\n");
-        assert_perl_fixture_spells(
+        crate::test_support::assert_perl_fixture_spells(
             &source,
             &[(Perl::RequireStatement as u16, 1, "require_statement")],
         );

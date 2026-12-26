@@ -67,6 +67,20 @@ fn measure_with_branches(body: &str) -> ([u64; 4], Halstead) {
     out.get()
 }
 
+/// A subscript can wrap a keyword token where the same key before `=>`
+/// is a leaf. Only the whole key contributes to the operand vocabulary.
+#[cfg(feature = "perl")]
+#[test]
+fn perl_keyword_children_do_not_bill_the_keyword_twice() {
+    for word in ["and", "not", "sub", "require", "state", "for", "foreach"] {
+        let source = format!("my %h = ({word} => 1); return $h{{{word}}};");
+        let quoted = format!("my %h = ('{word}' => 1); return $h{{'{word}'}};");
+        let expected = measure_with_branches(&quoted);
+        assert_eq!(expected.0, [2, 0, 0, 0], "{quoted}");
+        assert_eq!(measure_with_branches(&source), expected, "{source}");
+    }
+}
+
 /// Every valid spelling of an `and` key scores exactly as an `or` key
 /// does, in all four metrics. Before #1539 each subscript scored one
 /// extra cyclomatic decision and billed `and` as an operator, and each

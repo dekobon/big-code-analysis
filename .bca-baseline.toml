@@ -1391,7 +1391,7 @@ value = 15.0
 path = "big-code-analysis-ast/src/getter/perl.rs"
 qualified = "PerlCode::get_op_type"
 metric = "halstead.effort"
-value = 122201.91382503384
+value = 121480.4523676898
 
 [[entry]]
 path = "big-code-analysis-ast/src/getter/php.rs"

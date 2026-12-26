@@ -223,7 +223,7 @@ impl Getter for PerlCode {
             | P::PackageVariable | P::SpecialScalarVariable4
             | P::PackageName | P::ModuleName
             | P::BarewordImport | P::Typeglob | P::FileHandle | P::ListItem
-            | P::DashBareword | P::DashBareword2 | P::KeywordsInHashKey2
+            | P::DashBareword | P::KeywordsInHashKey2
             | P::Integer | P::FloatingPoint | P::ScientificNotation | P::Hexadecimal | P::Octal
             | P::True | P::False
             | P::StringSingleQuoted | P::StringQQuoted
