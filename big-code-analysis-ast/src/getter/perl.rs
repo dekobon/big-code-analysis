@@ -27,7 +27,9 @@ impl Getter for PerlCode {
 
         match node.kind_id().into() {
             // The key owns the spelling, including any keyword token under it.
-            _ if ancestors.parent_has_kind(node, P::KeywordsInHashKey2 as u16) => TokenRole::Unknown,
+            _ if ancestors.parent_has_kind(node, P::KeywordsInHashKey2 as u16) => {
+                TokenRole::Unknown
+            }
             P::DASH if perl_dash_signs_key(node, ancestors) => TokenRole::Unknown,
             // Regex delimiter punctuation. The bare match form is the
             // only one of Perl's five regex literals that spells its
@@ -43,9 +45,7 @@ impl Getter for PerlCode {
             // contributing what its three synonyms already contribute
             // (#1314 made that "one operand" rather than "nothing";
             // see the pattern-value arm below).
-            P::SLASH
-                if ancestors.parent_has_kind(node, P::PatternMatcher as u16) =>
-            {
+            P::SLASH if ancestors.parent_has_kind(node, P::PatternMatcher as u16) => {
                 TokenRole::Unknown
             }
             // The bare form's pattern text is one operand, billed on the
@@ -71,43 +71,112 @@ impl Getter for PerlCode {
             // the `EagerLogical`, `Ternary` and `NullSafe` rows pay
             // them ungated; `//=` is excluded on the last and bills
             // below as an assignment.
-            // role-bypass: allow(Comparison, ShortCircuit) — the operator classification of the
-            // spellings the rows' gates leave out
-            P::EQTILDE | P::BANGTILDE | P::EQEQ | P::BANGEQ | P::LT | P::GT
-            | P::LTEQ | P::GTEQ | P::LTEQGT | P::AMPAMP | P::PIPEPIPE | P::And | P::Or
-            | P::Eq | P::Ne | P::Lt | P::Gt | P::Le | P::Ge | P::Cmp
-            // Control-flow keywords. The declaration keywords (`sub`,
-            // `package`, `my`, …) are not here: `roles/perl.rs` declares
-            // them and `get_keyword_role` bills them (#1693).
-            | P::If | P::Unless | P::Else | P::Elsif | P::While | P::Until | P::For
-            | P::Foreach | P::When | P::Continue | P::Next | P::Last | P::Redo | P::Goto
-            | P::Return | P::Use | P::No | P::Require | P::Bless
-            | P::Not
-            // Punctuation acting as operators
-            | P::SEMI | P::COMMA | P::COLON | P::COLONCOLON | P::LBRACE | P::LBRACK
-            | P::LPAREN | P::DOT | P::DOTDOT | P::DOTDOTDOT | P::FatComma | P::DASHGT
-            | P::BSLASH | P::DOLLAR | P::DOLLARHASH | P::AT | P::PERCENT
-            // Arithmetic / logical / bitwise / assignment operators
-            | P::EQ | P::PLUS | P::DASH | P::STAR | P::SLASH | P::STARSTAR | P::BANG
-            | P::TILDE | P::PIPE
-            | P::CARET | P::LTLT | P::GTGT | P::TILDETILDE | P::PLUSPLUS | P::DASHDASH
-            | P::PLUSEQ | P::DASHEQ | P::STAREQ | P::SLASHEQ | P::PERCENTEQ | P::STARSTAREQ
-            | P::AMPEQ | P::PIPEEQ | P::CARETEQ | P::LTLTEQ | P::GTGTEQ | P::AMPAMPEQ
-            | P::PIPEPIPEEQ | P::SLASHSLASHEQ | P::DOTEQ | P::XEQ
-            | P::AMPDOTEQ | P::PIPEDOTEQ | P::CARETDOTEQ | P::Isa
-            // Substitution and transliteration. These are *operations
-            // applied to a target*, not pattern values, so they are
-            // operators while the three pattern spellings below are
-            // operands (#1314). `y///` is a synonym of `tr///` and
-            // shares `TransliterationTrOrY`, so the two fold to one
-            // entry, which is what synonyms should do.
+            // This arm also bills control flow, punctuation, arithmetic,
+            // logical, bitwise and assignment operators. `get_keyword_role`
+            // handles declaration keywords (`sub`, `package`, `my`, …).
+            // Substitution and transliteration modify a target (#1314).
+            // `y///` shares `TransliterationTrOrY` with its synonym `tr///`.
             //
             // Their pattern and replacement nodes are not themselves
             // Halstead operands; interpolation inside them is billed
             // separately. `get_operator_id_as_str` below renders them
             // `s///` and `tr///` rather than as raw kind names.
-            | P::SubstitutionPatternS | P::TransliterationTrOrY
-                => TokenRole::Operator,
+            // role-bypass: allow(Comparison, ShortCircuit) — the operator classification of the
+            // spellings the rows' gates leave out
+            P::EQTILDE
+            | P::BANGTILDE
+            | P::EQEQ
+            | P::BANGEQ
+            | P::LT
+            | P::GT
+            | P::LTEQ
+            | P::GTEQ
+            | P::LTEQGT
+            | P::AMPAMP
+            | P::PIPEPIPE
+            | P::And
+            | P::Or
+            | P::Eq
+            | P::Ne
+            | P::Lt
+            | P::Gt
+            | P::Le
+            | P::Ge
+            | P::Cmp
+            | P::If
+            | P::Unless
+            | P::Else
+            | P::Elsif
+            | P::While
+            | P::Until
+            | P::For
+            | P::Foreach
+            | P::When
+            | P::Continue
+            | P::Next
+            | P::Last
+            | P::Redo
+            | P::Goto
+            | P::Return
+            | P::Use
+            | P::No
+            | P::Require
+            | P::Bless
+            | P::Not
+            | P::SEMI
+            | P::COMMA
+            | P::COLON
+            | P::COLONCOLON
+            | P::LBRACE
+            | P::LBRACK
+            | P::LPAREN
+            | P::DOT
+            | P::DOTDOT
+            | P::DOTDOTDOT
+            | P::FatComma
+            | P::DASHGT
+            | P::BSLASH
+            | P::DOLLAR
+            | P::DOLLARHASH
+            | P::AT
+            | P::PERCENT
+            | P::EQ
+            | P::PLUS
+            | P::DASH
+            | P::STAR
+            | P::SLASH
+            | P::STARSTAR
+            | P::BANG
+            | P::TILDE
+            | P::PIPE
+            | P::CARET
+            | P::LTLT
+            | P::GTGT
+            | P::TILDETILDE
+            | P::PLUSPLUS
+            | P::DASHDASH
+            | P::PLUSEQ
+            | P::DASHEQ
+            | P::STAREQ
+            | P::SLASHEQ
+            | P::PERCENTEQ
+            | P::STARSTAREQ
+            | P::AMPEQ
+            | P::PIPEEQ
+            | P::CARETEQ
+            | P::LTLTEQ
+            | P::GTGTEQ
+            | P::AMPAMPEQ
+            | P::PIPEPIPEEQ
+            | P::SLASHSLASHEQ
+            | P::DOTEQ
+            | P::XEQ
+            | P::AMPDOTEQ
+            | P::PIPEDOTEQ
+            | P::CARETDOTEQ
+            | P::Isa
+            | P::SubstitutionPatternS
+            | P::TransliterationTrOrY => TokenRole::Operator,
             // `package_name`, `package_variable` and `typeglob` each
             // spell a whole name — `Data::Dumper`, `$Foo::count`,
             // `*STDOUT` — and are operands in their own right below, so
@@ -219,16 +288,33 @@ impl Getter for PerlCode {
             // role-bypass: allow(StringLit) — the operand classification of the
             // non-interpolating literals and of the `list_item` the row `wraps`, a
             // projection the row does not answer
-            P::Identifier | P::ScalarVariable3 | P::ArrayVariable | P::HashVariable
-            | P::PackageVariable | P::SpecialScalarVariable4
-            | P::PackageName | P::ModuleName
-            | P::BarewordImport | P::Typeglob | P::FileHandle | P::ListItem
-            | P::DashBareword | P::KeywordsInHashKey2
-            | P::Integer | P::FloatingPoint | P::ScientificNotation | P::Hexadecimal | P::Octal
-            | P::True | P::False
-            | P::StringSingleQuoted | P::StringQQuoted
-            | P::FILE | P::LINE | P::SUB | P::PACKAGE
-                => TokenRole::Operand,
+            P::Identifier
+            | P::ScalarVariable3
+            | P::ArrayVariable
+            | P::HashVariable
+            | P::PackageVariable
+            | P::SpecialScalarVariable4
+            | P::PackageName
+            | P::ModuleName
+            | P::BarewordImport
+            | P::Typeglob
+            | P::FileHandle
+            | P::ListItem
+            | P::DashBareword
+            | P::KeywordsInHashKey2
+            | P::Integer
+            | P::FloatingPoint
+            | P::ScientificNotation
+            | P::Hexadecimal
+            | P::Octal
+            | P::True
+            | P::False
+            | P::StringSingleQuoted
+            | P::StringQQuoted
+            | P::FILE
+            | P::LINE
+            | P::SUB
+            | P::PACKAGE => TokenRole::Operand,
             // Perl's interpolating string-like literals count as one
             // operand when inert. When they carry an `Interpolation`
             // child the inner scalar / array / hash variables are
@@ -279,9 +365,13 @@ impl Getter for PerlCode {
                     })
             }
             // role-bypass: allow(StringLit) — the literal's operand depends on interpolation
-            P::StringDoubleQuoted | P::StringQqQuoted | P::BacktickQuoted
-            | P::CommandQxQuoted | P::HeredocBodyStatement
-            | P::PatternMatcher | P::WordListQw => {
+            P::StringDoubleQuoted
+            | P::StringQqQuoted
+            | P::BacktickQuoted
+            | P::CommandQxQuoted
+            | P::HeredocBodyStatement
+            | P::PatternMatcher
+            | P::WordListQw => {
                 Self::string_operand_type(node, crate::roles::perl::string_lit::WRAPS)
             }
             _ => TokenRole::Unknown,
