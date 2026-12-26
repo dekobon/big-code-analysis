@@ -3871,14 +3871,14 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "r09_control_d",
         b"1;\n\x04\n=pod\n\nd\n\n=cut\n",
-        [7, 2, 1, 5, 0, 5],
-        &[2, 3, 4, 5, 6],
+        [7, 5, 1, 0, 2, 0],
+        &[],
     ),
     (
         "r10_control_z",
         b"1;\n\x1a\n=pod\n\nd\n\n=cut\n",
-        [7, 2, 1, 5, 0, 5],
-        &[2, 3, 4, 5, 6],
+        [7, 5, 1, 0, 2, 0],
+        &[],
     ),
     (
         "r11_format_at_opener",
@@ -3895,8 +3895,8 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "r13_error_between",
         b"=pod\n\nx\n\n=cut\n}}}}\n=pod\n\ny\n\n=cut\n",
-        [11, 1, 0, 10, 0, 10],
-        &[0, 1, 2, 3, 4, 6, 7, 8, 9, 10],
+        [11, 4, 0, 5, 2, 5],
+        &[0, 1, 2, 3, 4],
     ),
     (
         "f01_named",
@@ -4134,8 +4134,8 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "h02_in_string_reference",
         b"my $s = \"${\\ <<EOT }\";\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-        [8, 3, 2, 5, 0, 5],
-        &[1, 2, 3, 4, 5],
+        [8, 8, 2, 0, 0, 0],
+        &[],
     ),
     (
         "h03_in_qq",
@@ -4507,7 +4507,7 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "t10_heredoc_continues",
         b"my %h = (a => <<EOT,\n=pod\n\nd\n\n=cut\nEOT\n  b => 2);\nprint \"MARK\";\n",
-        [9, 7, 0, 0, 2, 0],
+        [9, 7, 1, 0, 2, 0],
         &[],
     ),
     (
@@ -4880,8 +4880,8 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
         "q19_division",
         b"my $z = time / 2; my $s = \"/; 1; \"; my $u = \";\n=pod\n\nd\n\n=cut\n\";\n# \
           \"\nprint \"MARK\";\n",
-        [9, 4, 4, 5, 0, 5],
-        &[1, 2, 3, 4, 5],
+        [9, 8, 4, 1, 0, 0],
+        &[],
     ),
     (
         "q20_old_separator",
@@ -5017,11 +5017,10 @@ fn documentation_perl_source_and_loc_views_are_independent() {
         assert_eq!(counters(), collected, "{name}");
     }
     // expected: over the 261 sources, 93 blocks are documents, 87 of them with a
-    // complete text (five have pending text, one is no UTF-8). The reader's own
-    // tests withhold 29 blocks and the rules for literal text 92; five documents have
-    // pending text, 12 data sections are reported, and 10 files are marked for POD
-    // that the grammar may hide: 148 assessments.
-    assert_eq!((documents, texts, pending), (93, 87, 148));
+    // complete text (five have pending text, one is no UTF-8). The new grammar
+    // recognizes some former hidden POD, and absorbs other blocks into literals.
+    // The 146 assessments include withheld blocks and pending occurrences.
+    assert_eq!((documents, texts, pending), (93, 87, 146));
 }
 
 /// Every Tcl source of the Ruff documentation tests of the AST crate, with the tuple
