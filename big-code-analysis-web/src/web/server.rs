@@ -393,3 +393,7 @@ fn serve(
 )]
 #[path = "server_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "perl_scanner_tests.rs"]
+mod perl_scanner_tests;
