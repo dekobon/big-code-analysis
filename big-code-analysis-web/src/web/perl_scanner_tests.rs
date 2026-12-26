@@ -7,11 +7,12 @@ use super::*;
 async fn perl_scanner_requests_answer_and_leave_ping_available() {
     let config = web::Data::new(ParseConfig {
         timeout: None,
-        semaphore: Arc::new(Semaphore::new(4)),
+        semaphore: Arc::new(Semaphore::new(1)),
         orphaned_tasks: Arc::new(AtomicUsize::new(0)),
         max_orphaned_tasks: 64,
         max_body_size: 4 * 1024 * 1024,
     });
+    let permits = Arc::clone(&config.semaphore);
     let app = test::init_service(App::new().app_data(config).configure(configure_routes)).await;
     let word = "A".repeat(1100);
     let cases = [
@@ -31,6 +32,7 @@ async fn perl_scanner_requests_answer_and_leave_ping_available() {
         let body: Value = test::read_body_json(response).await;
         assert_eq!(body["id"], "perl-scanner");
         assert_eq!(body["root"]["type"], "source_file", "{body}");
+        assert_eq!(permits.available_permits(), 1);
 
         let request = test::TestRequest::get().uri("/v1/ping").to_request();
         let response = test::call_service(&app, request).await;
@@ -52,6 +54,7 @@ async fn perl_scanner_requests_answer_and_leave_ping_available() {
     assert_eq!(body["id"], "perl-heredoc");
     assert_eq!(body["root"]["metrics"]["loc"]["cloc"], 1);
     assert_eq!(body["root"]["metrics"]["loc"]["lloc"], 3);
+    assert_eq!(permits.available_permits(), 1);
 
     let request = test::TestRequest::get().uri("/v1/ping").to_request();
     let response = test::call_service(&app, request).await;

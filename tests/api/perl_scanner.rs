@@ -96,10 +96,15 @@ fn mixed_heredocs_leave_following_code_and_comment_visible() {
 #[cfg(feature = "perl")]
 #[test]
 fn each_heredoc_uses_its_own_indentation_flag() {
+    // The grammar includes the indentation in the terminator's byte range.
     for (prefix, ends) in [
         ("<<~A;\nA\n<<~B;\n B\n", &["A", " B"][..]),
         ("<<~A;\n A\n<<B;\n B\nB\n", &[" A", "B"][..]),
         ("<<A;\nA\n<<~B;\n B\n<<C;\n C\nC\n", &["A", " B", "C"][..]),
+        (
+            "<<A;\nfirst\nA\n<<~'B';\n    one\n  two\n  B\n",
+            &["A", "  B"][..],
+        ),
     ] {
         let code = format!("{prefix}# comment\n1;\n");
         let ast = parse(&code);
@@ -121,31 +126,72 @@ fn each_heredoc_uses_its_own_indentation_flag() {
 #[cfg(feature = "perl")]
 #[test]
 fn queued_heredocs_survive_incremental_reparse() {
-    // Issue #2017: restoring queued scanner state lost the second terminator.
-    let original = "print <<A, <<B;\na\nA\nb\nB\n# comment\n1;\n";
-    let edited = "print <<A, <<B;\nxy\nA\nb\nB\n# comment\n1;\n";
+    // Replace `|` with one byte, then edit it to two. Exercise both the full
+    // queue and the remaining record after the first terminator (#2017).
+    for (fixture, interpolation) in [
+        ("print <<A, <<B;\n|\nA\nb\nB\n", None),
+        (
+            "print <<'A', <<~\"B\";\n$first\nA\n    | $second\n  B\n",
+            Some("$second"),
+        ),
+        (
+            "print <<A, <<~'B';\n$first\nA\n    | $second\n  B\n",
+            Some("$first"),
+        ),
+    ] {
+        let (edited, incremental) = reparse_heredoc(fixture);
+        let second_end = edited.rfind('B').expect("second terminator");
+        let node = incremental
+            .root_node()
+            .descendant_for_byte_range(second_end, second_end + 1)
+            .expect("second terminator in tree");
+        assert_eq!(node.kind(), "heredoc_end_identifier");
+        assert_eq!(incremental.root_node().end_byte(), edited.len());
+        let interpolated = big_code_analysis::Node::from_tree_sitter(incremental.root_node())
+            .preorder()
+            .filter(|node| node.kind() == "interpolation")
+            .map(|node| node.utf8_text(edited.as_bytes()).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(interpolated, interpolation.as_slice(), "{fixture}");
+        let ast = parse(&edited);
+        let metrics = ast.metrics(MetricsOptions::default()).expect("metrics");
+        let loc = &metrics.metrics.loc;
+        assert_eq!(
+            (loc.sloc(), loc.ploc(), loc.lloc(), loc.cloc(), loc.blank()),
+            (7, 6, 2, 1, 0)
+        );
+    }
+}
+
+#[cfg(feature = "perl")]
+fn reparse_heredoc(fixture: &str) -> (String, tree_sitter::Tree) {
+    let (before, after) = fixture.split_once('|').unwrap();
+    let original = format!("{before}a{after}# comment\n1;\n");
+    let edited = format!("{before}xy{after}# comment\n1;\n");
+    let row = before.matches('\n').count();
+    let column = before.rsplit_once('\n').unwrap().1.len();
     let mut parser = tree_sitter::Parser::new();
     parser
         .set_language(&LANG::Perl.tree_sitter_language().expect("Perl enabled"))
         .expect("set language");
-    let mut tree = parser.parse(original, None).expect("initial parse");
+    let mut tree = parser.parse(&original, None).expect("initial parse");
     assert!(
         !tree.root_node().has_error(),
         "{}",
         tree.root_node().to_sexp()
     );
     tree.edit(&tree_sitter::InputEdit {
-        start_byte: 16,
-        old_end_byte: 17,
-        new_end_byte: 18,
-        start_position: tree_sitter::Point::new(1, 0),
-        old_end_position: tree_sitter::Point::new(1, 1),
-        new_end_position: tree_sitter::Point::new(1, 2),
+        start_byte: before.len(),
+        old_end_byte: before.len() + 1,
+        new_end_byte: before.len() + 2,
+        start_position: tree_sitter::Point::new(row, column),
+        old_end_position: tree_sitter::Point::new(row, column + 1),
+        new_end_position: tree_sitter::Point::new(row, column + 2),
     });
     let incremental = parser
-        .parse(edited, Some(&tree))
+        .parse(&edited, Some(&tree))
         .expect("incremental parse");
-    let fresh = parser.parse(edited, None).expect("fresh parse");
+    let fresh = parser.parse(&edited, None).expect("fresh parse");
     assert!(
         !fresh.root_node().has_error(),
         "{}",
@@ -155,18 +201,5 @@ fn queued_heredocs_survive_incremental_reparse() {
     assert_eq!(fresh_sexp.matches("heredoc_body_statement").count(), 2);
     assert_eq!(fresh_sexp.matches("heredoc_end_identifier").count(), 2);
     assert_eq!(incremental.root_node().to_sexp(), fresh_sexp);
-    let second_end = edited.rfind('B').expect("second terminator");
-    let node = incremental
-        .root_node()
-        .descendant_for_byte_range(second_end, second_end + 1)
-        .expect("second terminator in tree");
-    assert_eq!(node.kind(), "heredoc_end_identifier");
-    assert_eq!(incremental.root_node().end_byte(), edited.len());
-    let ast = parse(edited);
-    let metrics = ast.metrics(MetricsOptions::default()).expect("metrics");
-    let loc = &metrics.metrics.loc;
-    assert_eq!(
-        (loc.sloc(), loc.ploc(), loc.lloc(), loc.cloc(), loc.blank()),
-        (7, 6, 2, 1, 0)
-    );
+    (edited, incremental)
 }
