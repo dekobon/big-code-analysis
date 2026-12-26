@@ -26,6 +26,12 @@ for historical reference.
 
 ### Changed
 
+- The `perl` feature now uses [`dekobon-tree-sitter-perl` 2.0.0](https://crates.io/crates/dekobon-tree-sitter-perl/2.0.0).
+  Perl syntax trees and numeric node IDs change. Comparisons bind before
+  logical operators and ternaries, and the grammar recognizes `and`,
+  `not` and dash-prefixed hash keys (#1570, #1571). Repeated `-and =>`
+  and `-not =>` pairs no longer take quadratic time to parse (#1940).
+
 - **(breaking), deferred to the next major (3.0):** the MI of a space
   with no code will serialize as `null` (an omitted key in TOML)
   instead of `0.0`. Throughout `2.x` the serialized value stays `0.0`;
@@ -35,6 +41,14 @@ for historical reference.
   only because the wire cannot yet say "empty". (#1621)
 
 ### Fixed
+
+- Perl `require` expressions now expose their statement modifiers and
+  logical operators to ABC, cognitive and cyclomatic complexity (#1917).
+- Perl now recognizes an indented heredoc after a plain one. LOC counts
+  the code and comments after the second terminator again (#2017).
+  None of the 1,145 Perl source files checked in the Perl 5.34.0 core
+  library contained `<<~`, so that sample cannot establish how often
+  the fix changes metrics in projects that use indented heredocs.
 
 - The opt-in Mozilla C++ grammar now discards invalid saved raw-string
   delimiters when restoring parser state. This backports

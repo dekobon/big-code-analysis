@@ -663,7 +663,7 @@ impl NArgs for PerlCode {
             return;
         }
 
-        // Every anonymous sub reads 0 today: tree-sitter-perl 1.1.2 parses
+        // Every anonymous sub reads 0 today: the Perl grammar parses
         // its signature inside an `ERROR` node
         // (`anonymous_function → sub → ERROR → function_signature`), so
         // `perl_signature` finds nothing among the direct children.
@@ -2762,8 +2762,7 @@ mod tests {
         );
     }
 
-    /// Upstream-grammar limitation, deliberately pinned: tree-sitter-perl
-    /// 1.1.2 parses an anonymous sub's signature inside an `ERROR` node,
+    /// The Perl grammar parses an anonymous sub's signature inside an `ERROR` node,
     /// so a signature-carrying closure counts 0. A grammar bump that fixes
     /// the parse should fail this test rather than shift metrics silently.
     #[cfg(feature = "perl")]
