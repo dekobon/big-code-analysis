@@ -935,9 +935,26 @@ fn perl_bareword_outside_a_key_keeps_its_call() {
     }
 }
 
-/// A file whose tail fails to parse leaves every key, chain and sign in
-/// it a direct child of one flat `ERROR` root, and the key and misparse
-/// lookups ask for a sibling in that `ERROR` once per child. Both walks
+/// The repeated keys in #1940 used to put each fat comma in an `ERROR`.
+/// Check the complete key sequence independently of the scaling measurement.
+#[cfg(feature = "perl")]
+#[test]
+fn perl_repeated_dash_keywords_parse_as_whole_keys() {
+    for key in ["-and", "-not", "-foo"] {
+        let source = format!("$x = {}1;\n", format!("{key} => ").repeat(500));
+        let ast = Ast::parse(Source::new(LANG::Perl, source.as_bytes())).unwrap();
+        let root = ast.root_node();
+        assert!(!root.has_error(), "{key}");
+        let pairs = root.preorder().filter_map(|node| match node.kind() {
+            "dash_bareword" | "fat_comma" => Some(node.utf8_text(source.as_bytes()).unwrap()),
+            _ => None,
+        });
+        assert!(pairs.eq([key, "=>"].into_iter().cycle().take(1000)), "{key}");
+    }
+}
+
+/// A file whose tail fails to parse leaves the bareword keys under a
+/// flat `ERROR` root. Each key lookup needs the next sibling. Both walks
 /// lend the `SiblingCache` that answers them from the children they
 /// recorded rather than by a scan from the `ERROR`'s start (#1584); a
 /// walk that stopped recording trips the debug assertion in the lookup
