@@ -4833,7 +4833,7 @@ mod tests {
 
     /// The other branch of the delimiter guard (#1312): a `/` whose
     /// parent is no `pattern_matcher` falls through to the operator arm
-    /// and bills. tree-sitter-perl 1.1.2 spells `/` only as the bare
+    /// and bills. The Perl grammar spells `/` only as the bare
     /// pattern's two delimiters (division emits no token, as the test
     /// above pins), so no valid Perl reaches that branch and only a
     /// recovery tree shows it. `$s =~ /abc` never closes its pattern,
@@ -5138,14 +5138,14 @@ mod tests {
     #[cfg(feature = "perl")]
     const PERL_NAME_WRAPPER_PAIRINGS: [(Perl, Perl); 10] = [
         (Perl::PackageName, Perl::Identifier),
-        (Perl::PackageName, Perl::ScalarVariable),
+        (Perl::PackageName, Perl::ScalarVariable3),
         (Perl::PackageName, Perl::ArrayVariable),
         (Perl::PackageName, Perl::HashVariable),
-        (Perl::PackageName, Perl::SpecialScalarVariable),
+        (Perl::PackageName, Perl::SpecialScalarVariable4),
         (Perl::PackageName, Perl::Typeglob),
         (Perl::PackageName, Perl::PackageVariable),
         (Perl::PackageVariable, Perl::PackageName),
-        (Perl::PackageVariable, Perl::ScalarVariable),
+        (Perl::PackageVariable, Perl::ScalarVariable3),
         (Perl::Typeglob, Perl::Identifier),
     ];
 

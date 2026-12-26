@@ -532,9 +532,9 @@ Read it as follows.
 | `loc/python-long-bare-run-blank` | Python | width | the Blank class of the same run, whose head reads no sibling (#1819) | linear |
 | `loc/python-separated-bare-runs` | Python | width | separate bare runs inside one parenthesised bare string's parentheses, each asking whether it is on the string's line — the parenthesis's answer, memoised per parenthesis under `NodeQuestion::BareStringParenthesisLine` rather than found from each run through the siblings before it (#1819) | linear |
 | `loc/python-bare-runs-before-string` | Python | width | the same question asked by runs *before* the string, where the parenthesis's own descent to its value crosses the whole prefix of `\` runs and comments; 2.08 with the memo and the `BareStringClimb` fold disabled, 1.02 with them (#1830) | linear |
-| `halstead/perl-dash-keys` | Perl | width | the dash-key workaround's `=>` lookup per key (#1545) | linear |
+| `halstead/perl-dash-keys` | Perl | width | reading dash-prefixed keys in a wide argument list (#1545) | linear |
 | `abc/perl-bareword-keys` | Perl | width | the bareword-key workaround's `=>` lookup per key (#1572) | linear |
-| `abc/perl-nested-signed-keys` | Perl | depth | the ABC value peel's `-and` / `-not` sign test, handed the `-`'s parent rather than a chain to climb (#1603) | linear |
+| `abc/perl-nested-signed-keys` | Perl | depth | classifying spaced signed keys in nested calls (#1603) | linear |
 | `halstead/kotlin-short-interpolations` | Kotlin | width | the `$name` test's previous-token lookup in one string (#1584) | linear |
 | `halstead/kotlin-noinline-params` | Kotlin | width | the modifier recovery guard's next-token lookup (#1558) | linear |
 | `abc/perl-pattern-list` | Perl | width | ABC's pattern-role climb through `( … )` (#1467) | linear |
@@ -548,11 +548,11 @@ Read it as follows.
 | `cyclomatic/cpp-and-chain` | C++ | depth | the `&&` / `||` applied-operator gate (#1533) | linear |
 | `cognitive/cpp-and-chain` | C++ | depth | the boolean-sequence arm on the same chain (#1533) | linear |
 | `abc/cpp-and-chain` | C++ | depth | ABC's chain arm on the same chain (#1533) | linear |
-| `abc/perl-or-chain` | Perl | depth | the misparse check's spine climb (#1273) | linear |
-| `abc/perl-misparsed-comparison` | Perl | depth | the same climb on a chain the misparse absorbed (#1273) | linear |
-| `abc/perl-and-statements` | Perl | width | the misparse check's operator lookup in a block (#1273) | linear |
-| `abc/perl-error-tail` | Perl | width | the binding, bareword-key and misparse lookups under a flat `ERROR` root (#1540, #1584) | linear |
-| `halstead/perl-error-tail-keys` | Perl | width | the key and sign lookups under the same `ERROR` (#1584) | linear |
+| `abc/perl-or-chain` | Perl | depth | scoring left-nested logical expressions (#1273) | linear |
+| `abc/perl-misparsed-comparison` | Perl | depth | scoring a logical chain starting with a comparison (#1570) | linear |
+| `abc/perl-and-statements` | Perl | width | scoring independent logical expressions in one block (#1273) | linear |
+| `abc/perl-error-tail` | Perl | width | binding and bareword-key lookups under a flat `ERROR` root (#1540, #1584) | linear |
+| `halstead/perl-error-tail-keys` | Perl | width | dash keys and incomplete expressions under the same `ERROR` (#1584) | linear |
 | `nexits/perl-error-tail-keys` | Perl | width | nexits' `die` / `exit` key lookup under the same `ERROR` (#1585) | linear |
 | `count/perl-error-tail-calls` | Perl | width | the `call` filter's bareword-key lookup under the same `ERROR`, on the `find` / `count` walk (#1580) | linear |
 | `cognitive/bash-test-connective-run` | Bash | depth | the comparison-run end of a `[ … -o … ]` test (#1536) | linear |

@@ -1,17 +1,10 @@
 //! An auto-quoted `and` or `not` key scores like any other key, and the
 //! `and` and `not` operators still score as operators (#1539, #1541).
-//! The same holds for a `-bareword` key and the file tests the grammar
-//! mistakes it for (#1545), and for every other bareword key, which the
-//! grammar reads as a call (#1572).
+//! Dash-prefixed keys must also stay distinct from file tests (#1545)
+//! and ordinary bareword keys from calls (#1572).
 //!
 //! Perl quotes a bareword before `=>` and alone in a hash subscript, so
 //! `$h{and}` and `(not => 1)` hold a string key and no operator.
-//! tree-sitter-perl 1.1.2 lexes either bareword as the keyword anyway,
-//! and every metric that keys on the token scored an operator, or a
-//! decision, that is not there. `lang_helpers::perl::perl_and_is_operator`
-//! and `perl_not_is_key` tell the two apart; these tests pin the metrics,
-//! not the error tree the grammar builds around the key
-//! (grammar-dispatch §6).
 //!
 //! Every row pairs its fixture with a twin that spells the same program
 //! without the keyword token — an `or` key, which the grammar reads as a
@@ -152,12 +145,6 @@ fn perl_and_key_scores_like_an_or_key() {
 /// A list holding an `and` key, assigned in a condition, is one
 /// truthiness test: the slot evaluates to the list's last element, so
 /// it pays one condition like any other value.
-///
-/// This row guards cyclomatic, cognitive and Halstead, but not ABC. The
-/// ABC count comes out at 1 whether or not the `and` gate in
-/// `perl_is_logical_chain` holds. Without the gate, the slot takes the
-/// key for a chain and scores 0, and the chain walk then pays the 1 the
-/// slot dropped. `perl_and_key_scores_like_an_or_key` guards that gate.
 #[cfg(feature = "perl")]
 #[test]
 fn perl_and_key_in_a_condition_slot_pays_the_slot() {
@@ -169,8 +156,8 @@ fn perl_and_key_in_a_condition_slot_pays_the_slot() {
 }
 
 /// A real low-precedence `and` keeps scoring as `&&` does — alone,
-/// chained, after `not`, and inside the comparison and ternary shapes
-/// the #1273 workaround climbs. Halstead is left out: `and` and `&&`
+/// chained, after `not`, and alongside comparisons and ternaries
+/// (#1273). Halstead is left out: `and` and `&&`
 /// are distinct operators, and the ternary twin needs parentheses.
 #[cfg(feature = "perl")]
 #[test]
@@ -316,7 +303,7 @@ fn perl_not_key_scores_like_an_or_key() {
 /// A real `not` keeps scoring as `!` does, in all four metrics: alone,
 /// in a condition, applied to a list, as a call argument the negation
 /// proves boolean, ahead of a low-precedence `and`, and as the value of
-/// a `not` key, where the key's recovery node sits one level up. `not`
+/// a `not` key. `not`
 /// and `!` are distinct operators, but each fixture spells only one of
 /// them, so the Halstead counts agree too.
 #[cfg(feature = "perl")]
@@ -496,14 +483,8 @@ const DASH_KEY_ROWS: [(&str, &str, [u64; 4], Halstead); 20] = [
 ];
 
 /// Each `-bareword` key below scores exactly as its quoted twin does, in
-/// all four metrics (#1545). tree-sitter-perl reads `-foo` as the file
-/// test `-f` on a bareword `oo`, `-x => 1` as the file test `-x`
-/// swallowing the `=>`, and `-not` as a `-` applied to the keyword.
-/// Before the fix each `-foo` billed the operand `oo` and an ABC branch
-/// for calling it, and each `-not` / `-and` billed a `-` operator. A key
-/// whose letter is no file-test letter (`-name`) parses as a `-` applied
-/// to a bareword instead, and is pinned by
-/// `perl_bareword_key_scores_like_its_quoted_twin`.
+/// all four metrics (#1545). The old grammar split `-foo` into the file
+/// test `-f` and a call to `oo`, and treated `-not` as a negation.
 ///
 /// The rows pairing a key with a second key equal to the misparsed
 /// word (`ext`, `not`) or to itself (`-x` twice) pin the operand's
@@ -534,10 +515,8 @@ fn perl_dash_key_scores_like_its_quoted_twin() {
 /// itself or with a plain word, which pins that the key is not spelled
 /// as the word after it, nor as the pair it swallowed; spelled as the
 /// sign alone, every key there still makes one entry. Here the keys
-/// differ after the sign: two word forms in one list (`-text` and
-/// `-foo`, each a file test on the rest of its word), and two exact
-/// file tests in two lists (`-x` and `-e`, each swallowing its `=>`
-/// and value).
+/// differ after the sign: `-text` and `-foo` in one list, and `-x`
+/// and `-e` in separate lists.
 #[cfg(feature = "perl")]
 #[test]
 fn perl_distinct_dash_keys_are_distinct_operands() {
@@ -615,8 +594,8 @@ fn perl_spaced_dash_key_keeps_its_sign() {
 /// Across a newline, or a comment, which runs to one, `-f` stays the
 /// file test on `$_`: executed, `(-f # c⏎ => 7)` and `(-f⏎ => 7)` both
 /// yield `(undef, 7)`, where `(-f \t => 7)` yields `("-f", 7)`. The
-/// grammar recovers the same `ERROR` around the `=>` in every spelling,
-/// and #1545 billed each as the key `-f`. Each row's twin is the program
+/// old grammar recovered the same `ERROR` around the `=>` in every spelling.
+/// Each row's twin is the program
 /// Perl runs: the comma list for a file test, the quoted key otherwise.
 /// A `-foo` key is quoted either way — `-foo` is the string `"-foo"`
 /// whether or not the `=>` quotes it — so its commented and
@@ -879,9 +858,8 @@ const BAREWORD_KEY_ROWS: [(&str, &str, [u64; 4], Halstead); 23] = [
 ];
 
 /// Each bareword key below scores exactly as its quoted twin does, in
-/// all four metrics (#1572). tree-sitter-perl reads `name` before `=>`
-/// as a call of `name`, and `-name` there or alone in a subscript as a
-/// `-` applied to that call. Before the fix each key scored an ABC
+/// all four metrics (#1572). The grammar still reads `name` before `=>`
+/// as a call of `name`. Before the fix each key scored an ABC
 /// branch, and each `-name` billed a `-` operator and the unsigned
 /// operand `name`. Cyclomatic and cognitive were never affected, which
 /// the decision columns pin.
@@ -1141,7 +1119,12 @@ fn perl_bareword_key_is_no_call_1580() {
         ("my %h = (Foo::Bar => 1);", "my %h = (Foo::Bar() => 1);", 1),
         (
             "my %h = (-foo::bar => 1);",
+            "my %h = ('-foo::bar' => 1);",
+            0,
+        ),
+        (
             "my %h = (-foo::bar() => 1);",
+            "my %h = (foo::bar() => 1);",
             1,
         ),
         ("my %h = (name() => 1);", "my %h = (name(1) => 1);", 1),
@@ -1158,17 +1141,19 @@ fn perl_bareword_key_is_no_call_1580() {
 
 #[cfg(feature = "perl")]
 #[test]
-fn perl_negated_qualified_calls_keep_their_operand_names() {
+fn perl_qualified_dash_keys_keep_their_whole_spelling() {
+    // With no visible sub declaration, `perl -MO=Deparse` gives two
+    // literal keys. The former grammar split `-foo` into `-f` and `oo`.
     let source = "my %h = (-foo::bar => 1, -foo::baz => 2);";
     let ast = Ast::parse(Source::new(LANG::Perl, source.as_bytes())).expect("perl is enabled");
-    assert_eq!(ast.count(&["call".to_owned()]).0, 2);
+    assert_eq!(ast.count(&["call".to_owned()]).0, 0);
     let metrics = ast
         .metrics(MetricsOptions::default())
         .expect("metrics has a root");
-    assert_eq!(metrics.metrics.abc.branches_sum(), 2);
-    assert_eq!(metrics.metrics.halstead.unique_operands(), 6);
+    assert_eq!(metrics.metrics.abc.branches_sum(), 0);
+    assert_eq!(metrics.metrics.halstead.unique_operands(), 5);
     assert_eq!(
         ast.ops().expect("ops has a root").operands,
-        ["%h", "1", "2", "bar", "baz", "oo"]
+        ["%h", "-foo::bar", "-foo::baz", "1", "2"]
     );
 }
