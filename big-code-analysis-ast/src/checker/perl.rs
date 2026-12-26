@@ -37,7 +37,7 @@ impl Checker for PerlCode {
     impl_row_predicates!(perl, call, is_call, is_call_with_code);
     impl_row_predicates!(perl, string_lit, is_string, is_string_with_code);
 
-    // `NormalComma` (369) is the separator inside a subroutine signature;
+    // `NormalComma` (396) is the separator inside a subroutine signature;
     // the bare `COMMA` (12) it wraps is that node's *child*, so listing
     // only `COMMA` let every signature separator count as a parameter
     // (#1147).

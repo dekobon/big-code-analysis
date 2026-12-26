@@ -678,7 +678,7 @@ const NO_POSITIVE_IN_CORPUS: &[(&str, &str, &str, &str)] = &[
         "Perl",
         "ShortCircuit",
         "unary_expression",
-        "tree-sitter-perl spells a low-precedence `and` as a two-operand `unary_expression` (#1539); none in the fixtures",
+        "tree-sitter-perl spells a low-precedence `and` as a two-operand `unary_expression`; none in the fixtures",
     ),
     (
         "Php",

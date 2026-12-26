@@ -6,9 +6,7 @@
 //! the documentation rows (#1699) are declared.
 
 use crate::lang_helpers::doc_comment::{node_bytes, pod_comment_region};
-use crate::lang_helpers::perl::{
-    perl_and_is_operator, perl_bareword_is_call, perl_bareword_is_key,
-};
+use crate::lang_helpers::perl::{perl_bareword_is_call, perl_bareword_is_key};
 use crate::role_table;
 use crate::{Ancestors, Node, Perl};
 
@@ -20,36 +18,18 @@ fn pod_documents(node: &Node<'_>, code: &[u8]) -> bool {
 }
 
 /// Whether an expression holds one of the `ShortCircuit` payers among
-/// its tokens, with an `and` counted only where it is the operator and
-/// not an auto-quoted key (see `applied_and`).
+/// its tokens. Auto-quoted keys have their own node kind.
 fn short_circuit_operator(node: &Node<'_>) -> bool {
-    node.children().any(|token| {
-        let kind = token.kind_id();
-        if kind == Perl::And as u16 {
-            perl_and_is_operator(&token, node)
-        } else {
-            short_circuit::PAYERS.contains(&kind)
-        }
-    })
-}
-
-/// Whether an `and` token is the operator of its chain rather than an
-/// auto-quoted hash key (`(and => 1)`), which tree-sitter-perl parses
-/// as a `unary_expression` whose first child is the token (#1539).
-fn applied_and<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
-    ancestors
-        .parent(node)
-        .is_some_and(|parent| perl_and_is_operator(node, &parent))
+    node.children()
+        .any(|token| short_circuit::PAYERS.contains(&token.kind_id()))
 }
 
 /// A bareword-only call (`shift`, `time`, …) that is a call: only when
 /// this node is the outermost dispatch site — when the bareword sits
 /// inside one of the argument-bearing wrappers, the outer node is the
-/// call and this child would double it — and not an auto-quoted key
-/// (FIXME(#1571 upstream)): the grammar reads `(name => 1)`, `(-name =>
-/// 1)` and `$h{-name}` as calls of `name`, and `$h{-foo}` as a file test
-/// on a bareword `oo`, where Perl holds a string (#1545, #1572).
-/// `perl_bareword_is_call` reads both off the chain.
+/// call and this child would double it. The grammar still reads some
+/// plain bareword keys before `=>` or inside hash subscripts as calls;
+/// `perl_bareword_is_call` excludes them using the chain.
 fn bareword_is_call<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
     perl_bareword_is_call(node, ancestors)
 }
@@ -67,20 +47,12 @@ fn die_or_exit_not_key<'a>(node: &Node<'a>, code: &[u8], ancestors: Ancestors<'a
     ) && !perl_bareword_is_key(node, ancestors)
 }
 
-/// Whether a `require_statement` carries the `if` modifier: its
-/// `condition` field. The grammar inlines the hidden `_if_simple` rule
-/// into the statement, so `require Foo if $c;` holds the `if` token and
-/// the condition itself, with no `if_simple_statement` between (#1889).
-fn has_condition(node: &Node<'_>) -> bool {
-    node.child_by_field_name("condition").is_some()
-}
-
 role_table! {
     lang: Perl;
     // The grammar spells a call by its argument shape — six
     // `call_expression_*` kinds — plus a method invocation. A bareword
     // call (`foo;`) is the one spelling that is also a hash key
-    // (`{ foo => 1 }`, `-foo`) and the callee of a spaced call, which
+    // (`{ foo => 1 }`, `- foo`) and the callee of a spaced call, which
     // `perl_bareword_is_call` tells apart by the parent and the key
     // position; `NArgs` asks the same question, so the two count the
     // same calls.
@@ -139,15 +111,14 @@ role_table! {
     }
     // `&&` / `||` and the low-precedence `and` / `or`; tree-sitter-perl
     // spells `and` as a two-operand `unary_expression`, so that kind
-    // owns a chain too, and an `and` that is an auto-quoted key pays
-    // nothing (#1539). The defined-or `//` is `NullSafe`'s and `xor`
+    // owns a chain too. The defined-or `//` is `NullSafe`'s and `xor`
     // is `EagerLogical`'s: it does not short-circuit (#1536).
     ShortCircuit {
         owns [
             BinaryExpression(gated_by short_circuit_operator no_chain),
             UnaryExpression(gated_by short_circuit_operator no_chain),
         ]
-        pays [AMPAMP, PIPEPIPE, Or, And gated_by applied_and]
+        pays [AMPAMP, PIPEPIPE, Or, And]
         project "operator"
     }
     // `xor` evaluates both operands, so it is a value as `^` is, not a
@@ -195,20 +166,9 @@ role_table! {
     // $c;`), each its own kind; the modifier's condition is a real
     // branch even though its body is one expression. The owner is the
     // paying node: Perl's cyclomatic counts statements, not keywords.
-    // The `_if_simple` rule (`IfSimple`) is hidden and never emitted:
-    // `if_simple_statement` wraps it everywhere but in a
-    // `require_statement`, which inlines it, so `require Foo if $c;` is
-    // the one modifier with no kind of its own and the statement owns
-    // the branch where it carries the `condition` (#1889). `if` is the
-    // only modifier the grammar gives `require`.
-    // FIXME(#1917 upstream): `require Foo unless $c;` and the `while` /
-    // `until` / `for` spellings are valid Perl that the pin recovers
-    // from through an `ERROR` whose shape follows the condition, so no
-    // kind owns that decision.
     Branch {
         owns [
             IfStatement, UnlessStatement, IfSimpleStatement, UnlessSimpleStatement,
-            RequireStatement(gated_by has_condition no_chain),
         ]
     }
     // `given` / `when` are not productions of the pinned grammar:
@@ -328,14 +288,30 @@ mod tests {
         assert_eq!(paid, ["xor"]);
     }
 
+    #[cfg(feature = "perl")]
+    #[test]
+    fn keyword_keys_do_not_pay_or_open_short_circuit_chains() {
+        let source = b"my %h = (and => 1, not => 2, require => 3);\n\
+                       my $x = $a and $b;\n";
+        let (mut owners, mut payers) = (Vec::new(), Vec::new());
+        for_each_node_with_chain::<PerlCode>(source, |node, chain| {
+            let ancestors = Ancestors::known(chain);
+            if short_circuit::owns(node, source, ancestors) {
+                owners.push(node.kind().to_owned());
+            }
+            if short_circuit::pays_at_leaf(node, source, ancestors) {
+                payers.push(node.utf8_text(source).expect("fixture is UTF-8").to_owned());
+            }
+        });
+        assert_eq!(owners, ["unary_expression"]);
+        assert_eq!(payers, ["and"]);
+    }
+
     /// Every kind the grammar's `node-types.json` gives a `condition`
     /// field, each listed by the row whose consumers read that slot.
-    /// `require_statement` is the one statement-modifier carrier that is
-    /// not a `*_simple_statement`: the grammar inlines the hidden
-    /// `_if_simple` into it, and it scored no decision while no row
-    /// listed it (#1889). A grammar bump that gives another kind the
-    /// field — a modifier inlined into a second statement — must change
-    /// this list and the rows together.
+    /// A grammar bump that gives another kind the field must change
+    /// this list and the rows together. `require_statement` is now
+    /// wrapped in a `single_line_statement` with a distinct modifier.
     // test-lang-gates: hand-written(perl) — reads the grammar crate's
     //     `NODE_TYPES`, which exists only under the `perl` feature
     #[cfg(feature = "perl")]
@@ -352,12 +328,11 @@ mod tests {
             .filter(|node| node["fields"]["condition"].is_object())
             .filter_map(|node| node["type"].as_str())
             .collect();
-        let rows: [(Perl, ListsKind); 13] = [
+        let rows: [(Perl, ListsKind); 12] = [
             (Perl::ElsifClause, else_if::lists_kind),
             (Perl::ForStatement1, r#loop::lists_kind),
             (Perl::IfSimpleStatement, branch::lists_kind),
             (Perl::IfStatement, branch::lists_kind),
-            (Perl::RequireStatement, branch::lists_kind),
             (Perl::TernaryExpression, ternary::lists_kind),
             (Perl::UnlessSimpleStatement, branch::lists_kind),
             (Perl::UnlessStatement, branch::lists_kind),

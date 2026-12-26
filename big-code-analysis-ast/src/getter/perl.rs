@@ -2,10 +2,7 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::lang_helpers::perl::{
-    perl_and_is_operator, perl_bareword_key_sign, perl_dash_signs_key, perl_file_test_is_dash_key,
-    perl_is_dash_key_word, perl_key_is_signed, perl_not_is_key,
-};
+use crate::lang_helpers::perl::{perl_bareword_key_sign, perl_dash_signs_key};
 
 impl Getter for PerlCode {
     // The mapping is the `opens` annotations of `roles/perl.rs`
@@ -67,15 +64,13 @@ impl Getter for PerlCode {
             // The comparison and short-circuit tokens — numeric, string,
             // the bindings and the word forms — sit in this arm for the
             // spellings the `Comparison` / `ShortCircuit` rows' gates
-            // leave out: a readline's `<FH>` brackets, an auto-quoted
-            // `and` key (#1539), a recovered token. Those billed before
-            // the rows existed; the rows pay the applied spellings
-            // through `get_paying_role` (#1695), so for these kinds the
-            // vocabulary is the union of the two. `xor`, the ternary `?`
-            // and the defined-or `//` are not here: the `EagerLogical`,
-            // `Ternary` and `NullSafe` rows pay them ungated; `//=` is
-            // excluded on the last and bills below as the assignment it
-            // is.
+            // leave out, such as a readline's `<FH>` brackets. The rows
+            // pay the applied spellings through `get_paying_role`
+            // (#1695), so the vocabulary is the union of the two.
+            // `xor`, the ternary `?` and defined-or `//` are not here:
+            // the `EagerLogical`, `Ternary` and `NullSafe` rows pay
+            // them ungated; `//=` is excluded on the last and bills
+            // below as an assignment.
             // role-bypass: allow(Comparison, ShortCircuit) — the operator classification of the
             // spellings the rows' gates leave out
             P::EQTILDE | P::BANGTILDE | P::EQEQ | P::BANGEQ | P::LT | P::GT
@@ -107,15 +102,9 @@ impl Getter for PerlCode {
             // shares `TransliterationTrOrY`, so the two fold to one
             // entry, which is what synonyms should do.
             //
-            // Their *literal* pattern and replacement text is
-            // invisible either way: `bca dump` shows `s/a/b/` emitting
-            // only the `s` keyword and its `start` / `separator` /
-            // `end` delimiters, with no content node, so classifying
-            // them as operators loses nothing that treating them as
-            // values would have kept. An *interpolated* `s/$x/$y/` does
-            // emit `Interpolation` children, and those count as
-            // operands under either choice — so the reason for the
-            // split is the semantic one above, not this. `get_operator_id_as_str` below renders them
+            // Their pattern and replacement nodes are not themselves
+            // Halstead operands; interpolation inside them is billed
+            // separately. `get_operator_id_as_str` below renders them
             // `s///` and `tr///` rather than as raw kind names.
             | P::SubstitutionPatternS | P::TransliterationTrOrY
                 => TokenRole::Operator,
@@ -230,9 +219,11 @@ impl Getter for PerlCode {
             // role-bypass: allow(StringLit) — the operand classification of the
             // non-interpolating literals and of the `list_item` the row `wraps`, a
             // projection the row does not answer
-            P::Identifier | P::ScalarVariable | P::ArrayVariable | P::HashVariable
-            | P::PackageVariable | P::SpecialScalarVariable | P::PackageName | P::ModuleName
+            P::Identifier | P::ScalarVariable3 | P::ArrayVariable | P::HashVariable
+            | P::PackageVariable | P::SpecialScalarVariable4
+            | P::PackageName | P::ModuleName
             | P::BarewordImport | P::Typeglob | P::FileHandle | P::ListItem
+            | P::DashBareword | P::DashBareword2 | P::KeywordsInHashKey2
             | P::Integer | P::FloatingPoint | P::ScientificNotation | P::Hexadecimal | P::Octal
             | P::True | P::False
             | P::StringSingleQuoted | P::StringQQuoted
@@ -265,11 +256,11 @@ impl Getter for PerlCode {
             //
             // Sharing the string dispatch is not incidental, which is
             // why the arms are merged rather than duplicated: the bare
-            // form keeps an interpolated variable inside an
-            // unclassified `regex_pattern_content`, but `m/$x/` and
-            // `qr/$x/` emit a real `Interpolation` whose
-            // `scalar_variable` is already counted. A plain operand arm
-            // would score `/$x/` at one operand and `m/$x/` at two —
+            // form keeps interpolated-looking text inside an opaque
+            // `regex_pattern_content`; `m/$x/` and `qr/$x/` emit
+            // `Interpolation` children whose variables are counted
+            // separately. A plain operand arm would score `/$x/` at
+            // one operand and `m/$x/` at two —
             // the very divergence the equality above exists to prevent.
             //
             // `WordListQw` holds classified `ListItem` operands rather
@@ -289,21 +280,10 @@ impl Getter for PerlCode {
         }
     }
 
-    /// Spells a `-bareword` key whole (#1545). A key that is exactly a
-    /// file test (`(-x => 1)`) has swallowed the `=>` and the value into
-    /// its node, so the key is the sign and the word after it; a
-    /// `-and` / `-not` key gets back the sign its `-` token stopped
-    /// billing, spelled the same however the two are spaced, since Perl
-    /// keys `(- not => 1)` as `"-not"` too. The sign is read off the tree
-    /// (`perl_key_is_signed`), not the byte before the key, which can
-    /// equally be an infix `-` or the end of a comment.
-    ///
-    /// Any other `-bareword` key (`(-name => 1)`, `$h{-name}`) bills its
-    /// word spelled from the sign (#1572). That is a source slice, so a
-    /// sign spaced off its word (`(- name => 1)`, rare) keeps the space,
-    /// and a comment between the two (`(- # c⏎ name => 1)`) is carried
-    /// along in it: one operand, distinct from `name`, but not merged
-    /// with `-name`, and listed by `bca ops` as written.
+    /// Spells a spaced or comment-separated `- name` key as one operand.
+    /// Contiguous dashed keys have their own `dash_bareword` node and
+    /// already carry the complete spelling. A comment between a sign
+    /// and a plain bareword remains part of its source-slice identity.
     fn get_operand_id<'a>(
         node: &Node<'a>,
         code: &'a [u8],
@@ -318,10 +298,6 @@ impl Getter for PerlCode {
                     .count();
                 &code[start..=start + word]
             }
-            // role-bypass: allow(ShortCircuit) — naming: how an auto-quoted `and` key spells
-            // its operand, not whether the token is an operator
-            Perl::And if perl_key_is_signed(node, ancestors) => b"-and",
-            Perl::Not if perl_key_is_signed(node, ancestors) => b"-not",
             Perl::Identifier => perl_bareword_key_sign(node, ancestors)
                 .map_or(&code[start..end], |dash| &code[dash.start_byte()..end]),
             _ => &code[start..end],
@@ -355,61 +331,11 @@ impl Getter for PerlCode {
     }
 }
 
-/// The role of a token tree-sitter-perl 1.1.2 misparses inside an
-/// auto-quoted hash key, or `None` for any other token. Perl quotes a
-/// bareword before `=>` and alone in a hash subscript, keywords and a
-/// leading `-` included, and the grammar reads some of those keys as
-/// operators. Every arm is an upstream workaround; drop each with its
-/// issue once the pin carries the fix.
+/// The sign of a spaced or comment-separated hash key belongs to its
+/// operand spelling, not to the operator vocabulary.
 fn auto_quoted_key_role<'a>(node: &Node<'a>, ancestors: Ancestors<'a, '_>) -> Option<TokenRole> {
-    use Perl as P;
-
     let role = match node.kind_id().into() {
-        // FIXME(#1539 upstream): an auto-quoted `and` key (`$h{and}`,
-        // `(and => 1)`) lexes as the operator keyword. It is a
-        // string key, so it bills what `$h{or}` bills: the
-        // `identifier` operand the grammar gives every other
-        // bareword key. The `ShortCircuit` row's `applied_and` gate is
-        // what leaves it to this arm.
-        // role-bypass: allow(ShortCircuit) — the operand classification of the spelling the row's
-        // `applied_and` gate leaves out
-        P::And
-            if !ancestors
-                .parent(node)
-                .is_some_and(|parent| perl_and_is_operator(node, &parent)) =>
-        {
-            TokenRole::Operand
-        }
-        // FIXME(#1541 upstream): the same for an auto-quoted `not`
-        // key (`$h{not}`, `(not => 1)`); see `perl_not_is_key`.
-        P::Not
-            if ancestors
-                .parent(node)
-                .is_some_and(|parent| perl_not_is_key(node, &parent)) =>
-        {
-            TokenRole::Operand
-        }
-        // FIXME(#1545 upstream): a `-bareword` key (`$h{-foo}`,
-        // `(-text => 1)`) lexes as a file test on the rest of the
-        // word. It is one string key, so the test node bills it as
-        // one operand spelling the whole key, and the word inside
-        // bills nothing. A `-and` / `-not` key splits instead into
-        // a `-` and the keyword, which the arms above bill as the
-        // key, and any other `-bareword` key (`(-name => 1)`) into a
-        // `-` and a bareword call, whose `identifier` bills the key
-        // (#1572, the local workaround for upstream #1571); in both
-        // the `-` is part of the key and bills nothing. See
-        // `perl_file_test_is_dash_key` and `perl_bareword_is_key`.
-        P::FileHandleOperator if perl_file_test_is_dash_key(node, ancestors) => TokenRole::Operand,
-        P::Identifier
-            if ancestors
-                .iter(node)
-                .next()
-                .is_some_and(|(word, above)| perl_is_dash_key_word(&word, above)) =>
-        {
-            TokenRole::Unknown
-        }
-        P::DASH if perl_dash_signs_key(node, ancestors) => TokenRole::Unknown,
+        Perl::DASH if perl_dash_signs_key(node, ancestors) => TokenRole::Unknown,
         _ => return None,
     };
     Some(role)
