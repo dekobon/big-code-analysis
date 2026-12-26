@@ -99,13 +99,8 @@ jobs:
         with:
           tool: cargo-fuzz
 
-      # LSan matches a `leak:` suppression against the *symbolized*
-      # stack, so with no symbolizer reachable every entry in
-      # fuzz/lsan-suppressions.txt silently stops applying and the known
-      # tree-sitter-perl leak fails the run. That is not theoretical —
-      # it is how this job first went red while passing locally, where
-      # the distro ships `/usr/bin/llvm-symbolizer`. `rustup component
-      # add llvm-tools` does not provide one.
+      # Sanitizer reports and symbol-specific suppressions require
+      # llvm-symbolizer. `rustup component add llvm-tools` omits it.
       #
       # The runner image carries versioned copies under
       # `/usr/lib/llvm-*/bin`, which the Makefile resolver finds, so the

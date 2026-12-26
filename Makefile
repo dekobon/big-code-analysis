@@ -1615,34 +1615,17 @@ FUZZ_HOST_TRIPLE = $(shell rustc -vV | sed -n 's/^host: //p')
 FUZZ_CC_ENV = CFLAGS_$(subst -,_,$(FUZZ_HOST_TRIPLE))="$(FUZZ_SAN_FLAGS)" \
 	  CXXFLAGS_$(subst -,_,$(FUZZ_HOST_TRIPLE))="$(FUZZ_SAN_FLAGS)"
 
-# Leak detection stays ON. The one entry in the suppressions file is a
-# leak we found, measured, and cannot fix from here (it is upstream in
-# tree-sitter-perl); suppressing it by symbol rather than passing
-# `-detect_leaks=0` keeps every *other* leak on the Perl path fatal. The
-# file documents each entry — read it before adding one.
-#
-# A `leak:` entry names a *function*, and LSan matches it against the
-# symbolized stack — so with no symbolizer reachable it matches nothing,
-# every suppression silently stops applying, and the known leak becomes
-# a fatal error. That is not hypothetical: it is how this first ran red
-# in CI while passing locally, because this distro ships
-# `/usr/bin/llvm-symbolizer` and the runner image only has the versioned
-# copies under `/usr/lib/llvm-*/bin`. Note `rustup component add
-# llvm-tools` does *not* provide one, despite shipping the rest of the
-# LLVM binutils.
-#
-# Resolved rather than assumed, newest first, and the run recipes refuse
-# to start without it — a silently-inapplicable suppression is precisely
-# the failure this comment exists to prevent.
+# Keep leak detection on and require symbolized stacks for diagnostics
+# and any symbol-specific LSan suppressions. CI may have only a versioned
+# llvm-symbolizer under /usr/lib/llvm-*/bin.
 FUZZ_SYMBOLIZER = $(shell command -v llvm-symbolizer 2>/dev/null || \
 	  ls -1 /usr/lib/llvm-*/bin/llvm-symbolizer 2>/dev/null | sort -V | tail -1)
 FUZZ_RUN_ENV = LSAN_OPTIONS="suppressions=$(BASE_DIR)fuzz/lsan-suppressions.txt" \
 	  ASAN_SYMBOLIZER_PATH="$(FUZZ_SYMBOLIZER)"
 
-# Fail with the reason rather than with an unsuppressed leak report.
 # One line, not a `define`: a multi-line define carries embedded newlines
 # that break the `\`-continued `if` block each recipe splices it into.
-FUZZ_REQUIRE_SYMBOLIZER = if [ -z "$(FUZZ_SYMBOLIZER)" ]; then echo "no llvm-symbolizer found; LSan cannot match the entries in fuzz/lsan-suppressions.txt, so the known tree-sitter-perl leak would be reported as a failure. Install one (Debian/Ubuntu: 'apt-get install llvm'; macOS: it ships with Xcode's clang)."; exit 1; fi
+FUZZ_REQUIRE_SYMBOLIZER = if [ -z "$(FUZZ_SYMBOLIZER)" ]; then echo "no llvm-symbolizer found; sanitizer reports require symbolized stacks. Install one (Debian/Ubuntu: 'apt-get install llvm'; macOS: it ships with Xcode's clang)."; exit 1; fi
 
 # libFuzzer *writes* every coverage-increasing input it finds into the
 # first corpus directory it is given, and treats later ones as read-only
