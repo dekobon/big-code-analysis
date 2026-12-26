@@ -308,7 +308,14 @@ pub async fn run_with_timeout(
         max_orphaned_tasks,
         max_body_size: MAX_BODY_SIZE,
     });
-    serve(Listen::Addr(host, port), n_threads, config, cors)?.await
+    serve(
+        Listen::Addr(host, port),
+        n_threads,
+        config,
+        cors,
+        configure_routes,
+    )?
+    .await
 }
 
 /// Where [`serve`] accepts connections.
@@ -325,7 +332,8 @@ enum Listen<'a> {
 
 /// Builds the HTTP server `run_with_timeout` runs: its middleware, routes
 /// and connection settings, one place for production and the transport
-/// tests to share.
+/// tests to share. `routes` registers the services; production passes
+/// [`configure_routes`], and a transport test adds one of its own.
 #[cfg_attr(
     not(test),
     expect(
@@ -338,6 +346,7 @@ fn serve(
     n_threads: usize,
     config: web::Data<ParseConfig>,
     cors: CorsPolicy,
+    routes: impl Fn(&mut web::ServiceConfig) + Clone + Send + 'static,
 ) -> std::io::Result<actix_web::dev::Server> {
     // CORS is off by default (#694): the `from_fn` layer is wrapped only
     // when `--cors` is enabled (`Condition::new`), so the default request
@@ -358,7 +367,7 @@ fn serve(
             // `JsonConfig` / `QueryConfig` (with the `{error, id}` error
             // handlers) are installed inside `configure_routes` so the
             // integration tests share them (#639).
-            .configure(configure_routes)
+            .configure(routes.clone())
     })
     .workers(n_threads);
     let server = match listen {
