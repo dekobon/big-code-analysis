@@ -13,11 +13,9 @@ fn parse(code: &str) -> Ast {
 }
 
 #[cfg(feature = "perl")]
-fn scanner_subprocess(name: &str, code: impl FnOnce() -> String) {
+fn scanner_subprocess(name: &str, check: impl FnOnce()) {
     if std::env::var(CHILD).as_deref() == Ok(name) {
-        let source = code();
-        let ast = parse(&source);
-        assert_eq!(ast.as_tree_sitter().root_node().end_byte(), source.len());
+        check();
         println!("scanner-case-complete");
     } else {
         let output = Command::new(std::env::current_exe().expect("test executable"))
@@ -37,12 +35,18 @@ fn scanner_subprocess(name: &str, code: impl FnOnce() -> String) {
 }
 
 #[cfg(feature = "perl")]
+fn assert_consumed(source: &str) {
+    assert_eq!(parse(source).root_node().end_byte(), source.len());
+}
+
+#[cfg(feature = "perl")]
 #[test]
 fn long_heredoc_terminator() {
-    // Issue #2003: the terminator and a body word each overflowed a scanner buffer.
     scanner_subprocess("long_heredoc_terminator", || {
-        let word = "A".repeat(1100);
-        format!("<<{word};\n{word}\n")
+        for n in [999, 1000, 1100] {
+            let word = "A".repeat(n);
+            assert_consumed(&format!("my $s = <<{word};\n{word}\n"));
+        }
     });
 }
 
@@ -50,24 +54,70 @@ fn long_heredoc_terminator() {
 #[test]
 fn long_heredoc_body_word() {
     scanner_subprocess("long_heredoc_body_word", || {
-        format!("<<END;\n{}\nEND\n", "A".repeat(1100))
+        for n in [999, 1000, 1100, 1500] {
+            for letter in ["a", "é"] {
+                let word = letter.repeat(n);
+                for source in [
+                    format!("my $s = <<END;\n{word}\nEND\n"),
+                    format!("my $s = <<~END;\n  {word}\n  END\n"),
+                    format!("my $s = <<END;\n{word} more\nEND\n"),
+                    format!("my $s = <<END;\nx {word}\nEND\n"),
+                    format!("my $s = '{word}';\n"),
+                ] {
+                    let ast = parse(&source);
+                    assert!(!ast.root_node().has_error(), "{n} copies of {letter}");
+                    assert_eq!(ast.root_node().end_byte(), source.len());
+                }
+            }
+        }
     });
 }
 
 #[cfg(feature = "perl")]
 #[test]
 fn deeply_nested_quote_delimiters() {
-    // Issue #2016: an unfinished quote recursed once per opening brace.
     scanner_subprocess("deeply_nested_quote_delimiters", || {
-        format!("qq{{{}", "{".repeat(100_000))
+        for prefix in [
+            "qq{", "q{", "m{", "s{", "tr{", "y{", "qx{", "qr{", "s{}{", "tr{}{", "y{}{",
+        ] {
+            assert_consumed(&format!("{prefix}{}", "{".repeat(100_000)));
+        }
+        for (prefix, unit) in [
+            ("qq(", "("),
+            ("qq[", "["),
+            ("qq<", "<"),
+            ("qq{", "{ "),
+            ("qq[", "{"),
+            ("qw{", "{"),
+        ] {
+            assert_consumed(&format!("{prefix}{}", unit.repeat(100_000)));
+        }
     });
 }
 
 #[cfg(feature = "perl")]
 #[test]
+fn balanced_nested_delimiters_retain_the_following_statement() {
+    for (expression, kind) in [
+        ("qq{a{b}c}", "string_qq_quoted"),
+        ("s{a{b}}{c{d}}", "substitution_pattern_s"),
+        ("tr{a{b}}{c{d}}", "transliteration_tr_or_y"),
+    ] {
+        let source = format!("{expression};\n1;\n");
+        let ast = parse(&source);
+        let root = ast.root_node();
+        assert!(!root.has_error(), "{expression}");
+        let first = root.child(0).unwrap();
+        assert_eq!(first.kind(), kind);
+        assert_eq!(first.byte_range(), 0..expression.len());
+        assert_eq!(root.child(2).unwrap().kind(), "integer");
+    }
+}
+
+#[cfg(feature = "perl")]
+#[test]
 fn special_scalar_unicode() {
-    // Issue #1289: U+390C3 after a special scalar sigil crashed the scanner.
-    scanner_subprocess("special_scalar_unicode", || "$\u{390c3}".to_owned());
+    scanner_subprocess("special_scalar_unicode", || assert_consumed("$\u{390c3}"));
 }
 
 #[cfg(feature = "perl")]
