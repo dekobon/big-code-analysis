@@ -472,12 +472,10 @@ pub(super) fn is_operand(child: &Node) -> bool {
 //
 // A step holds the node it is peeling and no chain: `peel` descends
 // from a slot and keeps none, which is the soundness condition
-// `rows_own` states below. Ask parent-taking helpers
-// (`perl_and_is_operator`, `perl_not_is_key`,
-// `perl_dash_signs_keyword_key_under`); never build an
-// `Ancestors::known` from the node in hand, which would pose as an
-// ancestry the step does not have and answer "no grandparent" to any
-// helper that climbed (#1603).
+// `rows_own` states below. Ask helpers that take the parent in hand;
+// never build an `Ancestors::known` from the node in hand, which would
+// pose as an ancestry the step does not have and answer "no
+// grandparent" to any helper that climbed (#1603).
 pub(super) type PeelStep<'a> = fn(&Node<'a>) -> Option<(Node<'a>, bool)>;
 
 // Every wrapper `step` descends, peeled: the operand they evaluate to,
@@ -15284,12 +15282,12 @@ end
         );
     }
 
-    // Issue #1273. tree-sitter-perl 1.1.2 parses `$a > $b ? 1 : 2` as
+    // Issue #1273. tree-sitter-perl 1.1.2 parsed `$a > $b ? 1 : 2` as
     // `$a > ($b ? 1 : 2)`, and the ternary's condition slot then paid
     // for `$b`: 3 against JavaScript's 2 for `a > b ? 1 : 2`. Every
-    // chaining comparison does it; each row must also equal its
-    // parenthesised spelling, which parses correctly and so takes its
-    // value from outside the fix.
+    // chaining comparison did it; dekobon-tree-sitter-perl 2.0.0 binds
+    // them correctly, and each row must also equal its parenthesised
+    // spelling.
     #[cfg(feature = "perl")]
     #[test]
     fn perl_comparison_conditioned_ternary_counts_the_comparison_once() {
@@ -15305,10 +15303,10 @@ end
         }
     }
 
-    // Issue #1273, the general shape: a chaining comparison swallows
-    // every lower-precedence operator to its right, so a logical chain
-    // misparses too — `$a > $b && $c` is `$a > ($b && $c)`, and the
-    // chain walker paid for `$b`. Expected values are the JavaScript
+    // Issue #1273, the general shape: at 1.1.2 a chaining comparison
+    // swallowed every lower-precedence operator to its right, so a
+    // logical chain misparsed too — `$a > $b && $c` was
+    // `$a > ($b && $c)`, and the chain walker paid for `$b`. Expected values are the JavaScript
     // twins (`a > b && c ? 1 : 2` = 3, …) or, where JavaScript has no
     // spelling, the parenthesised Perl one.
     #[cfg(feature = "perl")]
@@ -15345,13 +15343,11 @@ end
         }
     }
 
-    // Issue #1273: shapes the workaround must leave alone. The explicit
-    // `$a > ($b ? 1 : 2)` puts an `array` between the comparison and
-    // the ternary, so `$b` really is a condition: 3, as
-    // `a > (b ? 1 : 2)` in JavaScript. `<=>`, `cmp` and `=~` do not
-    // chain and parse correctly; those rows pin that grammar fact, not
-    // the workaround's operator list — adding `<=>` to the list moves
-    // nothing, since no tree ever puts a ternary straight after it.
+    // Issue #1273: shapes where the right operand really is the
+    // condition. The explicit `$a > ($b ? 1 : 2)` puts an `array`
+    // between the comparison and the ternary, so `$b` is a condition:
+    // 3, as `a > (b ? 1 : 2)` in JavaScript. `<=>`, `cmp` and `=~` do
+    // not chain and always parsed correctly.
     #[cfg(feature = "perl")]
     #[test]
     fn perl_correctly_parsed_ternaries_keep_their_condition_slot() {
@@ -15650,6 +15646,39 @@ end
                 insta::assert_json_snapshot!(metric.abc);
             },
         );
+    }
+
+    // Issue #1920. A parenthesis-free call holds its arguments in an
+    // `arguments` node the walker did not read, so `foo "x", !$a`
+    // scored 0 where `foo("x", !$a)` scored 1. Each row pairs the two
+    // spellings; the bracketed one takes its value from the walker the
+    // fix did not touch.
+    #[cfg(feature = "perl")]
+    #[test]
+    fn perl_paren_free_call_scores_its_negated_arguments_1920() {
+        let cases = [
+            ("foo(\"x\", !$a);", "foo \"x\", !$a;", 1),
+            ("foo(!$a, !$b);", "foo !$a, !$b;", 2),
+            ("print(!$a, !$b);", "print !$a, !$b;", 2),
+            ("foo(\"x\", $a);", "foo \"x\", $a;", 0),
+        ];
+        for (bracketed, bare, expected) in cases {
+            for call in [bracketed, bare] {
+                let src = format!("sub f {{ {call} }}\n");
+                assert_eq!(abc_conditions(LANG::Perl, &src), expected, "`{call}`");
+            }
+        }
+    }
+
+    // Issue #1920: a statement modifier's condition is an `arguments`
+    // node too, but its parent is the modifier, not a call, so the
+    // argument walker leaves it to the slot arm: `!$b` pays once, as
+    // the slot, and the call's own `!$a` pays once.
+    #[cfg(feature = "perl")]
+    #[test]
+    fn perl_modifier_condition_is_no_call_argument_list_1920() {
+        let src = "sub f { foo \"x\", !$a if !$b; }\n";
+        assert_eq!(abc_conditions(LANG::Perl, src), 2);
     }
 
     #[cfg(feature = "perl")]

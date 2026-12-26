@@ -13,9 +13,6 @@ use super::{
     Abc, Stats, count_boolean_slot, count_each_operand, count_negated_operand, is_operand, peel,
     rows_own, rows_own_inventory, wrapped_operand,
 };
-use crate::lang_helpers::perl::{
-    perl_and_is_operator, perl_dash_signs_keyword_key_under, perl_not_is_key,
-};
 use crate::roles::perl::{
     branch, call, case_arm, comparison, else_if, null_safe, short_circuit, ternary,
 };
@@ -108,20 +105,10 @@ fn perl_unparenthesized(node: Node<'_>) -> Node<'_> {
 // tree-sitter-perl spells a low-precedence `$a and $b` as a two-operand
 // `unary_expression`, which is a chain rather than a wrapper. Do NOT
 // match the hidden `_unary_not` supertype (`P::UnaryNot`), which the
-// parser never emits (grammar-dispatch item 2).
-//
-// FIXME(#1541 upstream): an auto-quoted `not` key (`f(not => !$a)`)
-// parses as that same `unary_expression`, with the `=>` in an `ERROR`
-// beside the token. It is the list `("not", !$a)`, not a negation, so
-// it peels like one: to its last element, the value, proving nothing.
-// FIXME(#1539 upstream): an auto-quoted `and` key (`f(and => !$a)`) is
-// the same shape led by `and`, and peels the same way; a real `and`
-// has a left operand, so `perl_and_is_operator` tells the two apart.
-// FIXME(#1545 upstream): a `-and` / `-not` key nests that shape as the
-// operand of a `-` (`f(-not => !$a)`); the sign is part of the key, so
-// the peel steps through it to the key. The peel keeps no ancestor
-// chain, so the sign test is asked with the `-`'s parent — the node in
-// hand — rather than a one-node chain posing as its ancestry (#1603).
+// parser never emits (grammar-dispatch item 2). An auto-quoted `not` /
+// `and` key is a `keywords_in_hash_key` leaf and a `-and` key a
+// `dash_bareword`, so neither reaches this peel; a spaced `- not => 1`
+// is a real unary minus on the quoted word, a value like `-$x`.
 //
 // No operand is read by index: a comment may sit before or after it
 // (`(# c` / `! # c`, #1455).
@@ -136,22 +123,11 @@ fn perl_wrapper_operand<'a>(node: &Node<'a>) -> Option<(Node<'a>, bool)> {
         P::BinaryExpression if node.is_child(P::EQ as u16) => {
             perl_last_operand(node).map(|o| (o, false))
         }
-        P::UnaryExpression => {
-            node.child_by_field_name("operator")
-                .and_then(|op| match op.kind_id().into() {
-                    P::Not if perl_not_is_key(&op, node) => {
-                        perl_last_operand(node).map(|o| (o, false))
-                    }
-                    P::And if !perl_and_is_operator(&op, node) => {
-                        perl_last_operand(node).map(|o| (o, false))
-                    }
-                    P::DASH if perl_dash_signs_keyword_key_under(&op, node) => {
-                        wrapped_operand(node).map(|o| (o, false))
-                    }
-                    P::BANG | P::Not => wrapped_operand(node).map(|o| (o, true)),
-                    _ => None,
-                })
-        }
+        P::UnaryExpression => node
+            .child_by_field_name("operator")
+            .filter(|op| matches!(op.kind_id().into(), P::BANG | P::Not))
+            .and_then(|_| wrapped_operand(node))
+            .map(|o| (o, true)),
         _ => None,
     }
 }
@@ -276,101 +252,8 @@ fn perl_count_slot(slot: Option<Node>, code: &[u8], conditions: &mut f64) {
     }
 }
 
-// FIXME(#1273 upstream): tree-sitter-perl 1.1.2 lets a chaining
-// comparison (`< > <= >= lt gt le ge == != eq ne`) swallow everything
-// of lower precedence to its right, so `$a > $b && $c` parses as
-// `$a > ($b && $c)` and `$a > $b ? 1 : 2` as `$a > ($b ? 1 : 2)`. The
-// operand those trees hand to a boolean slot — `$b` — is really the
-// comparison's right operand, and the real slot occupant is the
-// comparison, which scores itself. Remove these helpers, and the two
-// call sites' `absorbed` flags, once the pin carries the upstream
-// `prec` fix.
-//
-// Whether the leading boolean slot of `node` — a ternary's condition or
-// a logical chain's first operand — belongs to such a comparison. The
-// misparse nests the stolen operand down a spine of exactly these two
-// slots (`$a > $b && $c ? …` is `$a > (($b && $c) ? …)`), so the climb
-// follows that spine to its root and asks whether the root directly
-// follows a chaining operator. An explicit `$a > ($b ? 1 : 2)` puts an
-// `array` between the two and is left alone. The token check alone
-// suffices: those operators occur only in `binary_expression`, apart
-// from the readline `<FH>` brackets, whose interior is never an
-// expression.
-//
-// Two guards keep the walk linear, and neither moves a count. A slot
-// that would pay nothing anyway (its occupant scores itself — on a
-// left-nested `$a || $b || …` spine, every slot but the bottom one) is
-// answered at once, so each spine is climbed once, from its bottom; and
-// only a `binary_expression`, or an `ERROR` recovered from one, can hold
-// a chaining operator, so a block, list or file the climb stops at is
-// not scanned child by child. Without them every spine node climbed to
-// the top and every chain scanned its statement list, both quadratic.
-// The `ERROR` is the one wide parent left, holding every chain of an
-// unclosed list. Recovery builds it as one flat array, which a seek by
-// byte scans from its start, so the operator before `child` is read off
-// the children the walk recorded (#1584).
-fn perl_misparse_absorbs_leading_operand<'a>(
-    node: &Node<'a>,
-    code: &[u8],
-    ancestors: Ancestors<'a, '_>,
-) -> bool {
-    use Perl as P;
-
-    if perl_leading_slot(node, code)
-        .is_none_or(|lead| perl_condition_scores_itself(&peel(&lead, perl_wrapper_operand).0, code))
-    {
-        return false;
-    }
-    let (mut child, mut child_ancestors) = (*node, ancestors);
-    let spine_parent = ancestors.iter(node).find(|(parent, above)| {
-        let on_spine = perl_leading_slot(parent, code).is_some_and(|lead| lead.id() == child.id());
-        if on_spine {
-            (child, child_ancestors) = (*parent, *above);
-        }
-        !on_spine
-    });
-    // role-bypass: allow(Comparison) — the upstream misparse's shape (FIXME #1273): which
-    // operator token precedes the absorbed spine, not whether the node is a comparison
-    spine_parent.is_some_and(|(parent, _)| {
-        (parent.kind_id() == P::BinaryExpression as u16 || parent.is_error())
-            && child_ancestors
-                .siblings_before(&child)
-                .find(|sibling| !sibling.is_extra())
-                .is_some_and(|operator| {
-                    matches!(
-                        operator.kind_id().into(),
-                        P::LT
-                            | P::GT
-                            | P::LTEQ
-                            | P::GTEQ
-                            | P::Lt
-                            | P::Gt
-                            | P::Le
-                            | P::Ge
-                            | P::EQEQ
-                            | P::BANGEQ
-                            | P::Eq
-                            | P::Ne
-                    )
-                })
-    })
-}
-
-// The leading boolean slot of a spine node — a ternary's condition or a
-// logical chain's first operand — or `None` for any other node.
-fn perl_leading_slot<'a>(node: &Node<'a>, code: &[u8]) -> Option<Node<'a>> {
-    if ternary::owns(node, code, Ancestors::unknown()) {
-        node.child_by_field_name("condition")
-    } else if perl_is_logical_chain(node, code) {
-        wrapped_operand(node)
-    } else {
-        None
-    }
-}
-
-// A `&&` / `||` / `and` / `or` chain — the `ShortCircuit` row's owner,
-// whose gate already declines an auto-quoted `and` key (#1539) — or a
-// defined-or `//` chain, the `NullSafe` row's owner. `xor`, the
+// A `&&` / `||` / `and` / `or` chain — the `ShortCircuit` row's owner —
+// or a defined-or `//` chain, the `NullSafe` row's owner. `xor`, the
 // `EagerLogical` row's, is left out: it does not short-circuit, so it
 // is a value, as `^` is (#1536). Neither owner gate reads ancestors,
 // so a node reached without its chain is asked with none.
@@ -387,12 +270,8 @@ fn perl_is_logical_chain(node: &Node, code: &[u8]) -> bool {
 // tree-sitter-perl names the branches `true` / `false` rather than the
 // C-family `consequence` / `alternative`, and all three slots are
 // mandatory — Perl has no short-ternary elision.
-//
-// `condition_absorbed`: see `perl_misparse_absorbs_leading_operand`.
-fn perl_walk_ternary(node: &Node, code: &[u8], condition_absorbed: bool, conditions: &mut f64) {
-    if !condition_absorbed {
-        perl_count_slot(node.child_by_field_name("condition"), code, conditions);
-    }
+fn perl_walk_ternary(node: &Node, code: &[u8], conditions: &mut f64) {
+    perl_count_slot(node.child_by_field_name("condition"), code, conditions);
     for field in ["true", "false"] {
         if let Some(branch) = node.child_by_field_name(field) {
             perl_count_negated(&branch, code, conditions);
@@ -408,21 +287,11 @@ fn perl_walk_ternary(node: &Node, code: &[u8], condition_absorbed: bool, conditi
 // the two-operand `unary_expression` it parses `$a and $b` as, which the
 // field-less walk is what scores at all — it scored 0.
 //
-// `leading_absorbed`: see `perl_misparse_absorbs_leading_operand`. The
-// `chain` is the operator token's parent, which is no chain when the
-// token sits in an `ERROR` or is an auto-quoted `and` key (#1539).
-fn perl_count_chain_operands(
-    chain: &Node,
-    code: &[u8],
-    leading_absorbed: bool,
-    conditions: &mut f64,
-) {
+// The `chain` is the operator token's parent, which is no chain when the
+// token sits in an `ERROR`.
+fn perl_count_chain_operands(chain: &Node, code: &[u8], conditions: &mut f64) {
     if perl_is_logical_chain(chain, code) {
-        for operand in chain
-            .children()
-            .filter(perl_is_operand)
-            .skip(usize::from(leading_absorbed))
-        {
+        for operand in chain.children().filter(perl_is_operand) {
             perl_count_condition(&operand, code, conditions);
         }
     }
@@ -667,9 +536,8 @@ impl Abc for PerlCode {
             _ if short_circuit::pays_at_leaf_kind(kind, node, code, ancestors)
                 || null_safe::pays_at_leaf_kind(kind, node, code, ancestors) =>
             {
-                if let Some((chain, above)) = ancestors.iter(node).next() {
-                    let absorbed = perl_misparse_absorbs_leading_operand(&chain, code, above);
-                    perl_count_chain_operands(&chain, code, absorbed, &mut stats.conditions);
+                if let Some(chain) = ancestors.parent(node) {
+                    perl_count_chain_operands(&chain, code, &mut stats.conditions);
                 }
             }
             // An `elsif` is Java's `else if`: the `else` (+1, Rule 5) and
@@ -699,11 +567,14 @@ impl Abc for PerlCode {
             // `call(!$a, !$b)` — argument list walker. Perl wraps
             // call-argument lists in an `Array` node (same kind name
             // as the `(...)` wrapper around `if` / `while`
-            // conditions). To avoid re-handling condition slots that
-            // were already walked as slots, only dispatch when the
-            // parent is a call-expression form. Each argument is a
-            // negated operand.
-            P::Array
+            // conditions), and a parenthesis-free `call !$a, !$b` in an
+            // `arguments` node (the kind a statement modifier's
+            // condition also uses), so `foo "x", !$a` scored nothing
+            // where `foo("x", !$a)` scored 1 (#1920). To avoid
+            // re-handling condition slots that were already walked as
+            // slots, only dispatch when the parent is a call-expression
+            // form. Each argument is a negated operand.
+            P::Array | P::Arguments
                 if ancestors
                     .parent(node)
                     .is_some_and(perl_is_call_argument_parent) =>
@@ -717,14 +588,12 @@ impl Abc for PerlCode {
             // `$a ? !$b : !$c`. Unlike the C family, this dispatcher
             // has no `?`-token arm — the grammar emits the token, but
             // the `ternary_expression` node, the `Ternary` row's owner,
-            // is what carries the condition tally's +1 (read at the
-            // wrapper, for the #1273 misparse the walk routes around) —
-            // so this arm keeps that increment and adds the three
-            // operand slots (issue #1102).
+            // is what carries the condition tally's +1 — so this arm
+            // keeps that increment and adds the three operand slots
+            // (issue #1102).
             _ if ternary::owns_kind(kind, node, code, ancestors) => {
                 stats.conditions += 1.;
-                let absorbed = perl_misparse_absorbs_leading_operand(node, code, ancestors);
-                perl_walk_ternary(node, code, absorbed, &mut stats.conditions);
+                perl_walk_ternary(node, code, &mut stats.conditions);
             }
             // Phase-2B (issue #403): condition slots, each read by the
             // grammar's `condition` field, not at child(1): a comment
@@ -750,11 +619,9 @@ impl Abc for PerlCode {
             // is listed for parity with the cyclomatic dispatcher, but
             // only error recovery reaches it: `when` is never a modifier,
             // and `perl -c` rejects `print 6 when $x;` (grammar-dispatch
-            // §6). `_if_simple` (`Perl::IfSimple`) is a hidden rule the
-            // parser inlines and gets no arm (§2); inlined into a
-            // `require_statement` (`require Foo if $x;`) it leaves the
-            // `condition` on the statement, a `Branch` owner where it
-            // carries one (#1889).
+            // §6). `require Foo if $x;` is a `single_line_statement`
+            // holding the `require_statement` and an ordinary
+            // `if_simple_statement`, so it needs no arm of its own.
             // Every `Branch` owner, and the `Loop` owners that carry a
             // `condition` slot — `ForStatement2` and `ForSimpleStatement`
             // iterate a list and have none, so the loop half is a subset

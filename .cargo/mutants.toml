@@ -197,18 +197,17 @@ exclude_re = [
   '^big-code-analysis-ast/src/getter/groovy\.rs:\d+:\d+: replace match guard ancestors\.parent_has_kind\(node, Wildcard as u16\) with true in <impl Getter for GroovyCode>::get_op_type$',
   '^big-code-analysis-ast/src/getter/groovy\.rs:\d+:\d+: delete match arm Super in <impl Getter for GroovyCode>::get_op_type$',
   # Equivalent on the evidence, not proved. In a modifier's condition
-  # tree-sitter-perl 1.1.2 parses a non-empty `(X)` as `arguments >
-  # array`; only the empty `()` becomes a `parenthesized_argument`, and
+  # tree-sitter-perl parses a non-empty `(X)` as `arguments > array`
+  # (re-checked at dekobon-tree-sitter-perl 2.0.0); only the empty `()` becomes a `parenthesized_argument`, and
   # that has no operand with or without the arm. About 13 000 generated
   # sources, most of them damaged, showed no `parenthesized_argument`
   # with a child under a modifier. The parse table was not read.
   '^src/metrics/abc/perl\.rs:\d+:\d+: delete match arm P::ParenthesizedArgument in perl_wrapper_operand$',
   # Equivalent while tree-sitter-perl gives the `condition` field to
-  # the thirteen kinds it does at 1.1.2. Both arms read that field and
-  # count nothing when it is absent, and each of the thirteen is taken
-  # by one of the two or by an earlier arm of the same match: the
-  # `elsif` clause and the ternary earlier, a `require_statement` by
-  # the first arm exactly where it has the field (#1889), and the
+  # the twelve kinds it does at dekobon-tree-sitter-perl 2.0.0. Both
+  # arms read that field and count nothing when it is absent, and each
+  # of the twelve is taken by one of the two or by an earlier arm of
+  # the same match: the `elsif` clause and the ternary earlier, and the
   # `when` modifier by the second, whose body is the first's. So the
   # first mutant takes the `when` modifier early, with the same body,
   # and every other node either mutant adds to its arm has no

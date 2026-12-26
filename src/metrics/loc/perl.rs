@@ -106,7 +106,6 @@ impl Loc for PerlCode {
             | P::ForStatement2
             | P::LoopControlStatement
             | P::PackageStatement
-            | P::RequireStatement
             | P::UseNoStatement
             | P::UseNoFeatureStatement
             | P::UseNoIfStatement
