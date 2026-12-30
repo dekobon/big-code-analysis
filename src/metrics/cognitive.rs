@@ -5619,8 +5619,7 @@ fn ie(x: bool) -> i32 {
         // Regression: FunctionDefinitionWithoutSub must be a stop in
         // increment_function_depth so that a `sub` nested inside a `method`
         // block gets depth=1, making its structural elements cost +2 instead
-        // of +1.  `method name { }` (Method::Signatures style) is what
-        // tree-sitter-perl parses as function_definition_without_sub.
+        // of +1. Keep the method at EOF to exercise the declaration ambiguity.
         check_metrics::<PerlParser>(
             "method outer {
                 sub inner {
@@ -5629,6 +5628,7 @@ fn ie(x: bool) -> i32 {
             }",
             "foo.pl",
             |metric| {
+                assert_eq!(metric.cognitive.cognitive_sum(), 2);
                 insta::assert_json_snapshot!(metric.cognitive, @r#"
                 {
                   "sum": 2,

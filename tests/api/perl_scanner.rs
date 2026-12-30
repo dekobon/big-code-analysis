@@ -13,11 +13,9 @@ fn parse(code: &str) -> Ast {
 }
 
 #[cfg(feature = "perl")]
-fn scanner_subprocess(name: &str, code: impl FnOnce() -> String) {
+fn scanner_subprocess(name: &str, check: impl FnOnce()) {
     if std::env::var(CHILD).as_deref() == Ok(name) {
-        let source = code();
-        let ast = parse(&source);
-        assert_eq!(ast.as_tree_sitter().root_node().end_byte(), source.len());
+        check();
         println!("scanner-case-complete");
     } else {
         let output = Command::new(std::env::current_exe().expect("test executable"))
@@ -37,12 +35,33 @@ fn scanner_subprocess(name: &str, code: impl FnOnce() -> String) {
 }
 
 #[cfg(feature = "perl")]
+fn assert_consumed(source: &str) {
+    assert_eq!(parse(source).root_node().end_byte(), source.len());
+}
+
+#[cfg(feature = "perl")]
 #[test]
 fn long_heredoc_terminator() {
-    // Issue #2003: the terminator and a body word each overflowed a scanner buffer.
     scanner_subprocess("long_heredoc_terminator", || {
-        let word = "A".repeat(1100);
-        format!("<<{word};\n{word}\n")
+        // A single label fits in the scanner's 1024-byte snapshot minus
+        // the five-byte snapshot header and three-byte record header.
+        for n in [999, 1000, 1016] {
+            let word = "A".repeat(n);
+            let source = format!("my $s = <<{word};\n{word}\n");
+            let ast = parse(&source);
+            let root = ast.root_node();
+            assert!(!root.has_error(), "{n}-byte label");
+            let end = root
+                .preorder()
+                .find(|node| node.kind() == "heredoc_end_identifier")
+                .unwrap();
+            assert_eq!(end.byte_range(), source.len() - n - 1..source.len() - 1);
+        }
+        // Longer labels may require recovery, but must not crash or truncate input.
+        for n in [1017, 1100] {
+            let word = "A".repeat(n);
+            assert_consumed(&format!("my $s = <<{word};\n{word}\n"));
+        }
     });
 }
 
@@ -50,24 +69,70 @@ fn long_heredoc_terminator() {
 #[test]
 fn long_heredoc_body_word() {
     scanner_subprocess("long_heredoc_body_word", || {
-        format!("<<END;\n{}\nEND\n", "A".repeat(1100))
+        for n in [999, 1000, 1100, 1500] {
+            for letter in ["a", "é"] {
+                let word = letter.repeat(n);
+                for source in [
+                    format!("my $s = <<END;\n{word}\nEND\n"),
+                    format!("my $s = <<~END;\n  {word}\n  END\n"),
+                    format!("my $s = <<END;\n{word} more\nEND\n"),
+                    format!("my $s = <<END;\nx {word}\nEND\n"),
+                    format!("my $s = '{word}';\n"),
+                ] {
+                    let ast = parse(&source);
+                    assert!(!ast.root_node().has_error(), "{n} copies of {letter}");
+                    assert_eq!(ast.root_node().end_byte(), source.len());
+                }
+            }
+        }
     });
 }
 
 #[cfg(feature = "perl")]
 #[test]
 fn deeply_nested_quote_delimiters() {
-    // Issue #2016: an unfinished quote recursed once per opening brace.
     scanner_subprocess("deeply_nested_quote_delimiters", || {
-        format!("qq{{{}", "{".repeat(100_000))
+        for prefix in [
+            "qq{", "q{", "m{", "s{", "tr{", "y{", "qx{", "qr{", "s{}{", "tr{}{", "y{}{",
+        ] {
+            assert_consumed(&format!("{prefix}{}", "{".repeat(100_000)));
+        }
+        for (prefix, unit) in [
+            ("qq(", "("),
+            ("qq[", "["),
+            ("qq<", "<"),
+            ("qq{", "{ "),
+            ("qq[", "{"),
+            ("qw{", "{"),
+        ] {
+            assert_consumed(&format!("{prefix}{}", unit.repeat(100_000)));
+        }
     });
 }
 
 #[cfg(feature = "perl")]
 #[test]
+fn balanced_nested_delimiters_retain_the_following_statement() {
+    for (expression, kind) in [
+        ("qq{a{b}c}", "string_qq_quoted"),
+        ("s{a{b}}{c{d}}", "substitution_pattern_s"),
+        ("tr{a{b}}{c{d}}", "transliteration_tr_or_y"),
+    ] {
+        let source = format!("{expression};\n1;\n");
+        let ast = parse(&source);
+        let root = ast.root_node();
+        assert!(!root.has_error(), "{expression}");
+        let first = root.child(0).unwrap();
+        assert_eq!(first.kind(), kind);
+        assert_eq!(first.byte_range(), 0..expression.len());
+        assert_eq!(root.child(2).unwrap().kind(), "integer");
+    }
+}
+
+#[cfg(feature = "perl")]
+#[test]
 fn special_scalar_unicode() {
-    // Issue #1289: U+390C3 after a special scalar sigil crashed the scanner.
-    scanner_subprocess("special_scalar_unicode", || "$\u{390c3}".to_owned());
+    scanner_subprocess("special_scalar_unicode", || assert_consumed("$\u{390c3}"));
 }
 
 #[cfg(feature = "perl")]
@@ -153,7 +218,8 @@ fn queued_heredocs_survive_incremental_reparse() {
             .map(|node| node.utf8_text(edited.as_bytes()).unwrap())
             .collect::<Vec<_>>();
         assert_eq!(interpolated, interpolation.as_slice(), "{fixture}");
-        let ast = parse(&edited);
+        let ast = Ast::from_tree_sitter(LANG::Perl, incremental, edited.into_bytes(), None)
+            .expect("adopt the incrementally updated tree");
         let metrics = ast.metrics(MetricsOptions::default()).expect("metrics");
         let loc = &metrics.metrics.loc;
         assert_eq!(
@@ -192,14 +258,225 @@ fn reparse_heredoc(fixture: &str) -> (String, tree_sitter::Tree) {
         .parse(&edited, Some(&tree))
         .expect("incremental parse");
     let fresh = parser.parse(&edited, None).expect("fresh parse");
+    assert_same_heredoc_parse(&incremental, &fresh, fixture);
+    (edited, incremental)
+}
+
+#[cfg(feature = "perl")]
+fn assert_same_heredoc_parse(
+    incremental: &tree_sitter::Tree,
+    fresh: &tree_sitter::Tree,
+    fixture: &str,
+) {
     assert!(
         !fresh.root_node().has_error(),
         "{}",
         fresh.root_node().to_sexp()
     );
-    let fresh_sexp = fresh.root_node().to_sexp();
-    assert_eq!(fresh_sexp.matches("heredoc_body_statement").count(), 2);
-    assert_eq!(fresh_sexp.matches("heredoc_end_identifier").count(), 2);
-    assert_eq!(incremental.root_node().to_sexp(), fresh_sexp);
-    (edited, incremental)
+    let root = big_code_analysis::Node::from_tree_sitter(fresh.root_node());
+    for kind in ["heredoc_body_statement", "heredoc_end_identifier"] {
+        assert_eq!(
+            root.preorder().filter(|n| n.kind() == kind).count(),
+            2,
+            "{kind}"
+        );
+    }
+    assert_eq!(
+        incremental.root_node().to_sexp(),
+        fresh.root_node().to_sexp()
+    );
+    let updated = big_code_analysis::Node::from_tree_sitter(incremental.root_node());
+    assert!(
+        updated
+            .preorder()
+            .map(|n| n.byte_range())
+            .eq(root.preorder().map(|n| n.byte_range())),
+        "{fixture}"
+    );
+}
+
+#[cfg(feature = "perl")]
+#[test]
+fn declarations_and_calls_named_method_or_func() {
+    for keyword in ["method", "func"] {
+        for signature in ["", "($x)"] {
+            let source = format!("{keyword} foo{signature} {{ 1 }}\nsub g;\n");
+            let ast = parse(&source);
+            assert!(!ast.root_node().has_error(), "{source}");
+            let unit = ast.metrics(MetricsOptions::default()).unwrap();
+            let names: Vec<_> = unit.spaces.iter().map(|s| s.name.as_deref()).collect();
+            assert_eq!(names, [Some("foo"), Some("g")], "{source}");
+            assert_eq!(unit.metrics.nom.functions_sum(), 2, "{source}");
+        }
+    }
+    let calls = parse("method(1); func(2);");
+    assert!(!calls.root_node().has_error());
+    let unit = calls.metrics(MetricsOptions::default()).unwrap();
+    assert_eq!(unit.spaces.len(), 0);
+    assert_eq!(unit.metrics.abc.branches_sum(), 2);
+}
+
+#[cfg(feature = "perl")]
+#[test]
+fn perl_declarations_at_eof_retain_their_function_space() {
+    for (source, name) in [
+        ("use feature 'class'; class C; method foo { 1 }", "foo"),
+        ("method m { 1 }", "m"),
+        ("use Method::Signatures; func foo($x) { 1 }", "foo"),
+    ] {
+        let ast = parse(source);
+        assert!(!ast.root_node().has_error(), "{source}");
+        let unit = ast.metrics(MetricsOptions::default()).unwrap();
+        assert_eq!(unit.metrics.nom.functions_sum(), 1, "{source}");
+        assert_eq!(unit.spaces[0].name.as_deref(), Some(name), "{source}");
+    }
+}
+
+#[cfg(feature = "perl")]
+#[test]
+fn escaped_interpolated_key_preserves_following_assignment() {
+    let source = r#"my %h = (k => 5);
+my $x = "$h{\"k\"}";
+my $y = 1;
+print $x;
+"#;
+    let ast = parse(source);
+    let root = ast.root_node();
+    let assignments: Vec<_> = root
+        .children()
+        .filter(|n| n.kind() == "binary_expression")
+        .map(|n| n.utf8_text(source.as_bytes()).unwrap())
+        .collect();
+    assert_eq!(
+        assignments,
+        ["my %h = (k => 5)", r#"my $x = "$h{\"k\"}""#, "my $y = 1"]
+    );
+    assert!(!root.has_error());
+}
+
+#[cfg(feature = "perl")]
+#[test]
+fn perl_repetition_assignment_float_and_glob() {
+    let ast = parse("my $x = 1.; $x x= 2; my @g = <*.pl>;");
+    assert!(!ast.root_node().has_error());
+    let unit = ast.metrics(MetricsOptions::default()).unwrap();
+    assert_eq!(unit.metrics.abc.assignments_sum(), 3);
+    assert_eq!(unit.metrics.abc.conditions_sum(), 0);
+    assert_eq!(unit.metrics.halstead.total_operands(), 6);
+    let mut ops = ast.ops().unwrap();
+    ops.operands.sort();
+    ops.operators.sort();
+    assert_eq!(ops.operands, ["$x", "1.", "2", "<*.pl>", "@g"]);
+    assert_eq!(ops.operators, ["$", ";", "=", "my", "x="]);
+}
+
+#[cfg(feature = "perl")]
+#[test]
+fn embedded_nul_in_comments_pod_data_and_heredocs() {
+    type TopChild = (&'static str, std::ops::Range<usize>);
+    let cases: &[(&str, &str, &[TopChild])] = &[
+        (
+            "comment_terminal_nul",
+            "# c\0\nmy $x = 1;\n",
+            &[
+                ("comments", 0..4),
+                ("binary_expression", 5..14),
+                (";", 14..15),
+            ],
+        ),
+        (
+            "comment_mid_nul",
+            "# c\0tail\nmy $x = 1;\n",
+            &[
+                ("comments", 0..8),
+                ("binary_expression", 9..18),
+                (";", 18..19),
+            ],
+        ),
+        (
+            "s_inter_block_comment_nul",
+            "my $x = 'a';\n$x =~ s{a} # c\0tail\n{b};\n",
+            &[
+                ("binary_expression", 0..11),
+                (";", 11..12),
+                ("binary_expression", 13..36),
+                (";", 36..37),
+            ],
+        ),
+        (
+            "pod_body_and_cut_nul",
+            "=pod\n\na\0b\n\n=cut\0tail\nmy $x = 1;\n",
+            &[
+                ("pod_statement", 0..20),
+                ("binary_expression", 21..30),
+                (";", 30..31),
+            ],
+        ),
+        (
+            "data_section_nul",
+            "my $x = 1;\n__DATA__\nraw\0data (\n",
+            &[
+                ("binary_expression", 0..9),
+                (";", 9..10),
+                ("special_literal", 11..31),
+            ],
+        ),
+        (
+            "heredoc_body_nul",
+            "my $x = <<'EOF';\nhello\0world\nEOF\nmy $y = 1;\n",
+            &[
+                ("binary_expression", 0..15),
+                (";", 15..16),
+                ("heredoc_body_statement", 16..32),
+                ("binary_expression", 33..42),
+                (";", 42..43),
+            ],
+        ),
+    ];
+    for &(label, source, expected) in cases {
+        let ast = parse(source);
+        let root = ast.root_node();
+        assert!(!root.has_error(), "{label} parsed with error");
+        let got: Vec<_> = root
+            .children()
+            .map(|child| (child.kind(), child.byte_range()))
+            .collect();
+        assert_eq!(got, expected, "{label} top-level children");
+    }
+
+    let bare_nul = parse("my $x = 1;\0\n");
+    assert!(bare_nul.root_node().has_error());
+}
+
+#[cfg(feature = "perl")]
+#[test]
+fn embedded_nul_stays_in_the_quoted_token() {
+    for (literal, kind, token) in [
+        ("'x\0y'", "string_single_quoted", "'x\0y'"),
+        ("\"x\0y\"", "string_double_quoted", "\"x\0y\""),
+        ("`x\0y`", "backtick_quoted", "`x\0y`"),
+        ("qq(a (x\0y) b)", "string_qq_quoted", "qq(a (x\0y) b)"),
+        ("/\u{10fffe}\0y/", "regex_pattern_content", "\u{10fffe}\0y"),
+        ("qw(x\0y z)", "list_item", "x\0y"),
+        ("/x\0y/", "regex_pattern_content", "x\0y"),
+        ("s/x\0y/a\0b/", "substitution_pattern_s", "s/x\0y/a\0b/"),
+        ("tr/x\0y/a\0b/", "transliteration_tr_or_y", "tr/x\0y/a\0b/"),
+    ] {
+        let source = format!("my $x = {literal}; my $tail = 1;\n");
+        let ast = parse(&source);
+        let root = ast.root_node();
+        assert!(!root.has_error(), "{literal:?}");
+        let start = source.find(token).unwrap();
+        let node = root
+            .preorder()
+            .find(|node| node.kind() == kind)
+            .unwrap_or_else(|| panic!("missing {kind} in {literal:?}"));
+        assert_eq!(node.byte_range(), start..start + token.len(), "{literal:?}");
+        let tail = root
+            .children()
+            .filter(|n| n.kind() == "binary_expression")
+            .nth(1)
+            .unwrap();
+        assert_eq!(tail.utf8_text(source.as_bytes()), Some("my $tail = 1"));
+    }
 }

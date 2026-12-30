@@ -33,7 +33,7 @@ rows_own_inventory!(ternary, short_circuit, null_safe);
 //   recursive) plus `method_invocation`. The grammar nests an inner
 //   `call_expression_with_bareword` (just the function name)
 //   underneath the wrapper kinds carrying argument lists, so we only
-//   count `CallExpressionWithBareword` when it stands on its own;
+//   count `CallExpressionWithBareword2` when it stands on its own;
 //   when its parent is another call form, the outer wrapper has
 //   already contributed the branch.
 // - Conditions: numeric and string comparison operators (`==`, `!=`,
@@ -396,7 +396,7 @@ fn perl_call_is_split(call: &Node, code: &[u8]) -> bool {
         Perl::CallExpressionWithSpacedArgs | Perl::CallExpressionWithArgsWithBrackets
     ) && call
         .children()
-        .find(|child| child.kind_id() == Perl::CallExpressionWithBareword as u16)
+        .find(|child| child.kind_id() == Perl::CallExpressionWithBareword2 as u16)
         .is_some_and(|callee| {
             callee
                 .child_by_field_name("function_name")

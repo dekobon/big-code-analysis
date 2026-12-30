@@ -1385,7 +1385,7 @@ value = 76343.62516430535
 path = "big-code-analysis-ast/src/getter/perl.rs"
 qualified = "PerlCode::get_op_type"
 metric = "halstead.effort"
-value = 59895.663618734645
+value = 62336.814471016034
 
 [[entry]]
 path = "big-code-analysis-ast/src/getter/php.rs"
@@ -1625,7 +1625,7 @@ value = 6.0
 path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 527.0
+value = 531.0
 
 [[entry]]
 path = "big-code-analysis-ast/src/lang_helpers/doc_text.rs"

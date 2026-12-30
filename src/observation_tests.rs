@@ -1004,6 +1004,25 @@ fn the_perl_pattern_role_check_reads_a_commented_list_through_the_sibling_record
     }
 }
 
+#[cfg(feature = "perl")]
+#[test]
+fn perl_negated_bareword_skips_sibling_seeks_inside_prefixes() {
+    use crate::node::sibling_seeks;
+
+    for (depth, tail, calls) in [(1, ";", 1), (128, ";", 1), (128, " => 1;", 0)] {
+        let source = format!("my $x = {}name{tail}\n", "!".repeat(depth));
+        let ast = crate::test_support::parse_named(crate::LANG::Perl, "negated.pl", &source);
+        assert!(!ast.root_node().has_error());
+        let before = sibling_seeks::observed();
+        let space = ast
+            .metrics(crate::MetricsOptions::default().with_only(&[crate::Metric::Abc]))
+            .unwrap();
+        assert_eq!(space.metrics.abc.branches_sum(), calls, "{source}");
+        // Only the semicolon or fat comma outside the prefix chain needs a seek.
+        assert_eq!(sibling_seeks::observed() - before, 1, "depth {depth}");
+    }
+}
+
 // The member walks ask for no sibling (#1871): the fixture table and the
 // test. The table names each language as a `LANG` value and filters at
 // run time with `is_enabled`, so the module is gated on the union.

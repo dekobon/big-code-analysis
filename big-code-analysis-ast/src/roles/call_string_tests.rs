@@ -536,10 +536,10 @@ fn bash_call_and_string_rows() {
 #[test]
 fn perl_call_and_string_rows() {
     use crate::roles::perl::{call, string_lit};
-    // `method m { 1 }` is the `call_expression_with_sub` spelling and
+    // `method foo($x) { 1 }` is the `call_expression_with_sub` spelling and
     // `&$g(6)` the `call_expression_with_variable` one (`$f->(1)` is a
     // method invocation).
-    let src = b"foo(1); bar; baz 1, 2; $o->m(3); &q(4); __SUB__->(5); my %h = (name => 1, -key => 2); my $s = 'x' . \"y $z\" . q(p) . qq(q $z) . `cmd` . qx(ls);\nmy $h = <<\"HD\";\nheredoc $z\nHD\nmethod m { 1 }\n&$g(6);\n";
+    let src = b"foo(1); bar; baz 1, 2; $o->m(3); &q(4); __SUB__->(5); my %h = (name => 1, -key => 2); my $s = 'x' . \"y $z\" . q(p) . qq(q $z) . `cmd` . qx(ls);\nmy $h = <<\"HD\";\nheredoc $z\nHD\nmethod foo($x) { 1 }\n&$g(6);\n";
     let (got, seen) = verdicts::<crate::PerlCode>(src, |k| {
         matches!(
             k,
@@ -584,7 +584,8 @@ fn perl_call_and_string_rows() {
             ("`cmd`", S),
             ("qx(ls)", S),
             ("", S),
-            ("method m { 1 }", C),
+            ("method foo($x) { 1 }", C),
+            ("method", (false, false)),
             ("&$g(6)", C),
         ],
     );
@@ -594,11 +595,15 @@ fn perl_call_and_string_rows() {
     let mut byteless = 0;
     for_each_node_with_chain::<crate::PerlCode>(src, |node, _| {
         if node.kind() == "call_expression_with_bareword" {
+            assert_eq!(
+                node.kind_id(),
+                crate::Perl::CallExpressionWithBareword2 as u16
+            );
             assert!(crate::PerlCode::is_call(node));
             byteless += 1;
         }
     });
-    assert_eq!(byteless, 5); // foo, bar, baz, &q and name
+    assert_eq!(byteless, 6); // foo, bar, baz, &q, name and method
 }
 
 #[cfg(feature = "php")]

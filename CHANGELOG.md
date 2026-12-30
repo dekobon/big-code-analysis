@@ -33,11 +33,21 @@ for historical reference.
   syntax trees in C++, Tcl, Ruby, Lua, Rust, Elixir and JavaScript. Logical
   line counts changed in C++ and Tcl recovery cases (#2042).
 
-- The `perl` feature now uses [`dekobon-tree-sitter-perl` 2.0.0](https://crates.io/crates/dekobon-tree-sitter-perl/2.0.0).
+- The `perl` feature now uses [`dekobon-tree-sitter-perl` 2.0.2](https://crates.io/crates/dekobon-tree-sitter-perl/2.0.2).
   Perl syntax trees and numeric node IDs change. Comparisons bind before
   logical operators and ternaries, and the grammar recognizes `and`,
   `not` and dash-prefixed hash keys (#1570, #1571). Repeated `-and =>`
   and `-not =>` pairs no longer take quadratic time to parse (#1940).
+  Halstead now counts wildcard globs and trailing-dot floats as whole
+  operands and recognizes `x=` as an operator. Interpolated subscripts
+  can contribute additional operands and calls.
+  Declarations such as `method m { 1 }` and `func foo($x) { 1 }` retain
+  their function spaces at end of file. `method(1)` remains a call.
+  The grammar can read `func map { ... } @list` as a declaration and
+  [lose a following subroutine](https://github.com/dekobon/tree-sitter-perl/issues/37)
+  after `method m($x)`. A space before the signature avoids that ambiguity.
+  The grammar's NUL fix excludes
+  U+10FFFF in comments, backticks, bare regexes and escaped subscript strings.
 
 - **(breaking), deferred to the next major (3.0):** the MI of a space
   with no code will serialize as `null` (an omitted key in TOML)
@@ -49,6 +59,17 @@ for historical reference.
 
 ### Fixed
 
+- Perl comments, POD blocks, `__DATA__`/`__END__` sections, heredocs and
+  literal text in quote-like operators now retain embedded NUL bytes (#1886).
+  LOC keeps `=cutting` inside POD. The documentation index withholds the
+  block because `Pod::Simple` ends it there.
+- Perl heredocs keep POD-like text inside the string when blanks follow
+  the opener statement or the apparent terminator. Only spaces and tabs
+  may indent a `<<~` terminator. A preceding blank line no longer hides
+  following documentation.
+- Simple escaped keys such as `"$h{\"k\"}"` in Perl strings no longer hide
+  following statements. Spaced keys such as `$h{- and}` count as one
+  operand without adding a call or decision.
 - Perl `require` expressions now expose their statement modifiers and
   logical operators to ABC, cognitive and cyclomatic complexity (#1917).
 - Perl calls with and without parentheses now count negated arguments

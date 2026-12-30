@@ -195,7 +195,7 @@ pub(crate) fn perl_bareword_key_sign<'a>(
     let mut up = ancestors.iter(identifier);
     let (_, word_ancestors) = up
         .next()
-        .filter(|(word, _)| word.kind_id() == Perl::CallExpressionWithBareword as u16)?;
+        .filter(|(word, _)| word.kind_id() == Perl::CallExpressionWithBareword2 as u16)?;
     let (unary, _) = up.next()?;
     let dash = dash_operator(&unary)?;
     // `word` and `dash` are siblings, so they share an ancestry.
@@ -211,13 +211,22 @@ fn perl_dash_signs_keyword_key<'a>(dash: &Node<'a>, ancestors: Ancestors<'a, '_>
         && next_non_extra(dash, ancestors).is_some_and(|next| keyword_key_follows_sign(&next))
 }
 
+/// Normalize the two scanner aliases to the public keyword-key kind for
+/// operand classification, spelling and sign detection.
+pub(crate) fn perl_operand_kind(node: &Node) -> Perl {
+    match node.kind_id().into() {
+        Perl::KeywordsInHashKey | Perl::KeywordsInHashKey2 => Perl::KeywordsInHashKey3,
+        kind => kind,
+    }
+}
+
 // Whether `next`, the token after a prefix `-`, is or leads an
 // auto-quoted keyword key. A comment can separate the sign
 // from `keywords_in_hash_key`.
 fn keyword_key_follows_sign(next: &Node) -> bool {
-    next.kind_id() == Perl::KeywordsInHashKey2 as u16
+    perl_operand_kind(next) == Perl::KeywordsInHashKey3
         || first_non_extra(next)
-            .is_some_and(|keyword| keyword.kind_id() == Perl::KeywordsInHashKey2 as u16)
+            .is_some_and(|keyword| perl_operand_kind(&keyword) == Perl::KeywordsInHashKey3)
 }
 
 // Whether `key`, whose ancestor chain is `ancestors`, is a key where
@@ -253,13 +262,25 @@ fn is_key_position<'a>(key: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
         {
             return true;
         }
-        // A stray comma inside an extra `ERROR` still separates a word
-        // from `=>`: the word is not the key in `(name, => 1)`.
-        if let Some(next) = node_ancestors
-            .siblings_after(&node)
-            .find(|sibling| sibling.is_error() || !sibling.is_extra())
+        // Prefix chains share an end byte. Avoid opening a cursor at every
+        // level when no following token can fit. Recovery can insert a
+        // zero-width sibling, and even an extra ERROR can separate a key
+        // from `=>` in `(name, => 1)`.
+        if (node.end_byte() < parent.end_byte() || parent.has_error())
+            && let Some(next) = node_ancestors
+                .siblings_after(&node)
+                .find(|sibling| sibling.is_error() || !sibling.is_extra())
         {
-            return next.kind_id() == Perl::FatComma as u16;
+            // Interpolation flattens mixed chains such as `$h[0]{- foo}`.
+            // The closing delimiter identifies this slot even when the
+            // first subscript gave the parent its array kind.
+            return next.kind_id() == Perl::FatComma as u16
+                || (whole
+                    && next.kind_id() == Perl::RBRACE as u16
+                    && matches!(
+                        parent.kind(),
+                        "hash_access_in_interpolation" | "array_access_in_interpolation"
+                    ));
         }
         whole &= parent.kind_id() == Perl::BinaryExpression as u16 && non_extra_count(&parent) == 1;
         (node, node_ancestors) = (parent, above);
@@ -271,7 +292,7 @@ fn is_key_position<'a>(key: &Node<'a>, ancestors: Ancestors<'a, '_>) -> bool {
 // `identifier`, no package qualifier, no arguments. Only such a word is
 // auto-quoted.
 fn is_plain_bareword(word: &Node) -> bool {
-    if word.kind_id() != Perl::CallExpressionWithBareword as u16 {
+    if word.kind_id() != Perl::CallExpressionWithBareword2 as u16 {
         return false;
     }
     // Every call's name is one of these, so the common shape — one
@@ -345,9 +366,8 @@ mod tests {
         );
         assert_eq!(
             dashes,
-            [false, false, true, true, false, false, false, true],
-            "the fixture's `-` tokens: spaced fat-comma keys, including \
-             a comment-separated key, sign; subscripts, infix and negation do not"
+            [true, true, true, true, false, false, false, true],
+            "subscript and fat-comma keys keep the sign; subtraction and negation do not"
         );
     }
 }
