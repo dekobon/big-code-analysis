@@ -2737,7 +2737,7 @@ corpus big-code-analysis-output 6200b8eda1c3c047251881480ed9c5c49ccc0f14
 405
 408
 
-[Php tree-sitter-php 0.25.2 sampled attempted=1 parsed=1 failed=0]
+[Php tree-sitter-php 0.25.3 sampled attempted=1 parsed=1 failed=0]
 1
 2
 6
