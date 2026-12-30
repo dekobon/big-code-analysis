@@ -5127,6 +5127,46 @@ record A(int x) {}",
 
     #[cfg(feature = "php")]
     #[test]
+    fn php_promoted_parameters_with_final_in_any_position() {
+        // Three promoted constructor parameters. tree-sitter-php 0.25.2
+        // accepted `final` only before the visibility modifier, so the
+        // other orderings became ERROR nodes and inflated the count to 5.
+        check_metrics::<PhpParser>(
+            "<?php
+            class A {
+                public function __construct(
+                    final public readonly int $x,
+                    public final $y,
+                    readonly public final string $z,
+                ) {}
+            }",
+            "foo.php",
+            |metric| {
+                assert_eq!(metric.nargs.function_args_sum(), 3);
+                insta::assert_json_snapshot!(
+                    metric.nargs,
+                    @r#"
+                {
+                  "function_args": 3,
+                  "closure_args": 0,
+                  "function_args_average": 3.0,
+                  "closure_args_average": 0.0,
+                  "total": 3,
+                  "value": 0,
+                  "average": 3.0,
+                  "function_args_min": 0,
+                  "function_args_max": 3,
+                  "closure_args_min": 0,
+                  "closure_args_max": 0
+                }
+                "#
+                );
+            },
+        );
+    }
+
+    #[cfg(feature = "php")]
+    #[test]
     fn php_single_closure() {
         // Anonymous function with 2 params + arrow function with 1 param.
         // Each is a separate closure space.

@@ -4470,7 +4470,7 @@
 435 anon hidden '_quoted_hash_keys_repeat1'
 436 named visible 'function_signature'
 
-[Php tree-sitter-php 0.25.2]
+[Php tree-sitter-php 0.25.3]
 1 named visible 'name'
 2 named visible 'php_tag'
 3 named visible 'php_end_tag'
