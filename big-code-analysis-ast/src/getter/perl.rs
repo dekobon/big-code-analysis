@@ -2,7 +2,7 @@
 #![allow(clippy::wildcard_imports, clippy::enum_glob_use)]
 
 use super::*;
-use crate::lang_helpers::perl::{perl_bareword_key_sign, perl_dash_signs_key};
+use crate::lang_helpers::perl::{perl_bareword_key_sign, perl_dash_signs_key, perl_operand_kind};
 
 impl Getter for PerlCode {
     // The mapping is the `opens` annotations of `roles/perl.rs`
@@ -26,10 +26,19 @@ impl Getter for PerlCode {
         use Perl as P;
 
         let parent = ancestors.parent(node).map(|p| Perl::from(p.kind_id()));
-        match node.kind_id().into() {
-            // Keyword keys and regex text own their spelling. In particular,
-            // `and` in `$h{and}` and `[` in `/[a]/` are not operators.
-            _ if matches!(parent, Some(P::KeywordsInHashKey2 | P::RegexPatternContent)) => {
+        match perl_operand_kind(node) {
+            // These wrappers own their spelling. Only the nonterminal
+            // keyword-key alias can have children such as `and` in `$h{and}`.
+            _ if matches!(
+                parent,
+                Some(
+                    P::KeywordsInHashKey3
+                        | P::RegexPatternContent
+                        | P::FloatingPoint
+                        | P::GlobExpression
+                )
+            ) =>
+            {
                 TokenRole::Unknown
             }
             P::DASH if perl_dash_signs_key(node, ancestors) => TokenRole::Unknown,
@@ -173,9 +182,10 @@ impl Getter for PerlCode {
             | P::FileHandle
             | P::ListItem
             | P::DashBareword
-            | P::KeywordsInHashKey2
+            | P::KeywordsInHashKey3
             | P::Integer
             | P::FloatingPoint
+            | P::GlobExpression
             | P::ScientificNotation
             | P::Hexadecimal
             | P::Octal
@@ -260,14 +270,17 @@ impl Getter for PerlCode {
         ancestors: Ancestors<'a, '_>,
     ) -> &'a [u8] {
         let (start, end) = (node.start_byte(), node.end_byte());
-        match node.kind_id().into() {
-            Perl::KeywordsInHashKey2 => ancestors
-                .parent(node)
-                // role-bypass: allow(ShortCircuit) — read the sign of a spaced key
-                .filter(|parent| {
-                    parent.kind_id() == Perl::UnaryExpression && parent.is_child(Perl::DASH as u16)
-                })
-                .map_or(&code[start..end], |signed| &code[signed.start_byte()..end]),
+        match perl_operand_kind(node) {
+            Perl::KeywordsInHashKey3 => {
+                ancestors
+                    .parent(node)
+                    // role-bypass: allow(ShortCircuit) — read the sign of a spaced key
+                    .filter(|parent| {
+                        parent.kind_id() == Perl::UnaryExpression
+                            && parent.is_child(Perl::DASH as u16)
+                    })
+                    .map_or(&code[start..end], |signed| &code[signed.start_byte()..end])
+            }
             Perl::Identifier => perl_bareword_key_sign(node, ancestors)
                 .map_or(&code[start..end], |dash| &code[dash.start_byte()..end]),
             _ => &code[start..end],

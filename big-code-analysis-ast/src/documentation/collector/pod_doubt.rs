@@ -301,14 +301,9 @@ impl<'c> Tag<'c> {
         }))
     }
 
-    /// How perl reads a body that starts at `from`, before `end_tag`, where
-    /// the grammar ends it. The grammar's end tag is perl's where it fills
-    /// its line and no earlier line ends the body. Where it does not fill its
-    /// line (it stands in the middle of the line, is indented in a plain
-    /// here-document, or has a blank behind it) or is missing, perl's last
-    /// line is looked for from `from` on, behind the end tag too. The bytes
-    /// up to two behind the end tag are known to be included; an excluded
-    /// byte behind them stops the rule.
+    /// The grammar's end tag is perl's where `self.ends` accepts its indentation
+    /// and no earlier line ends the body. Otherwise perl's last line may stand
+    /// beyond the grammar's end tag, where an excluded byte stops the search.
     fn read_body<B: WorkBudget>(
         &self,
         source: &SourceContext<'_>,
@@ -318,44 +313,39 @@ impl<'c> Tag<'c> {
     ) -> Result<Body, B::Error> {
         let code = source.bytes();
         let grammar = end_tag.byte_range();
-        let fills_line = !end_tag.is_missing()
-            && grammar
-                .start
-                .checked_sub(1)
-                .is_some_and(|before| code[before] == b'\n')
-            && self.ends(&code[grammar.clone()]);
-        match fills_line.then(|| line_end(code, grammar.end)).flatten() {
-            Some(next) => Ok(match self.last_line(&code[from..grammar.start], budget)? {
+        if self.ends(&code[grammar.clone()], budget)? {
+            let next = line_end(code, grammar.end);
+            Ok(match self.last_line(&code[from..grammar.start], budget)? {
                 Some(end) => Body::Elsewhere(from + end),
                 None => Body::Same(next),
-            }),
-            None if source.covers_with_budget(grammar.end..code.len(), budget)? => {
-                let end = self.last_line(&code[from..], budget)?;
-                Ok(Body::Elsewhere(end.map_or(code.len(), |end| from + end)))
-            }
-            None => Ok(Body::Unread),
+            })
+        } else if source.covers_with_budget(grammar.end..code.len(), budget)? {
+            let end = self.last_line(&code[from..], budget)?;
+            Ok(Body::Elsewhere(end.map_or(code.len(), |end| from + end)))
+        } else {
+            Ok(Body::Unread)
         }
     }
 
     /// Whether perl ends the body at `line`, without its line feed: the line
     /// is the tag, behind blanks and tabs only after `<<~`, and a carriage
     /// return that ends the line is no part of it.
-    fn ends(&self, line: &[u8]) -> bool {
+    fn ends<B: WorkBudget>(&self, line: &[u8], budget: &B) -> Result<bool, B::Error> {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
-        let blanks = if self.indented {
-            line.iter()
-                .take_while(|byte| matches!(byte, b' ' | b'\t'))
-                .count()
-        } else {
-            0
+        let Some(prefix) = line.strip_suffix(self.word) else {
+            return Ok(false);
         };
-        line[blanks..] == *self.word
+        if !self.indented {
+            return Ok(prefix.is_empty());
+        }
+        // The opener paid for the word. Poll as we check unbounded indentation.
+        Ok(scan::position(prefix, |b| !matches!(b, b' ' | b'\t'), budget)?.is_none())
     }
 
     /// Where the first line of `lines` that ends the body ends: behind its
     /// line feed, or at the end of `lines` for a last line without one. An
-    /// empty rest behind the last line feed is no line. Each byte is read
-    /// once.
+    /// empty rest behind the last line feed is no line. Only lines ending
+    /// in the tag word need a second scan for indentation.
     fn last_line<B: WorkBudget>(
         &self,
         lines: &[u8],
@@ -366,7 +356,7 @@ impl<'c> Tag<'c> {
             let line = line?;
             let end = start + line.len();
             let fed = end < lines.len();
-            if (fed || !line.is_empty()) && self.ends(line) {
+            if (fed || !line.is_empty()) && self.ends(line, budget)? {
                 return Ok(Some(if fed { end + 1 } else { end }));
             }
             start = end + 1;
@@ -412,13 +402,12 @@ fn last_child<'t, B: WorkBudget>(
     Ok(last)
 }
 
-/// Where the next line starts if a line feed, or a carriage return and a
-/// line feed, ends a line at `at`.
-fn line_end(code: &[u8], at: usize) -> Option<usize> {
-    match code.get(at..)? {
-        [b'\n', ..] => Some(at + 1),
-        [b'\r', b'\n', ..] => Some(at + 2),
-        _ => None,
+/// Where the next line starts after the line end at `at`.
+fn line_end(code: &[u8], at: usize) -> usize {
+    if code.get(at..at + 2) == Some(b"\r\n") {
+        at + 2
+    } else {
+        (at + 1).min(code.len())
     }
 }
 

@@ -599,6 +599,36 @@ fn perl_spaced_dash_key_keeps_its_sign() {
     }
 }
 
+#[cfg(feature = "perl")]
+#[test]
+fn perl_signed_keys_are_distinct_from_negation_and_array_indices() {
+    for (source, calls, minus, operands) in [
+        ("$h{- and};", 0, false, &["$h", "- and"][..]),
+        ("$h{- state};", 0, false, &["$h", "- state"]),
+        ("(- sub => 1);", 0, false, &["- sub", "1"]),
+        (r#""$h{- foo}";"#, 0, false, &["$h", "- foo"]),
+        (r#""$h{- sub}";"#, 0, false, &["$h", "- sub"]),
+        (r#""$h{- and}";"#, 0, false, &["$h", "- and"]),
+        (r#""$h{- state}";"#, 0, false, &["$h", "- state"]),
+        (r#""$h{- foo}[- bar]";"#, 1, true, &["$h", "- foo", "bar"]),
+        (r#""$h[- bar]{- foo}";"#, 1, true, &["$h", "- foo", "bar"]),
+        (r#""$h{- foo()}";"#, 1, true, &["$h", "foo"]),
+        ("$h{-1};", 0, true, &["$h", "1"]),
+    ] {
+        let ast = Ast::parse(Source::new(LANG::Perl, source.as_bytes())).unwrap();
+        assert!(!ast.root_node().has_error(), "{source}");
+        let metrics = &ast.metrics(MetricsOptions::default()).unwrap().metrics;
+        assert_eq!(metrics.abc.branches_sum(), calls, "{source}");
+        assert_eq!(metrics.abc.conditions_sum(), 0, "{source}");
+        assert_eq!(metrics.cognitive.cognitive_sum(), 0, "{source}");
+        assert_eq!(metrics.cyclomatic.cyclomatic_sum(), 1, "{source}");
+        let mut ops = ast.ops().unwrap();
+        ops.operands.sort_unstable();
+        assert_eq!(ops.operands, operands, "{source}");
+        assert_eq!(ops.operators.iter().any(|op| op == "-"), minus, "{source}");
+    }
+}
+
 /// Perl quotes a file-test `-X` before `=>` only across spaces and tabs.
 /// Across a newline, or a comment, which runs to one, `-f` stays the
 /// file test on `$_`: executed, `(-f # c⏎ => 7)` and `(-f⏎ => 7)` both

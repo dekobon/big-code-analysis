@@ -3345,7 +3345,7 @@ fn documentation_go_member_sources_keep_their_loc_rows() {
 type PerlPodSource = (&'static str, &'static [u8], [u64; 6], &'static [usize]);
 
 #[cfg(feature = "perl")]
-static PERL_POD_SOURCES: [PerlPodSource; 261] = [
+static PERL_POD_SOURCES: [PerlPodSource; 262] = [
     (
         "a01_primary",
         b"=head2 f\n\nAudit\n\n=cut\n\nsub f {}",
@@ -3585,21 +3585,21 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
         &[1, 2, 3],
     ),
     (
-        "w07_cutting_closes",
+        "w07_cutting_stays_in_block",
         b"=head1 A\n\ntext\n\n=cutting\nmy $y = 2;\n=cut\n",
-        [7, 1, 1, 6, 0, 6],
-        &[0, 1, 2, 3, 4, 6],
+        [7, 0, 0, 7, 0, 7],
+        &[0, 1, 2, 3, 4, 5, 6],
     ),
     (
         "w08_nul_in_text",
         b"=pod\n\na\x00b\n\n=cut\n",
-        [5, 2, 0, 3, 1, 3],
-        &[0, 1, 2],
+        [5, 0, 0, 5, 0, 5],
+        &[0, 1, 2, 3, 4],
     ),
     (
         "w09_nul_after_cut",
         b"=pod\n\nx\n\n=cut\x00foo\nmy $y;\n",
-        [6, 2, 1, 5, 0, 5],
+        [6, 1, 1, 5, 0, 5],
         &[0, 1, 2, 3, 4],
     ),
     (
@@ -3725,14 +3725,14 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "s07_in_list",
         b"my @a = (\n1,\n=pod\n\nx\n\n=cut\n2);\n",
-        [8, 4, 1, 0, 4, 0],
+        [8, 5, 1, 0, 3, 0],
         &[],
     ),
     (
         "s08_command_at_end_of_input",
         b"=pod",
-        [1, 1, 0, 0, 0, 0],
-        &[],
+        [1, 0, 0, 1, 0, 1],
+        &[0],
     ),
     (
         "s09_no_semicolon_before",
@@ -3809,10 +3809,10 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
         &[1, 2, 3],
     ),
     (
-        "g07_cutting_closes",
+        "g07_cutting_stays_in_block",
         b"=head1 A\n\na\n\n=cutting\nmy $y = 2;\n",
-        [6, 1, 1, 5, 0, 5],
-        &[0, 1, 2, 3, 4],
+        [6, 0, 0, 6, 0, 6],
+        &[0, 1, 2, 3, 4, 5],
     ),
     (
         "g08_cutting_opens_then_code",
@@ -3823,8 +3823,8 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "g09_cutting_then_garbage",
         b"=head1 A\n\na\n\n=cutting\nnot perl at all (\n=cut\nmy $y = 2;\n",
-        [8, 1, 0, 7, 0, 7],
-        &[0, 1, 2, 3, 4, 6, 7],
+        [8, 1, 1, 7, 0, 7],
+        &[0, 1, 2, 3, 4, 5, 6],
     ),
     (
         "g10_unterminated_whitespace_rows_data",
@@ -4251,33 +4251,39 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "h20_opener_row_blank",
         b"my $s = <<EOT; \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-        [8, 4, 2, 5, 0, 5],
-        &[1, 2, 3, 4, 5],
+        [8, 8, 2, 0, 0, 0],
+        &[],
     ),
     (
         "h21_crlf",
         b"my $s = <<EOT;\r\n=pod\r\n\r\nd\r\n\r\n=cut\r\nEOT\r\nprint \"MARK\";\r\n",
-        [8, 4, 2, 5, 0, 5],
-        &[1, 2, 3, 4, 5],
+        [8, 8, 2, 0, 0, 0],
+        &[],
     ),
     (
-        "h22_late_body",
+        "h22_string_after_heredoc",
         b"my $s = <<EOT; \nlit\nEOT\n;\nmy $t = '\nEOT\n=pod\n\nd\n\n=cut\n';\nprint \
           \"MARK\";\n",
-        [13, 7, 2, 5, 1, 5],
-        &[6, 7, 8, 9, 10],
+        [13, 13, 3, 0, 0, 0],
+        &[],
     ),
     (
         "h23_end_row_blank",
         b"my $s = <<EOT;\nlit\nEOT \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-        [10, 5, 2, 5, 0, 5],
-        &[3, 4, 5, 6, 7],
+        [10, 10, 2, 0, 0, 0],
+        &[],
     ),
     (
         "h24_end_row_tab_indented",
         b"my $s = <<~EOT;\nlit\nEOT\t\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-        [10, 5, 2, 5, 0, 5],
-        &[3, 4, 5, 6, 7],
+        [10, 10, 2, 0, 0, 0],
+        &[],
+    ),
+    (
+        "h24_end_row_form_feed_indented",
+        b"my $s = <<~EOT;\nlit\n\x0cEOT\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
+        [10, 10, 2, 0, 0, 0],
+        &[],
     ),
     (
         "h25_then_real",
@@ -4305,9 +4311,9 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
         &[4, 5, 6, 7, 8],
     ),
     (
-        "h29_late_then_real",
+        "h29_opener_blank_then_real",
         b"my $s = <<EOT; \nlit;\nEOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-        [10, 4, 3, 5, 1, 5],
+        [10, 4, 2, 5, 1, 5],
         &[4, 5, 6, 7, 8],
     ),
     (
@@ -4609,7 +4615,7 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "t27_end_as_key",
         b"my %h = (__END__ => 1);\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-        [8, 2, 0, 5, 1, 5],
+        [8, 2, 2, 5, 1, 5],
         &[2, 3, 4, 5, 6],
     ),
     (
@@ -4918,7 +4924,7 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "q25_word_in_subscript",
         b"my %k; my $v = $k{q}; my $w = { 1 };\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-        [8, 2, 3, 5, 1, 5],
+        [8, 2, 4, 5, 1, 5],
         &[2, 3, 4, 5, 6],
     ),
     (
@@ -4930,7 +4936,7 @@ static PERL_POD_SOURCES: [PerlPodSource; 261] = [
     (
         "t31_data_as_key",
         b"my %h = (__DATA__ => 1);\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-        [8, 2, 0, 5, 1, 5],
+        [8, 2, 2, 5, 1, 5],
         &[2, 3, 4, 5, 6],
     ),
 ];
@@ -5016,11 +5022,10 @@ fn documentation_perl_source_and_loc_views_are_independent() {
         // no owner and polls no budget.
         assert_eq!(counters(), collected, "{name}");
     }
-    // expected: over the 261 sources, 93 blocks are documents, 87 of them with a
-    // complete text (five have pending text, one is no UTF-8). The new grammar
-    // recognizes some former hidden POD, and absorbs other blocks into literals.
-    // The 146 assessments include withheld blocks and pending occurrences.
-    assert_eq!((documents, texts, pending), (93, 87, 146));
+    // expected: 101 documents, 95 complete (five pending, one non-UTF-8).
+    // h20 and h24 stay literal and h29 publishes its block. All three formerly
+    // had an assessment; h22 still has one for the stray semicolon.
+    assert_eq!((documents, texts, pending), (101, 95, 131));
 }
 
 /// Every Tcl source of the Ruff documentation tests of the AST crate, with the tuple

@@ -3847,7 +3847,7 @@ mod tests {
                 node.kind(),
                 node.start_row()
             );
-            if node.kind_id() != Perl::CallExpressionWithBareword as u16 {
+            if node.kind_id() != Perl::CallExpressionWithBareword2 as u16 {
                 assert_eq!(
                     known,
                     PerlCode::is_call(node),

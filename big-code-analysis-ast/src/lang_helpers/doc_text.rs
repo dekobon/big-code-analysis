@@ -454,30 +454,32 @@ pub(crate) fn pod_comment_region_with_budget<B: WorkBudget>(
         Begin,
     }
     let mut region = Region::Outside;
-    let mut regions = 0_usize;
+    let mut saw_comment = false;
     for line in scan::lines(s, budget) {
         let line = line?;
         match (&region, PodLine::read(line, ascii_space, budget)?) {
-            (Region::Paragraph, PodLine::Blank) | (Region::Begin, PodLine::EndComment) => {
+            // Pod::Simple closes a paragraph at a cut prefix. An open
+            // `=begin comment` still needs its matching `=end comment`.
+            (Region::Paragraph, PodLine::Blank | PodLine::Cut)
+            | (Region::Begin, PodLine::EndComment) => {
                 region = Region::Outside;
             }
-            (Region::Paragraph | Region::Begin, _) | (Region::Outside, PodLine::Blank) => {}
+            (Region::Paragraph | Region::Begin, _)
+            | (Region::Outside, PodLine::Blank | PodLine::Cut) => {}
             (Region::Outside, PodLine::ForComment) => {
                 region = Region::Paragraph;
-                regions += 1;
+                saw_comment = true;
             }
             (Region::Outside, PodLine::BeginComment) => {
                 region = Region::Begin;
-                regions += 1;
+                saw_comment = true;
             }
-            // `=cut` closes the block; any other line documents, or
-            // opens a block that never was a comment region.
             (Region::Outside, PodLine::EndComment | PodLine::Other) => {
-                return Ok(regions > 0 && line.starts_with(b"=cut"));
+                return Ok(false);
             }
         }
     }
-    Ok(regions > 0)
+    Ok(saw_comment)
 }
 
 /// White space as the LOC row count reads it, without the vertical tab
@@ -518,10 +520,8 @@ pub(crate) fn pod_comment_only_with_budget<B: WorkBudget>(
                 PodLine::ForComment => (silent, regions) = (true, true),
                 PodLine::BeginComment => (depth, regions) = (1, true),
                 _ if says_nothing(line) => silent = true,
-                // `=cut` closes the block; any other line documents.
-                PodLine::EndComment | PodLine::Other => {
-                    return Ok(regions && line.starts_with(b"=cut"));
-                }
+                PodLine::Cut => return Ok(regions),
+                PodLine::EndComment | PodLine::Other => return Ok(false),
             }
         }
     }
@@ -550,6 +550,7 @@ fn says_nothing(line: &[u8]) -> bool {
 /// What one line of a POD block is to its `comment` regions.
 enum PodLine {
     Blank,
+    Cut,
     ForComment,
     BeginComment,
     EndComment,
@@ -566,6 +567,8 @@ impl PodLine {
         Ok(
             if scan::position(line, |byte| !space(byte), budget)?.is_none() {
                 Self::Blank
+            } else if line.starts_with(b"=cut") {
+                Self::Cut
             } else if pod_comment_command(line, b"=for", space, budget)? {
                 Self::ForComment
             } else if pod_comment_command(line, b"=begin", space, budget)? {

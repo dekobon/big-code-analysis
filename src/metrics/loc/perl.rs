@@ -356,4 +356,37 @@ mod tests {
             .expect("the sub opens a space");
         assert_eq!(rows(&sub.metrics.loc), (6, 6, 0, 0), "sub f");
     }
+
+    #[test]
+    fn perl_cut_prefix_does_not_hide_a_heading_after_a_comment_region() {
+        let block = "=for comment\nhidden\n\n=cutting\n=head1 Real\n\nText\n=cut\n";
+        // The grammar emits one mixed block. The data-section reader uses
+        // Pod::Simple's cut rule and sees two blocks, only the second documents.
+        assert_eq!(loc_of(block), [8, 0, 8, 8, 0]);
+        assert_eq!(loc_of(&format!("__END__\n{block}")), [9, 1, 8, 4, 0]);
+        let paragraph = "=for comment\nhidden\n=cutting\n=head1 Real\n\nText\n=cut\n";
+        assert_eq!(loc_of(paragraph), [7, 0, 7, 7, 0]);
+        let region = "=begin comment\nhidden\n=cutting\n=head1 Real\n\nText\n=cut\n";
+        assert_eq!(loc_of(region), [7, 0, 7, 0, 0]);
+    }
+
+    #[test]
+    fn perl_embedded_nul_in_comments_and_pod() {
+        let cases: &[(&str, [u64; 5])] = &[
+            // expected: `#` comment rows holding a NUL (terminal or mid-row)
+            // stay pure comment rows (#1886).
+            ("# c\0\nmy $x = 1;\n", [2, 1, 1, 0, 0]),
+            ("# c\0tail\nmy $x = 1;\n", [2, 1, 1, 0, 0]),
+            ("#\0\nmy $x = 1;\n", [2, 1, 1, 0, 0]),
+            ("my $x = 1; # c\0tail\nmy $y = 2;\n", [2, 2, 1, 0, 0]),
+            ("=pod\n\ndoc\0tail\n\n=cut\nmy $x = 1;\n", [6, 1, 5, 5, 0]),
+            (
+                "1;\n__END__\na\0b\n=head1 NAME\n\nx\0y\n\n=cut\n",
+                [8, 3, 5, 5, 0],
+            ),
+        ];
+        for &(source, expected) in cases {
+            assert_eq!(loc_of(source), expected, "{source:?}");
+        }
+    }
 }

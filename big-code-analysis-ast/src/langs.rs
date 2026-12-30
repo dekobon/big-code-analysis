@@ -338,7 +338,7 @@ mk_langs!(
         dekobon_tree_sitter_perl,
         [pl, pm, t],
         ["perl", "cperl"],
-        "2.0.0"
+        "2.0.2"
     ),
     (
         "php",

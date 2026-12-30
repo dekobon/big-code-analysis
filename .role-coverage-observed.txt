@@ -2649,7 +2649,7 @@ corpus big-code-analysis-output 6200b8eda1c3c047251881480ed9c5c49ccc0f14
 
 [Preproc tree-sitter-preproc 2.7.1 not-sampled attempted=0 parsed=0 failed=0]
 
-[Perl dekobon-tree-sitter-perl 2.0.0 sampled attempted=1 parsed=1 failed=0]
+[Perl dekobon-tree-sitter-perl 2.0.2 sampled attempted=1 parsed=1 failed=0]
 1
 12
 13
@@ -2685,57 +2685,57 @@ corpus big-code-analysis-output 6200b8eda1c3c047251881480ed9c5c49ccc0f14
 105
 111
 116
-131
+130
+137
 138
-139
+142
 143
-144
-156
-159
-168
-191
-230
-245
-254
-256
-257
+155
+158
+167
+188
+234
+249
 258
-259
 260
 261
 262
 263
 264
 265
+266
 267
 268
 269
+271
 272
-274
+273
 276
-279
-284
-286
-287
-293
-294
-295
+278
+280
+283
+288
+289
+290
 296
-321
+297
+298
+299
 325
-327
 330
-342
-343
+332
+335
+347
 348
-374
-375
-377
-380
+353
 381
 383
-394
-396
+385
+390
+391
+393
+405
+408
 
 [Php tree-sitter-php 0.25.2 sampled attempted=1 parsed=1 failed=0]
 1

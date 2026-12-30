@@ -296,9 +296,9 @@ dependencies = [
 
 [[package]]
 name = "dekobon-tree-sitter-perl"
-version = "2.0.0"
+version = "2.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28b21e668ff0f93cb50e1c0f9ed31cc6b5c73c9e98d63a751ee47755c09c44c4"
+checksum = "c0351f2be7acf14772a48dd16635b5e6d0adb6bd1f639255b6372e313a2cac4a"
 dependencies = [
  "cc",
  "tree-sitter-language",

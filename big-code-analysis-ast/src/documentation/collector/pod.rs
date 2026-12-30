@@ -44,11 +44,10 @@ pub(super) fn pod_block<B: WorkBudget>(
         return Ok(PodBlock::Withheld(EXCLUDED));
     }
     let spelling = start..spelling_end(code, start, end);
-    let reason = match outside(code, start, end) {
-        None => inside(code, &spelling, budget)?,
-        reason => reason,
-    };
-    Ok(if let Some(reason) = reason {
+    // The grammar can open a block mid-line, where perl cannot.
+    Ok(if start > 0 && code[start - 1] != b'\n' {
+        PodBlock::Withheld(OPENER)
+    } else if let Some(reason) = inside(code, &spelling, budget)? {
         PodBlock::Withheld(reason)
     } else if pod_comment_only_with_budget(&code[start..end], budget)? {
         PodBlock::CommentOnly(spelling.end)
@@ -71,22 +70,9 @@ fn spelling_end(code: &[u8], start: usize, end: usize) -> usize {
     start + length
 }
 
-/// perl opens POD only at the start of a line, and ends a line only at a
-/// line feed. The grammar opens a block anywhere and cuts one at a NUL byte.
-fn outside(code: &[u8], start: usize, end: usize) -> Option<&'static str> {
-    if start > 0 && code[start - 1] != b'\n' {
-        Some(OPENER)
-    } else if code.get(end).is_some_and(|&next| next != b'\n') {
-        Some(CLOSER)
-    } else {
-        None
-    }
-}
-
 /// The lines of a block, where its three readers differ. `Pod::Simple`
-/// wants a command word and no `=cut` to open a block. perl does not end
-/// one at `=cut` before a letter. POD processors end a line at any
-/// carriage return, perl only at a line feed.
+/// wants a command word and no `=cut` to open a block. POD processors end
+/// a line at any carriage return, perl only at a line feed.
 fn inside<B: WorkBudget>(
     code: &[u8],
     spelling: &Range<usize>,
@@ -96,26 +82,25 @@ fn inside<B: WorkBudget>(
     if !opens_pod_with_budget(block, budget)? || block.starts_with(b"=cut") {
         return Ok(Some(OPENER));
     }
-    let mut last_line = 0;
     let mut lone_return = false;
+    let mut early_cut = false;
     for (at, &byte) in block.iter().enumerate() {
         budget.bytes(1)?;
-        match byte {
-            b'\n' => last_line = at + 1,
-            b'\r' => lone_return |= code.get(spelling.start + at + 1) != Some(&b'\n'),
-            _ => {}
+        if byte == b'\r' {
+            lone_return |= code.get(spelling.start + at + 1) != Some(&b'\n');
+        }
+        // Pod::Simple ends a block at any `=cut` prefix, even `=cutting`,
+        // where perl and the grammar keep reading.
+        if byte == b'\n'
+            && let Some(rest) = block[at + 1..].strip_prefix(b"=cut")
+        {
+            early_cut |= rest.first().is_some_and(u8::is_ascii_alphabetic);
         }
     }
-    let closer = &block[last_line..];
-    let unread = last_line > 0
-        && closer.starts_with(b"=cut")
-        && closer.get(4).is_some_and(u8::is_ascii_alphabetic);
-    Ok(if unread {
+    Ok(if early_cut {
         Some(CLOSER)
-    } else if lone_return {
-        Some(LINE_END)
     } else {
-        None
+        lone_return.then_some(LINE_END)
     })
 }
 

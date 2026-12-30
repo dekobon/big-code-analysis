@@ -62,8 +62,8 @@
     {
       "name": "perl-block-need-not-start-a-line",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "    if start > 0 && code[start - 1] != b'\\n' {",
-      "new": "    if false && start > 0 && code[start - 1] != b'\\n' {",
+      "old": "    Ok(if start > 0 && code[start - 1] != b'\\n' {",
+      "new": "    Ok(if false && start > 0 && code[start - 1] != b'\\n' {",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld", "documentation::collector::perl_tests::perl_withheld_block_leaves_the_next_block_published", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]
     },
     {
@@ -102,31 +102,24 @@
       "expect": ["documentation::collector::perl_tests::perl_pod_block_documents_the_file", "documentation::collector::perl_tests::pod_classifiers_charge_what_they_read_and_answer_as_before"]
     },
     {
-      "name": "perl-block-may-end-inside-a-line",
+      "name": "perl-cut-prefix-disagreement-is-ignored",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "    } else if code.get(end).is_some_and(|&next| next != b'\\n') {",
-      "new": "    } else if false && code.get(end).is_some_and(|&next| next != b'\\n') {",
-      "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_disputed_end_is_withheld", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]
-    },
-    {
-      "name": "perl-cut-before-a-letter-ends-a-block",
-      "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        && closer.get(4).is_some_and(u8::is_ascii_alphabetic);",
-      "new": "        && closer.get(4).is_some_and(u8::is_ascii_digit);",
-      "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_disputed_end_is_withheld", "documentation::collector::perl_tests::perl_pod_text_keeps_its_lines_and_drops_the_cut_line", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]
+      "old": "    Ok(if early_cut {",
+      "new": "    Ok(if false && early_cut {",
+      "expect": ["documentation::collector::perl_tests::perl_pod_cutting_stays_inside_the_block", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]
     },
     {
       "name": "perl-lone-carriage-return-is-content",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            b'\\r' => lone_return |= code.get(spelling.start + at + 1) != Some(&b'\\n'),",
-      "new": "            b'\\r' => {}",
+      "old": "        if byte == b'\\r' {\n            lone_return |= code.get(spelling.start + at + 1) != Some(&b'\\n');\n        }",
+      "new": "        if byte == b'\\r' {}",
       "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_lone_carriage_return_is_withheld", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]
     },
     {
       "name": "perl-every-carriage-return-is-lone",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "            b'\\r' => lone_return |= code.get(spelling.start + at + 1) != Some(&b'\\n'),",
-      "new": "            b'\\r' => lone_return = true,",
+      "old": "        if byte == b'\\r' {\n            lone_return |= code.get(spelling.start + at + 1) != Some(&b'\\n');\n        }",
+      "new": "        if byte == b'\\r' {\n            lone_return = true;\n        }",
       "expect": ["documentation::collector::perl_tests::perl_pod_fragment_ends_before_the_line_end_of_its_last_line", "documentation::collector::perl_tests::pod_block_charges_what_it_reads"]
     },
     {
@@ -134,7 +127,7 @@
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
       "old": "            PodBlock::Withheld(reason) => {\n                self.file_pending(Some(block), AssessmentAxis::Selection, reason, None);\n            }",
       "new": "            PodBlock::Withheld(_) => {}",
-      "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld", "documentation::collector::perl_tests::perl_pod_block_with_a_disputed_end_is_withheld", "documentation::collector::perl_tests::perl_pod_block_with_a_lone_carriage_return_is_withheld", "documentation::collector::perl_tests::perl_withheld_block_leaves_the_next_block_published", "documentation::collector::perl_tests::perl_pod_beside_excluded_bytes_is_withheld"]
+      "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld", "documentation::collector::perl_tests::perl_pod_cutting_stays_inside_the_block", "documentation::collector::perl_tests::perl_pod_block_with_a_lone_carriage_return_is_withheld", "documentation::collector::perl_tests::perl_withheld_block_leaves_the_next_block_published", "documentation::collector::perl_tests::perl_pod_beside_excluded_bytes_is_withheld"]
     },
     {
       "name": "perl-pending-work-is-not-filed-with-the-file",
@@ -348,8 +341,8 @@
     {
       "name": "perl-line-pass-charges-two-bytes-per-byte",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        budget.bytes(1)?;\n        match byte {",
-      "new": "        budget.bytes(2)?;\n        match byte {",
+      "old": "        budget.bytes(1)?;\n        if byte == b'\\r' {",
+      "new": "        budget.bytes(2)?;\n        if byte == b'\\r' {",
       "expect": ["documentation::collector::perl_tests::pod_block_charges_what_it_reads", "documentation::collector::perl_tests::perl_block_classification_is_charged_to_the_collection"]
     },
     {
@@ -390,8 +383,8 @@
     {
       "name": "perl-line-pass-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
-      "old": "        budget.bytes(1)?;\n        match byte {",
-      "new": "        match byte {",
+      "old": "        budget.bytes(1)?;\n        if byte == b'\\r' {",
+      "new": "        if byte == b'\\r' {",
       "expect": ["documentation::collector::perl_tests::pod_block_charges_what_it_reads", "documentation::collector::perl_tests::perl_block_classification_is_charged_to_the_collection"]
     },
     {
@@ -1057,21 +1050,21 @@
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
       "old": "            (!self.openers.is_empty()).then_some(HEREDOC)",
       "new": "            None",
-      "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
+      "expect": ["documentation::collector::perl_tests::perl_heredoc_doubt_tracks_pending_and_late_bodies"]
     },
     {
       "name": "perl-open-bodies-are-not-counted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
       "old": "                self.openers.push_back(start..end);\n",
       "new": "",
-      "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld"]
+      "expect": ["documentation::collector::perl_tests::perl_heredoc_doubt_tracks_pending_and_late_bodies"]
     },
     {
       "name": "perl-late-body-is-trusted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
       "old": "                let late = node.start_position().row != self.body_row;",
       "new": "                let late = false;",
-      "expect": ["documentation::collector::perl_tests::perl_known_over_withholding_is_pinned", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
+      "expect": ["documentation::collector::perl_tests::perl_heredoc_doubt_tracks_pending_and_late_bodies"]
     },
     {
       "name": "perl-body-is-expected-on-the-first-row",
@@ -1088,24 +1081,30 @@
       "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]
     },
     {
-      "name": "perl-end-tag-with-a-blank-is-trusted",
+      "name": "perl-indented-tag-scan-is-not-charged",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        [b'\\r', b'\\n', ..] => Some(at + 2),\n        _ => None,",
-      "new": "        [b'\\r', b'\\n', ..] => Some(at + 2),\n        _ => Some(at + 1),",
-      "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
+      "old": "        Ok(scan::position(prefix, |b| !matches!(b, b' ' | b'\\t'), budget)?.is_none())",
+      "new": "        Ok(prefix.iter().all(|b| matches!(b, b' ' | b'\\t')))",
+      "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans", "documentation::collector::perl_tests::perl_doubt_scans_are_charged_to_the_collection"]
     },
     {
       "name": "perl-end-tag-with-crlf-is-doubted",
       "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
-      "old": "        [b'\\r', b'\\n', ..] => Some(at + 2),\n",
-      "new": "",
-      "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]
+      "old": "    if code.get(at..at + 2) == Some(b\"\\r\\n\") {",
+      "new": "    if false && code.get(at..at + 2) == Some(b\"\\r\\n\") {",
+      "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
     },
-    {"name": "perl-earlier-tag-line-is-not-looked-for", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "            Some(next) => Ok(match self.last_line(&code[from..grammar.start], budget)? {", "new": "            Some(next) => Ok(match None::<usize> {", "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_a_misread_here_document_is_reported", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]},
+    {
+      "name": "perl-end-tag-with-lf-starts-next-body-early",
+      "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs",
+      "old": "    } else {\n        (at + 1).min(code.len())\n    }",
+      "new": "    } else {\n        at\n    }",
+      "expect": ["documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]
+    },
+    {"name": "perl-earlier-tag-line-is-not-looked-for", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "            Ok(match self.last_line(&code[from..grammar.start], budget)? {", "new": "            Ok(match None::<usize> {", "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_a_misread_here_document_is_reported", "documentation::collector::perl_tests::pod_doubt_walk_charges_its_searches_and_scans"]},
     {"name": "perl-misread-here-document-starts-no-search", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "                        self.hidden = Some((resumes, HIDDEN_HEREDOC));", "new": "                        let _ = resumes;", "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_a_misread_here_document_is_reported"]},
     {"name": "perl-tilde-is-not-read", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "                .map_or((false, rest), |rest| (true, rest));", "new": "                .map_or((false, rest), |rest| (false, rest));", "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]},
-    {"name": "perl-indented-tag-ends-a-plain-body", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "        let blanks = if self.indented {", "new": "        let blanks = if self.indented || true {", "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld"]},
-    {"name": "perl-tag-in-the-middle-of-a-line-ends-a-body", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": ".is_some_and(|before| code[before] == b'\\n')", "new": ".is_some_and(|_| true)", "expect": ["documentation::collector::perl_tests::perl_pod_beside_a_misread_here_document_is_withheld"]},
+    {"name": "perl-indented-tag-ends-a-plain-body", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "        if !self.indented {", "new": "        if false && !self.indented {", "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]},
     {"name": "perl-second-body-starts-on-the-opener-row", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "        if span.start < self.next_body {", "new": "        if span.start < self.next_body && false {", "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]},
     {"name": "perl-quoted-tag-keeps-its-quotes", "file": "big-code-analysis-ast/src/documentation/collector/pod_doubt.rs", "old": "            (!word.iter().any(|byte| byte == quote || *byte == b'\\\\')).then_some(word)", "new": "            (!word.iter().any(|byte| byte == quote || *byte == b'\\\\')).then_some(&rest[blanks..])", "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]},
     {
@@ -2033,7 +2032,7 @@
       "file": "big-code-analysis-ast/src/documentation/collector/pod.rs",
       "old": "            && command_line(&self.index.source, unread, budget)?\n        {\n            self.hidden_found();",
       "new": "            && command_line(&self.index.source, unread, budget)?\n        {\n            let _ = self.hidden.advance(&(0..0));",
-      "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing", "documentation::collector::perl_tests::perl_pod_block_with_a_disputed_end_is_withheld", "documentation::collector::perl_tests::perl_literal_text_the_grammar_reads_holds_no_pod_block"]
+      "expect": ["documentation::collector::perl_tests::perl_pod_hidden_behind_recovery_is_reported", "documentation::collector::perl_tests::perl_text_outside_a_pod_node_publishes_nothing", "documentation::collector::perl_tests::perl_pod_cutting_stays_inside_the_block", "documentation::collector::perl_tests::perl_literal_text_the_grammar_reads_holds_no_pod_block"]
     },
     {
       "name": "perl-hidden-pod-is-a-selection-finding",
@@ -2168,11 +2167,11 @@
       "new": "    for &byte in &code[span] {\n        crate::documentation::budget::infallible(scan::one(&crate::documentation::budget::NoBudget));",
       "expect": ["documentation::collector::perl_tests::perl_hidden_pod_search_charges_what_it_reads", "documentation::collector::perl_tests::perl_doubt_scans_are_charged_to_the_collection"]
     },
-    {"name": "perl-one-byte-foreign-prefix-is-not-a-line", "file": "big-code-analysis-ast/src/documentation/collector/pod.rs", "old": "    if start > 0 && code[start - 1] != b'\\n' {", "new": "    if start > 1 && code[start - 1] != b'\\n' {", "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld"]},
-    {"name": "perl-earlier-lone-cr-is-not-forgotten", "file": "big-code-analysis-ast/src/documentation/collector/pod.rs", "old": "            b'\\r' => lone_return |= code.get(spelling.start + at + 1) != Some(&b'\\n'),", "new": "            b'\\r' => lone_return = code.get(spelling.start + at + 1) != Some(&b'\\n'),", "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_lone_carriage_return_is_withheld"]},
+    {"name": "perl-one-byte-foreign-prefix-is-not-a-line", "file": "big-code-analysis-ast/src/documentation/collector/pod.rs", "old": "    Ok(if start > 0 && code[start - 1] != b'\\n' {", "new": "    Ok(if start > 1 && code[start - 1] != b'\\n' {", "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_foreign_opener_is_withheld"]},
+    {"name": "perl-earlier-lone-cr-is-not-forgotten", "file": "big-code-analysis-ast/src/documentation/collector/pod.rs", "old": "        if byte == b'\\r' {\n            lone_return |= code.get(spelling.start + at + 1) != Some(&b'\\n');\n        }", "new": "        if byte == b'\\r' {\n            lone_return = code.get(spelling.start + at + 1) != Some(&b'\\n');\n        }", "expect": ["documentation::collector::perl_tests::perl_pod_block_with_a_lone_carriage_return_is_withheld"]},
     {"name": "perl-qw-does-not-evaluate-a-tag", "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs", "old": "            \"word_list_qw\" => quote(b\"qw\", 1, false, false),", "new": "            \"word_list_qw\" => quote(b\"qw\", 1, true, false),", "expect": ["documentation::collector::perl_tests::perl_pod_after_a_literal_the_grammar_reads_is_a_document"]},
     {"name": "perl-third-angle-is-still-an-opener", "file": "big-code-analysis-ast/src/documentation/collector/pod_literal.rs", "old": "            (Shift::Half | Shift::Whole, b'<') => Shift::Whole,", "new": "            (Shift::Half, b'<') => Shift::Whole,", "expect": ["documentation::collector::perl_tests::perl_pod_after_an_unread_here_document_opener_is_withheld"]},
-    {"name": "perl-loc-comment-region-at-eof", "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs", "old": "    Ok(regions > 0)\n}", "new": "    Ok(regions > 1)\n}", "expect": ["documentation::collector::perl_tests::pod_classifiers_charge_what_they_read_and_answer_as_before"]},
+    {"name": "perl-loc-comment-region-at-eof", "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs", "old": "    Ok(saw_comment)\n}", "new": "    Ok(false)\n}", "expect": ["documentation::collector::perl_tests::pod_classifiers_charge_what_they_read_and_answer_as_before"]},
     {"name": "perl-for-command-requires-space", "file": "big-code-analysis-ast/src/lang_helpers/doc_text.rs", "old": "    if !rest.first().copied().is_some_and(space) {", "new": "    if false {", "expect": ["documentation::collector::perl_tests::pod_classifiers_charge_what_they_read_and_answer_as_before"]},
     {"name": "perl-data-section-start-has-its-line-feed", "file": "big-code-analysis-ast/src/lang_helpers/perl.rs", "old": "    let mut offset = lines.next().map_or(0, |marker_rest| marker_rest.len() + 1);", "new": "    let mut offset = lines.next().map_or(0, |marker_rest| marker_rest.len());", "expect": ["documentation::collector::perl_tests::perl_data_section_row_helper_keeps_its_original_boundaries"]},
     {"name": "perl-data-section-does-not-reopen-pod-inside-pod", "file": "big-code-analysis-ast/src/lang_helpers/perl.rs", "old": "        let opens = block.is_none() && opens_pod(line);", "new": "        let opens = opens_pod(line);", "expect": ["documentation::collector::perl_tests::perl_data_section_row_helper_keeps_its_original_boundaries"]},

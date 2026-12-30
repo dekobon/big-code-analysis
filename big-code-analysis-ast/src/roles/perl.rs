@@ -48,14 +48,15 @@ role_table! {
     // (`{ foo => 1 }`, `- foo`) and the callee of a spaced call, which
     // `perl_bareword_is_call` tells apart by the parent and the key
     // position; `NArgs` asks the same question, so the two count the
-    // same calls.
+    // same calls. The grammar maps both the declarator alias and ordinary
+    // barewords to `CallExpressionWithBareword2` in the public tree.
     Call {
         owns [
             CallExpressionWithSpacedArgs,
             CallExpressionWithSub,
             CallExpressionWithArgsWithBrackets,
             CallExpressionWithVariable,
-            CallExpressionWithBareword(gated_by bareword_is_call),
+            CallExpressionWithBareword2(gated_by bareword_is_call),
             CallExpressionRecursive,
             MethodInvocation,
         ]
@@ -200,7 +201,7 @@ role_table! {
     // `identifier` — no bareword call at all, so the owner kind never
     // fires.
     Exit {
-        owns [ReturnExpression, CallExpressionWithBareword(text_gated_by die_or_exit_not_key)]
+        owns [ReturnExpression, CallExpressionWithBareword2(text_gated_by die_or_exit_not_key)]
     }
     Modifier { absent "Perl has no modifier keywords; `my` / `our` are declarators" }
     // `sub` and `package` (the keyword kinds; `SUB` / `PACKAGE` are the
@@ -208,7 +209,7 @@ role_table! {
     // declarators `my` / `our` / `local` / `state`, each the leaf of an
     // unlisted `*_declaration` / `variable_declaration`.
     DeclKeyword {
-        owns [Sub(not_under [KeywordsInHashKey2]), Package, My, Our, Local, State(not_under [KeywordsInHashKey2])]
+        owns [Sub(not_under [KeywordsInHashKey3]), Package, My, Our, Local, State(not_under [KeywordsInHashKey3])]
     }
     Primitive { absent "Perl has no type names" }
     // A `sub f { }` in both grammar spellings is the callable; an

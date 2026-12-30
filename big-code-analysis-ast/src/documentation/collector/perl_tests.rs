@@ -812,7 +812,8 @@ fn perl_pod_parse_shapes_the_reader_relies_on() {
     // expected: a block starts at its `=`. One that a `=cut` line ends runs to the end of
     // that line and holds no line feed after it, but holds the CR of a CRLF. One that no
     // `=cut` line ends runs to the end of the input, final line end included. A NUL byte
-    // ends a block where it stands. The text after `__END__` or `__DATA__` is one leaf.
+    // inside a block or the data section is kept. The text after `__END__` or `__DATA__`
+    // is one leaf.
     let block = |range: Range<usize>, parent: &'static str| ("pod_statement", range, parent);
     let file = |range: Range<usize>| ("pod_statement", range, "source_file");
     let cases: [(&[u8], bool, Vec<Leaf>); 39] = [
@@ -906,17 +907,17 @@ fn perl_pod_parse_shapes_the_reader_relies_on() {
             vec![file(11..34)],
         ),
         (b"\xef\xbb\xbf=pod\n\nx\n\n=cut\n", false, vec![file(3..16)]),
-        // `=cutting` ends a block, and the `=cut` below it opens one.
+        // `=cutting` stays inside the block, which ends at the `=cut` below it.
         (
             b"=head1 A\n\ntext\n\n=cutting\nmy $y = 2;\n=cut\n",
             false,
-            vec![file(0..24), file(36..41)],
+            vec![file(0..40)],
         ),
-        (b"=pod\n\na\x00b\n\n=cut\n", true, vec![file(0..7)]),
+        (b"=pod\n\na\x00b\n\n=cut\n", false, vec![file(0..15)]),
         (
             b"=pod\n\nx\n\n=cut\x00foo\nmy $y;\n",
-            true,
-            vec![file(0..13)],
+            false,
+            vec![file(0..17)],
         ),
         (b"=pod\r\rx\r\r=cut\rmy $x;\r", false, vec![file(0..21)]),
         (b"=pod\n\nx\n\n=cut\r", false, vec![file(0..14)]),
@@ -945,7 +946,7 @@ fn perl_pod_parse_shapes_the_reader_relies_on() {
         ),
         (b"my $s = \"abc\n=pod\n\nx\n\n=cut\n", true, vec![]),
         (b"my @a = (\n1,\n=pod\n\nx\n\n=cut\n2);\n", true, vec![]),
-        (b"=pod", true, vec![]),
+        (b"=pod", false, vec![file(0..4)]),
     ];
     for (source, recovered, expected) in cases {
         let parser = parsed(source);
@@ -964,7 +965,7 @@ fn perl_pod_parse_shapes_the_reader_relies_on() {
     let cut: [(&[Range<usize>], Ranges); 8] = [
         (&[0..20, 21..58], vec![11..28, 40..57]),
         (&[0..10, 11..58], vec![11..28, 40..57]),
-        (&[0..28, 29..58], vec![11..39, 40..57]),
+        (&[0..28, 29..58], vec![11..57]),
         (&[0..24, 28..58], vec![11..57]),
         (&[0..5, 6..58], vec![11..28, 40..57]),
         (&[0..57], vec![11..28, 40..57]),
@@ -1271,8 +1272,7 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
             vec![
                 ("heredoc_initializer", 8..13, 0),
                 ("<<", 8..10, 0),
-                ("pod_statement", 16..29, 1),
-                ("heredoc_body_statement", 29..33, 5),
+                ("heredoc_body_statement", 15..33, 0),
                 ("heredoc_end_identifier", 30..33, 6),
                 ("string_double_quoted", 40..46, 7),
             ],
@@ -1283,8 +1283,7 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
             vec![
                 ("heredoc_initializer", 8..13, 0),
                 ("<<", 8..10, 0),
-                ("pod_statement", 16..34, 1),
-                ("heredoc_body_statement", 34..38, 5),
+                ("heredoc_body_statement", 15..38, 0),
                 ("heredoc_end_identifier", 35..38, 6),
                 ("string_double_quoted", 46..52, 7),
             ],
@@ -1296,10 +1295,11 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
             vec![
                 ("heredoc_initializer", 8..13, 0),
                 ("<<", 8..10, 0),
-                ("heredoc_body_statement", 25..39, 3),
-                ("heredoc_end_identifier", 36..39, 5),
-                ("pod_statement", 40..53, 6),
-                ("ERROR", 54..71, 11),
+                ("heredoc_body_statement", 15..23, 0),
+                ("heredoc_end_identifier", 20..23, 2),
+                ("ERROR", 24..25, 3),
+                ("string_single_quoted", 34..55, 4),
+                ("string_double_quoted", 63..69, 12),
             ],
         ),
         (
@@ -1308,21 +1308,19 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
             vec![
                 ("heredoc_initializer", 8..13, 0),
                 ("<<", 8..10, 0),
-                ("heredoc_body_statement", 14..22, 0),
-                ("heredoc_end_identifier", 19..22, 2),
-                ("pod_statement", 24..37, 3),
+                ("heredoc_body_statement", 14..41, 0),
+                ("heredoc_end_identifier", 38..41, 8),
                 ("string_double_quoted", 48..54, 9),
             ],
         ),
         (
-            b"my $s = <<~EOT;\nlit\nEOT\t\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
+            b"my $s = <<~EOT;\nlit\n\x0cEOT\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
             false,
             vec![
                 ("heredoc_initializer", 8..14, 0),
                 ("<<", 8..10, 0),
-                ("heredoc_body_statement", 15..23, 0),
-                ("heredoc_end_identifier", 20..23, 2),
-                ("pod_statement", 25..38, 3),
+                ("heredoc_body_statement", 15..42, 0),
+                ("heredoc_end_identifier", 39..42, 8),
                 ("string_double_quoted", 49..55, 9),
             ],
         ),
@@ -1481,6 +1479,8 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
             false,
             vec![
                 ("string_qq_quoted", 15..42, 0),
+                ("string_qq_quoted", 22..39, 0),
+                ("string_qq_quoted", 29..36, 0),
                 ("pod_statement", 45..58, 2),
                 ("string_double_quoted", 65..71, 7),
             ],
@@ -1702,7 +1702,6 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
             b"my %k = (y => 1, s => 2, q => 3);\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
             false,
             vec![
-                ("transliteration_tr_or_y", 9..28, 0),
                 ("pod_statement", 35..48, 2),
                 ("string_double_quoted", 55..61, 7),
             ],
@@ -1722,10 +1721,8 @@ fn perl_literal_parse_shapes_the_doubt_rules_rely_on() {
         ),
         (
             b"my %k; my $v = $k{q}; my $w = { 1 };\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-            true,
+            false,
             vec![
-                ("string_q_quoted", 18..35, 0),
-                ("MISSING", 35..35, 0),
                 ("pod_statement", 38..51, 2),
                 ("string_double_quoted", 58..64, 7),
             ],
@@ -1777,6 +1774,15 @@ fn perl_pod_block_documents_the_file() {
             b"=pod\n\n__END__\n\n=cut\nmy $x;\n",
             documents([doc(0..19, "=pod\n\n__END__")]),
         ),
+        (
+            b"=pod\n\na\x00b\n\n=cut\n",
+            documents([doc(0..15, "=pod\n\na\0b")]),
+        ),
+        (
+            b"=pod\n\nx\n\n=cut\x00foo\nmy $y;\n",
+            documents([doc(0..17, "=pod\n\nx")]),
+        ),
+        (b"=pod", documents([doc(0..4, "=pod")])),
     ]);
     let parser = parsed(PRIMARY);
     let root = parser.ts_tree().root_node();
@@ -2187,37 +2193,24 @@ fn perl_pod_block_with_a_foreign_opener_is_withheld() {
 
 #[cfg(feature = "perl")]
 #[test]
-fn perl_pod_block_with_a_disputed_end_is_withheld() {
-    let cases: [(&[u8], View); 3] = [
-        // perl does not end a block at `=cutting`; the grammar does, and reads the
-        // `=cut` below it as a second block.
-        (
-            b"=head1 A\n\ntext\n\n=cutting\nmy $y = 2;\n=cut\n",
-            pending([withheld(CLOSER, 0..24), withheld(OPENER, 36..41)]),
-        ),
-        // The grammar ends a block at a NUL byte; perl reads on to `=cut`. The byte is an
-        // `ERROR` node, and the `=cut` line behind it has no node: the file is marked.
-        (
-            b"=pod\n\na\x00b\n\n=cut\n",
-            View {
-                assessments: unordered([withheld(CLOSER, 0..7), hidden("ERROR", 7..8)]),
-                ..View::default()
-            },
-        ),
-        (
-            b"=pod\n\nx\n\n=cut\x00foo\nmy $y;\n",
-            pending([withheld(CLOSER, 0..13)]),
-        ),
-    ];
-    for (source, expected) in cases {
-        for retain in [Retain::Nothing, Retain::Unbound, Retain::Directives] {
-            assert_eq!(
-                retained(source, retain),
-                expected,
-                "{}",
-                source.escape_ascii()
-            );
-        }
+fn perl_pod_cutting_stays_inside_the_block() {
+    // The grammar and perl keep `=cutting` inside the block. Pod::Simple
+    // ends it there, so the collector cannot publish the whole span.
+    let source = b"=head1 A\n\ntext\n\n=cutting\nmy $y = 2;\n=cut\n";
+    let expected = pending([withheld(CLOSER, 0..40)]);
+    for retain in [Retain::Nothing, Retain::Unbound, Retain::Directives] {
+        assert_eq!(
+            retained(source, retain),
+            expected,
+            "{}",
+            source.escape_ascii()
+        );
+    }
+    for source in [
+        &b"=pod\n\ntext\n\n=cutting"[..],
+        b"=for comment\nhidden\n\n=cutting\n=head1 Real\n\nText\n=cut",
+    ] {
+        assert_eq!(view(source), pending([withheld(CLOSER, 0..source.len())]));
     }
 }
 
@@ -2278,15 +2271,9 @@ fn perl_pod_beside_excluded_bytes_is_withheld() {
                 ..View::default()
             },
         ),
-        // The line feed after `=cut`: the grammar joins the next row to the block.
-        (
-            &[0..28, 29..58],
-            View {
-                documents: vec![b()],
-                assessments: vec![withheld(EXCLUDED, 11..39)],
-                ..View::default()
-            },
-        ),
+        // The line feed after `=cut`: the grammar joins the next row (`=cutmy`) and
+        // the second block to the first.
+        (&[0..28, 29..58], pending([withheld(EXCLUDED, 11..57)])),
         // The `=cut` line itself: the grammar joins both blocks.
         (&[0..24, 28..58], pending([withheld(EXCLUDED, 11..57)])),
         // The byte after the block, here the last byte of the input.
@@ -2839,34 +2826,49 @@ fn perl_pod_after_an_unread_here_document_opener_is_withheld() {
 
 #[cfg(feature = "perl")]
 #[test]
-fn perl_pod_beside_a_misread_here_document_is_withheld() {
-    // The grammar starts the body of a here-document late when a blank or a carriage
-    // return stands behind the statement of its opener, and it ends the body at a tag
-    // line that holds a blank or a tab behind the tag, where perl reads on. It also ends
-    // a body too early in some interpolated forms. Plain bodies now retain embedded
-    // tag text, including after an indented here-document. Their POD-looking lines
-    // stay inside the body and produce no document or assessment.
+fn perl_heredoc_doubt_tracks_pending_and_late_bodies() {
+    // A multiline string on the opener row delays the grammar's heredoc
+    // body until the second newline. Perl starts it at the first one.
+    let source =
+        b"my $a = <<EOT; my $b = 'a\nb';\nlit\nEOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n";
+    let parser = parsed(source);
+    let root = parser.ts_tree().root_node();
+    let context = SourceContext::new(parser.ts_tree(), parser.code());
+    let mut doubt = Doubt::default();
+    let opener = node_at(root, "heredoc_initializer", 8..13);
+    doubt.enter(&context, opener, &Counting::default()).unwrap();
+    assert_eq!(doubt.reason(26), Some(HEREDOC));
+    assert_eq!(view(source), pending([withheld(HEREDOC, 39..52)]));
+}
+
+#[cfg(feature = "perl")]
+#[test]
+fn perl_pod_inside_heredocs_and_following_strings_is_literal() {
     assert_views([
         (
             b"my $s = <<EOT; \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-            pending([withheld(HEREDOC, 16..29)]),
+            View::default(),
         ),
         (
             b"my $s = <<EOT;\r\n=pod\r\n\r\nd\r\n\r\n=cut\r\nEOT\r\nprint \"MARK\";\r\n",
-            pending([withheld(HEREDOC, 16..34)]),
+            View::default(),
         ),
         (
             b"my $s = <<EOT; \nlit\nEOT\n;\nmy $t = '\nEOT\n=pod\n\nd\n\n=cut\n';\nprint \
           \"MARK\";\n",
-            pending([withheld(HEREDOC, 40..53)]),
+            pending([hidden("ERROR", 24..25)]),
         ),
         (
             b"my $s = <<EOT;\nlit\nEOT \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-            pending([withheld(HEREDOC, 24..37)]),
+            View::default(),
         ),
         (
             b"my $s = <<~EOT;\nlit\nEOT\t\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-            pending([withheld(HEREDOC, 25..38)]),
+            View::default(),
+        ),
+        (
+            b"my $s = <<~EOT;\nlit\n\x0cEOT\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
+            View::default(),
         ),
         (
             b"my $s = <<'EOT';\npath\\EOT\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
@@ -3024,6 +3026,19 @@ fn perl_pod_after_a_literal_the_grammar_reads_is_a_document() {
         (
             b"my $s = <<~EOT;\n  lit\n  EOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
             documents([doc(29..42, "=pod\n\nd")]),
+        ),
+        // A blank line immediately before the tag belongs to the body.
+        (
+            b"my $s = <<~EOT;\nlit\n\nEOT\n=pod\n\nd\n\n=cut\nprint $s;\n",
+            documents([doc(25..38, "=pod\n\nd")]),
+        ),
+        (
+            b"my $s = <<EOT; \nlit;\nEOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
+            documents([doc(26..39, "=pod\n\nd")]),
+        ),
+        (
+            b"my $s = <<EOT;\n  EOT\nEOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
+            documents([doc(26..39, "=pod\n\nd")]),
         ),
         (
             b"my $s = <<~ \"EOT\";\n  lit\n  EOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
@@ -3236,18 +3251,16 @@ fn perl_literal_text_the_grammar_reads_holds_no_pod_block() {
 #[cfg(feature = "perl")]
 #[test]
 fn perl_end_marker_as_a_hash_key_is_pinned() {
-    // This test pins today's outcome, not a decision: `__END__` and `__DATA__` before
-    // `=>` are hash keys for perl, which compiles the lines behind them and reads the
-    // block as POD. The grammar gives a data leaf there, and the adapter reports a data
-    // section that perl does not have.
+    // `__END__` and `__DATA__` before `=>` are hash keys for perl and the grammar,
+    // which compile the lines behind them and read the block as POD.
     assert_views([
         (
             b"my %h = (__END__ => 1);\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-            pending([data_section(16..53)]),
+            documents([doc(25..38, "=pod\n\nd")]),
         ),
         (
             b"my %h = (__DATA__ => 1);\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-            pending([data_section(17..54)]),
+            documents([doc(26..39, "=pod\n\nd")]),
         ),
     ]);
 }
@@ -3382,7 +3395,7 @@ fn perl_known_over_withholding_is_pinned() {
     // adapter withholds it. A real block after a here-document with an empty tag; after a
     // name with the old package separator, which the grammar does not parse; after a
     // string that holds `<<` and a word; after a here-document inside a literal has
-    // ended; after a here-document whose body the grammar starts late; and after a shift
+    // ended; and after a shift
     // that is written like an opener with a digit tag. After a format with a value line
     // that holds a closed string or brackets over two lines; after the word `format` as
     // a method name or a glob name before `=` and a line end; after a shift by a quoted
@@ -3407,10 +3420,6 @@ fn perl_known_over_withholding_is_pinned() {
             b"my $s = qq{@{[ <<\"1;\" ]}};\nlit;\n1;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\
           \n",
             pending([withheld(UNREAD_OPENER, 36..49)]),
-        ),
-        (
-            b"my $s = <<EOT; \nlit;\nEOT\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-            pending([withheld(HEREDOC, 26..39)]),
         ),
         (
             b"my $t = 2; my $s = $t <<2;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
@@ -3447,7 +3456,7 @@ fn perl_known_over_withholding_is_pinned() {
         ),
         (
             b"my %k = (y => 1, s => 2, q => 3);\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-            pending([withheld(LITERAL, 35..48)]),
+            documents([doc(35..48, "=pod\n\nd")]),
         ),
         (
             b"my $m = lc /A/;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
@@ -3455,7 +3464,7 @@ fn perl_known_over_withholding_is_pinned() {
         ),
         (
             b"my %k; my $v = $k{q}; my $w = { 1 };\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-            pending([withheld(LITERAL, 38..51)]),
+            documents([doc(38..51, "=pod\n\nd")]),
         ),
     ]);
     // After a pattern behind a keyword that stands more than 32 bytes before the slash:
@@ -3498,7 +3507,7 @@ fn perl_doubt_beside_excluded_bytes_takes_the_worst_case() {
     // starts a literal there; behind the blanks of a shift; and in the six bytes before
     // a name of two bytes, which may be `CORE::`. The cut nodes are today's outcome of
     // the core.
-    let cases: [(&[u8], Included, View); 12] = [
+    let cases: [(&[u8], Included, View); 13] = [
         (
             b"format STDOUT =\n1\n.\n2;\nmy $k = 3;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\
           \n",
@@ -3560,6 +3569,14 @@ fn perl_doubt_beside_excluded_bytes_takes_the_worst_case() {
           \n",
             &[0..23, 24..64],
             pending([withheld(HEREDOC, 36..49)]),
+        ),
+        (
+            b"my $s = <<~EOT;\nlit\n\x0cEOT\n\n=pod\n\nd\n\n=cut\n\nprint \"MARK\";\n",
+            &[0..40, 41..55],
+            View {
+                assessments: vec![cut("heredoc_body_statement", 15..55)],
+                ..View::default()
+            },
         ),
         (
             b"my $s = q{a{b}c};\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
@@ -3644,10 +3661,10 @@ fn perl_doubt_beside_excluded_bytes_takes_the_worst_case() {
 #[test]
 fn perl_text_outside_a_pod_node_publishes_nothing() {
     // Today's outcomes, not decisions on these forms: the grammar gives no `pod_statement`
-    // here, so nothing is published, whatever is retained. In the last four sources the
+    // here, so nothing is published, whatever is retained. In the last three sources the
     // tree holds a recovery node, and a line behind it starts like a POD command: the
     // file is marked, and nothing else is pending.
-    let cases: [(&[u8], View); 11] = [
+    let cases: [(&[u8], View); 10] = [
         (b"# leads f\nsub f {}\n", View::default()),
         (
             b"my $t = <<'EOT';\n=head1 NAME\n\nnot pod\n\n=cut\nEOT\n",
@@ -3677,9 +3694,8 @@ fn perl_text_outside_a_pod_node_publishes_nothing() {
         ),
         (
             b"my $x = 1\n=pod\n\nx\n\n=cut\n;\n",
-            pending([hidden("ERROR", 16..23)]),
+            pending([hidden("ERROR", 10..23)]),
         ),
-        (b"=pod", pending([hidden("ERROR", 0..4)])),
     ];
     for (source, expected) in cases {
         for retain in [Retain::Nothing, Retain::Unbound, Retain::Directives] {
@@ -3782,19 +3798,19 @@ fn pod_block_charges_what_it_reads() {
             PodBlock::Withheld(OPENER),
             (1, 0),
         ),
-        // Cut at a NUL byte: no byte of the block is read.
+        // Embedded NUL byte: 4 + 15 + 12, read through the NUL to `=cut`.
         (
             b"=pod\n\na\x00b\n\n=cut\n",
             0,
-            PodBlock::Withheld(CLOSER),
-            (1, 0),
+            PodBlock::Documents(15),
+            (1, 31),
         ),
-        // `=cutting`: 6 + 24, and no line is classified.
+        // `=cutting` stays inside the grammar block: opener (6) and block (40).
         (
             b"=head1 A\n\ntext\n\n=cutting\nmy $y = 2;\n=cut\n",
             0,
             PodBlock::Withheld(CLOSER),
-            (1, 30),
+            (1, 46),
         ),
         // A lone CR: 4 + 15, and no line is classified.
         (
@@ -4344,7 +4360,7 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
     // interpolation or escape before it. Second row: two searches; ` S`, `STDOUT `, ` =`
     // and the line feed twice (13), then the eight lines of the body up to the dot line
     // (21). The identifier `STDOUT` lies in the format and is not looked at.
-    let cases: [(&[u8], Doubts, Charged); 38] = [
+    let cases: [(&[u8], Doubts, Charged); 40] = [
         (
             b"%%%% (\n=pod\n\nx\n\n=cut\n",
             vec![(7, Some(RECOVERY))],
@@ -4409,6 +4425,12 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
             vec![(24, None)],
             (3, 17),
         ),
+        // Opener (6), rest of row (2), body including the blank line (5), string (6).
+        (
+            b"my $s = <<~EOT;\nlit\n\nEOT\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
+            vec![(25, None)],
+            (3, 19),
+        ),
         // The first opener (5), the rest of the row (10) and `a` (2); the second opener (5)
         // and `b` (2): its body starts behind the first; the string (6). Steps: three
         // searches, and one end tag in each of the two bodies.
@@ -4418,22 +4440,23 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
             vec![(37, None)],
             (5, 30),
         ),
-        // A body that the grammar starts late is read: the opener (5), `; ` and the line
-        // feed (3), and the five lines before the end tag (14). Steps: one search and the
-        // end tag.
+        (
+            b"my @s = (<<EOT, <<EOU);\na\nEOT\r\nb\nEOU\n\n=pod\n\nd\n\n=cut\nprint \"MARK\"\
+          ;\n",
+            vec![(38, None)],
+            (5, 30),
+        ),
+        // Opener (5), `; ` and the line feed (3), body (14), string (6).
         (
             b"my $s = <<EOT; \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-            vec![(16, Some(HEREDOC))],
-            (2, 22),
+            vec![],
+            (3, 28),
         ),
-        // An end tag with a blank behind it is not perl's: the rest of the input is
-        // searched too, and perl's last line is read: the opener (5), `;` and the line
-        // feed (2), the eight lines up to and with `EOT` (27). Steps: two searches and the
-        // end tag.
+        // Opener (6), `;` and the line feed (2), body (23), rejected form feed (1), string (6).
         (
-            b"my $s = <<EOT;\nlit\nEOT \n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
-            vec![(24, Some(HEREDOC))],
-            (3, 34),
+            b"my $s = <<~EOT;\nlit\n\x0cEOT\n=pod\n\nd\n\n=cut\nEOT\nprint \"MARK\";\n",
+            vec![],
+            (3, 38),
         ),
         // The grammar runs past perl's last line, which is read: the opener (5), `;` and
         // the line feed (2), `foo \` and `EOT` with their line feeds (10). Steps: one
@@ -4444,15 +4467,13 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
             vec![],
             (3, 17),
         ),
-        // The second body ends in a missing tag at the end of the input. The first: `<<A`
-        // (3), `;` and the line feed (2), `x` (2). The second: `<<~B` (4), `;` and the
-        // line feed (2), and its two lines (12). The rest behind the missing tag is empty
-        // and costs no search. Steps: two searches and one end tag in each body.
+        // First opener and body (3 + 2 + 2), second opener, body and indentation
+        // (4 + 2 + 6 + 4), and the string (6). Three searches and two end tags.
         (
             b"my $a = <<A;\nx\nA\nmy $b = <<~B;\n    y\n    B\n\n=head1 NAME\n\nReal docs\n\
           \n=cut\n\nprint \"MARK\";\n",
             vec![(44, None)],
-            (5, 25),
+            (5, 29),
         ),
         (
             b"my $s = q!a\\!;\n=pod\n\nd\n\n=cut\n!;\nprint \"MARK\";\n",
@@ -4551,8 +4572,8 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
         ),
         (
             b"my %k = (y => 1, s => 2, q => 3);\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\n",
-            vec![(35, Some(LITERAL))],
-            (1, 4),
+            vec![(35, None)],
+            (1, 6),
         ),
         (
             b"my @m = split /,/, 'a,b'; my $n = 1 if $m[0] =~ /a/; my @o = grep /b/, @m;\n\
@@ -4597,7 +4618,7 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
     }
     // expected: with two included runs a coverage search probes twice, and a span that
     // holds an excluded byte is not read: no byte is charged for it.
-    let cut: [(&[u8], Included, Doubts, Charged); 12] = [
+    let cut: [(&[u8], Included, Doubts, Charged); 13] = [
         (
             b"format STDOUT =\n1\n.\n2;\nmy $k = 3;\n\n=pod\n\nd\n\n=cut\nprint \"MARK\";\
           \n",
@@ -4637,6 +4658,12 @@ fn pod_doubt_walk_charges_its_searches_and_scans() {
           \n",
             &[0..23, 24..64],
             vec![(36, Some(HEREDOC))],
+            (3, 0),
+        ),
+        (
+            b"my $s = <<~EOT;\nlit\n\x0cEOT\n\n=pod\n\nd\n\n=cut\n\nprint \"MARK\";\n",
+            &[0..40, 41..55],
+            vec![],
             (3, 0),
         ),
         (
@@ -5464,6 +5491,12 @@ fn perl_doubt_scans_are_charged_to_the_collection() {
             ),
             70_007,
             70_007,
+        ),
+        // The opener and `;\n` (8), then 70,000 spaces before the terminator.
+        (
+            format!("my $s = <<~EOT;\n{}EOT\n", " ".repeat(70_000)),
+            70_008,
+            70_008,
         ),
         (format!("}}\nmy $x = {};\n", "1".repeat(70_000)), 0, 70_012),
     ];

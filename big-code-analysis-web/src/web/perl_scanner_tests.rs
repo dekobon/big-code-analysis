@@ -109,7 +109,7 @@ async fn repeated_perl_heredocs_release_scanner_storage() {
     )
     .await;
     let body = json!({"id": "rss", "file_name": "batch.pl", "code": "<<A;\nA\n".repeat(1024)});
-    let mut samples = Vec::new();
+    let mut samples = Vec::with_capacity(4);
     for i in 1..=32 {
         let request = test::TestRequest::post()
             .uri("/v1/metrics")
