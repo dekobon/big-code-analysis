@@ -2737,6 +2737,23 @@ async fn test_web_v1_index_shape() {
     assert_eq!(body["service"], json!("bca-web"));
     assert_eq!(body["version"], json!(env!("CARGO_PKG_VERSION")));
     let routes = body["routes"].as_array().expect("routes must be an array");
+    let paths: Vec<_> = routes.iter().map(|r| r["path"].as_str().unwrap()).collect();
+    assert_eq!(
+        paths,
+        [
+            "/v1",
+            "/v1/ping",
+            "/v1/version",
+            "/v1/languages",
+            "/v1/ast",
+            "/v1/comment",
+            "/v1/function",
+            "/v1/metrics",
+            "/v1/vcs",
+            "/v1/vcs/trend",
+            "/v1/vcs/jit",
+        ]
+    );
     // The index lists itself plus every other registered route.
     assert_eq!(
         routes.len(),
@@ -3104,6 +3121,50 @@ async fn test_web_all_analysis_endpoints_echo_language() {
 }
 
 // --- #633: unknown payload fields are rejected, naming the offender -----
+
+#[actix_rt::test]
+async fn octet_query_errors_distinguish_unknown_keys_from_missing_fields() {
+    let app = test::init_service(
+        App::new()
+            .app_data(test_config())
+            .configure(configure_routes),
+    )
+    .await;
+    for (uri, expected) in [
+        ("/v1/metrics?file_name=a.c&unit=true", "unknown_field"),
+        ("/v1/metrics?scope=file", "bad_query"),
+    ] {
+        let req = test::TestRequest::post()
+            .uri(uri)
+            .insert_header(ContentType::octet_stream())
+            .set_payload("int x;")
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST, "{uri}");
+        let body = test::read_body(resp).await;
+        assert_uniform_error_body(&body, "");
+        let parsed: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(parsed["error_kind"], expected, "{uri}: {parsed}");
+    }
+}
+
+#[actix_rt::test]
+async fn invalid_scope_text_cannot_impersonate_an_unknown_field() {
+    let app = test::init_service(
+        App::new()
+            .app_data(test_config())
+            .configure(configure_routes),
+    )
+    .await;
+    let req = test::TestRequest::post()
+        .uri("/v1/metrics")
+        .set_json(json!({"file_name": "a.c", "code": "", "scope": "unknown field `unit`"}))
+        .to_request();
+    let resp = test::call_service(&app, req).await;
+    assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+    let parsed: Value = serde_json::from_slice(&test::read_body(resp).await).unwrap();
+    assert_eq!(parsed["error_kind"], json!("bad_request"));
+}
 
 #[actix_rt::test]
 async fn test_web_unknown_field_400s_naming_the_key() {

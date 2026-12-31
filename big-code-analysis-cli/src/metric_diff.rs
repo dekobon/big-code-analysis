@@ -88,6 +88,11 @@ impl std::fmt::Display for DiffSide {
 /// exits 0 by default, or 2 under `--exit-code` when it is non-empty.
 #[derive(Debug)]
 pub(crate) enum DiffError {
+    Walk(crate::WalkError),
+    CollectorStart {
+        side: DiffSide,
+        source: std::io::Error,
+    },
     /// A path could not be read (missing, permission denied, …).
     Read {
         path: PathBuf,
@@ -110,15 +115,21 @@ pub(crate) enum DiffError {
     },
     /// An input held JSON that is not a per-file metrics document: not
     /// an object, or one with no `metrics` object (an `ops` result, say).
-    NotADocument { origin: DocumentOrigin },
+    NotADocument {
+        origin: DocumentOrigin,
+    },
     /// A document with no `name` was read where no path can stand in for
     /// one: a single-file side, or an element of an aggregate array.
-    Nameless { origin: DocumentOrigin },
+    Nameless {
+        origin: DocumentOrigin,
+    },
     /// A directory side held no `*.json` file: a capture written in
     /// another format, or a path that is not a capture at all. Loaded as
     /// an empty set it would report every file of the other side removed
     /// or added, or, against another such directory, no change.
-    NoDocuments { path: PathBuf },
+    NoDocuments {
+        path: PathBuf,
+    },
     /// Two documents on one side key on the same name, so the second
     /// would silently replace the first.
     DuplicateName {
@@ -130,41 +141,30 @@ pub(crate) enum DiffError {
     /// stable pairing key. Identifier paths must round-trip losslessly
     /// (no `to_string_lossy`), so this is a hard error rather than a
     /// silent rename.
-    NonUtf8Path { path: PathBuf },
+    NonUtf8Path {
+        path: PathBuf,
+    },
     /// The `--since` collector thread panicked, so that side's set is
     /// incomplete. Surfaced as an error rather than resumed: a partial
     /// set would report its missing files as added or removed, which is
     /// the wrong-answer failure mode #1098 exists to prevent.
-    CollectorPanicked { side: DiffSide },
-    /// A `--since` walk streamed an aggregate item that was not a
-    /// metrics space. Unreachable today — `--since` only ever runs
-    /// `Action::Metrics`, and `ops` is a separate subcommand — but
-    /// dropping the item would silently shorten the set, so it is
-    /// refused rather than skipped.
-    UnexpectedAggregate,
-    /// A `--since` walk could not read every file on one side, so that
-    /// side's set is missing files the other side has — which the
-    /// comparison would otherwise report as added or removed rather
-    /// than as the I/O failure it is (#1098).
-    UnreadableInputs { side: DiffSide, count: usize },
-    /// A `--since` walk could not *list* every directory on one side, so
-    /// that side's set is short a whole subtree rather than a single
-    /// file (#1131). Distinct from [`Self::UnreadableInputs`] because
-    /// the count means something different — unreadable entries, not
-    /// files — and because the two are reported by different layers: the
-    /// traversal, and the worker that opened what the traversal found.
-    UnwalkableInputs { side: DiffSide, count: usize },
-    /// A `--since` walk could not write every per-file document it later
-    /// reloads, so that side's set is short the same way — and for the
-    /// same reason it must not be reported as a code change.
-    UnwritableOutputs { side: DiffSide, count: usize },
+    CollectorPanicked {
+        side: DiffSide,
+    },
+    /// An incomplete walk must never look like added or deleted files.
+    IncompleteWalk {
+        side: DiffSide,
+        failure: crate::WalkFailure,
+    },
     /// A `--since` step outside the metric walk failed once the extracted
     /// `<ref>` tree existed: materializing the tree, or locating the
     /// working tree's repository root. `reason` is the complete message
     /// the `diff` module built. Returned rather than exited on, so the
-    /// partial extraction is removed by its `TempTree` dropping, as on
+    /// partial extraction is removed by its `TempDir` dropping, as on
     /// every other error path.
-    Since { reason: String },
+    Since {
+        reason: String,
+    },
 }
 
 impl std::fmt::Display for DiffError {
@@ -216,32 +216,16 @@ impl std::fmt::Display for DiffError {
             Self::NonUtf8Path { path } => {
                 write!(f, "path is not valid UTF-8: {}", path.display())
             }
+            Self::CollectorStart { side, source } => write!(
+                f,
+                "diff --since {side} tree: could not start metric collector: {source}"
+            ),
             Self::CollectorPanicked { side } => {
                 write!(f, "diff --since {side} tree: metric collector panicked")
             }
-            Self::UnexpectedAggregate => {
-                f.write_str("diff --since walk produced a non-metrics result")
-            }
-            Self::UnwritableOutputs { side, count } => {
-                write!(
-                    f,
-                    "diff --since {side} tree: {}",
-                    crate::write_failure_summary(*count)
-                )
-            }
-            Self::UnreadableInputs { side, count } => {
-                write!(
-                    f,
-                    "diff --since {side} tree: {}",
-                    crate::read_failure_summary(*count)
-                )
-            }
-            Self::UnwalkableInputs { side, count } => {
-                write!(
-                    f,
-                    "diff --since {side} tree: {}",
-                    crate::walk_failure_summary(*count)
-                )
+            Self::Walk(error) => std::fmt::Display::fmt(error, f),
+            Self::IncompleteWalk { side, failure } => {
+                write!(f, "diff --since {side} tree: {}", failure.summary())
             }
             Self::Since { reason } => f.write_str(reason),
         }

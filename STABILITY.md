@@ -66,7 +66,7 @@ section.
     `language` value.
   - `get_language_for_file`, `guess_language` in
     `big-code-analysis-ast/src/tools.rs`, re-exported from the root.
-- **File readers** (`big-code-analysis-ast/src/tools.rs`, re-exported
+- **File readers** (`big-code-analysis-ast/src/tools/file_io.rs` and `tools.rs`, re-exported
   from the root)
   - `read_file`, `read_file_with_eol`, `normalize_eol`. Their
     signatures are fixed for `2.x`; in particular

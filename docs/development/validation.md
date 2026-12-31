@@ -37,6 +37,7 @@ Review the combined diff, address findings and inspect generated changes before 
 | Change | Check |
 | --- | --- |
 | AST traversal, `Checker`, `Getter`, metric `compute` | `make bench-scaling`; see [probe interpretation](benchmarking.md#complexity-gate) |
+| Dependency or ownership changes | `make architecture` and `make architecture-test`; review [coverage limits](../decisions/architecture-tests.md) |
 | Walk chain truncate/push bookkeeping | `make chain-audit`; see [chain audit](benchmarking.md#chain-audit) |
 | `fuzz/` | `make fuzz-check`; report unavailable nightly or cargo-fuzz as skipped |
 | Test `#[cfg(feature)]` gate | Verify the base first, then `make check-test-lang-gates-compare COMPARE_REF=origin/main` for that base. Report missing or stale refs. |

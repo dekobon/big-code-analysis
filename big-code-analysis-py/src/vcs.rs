@@ -22,10 +22,10 @@ use pyo3::exceptions::PyValueError;
 
 use big_code_analysis::FuncSpace;
 use big_code_analysis::vcs::{
-    self, AuthorHashKey, CacheConfig, Options, attach, build_history_index_cached, build_trend,
-    parse_timestamp, parse_window, score_commit, score_diff, workdir_root,
+    self, CacheConfig, Options, attach, build_history_index_cached, build_trend, parse_timestamp,
+    parse_window, score_commit, score_diff, workdir_root,
 };
-use big_code_analysis::wire::{self, VcsReport, VcsReportFile};
+use big_code_analysis::wire::{self, VcsReport};
 
 /// Knobs accepted from Python, all optional (Python defaults map here).
 // The booleans mirror independent `bca vcs` CLI toggles; a flags
@@ -86,15 +86,9 @@ fn options_from(params: &VcsParams) -> Result<Options, PyErr> {
     options.exclude_bots = params.exclude_bots;
     options.emit_author_details = params.emit_author_details;
     if let Some(key) = &params.author_hash_key {
-        // The key only hardens emitted digests, so reject it without
-        // `emit_author_details` rather than silently doing nothing.
-        if !params.emit_author_details {
-            return Err(vcs_error_to_py(vcs::Error::InvalidAuthorHashKey(
-                "author_hash_key requires emit_author_details".to_owned(),
-            )));
-        }
-        options.author_hash_key =
-            Some(AuthorHashKey::new(key.clone().into_bytes()).map_err(vcs_error_to_py)?);
+        options
+            .set_author_hash_key(key.as_bytes())
+            .map_err(vcs_error_to_py)?;
     }
     options.include_deleted = params.include_deleted;
     if let Some(spec) = &params.long_window {
@@ -139,28 +133,7 @@ pub(crate) fn vcs_report_json(repo_path: &Path, params: &VcsParams) -> Result<St
     let index = build_history_index_cached(repo_path, &options, &params.cache_config())
         .map_err(vcs_error_to_py)?;
 
-    let mut files: Vec<VcsReportFile> = index
-        .iter()
-        .filter_map(|(rel, stat)| {
-            rel.to_str().map(|path| VcsReportFile {
-                path: path.to_owned(),
-                vcs: wire::Vcs::from(stat),
-            })
-        })
-        .collect();
-    vcs::rank_by_risk(&mut files, params.top.unwrap_or(0), |e| {
-        (e.path.as_str(), e.vcs.risk_score)
-    });
-
-    let report = VcsReport {
-        long_window_days: options.long_window_days(),
-        recent_window_days: options.recent_window_days(),
-        risk_score_version: vcs::score::RISK_SCORE_VERSION,
-        vcs_schema_version: vcs::stats::VCS_SCHEMA_VERSION,
-        truncated_shallow_clone: index.truncated_shallow_clone(),
-        vcs_aggregate: index.vcs_aggregate(),
-        files,
-    };
+    let report = VcsReport::from_index(&index, &options, params.top.unwrap_or(0), |_| {});
     serde_json::to_string(&report)
         .map_err(|e| PyValueError::new_err(format!("serializing vcs report: {e}")))
 }

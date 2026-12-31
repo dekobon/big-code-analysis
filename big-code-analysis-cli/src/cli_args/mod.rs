@@ -1,8 +1,7 @@
 //! The complete clap surface for `bca`: the top-level [`Cli`] parser, the
 //! [`Command`] subcommand enum, every per-subcommand `*Args` group and the
 //! shared flag groups they flatten, the value enums (`ColorWhen`,
-//! `OutputFormat`, `RiskFormulaArg`, `PrintConfigFormat`), and the
-//! dispatch [`Action`] the command runners build from the parsed args.
+//! `OutputFormat`, `RiskFormulaArg`, `PrintConfigFormat`). Prepared actions live in [`crate::operation`].
 //!
 //! The per-subcommand `*Args` groups live in area submodules
 //! ([`analyze`], [`check`], [`vcs`], [`preproc`]) and are re-exported
@@ -570,40 +569,4 @@ pub(crate) enum OutputFormat {
 pub(crate) enum PrintConfigFormat {
     Toml,
     Json,
-}
-
-/// What `act_on_file` should do per file. Drives the inner dispatch and
-/// replaces the prior cluster of mutually-exclusive bool flags.
-#[derive(Debug)]
-pub(crate) enum Action {
-    Dump,
-    Metrics {
-        format: Option<MetricsFormat>,
-        pretty: bool,
-    },
-    Ops {
-        format: Option<MetricsFormat>,
-        pretty: bool,
-    },
-    StripComments {
-        in_place: bool,
-        /// Single-file output sink. `None` streams to stdout; `Some`
-        /// writes the stripped source to the given path. Mutually
-        /// exclusive with `in_place` (enforced by clap).
-        output: Option<PathBuf>,
-    },
-    Functions,
-    Find(Arc<[String]>),
-    Count(Arc<[String]>),
-    /// Same walk as `Metrics`, but taps each space tree to stream
-    /// `FunctionSummary` records for the post-walk aggregator.
-    Report,
-    /// Walks source to accumulate preprocessor data (no per-file output).
-    PreprocProduce,
-    /// Walks source and streams threshold violations to a channel.
-    Check,
-    /// Walks source and streams in-source suppression markers (with
-    /// their enclosing-function context) to a channel for the
-    /// `bca exemptions` audit.
-    Exemptions,
 }

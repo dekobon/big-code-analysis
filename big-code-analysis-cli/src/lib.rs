@@ -45,6 +45,8 @@ mod build_info;
 mod check_flags;
 mod check_format;
 mod cli_args;
+mod operation;
+use operation::{Action, AggregateItem, FileOutput};
 mod commands;
 mod default_thresholds;
 mod deprecations;
@@ -91,8 +93,8 @@ use std::fmt::Display;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::process;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use globset::{Glob, GlobSet, GlobSetBuilder};
@@ -101,21 +103,16 @@ use baseline::Baseline;
 use check_flags::{CiDetect, ExitCodes, SummaryFile, Tier, TierSpec};
 use check_format::AggregatedFormat;
 use formats::{JitFormat, MetricsFormat, ReportFormat, TrendFormat, VcsFormat};
-use markdown_report::FunctionSummary;
 use metric_catalog::ListMetricsMode;
 use metric_diff::DiffSide;
-use threshold_lang::LanguageThresholds;
 use thresholds::{
-    ParsedThresholds, ThresholdConfig, Violation, parse_cli_threshold, parse_fail_above,
-    parse_min_change, split_thresholds_table,
+    ParsedThresholds, ThresholdConfig, parse_cli_threshold, parse_fail_above, parse_min_change,
+    split_thresholds_table,
 };
 
 use big_code_analysis::LANG;
-use big_code_analysis::{
-    ConcurrentRunner, CountCollector, FilesData, MetricsOptions, NumJobs, PreprocResults,
-    SuppressionPolicy,
-};
-use big_code_analysis::{FuncSpace, Ops, get_from_ext, get_language_for_file, read_file};
+use big_code_analysis::{ConcurrentRunner, FilesData, MetricsOptions, NumJobs, PreprocResults};
+use big_code_analysis::{get_from_ext, get_language_for_file, read_file};
 
 /// Process exit code for tool errors — bad flags/values, unreadable
 /// input, I/O failures. Distinct from [`EXIT_GATE_BREACH`] so CI can
@@ -132,32 +129,6 @@ pub(crate) const EXIT_GATE_BREACH: i32 = 2;
 #[derive(Debug)]
 struct Config {
     action: Action,
-    /// Per-file output directory (`--output-dir <DIR>`) for `metrics` /
-    /// `ops` (#669) — the historical `--output` directory-tree semantics,
-    /// where each input file's document is written under this directory
-    /// named by its path plus the format extension. Mutually exclusive
-    /// with `output`. `None` for every other flow.
-    output_dir: Option<PathBuf>,
-    /// Sender for streaming each per-file result when `metrics` / `ops`
-    /// run in single-file aggregate mode (`--output <FILE>`, #669). The
-    /// command runner collects the records after the walk and writes one
-    /// document. `None` for the directory / stdout paths, which write
-    /// per-file inline.
-    ///
-    /// Held bare by the shared `Config`, with no `Mutex`: the sender is
-    /// `Sync`, so every worker sends through the same one. The wrapper
-    /// each `*_tx` used to carry dated from a Rust in which
-    /// `std::sync::mpsc::Sender` was `Send`-only; it has been `Sync`
-    /// since 1.72, so by the time #1119 removed the `Mutex` it was
-    /// buying nothing but a lock taken once per file across the whole
-    /// pool and a poisoned-lock branch nothing could reach.
-    ///
-    /// `crossbeam` rather than `std::sync::mpsc` only because the
-    /// library's `ConcurrentRunner` already routes its job queue through
-    /// it, so the workspace carries one channel implementation; `mpsc`
-    /// would serve here equally well. The same applies to every `*_tx`
-    /// below.
-    aggregate_tx: Option<crossbeam::channel::Sender<AggregateItem>>,
     /// Reorder buffer for the streaming stdout modes of `metrics` /
     /// `ops` (#1303) — the destination that cannot sort after the fact
     /// the way `--output <FILE>` does (#1244), because it has already
@@ -173,55 +144,7 @@ struct Config {
     language: Option<LANG>,
     line_start: Option<usize>,
     line_end: Option<usize>,
-    preproc_lock: Option<Arc<Mutex<PreprocResults>>>,
     preproc: Option<Arc<PreprocResults>>,
-    count_lock: Option<CountCollector>,
-    /// Sender for streaming `FunctionSummary` records when running `report`.
-    markdown_tx: Option<crossbeam::channel::Sender<FunctionSummary>>,
-    /// Sender for streaming each file's `(absolute path, complexity)` —
-    /// the `vcs::attach::file_complexity` figure, `None` when cyclomatic
-    /// was not computed — when running `report --vcs`, so the
-    /// change-history section can join the same hotspot score
-    /// (`complexity × recent churn`) that `bca metrics --vcs` attaches
-    /// per file (issue #615). The absolute path is canonicalized against
-    /// the index work-tree downstream — the identical match
-    /// `vcs_command::inject` uses — so the join is correct regardless of
-    /// `--strip-prefix` or the walk-root spelling. `None` for every flow
-    /// other than `report --vcs`.
-    report_hotspot_tx: Option<crossbeam::channel::Sender<(PathBuf, Option<f64>)>>,
-    /// Path prefix stripped from file paths in the markdown report.
-    strip_prefix: String,
-    /// Pre-resolved thresholds for `Action::Check`: the global set, one
-    /// fully resolved set per language carrying a
-    /// `[thresholds.lang.<slug>]` override (#1141), and the
-    /// `[[thresholds.path]]` layer that folds matching entries onto
-    /// whichever of those gates a file (#1746). `None` for every other
-    /// action.
-    thresholds: Option<Arc<LanguageThresholds>>,
-    /// The seed list the check walk anchors against, already
-    /// [`walk_seed::reanchor_seed`]-normalised — the same list
-    /// `apply_check_exclude` matches `[check] exclude` globs with. The
-    /// `[[thresholds.path]]` lookup derives each file's match form from
-    /// it so one glob describes the same files on both surfaces. Empty
-    /// for every other action.
-    check_seeds: Arc<Vec<PathBuf>>,
-    /// Sender for streaming [`Violation`] records when running `check`.
-    check_tx: Option<crossbeam::channel::Sender<Violation>>,
-    /// Sender for streaming per-file suppression-marker batches when
-    /// running `exemptions`.
-    exemptions_tx: Option<crossbeam::channel::Sender<exemptions::FileMarkers>>,
-    /// Counts how many files survived expansion and glob filtering and
-    /// were actually dispatched to `act_on_file`. `Action::Check` reads
-    /// this after the walk to distinguish "all clean" (counter > 0,
-    /// no violations) from "no files matched" (counter == 0), so a
-    /// typo in `--paths` does not silently pass CI.
-    files_dispatched: Option<Arc<AtomicUsize>>,
-    /// Counts files the generated-code detector skipped before parsing.
-    /// `Action::Check` reads this after the walk to say, by default, how
-    /// much of the input the gate declined to look at — a `@generated`
-    /// marker in a pull request otherwise removes a file from the gate
-    /// with nothing on stderr. `None` for flows that do not report it.
-    generated_skipped: Option<Arc<AtomicUsize>>,
     /// Counts input files whose contents could not be read at all —
     /// permission denied, a broken symlink, a path that vanished
     /// mid-walk. A failed read deliberately leaves `files_dispatched`
@@ -245,6 +168,8 @@ struct Config {
     /// swallow-it policy the walk's error printer applies to a closed
     /// `| head`.
     write_failures: Arc<AtomicUsize>,
+    /// Files that were read but failed to produce an analysis result.
+    analysis_failures: Arc<AtomicUsize>,
     /// Seeds the user named *explicitly as files* on the command line
     /// (or via `--paths-from` / a manifest `paths` key), in the emitted
     /// path form. A file in this set whose language is unrecognized is a
@@ -266,17 +191,6 @@ struct Config {
     /// also counts empty / unrecognized / generated skips. A zero value
     /// after the walk means the run produced no analyzable output.
     output_produced: Option<Arc<AtomicUsize>>,
-    /// Whether to honor or ignore in-source suppression markers when
-    /// emitting threshold violations. Only meaningful for
-    /// `Action::Check`; the field is defaulted to `Honor` for every
-    /// other action so the new code path is invisible to existing
-    /// flows. Flipped to `Ignore` by `--no-suppress`.
-    suppression_policy: SuppressionPolicy,
-    /// When true (set by `bca check --report-suppressed`), marker-suppressed
-    /// offenders are kept and tagged rather than dropped, so the code-scan
-    /// document can surface them as suppressed alerts. They still never reach
-    /// the gate or exit code. Defaults off for every action.
-    report_suppressed: bool,
     warning: bool,
     /// When true, files whose head matches a generated-code marker are
     /// skipped before parsing. Defaults on; flipped off by
@@ -308,24 +222,6 @@ struct Config {
     /// off, matching the library (#1597). Set by `--mi-charges-docs` or
     /// the `mi_charges_docs` manifest key.
     mi_charges_docs: bool,
-    /// When true (`--baseline-fuzzy-match`), the check walk stamps each
-    /// emitted [`Violation`] with a normalised body hash so the baseline
-    /// can match a renamed-but-unchanged function. Off by default; the
-    /// hashing cost (only for offending functions) is paid only when the
-    /// flag is set. Meaningful only for `Action::Check`.
-    fuzzy_baseline: bool,
-    /// Pre-built change-history index, shared read-only across workers,
-    /// set by `bca metrics --vcs`. When present, the per-file metrics
-    /// dispatch attaches the matching `vcs` block (plus a hotspot score
-    /// derived from the file's cyclomatic sum) to each file-level space.
-    /// `None` for every other flow. Issue #328.
-    vcs_index: Option<Arc<big_code_analysis::vcs::HistoryIndex>>,
-    /// Per-function blame engine, shared read-only across workers, set by
-    /// `bca metrics --vcs-per-function`. When present, the per-file
-    /// dispatch blames each file and attaches a `vcs` block to every
-    /// nested function space (in addition to the file-level block from
-    /// `vcs_index`). `None` for every other flow. Issue #329.
-    vcs_blame: Option<Arc<big_code_analysis::vcs::PerFunctionBlame>>,
     /// Resolved color policy for the human-readable `text` dumps
     /// (`dump`, `find`, `functions`, and the default `metrics` / `ops`
     /// trees). Resolved once from `--color` + `NO_COLOR` + stdout tty
@@ -333,56 +229,36 @@ struct Config {
     /// library `*_with_color` dump entry points, so piped output is
     /// escape-free by default. Inert for structured / file output.
     color: big_code_analysis::ColorMode,
-    /// Subset of metrics to compute. `None` (the default) computes
-    /// every metric; `Some(set)` restricts via
-    /// [`MetricsOptions::with_only`], which auto-resolves each metric's
-    /// dependencies.
-    ///
-    /// Two flows set it. `run_command_metrics` passes the user's
-    /// `bca metrics --metrics` selection (issue #691). `run_check_walk`
-    /// derives it from the resolved `ThresholdSet` (issue #1113), since
-    /// a gate reads only the families it thresholds. Every other flow
-    /// leaves it `None`.
-    selected_metrics: Option<Vec<big_code_analysis::Metric>>,
 }
 
 impl Config {
     /// Build a `Config` for `action`, populating the fields every command
-    /// shares from `globals`. Per-command extras (`output`, `count_lock`,
-    /// `markdown_tx`, `strip_prefix`, and the `dump`/`find`
-    /// `line_start`/`line_end` bounds) are set on the returned value at
-    /// the call site.
+    /// shares from `globals`. The caller supplies any output and line bounds.
     fn new(action: Action, globals: &GlobalOpts, preproc: Option<Arc<PreprocResults>>) -> Self {
-        let language = resolve_language(globals.language.as_deref(), &action);
-        Self {
+        Self::try_new(action, globals, preproc).unwrap_or_else(|e| die(e))
+    }
+
+    fn try_new(
+        action: Action,
+        globals: &GlobalOpts,
+        preproc: Option<Arc<PreprocResults>>,
+    ) -> Result<Self, WalkError> {
+        let language = resolve_language(globals.language.as_deref(), &action)?;
+        Ok(Self {
             action,
-            output_dir: None,
-            aggregate_tx: None,
             ordered_stdout: None,
             language,
             // Set by the `dump`/`find` call sites from their `LineRange`
             // args; every other action leaves the range unbounded.
             line_start: None,
             line_end: None,
-            preproc_lock: None,
             preproc,
-            count_lock: None,
-            markdown_tx: None,
-            report_hotspot_tx: None,
-            strip_prefix: String::new(),
-            thresholds: None,
-            check_seeds: Arc::new(Vec::new()),
-            check_tx: None,
-            exemptions_tx: None,
-            files_dispatched: None,
-            generated_skipped: None,
             read_failures: Arc::new(AtomicUsize::new(0)),
             write_failures: Arc::new(AtomicUsize::new(0)),
+            analysis_failures: Arc::new(AtomicUsize::new(0)),
             explicit_seeds: Arc::new(std::collections::HashSet::new()),
             explicit_unrecognized: None,
             output_produced: None,
-            suppression_policy: SuppressionPolicy::Honor,
-            report_suppressed: false,
             warning: globals.warning,
             skip_generated: !globals.no_skip_generated,
             report_skipped: globals.report_skipped,
@@ -393,22 +269,11 @@ impl Config {
             // false` and published numbers stay byte-identical (#666).
             no_cyclomatic_try: !globals.count_cyclomatic_try.unwrap_or(true),
             mi_charges_docs: globals.resolved_mi_charges_docs(),
-            // Defaults off; `run_check_walk` flips it on for the check
-            // action when `--baseline-fuzzy-match` is set.
-            fuzzy_baseline: false,
-            // Set by `run_command_metrics` only when `--vcs` is passed.
-            vcs_index: None,
-            // Set by `run_command_metrics` only when `--vcs-per-function`
-            // is passed.
-            vcs_blame: None,
             // Resolve the color policy once at construction: explicit
             // `--color` > `NO_COLOR` > stdout tty detection. Threaded
             // into the library `*_with_color` dump entry points (#605).
             color: globals.color.resolve(),
-            // Set by `run_command_metrics` only when `--metrics` is
-            // passed; every other flow computes the full set.
-            selected_metrics: None,
-        }
+        })
     }
 
     /// Project this `Config` onto the library's `MetricsOptions`
@@ -424,7 +289,14 @@ impl Config {
         // `--metrics` (issue #691) restricts the computed set to the
         // requested metrics plus their dependencies (resolved by
         // `with_only`). Absent → every metric, matching prior behavior.
-        if let Some(selected) = &self.selected_metrics {
+        let selected = match &self.action {
+            Action::Check(check) => Some(check.selected_metrics.as_slice()),
+            Action::Metrics {
+                selected_metrics, ..
+            } => selected_metrics.as_deref(),
+            _ => None,
+        };
+        if let Some(selected) = selected {
             opts = opts.with_only(selected);
         }
         opts
@@ -444,18 +316,19 @@ impl Config {
     /// command runner, so `metrics` and `ops` cannot drift apart on it
     /// and a future streaming subcommand cannot forget it.
     fn streams_documents_to_stdout(&self) -> bool {
-        self.output_dir.is_none()
-            && self.aggregate_tx.is_none()
-            && matches!(
-                self.action,
-                Action::Metrics {
-                    format: Some(_),
+        matches!(
+            self.action,
+            Action::Metrics {
+                output: FileOutput::Document {
+                    directory: None,
                     ..
-                } | Action::Ops {
-                    format: Some(_),
-                    ..
-                }
-            )
+                },
+                ..
+            } | Action::Ops(FileOutput::Document {
+                directory: None,
+                ..
+            })
+        )
     }
 }
 
@@ -485,8 +358,9 @@ fn run_walk_resolved_tallying(
     num_jobs: usize,
     cfg: Config,
     walk_errors: WalkErrors,
-) -> WalkFailures {
+) -> Result<WalkFailures, WalkError> {
     let read_failures = Arc::clone(&cfg.read_failures);
+    let analysis_failures = Arc::clone(&cfg.analysis_failures);
     let write_failures = Arc::clone(&cfg.write_failures);
     let ordered_stdout = cfg.ordered_stdout.clone();
     let outcome = ConcurrentRunner::new(num_jobs, act_on_file)
@@ -501,12 +375,13 @@ fn run_walk_resolved_tallying(
     // worker is exactly the case that leaves a slot unreleased, and
     // dying first would drop the documents queued behind it (#1303).
     flush_ordered_stdout(ordered_stdout.as_deref(), &write_failures);
-    outcome.unwrap_or_else(|e| die(format_args!("{e:?}")));
-    WalkFailures {
+    outcome.map_err(WalkError::Workers)?;
+    Ok(WalkFailures {
         walk: walk_errors,
         read: read_failures.load(Ordering::Relaxed),
+        analysis: analysis_failures.load(Ordering::Relaxed),
         write: write_failures.load(Ordering::Relaxed),
-    }
+    })
 }
 
 /// Write anything the streaming-stdout reorder buffer is still holding
@@ -536,26 +411,28 @@ fn flush_ordered_stdout(
 /// cause.
 ///
 /// `walk` is the traversal-side loss (#1131) and is upstream of the
-/// other two: an entry the walker could not read never reaches a
+/// other stages: an entry the walker could not read never reaches a
 /// worker, so it can neither fail to be read nor fail to be written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct WalkFailures {
     walk: WalkErrors,
     read: usize,
+    analysis: usize,
     write: usize,
 }
 
 /// Which end of a walk gave way, and how many inputs it cost.
 ///
-/// Exists so the priority order between the three is written once.
+/// The walk and diff commands use the same failure priority order.
 /// Both consumers — the exit-code guard and `bca diff --since` — must
 /// report the *same* end for the same walk, or the two paths describe
 /// one failure differently; they used to re-spell the ladder each, and
 /// #1131 would have made that a three-way duplication.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WalkFailure {
+pub(crate) enum WalkFailure {
     Walk(usize),
     Read(usize),
+    Analysis(usize),
     Write(usize),
 }
 
@@ -571,6 +448,8 @@ impl WalkFailures {
             Some(WalkFailure::Walk(self.walk.count()))
         } else if self.read > 0 {
             Some(WalkFailure::Read(self.read))
+        } else if self.analysis > 0 {
+            Some(WalkFailure::Analysis(self.analysis))
         } else if self.write > 0 {
             Some(WalkFailure::Write(self.write))
         } else {
@@ -585,6 +464,7 @@ impl WalkFailure {
         match self {
             Self::Walk(count) => walk_failure_summary(count),
             Self::Read(count) => read_failure_summary(count),
+            Self::Analysis(count) => analysis_failure_summary(count),
             Self::Write(count) => write_failure_summary(count),
         }
     }
@@ -593,10 +473,9 @@ impl WalkFailure {
     /// tree it came from. `DiffError` renders each variant through the
     /// matching summary above, so the two surfaces cannot drift.
     fn into_diff_error(self, side: DiffSide) -> metric_diff::DiffError {
-        match self {
-            Self::Walk(count) => metric_diff::DiffError::UnwalkableInputs { side, count },
-            Self::Read(count) => metric_diff::DiffError::UnreadableInputs { side, count },
-            Self::Write(count) => metric_diff::DiffError::UnwritableOutputs { side, count },
+        metric_diff::DiffError::IncompleteWalk {
+            side,
+            failure: self,
         }
     }
 }
@@ -606,8 +485,8 @@ impl WalkFailure {
 /// [`run_walk_resolved_tallying`], and the only one of the two that can
 /// observe a traversal error — `run_walk_resolved_tallying` is handed a
 /// file list somebody else expanded.
-fn run_walk_tallying(globals: GlobalOpts, mut cfg: Config) -> WalkFailures {
-    let (resolved, num_jobs) = resolve_walk_files(globals);
+fn run_walk_tallying(globals: GlobalOpts, mut cfg: Config) -> Result<WalkFailures, WalkError> {
+    let (resolved, num_jobs) = resolve_walk_files(globals)?;
     cfg.explicit_seeds = Arc::new(resolved.explicit_files);
     // Install the reorder buffer for the destination that needs one,
     // recording the resolved list as the emission order before the
@@ -641,6 +520,11 @@ pub(crate) fn walk_failure_summary(count: usize) -> String {
         "{count} directory {noun} could not be read (see the warnings above); \
          refusing to trust a partially walked input set"
     )
+}
+
+fn analysis_failure_summary(count: usize) -> String {
+    let noun = if count == 1 { "file" } else { "files" };
+    format!("{count} input {noun} could not be analyzed; refusing to report incomplete results")
 }
 
 /// The write-side counterpart to [`read_failure_summary`].
@@ -681,7 +565,8 @@ pub(crate) fn write_failure_summary(count: usize) -> String {
 /// Deliberately unprefixed by a subcommand name: `bca init` scaffolds
 /// its baseline through `run_check`, so naming a subcommand here would
 /// misattribute the failure to a command the user never ran.
-fn enforce_complete_walk(failures: WalkFailures) {
+fn enforce_complete_walk(result: Result<WalkFailures, WalkError>) {
+    let failures = result.unwrap_or_else(|e| die(e));
     if let Some(failure) = failures.first() {
         die(failure.summary());
     }
@@ -727,7 +612,7 @@ fn run_walk_resolved(paths: Vec<PathBuf>, num_jobs: usize, cfg: Config, walk_err
 /// Exits 1 like [`run_walk`], so the list is only handed back for a
 /// complete walk.
 fn run_walk_collecting(globals: GlobalOpts, mut cfg: Config) -> Vec<PathBuf> {
-    let (resolved, num_jobs) = resolve_walk_files(globals);
+    let (resolved, num_jobs) = resolve_walk_files(globals).unwrap_or_else(|e| die(e));
     cfg.explicit_seeds = Arc::new(resolved.explicit_files);
     let paths = resolved.files;
     enforce_complete_walk(run_walk_resolved_tallying(
@@ -775,29 +660,27 @@ pub(crate) fn walk_metric_set(
     globals: GlobalOpts,
     side: DiffSide,
 ) -> Result<metric_diff::MetricSet, metric_diff::DiffError> {
-    let action = Action::Metrics {
-        format: Some(MetricsFormat::Json),
-        pretty: false,
-    };
     // Stream each file's space back over the aggregate channel and build
     // the set in memory (#1116). This used to run with
     // `output_dir: Some(temp)`, writing one JSON document per source
     // file and then re-walking, re-reading and re-parsing the whole
     // temp tree — while the `FuncSpace` trees were already in the
-    // workers' hands. The format stays `Json` because the set's values
+    // workers' hands. The set's values
     // are `serde_json::Value`s built from the same `Serialize` impl.
     let (tx, rx) =
         crossbeam::channel::bounded(globals.num_jobs.resolve() * AGGREGATE_BACKLOG_PER_JOB);
-    let cfg = Config {
-        aggregate_tx: Some(tx),
-        ..Config::new(action, &globals, None)
+    let action = Action::Metrics {
+        selected_metrics: None,
+        output: FileOutput::Aggregate(tx),
+        history: None,
     };
+    let cfg = Config::try_new(action, &globals, None).map_err(metric_diff::DiffError::Walk)?;
     // Collect concurrently with the walk rather than draining afterwards.
     // Each tree is reduced to its metrics `Value` and dropped as it
     // arrives, so the peak holds the channel backlog instead of one
     // `FuncSpace` per file — and the conversion overlaps the walk instead
     // of running after it.
-    let collector = std::thread::spawn(move || metric_diff::set_from_spaces(rx));
+    let collect = move || metric_diff::set_from_spaces(rx);
 
     // Walk with the process CWD anchored at `root` and the seeds
     // expressed relative to it (the caller passes `.`/`<subdir>`), so
@@ -812,6 +695,9 @@ pub(crate) fn walk_metric_set(
     // worker threads spawn and join inside this call — so the scoped
     // CWD swap cannot race another command's walk.
     let restore = with_cwd(root)?;
+    let collector = std::thread::Builder::new()
+        .spawn(collect)
+        .map_err(|source| metric_diff::DiffError::CollectorStart { side, source })?;
     let failures = run_walk_tallying(globals, cfg);
     drop(restore);
 
@@ -820,6 +706,7 @@ pub(crate) fn walk_metric_set(
     // disconnect. Joined before the failure guards below so the thread is
     // always reaped, even on the error paths.
     let collected = collector.join();
+    let failures = failures.map_err(metric_diff::DiffError::Walk)?;
 
     // Any incomplete walk is an error here rather than a gap: a file
     // missing from one side's set is indistinguishable from one the

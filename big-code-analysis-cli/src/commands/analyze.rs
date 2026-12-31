@@ -1,14 +1,26 @@
 //! The structured-output subcommands: `metrics` and `ops`.
 
 use super::*;
+use crate::operation::{FileOutput, History};
 
-/// Resolved structured-output destination for `metrics` / `ops` (#669):
-/// stdout, a single aggregate file (`--output <FILE>`), or a per-file
-/// directory tree (`--output-dir <DIR>`).
-pub(crate) enum StructuredOutput {
-    Stdout,
-    AggregateFile(PathBuf),
-    Dir(PathBuf),
+/// The command owns the receiving end. Drain it only after the walk drops
+/// every worker's sender. The bounded diff collector drains during the walk.
+struct AggregateOutput<T> {
+    path: PathBuf,
+    format: MetricsFormat,
+    pretty: bool,
+    receiver: crossbeam::channel::Receiver<AggregateItem<T>>,
+}
+
+impl<T> AggregateOutput<T> {
+    fn write(self, batch: fn(Vec<AggregateItem<T>>) -> AggregateBatch) {
+        write_aggregate(
+            self.format,
+            batch(self.receiver.into_iter().collect()),
+            &self.path,
+            self.pretty,
+        );
+    }
 }
 
 /// Validate the `--output` / `--output-dir` / `--format` combination for
@@ -29,12 +41,23 @@ pub(crate) enum StructuredOutput {
 ///   non-directory.
 ///
 /// `command` names the subcommand for the messages.
-pub(crate) fn resolve_structured_output(
-    have_format: bool,
-    output: Option<PathBuf>,
-    output_dir: Option<PathBuf>,
+fn resolve_structured_output<T>(
+    args: StructuredArgs,
     command: &str,
-) -> StructuredOutput {
+) -> (FileOutput<T>, Option<AggregateOutput<T>>) {
+    let StructuredArgs {
+        output,
+        output_dir,
+        output_format,
+        pretty,
+        ..
+    } = args;
+    if matches!(output_format, Some(MetricsFormat::Cbor))
+        && output.is_none()
+        && output_dir.is_none()
+    {
+        die(CBOR_STDOUT_ERROR);
+    }
     if output.is_some() && output_dir.is_some() {
         die(format_args!(
             "`{command}`: --output (single file) and --output-dir (per-file \
@@ -44,26 +67,45 @@ pub(crate) fn resolve_structured_output(
     // #661: a destination without a structured format silently no-ops
     // under the default text stream. Error loudly so CI never consumes a
     // stale/missing artifact.
-    if !have_format && (output.is_some() || output_dir.is_some()) {
+    let Some(format) = output_format else {
+        if output.is_none() && output_dir.is_none() {
+            return (FileOutput::Text, None);
+        }
         die(format_args!(
             "`{command} --output`/`--output-dir` needs a structured format: \
              the default text format streams to stdout and writes no files. \
              Pass --format json|yaml|toml|cbor|csv."
         ));
+    };
+    if let Some(path) = output {
+        validate_output_path(&path, command);
+        let (sender, receiver) = crossbeam::channel::unbounded();
+        return (
+            FileOutput::Aggregate(sender),
+            Some(AggregateOutput {
+                path,
+                format,
+                pretty,
+                receiver,
+            }),
+        );
     }
-    if let Some(out) = output {
-        validate_output_path(&out, command);
-        return StructuredOutput::AggregateFile(out);
+    if let Some(dir) = &output_dir
+        && dir.exists()
+        && !dir.is_dir()
+    {
+        die(format_args!(
+            "--output-dir must be a directory for `{command}`"
+        ));
     }
-    if let Some(dir) = output_dir {
-        if dir.exists() && !dir.is_dir() {
-            die(format_args!(
-                "--output-dir must be a directory for `{command}`"
-            ));
-        }
-        return StructuredOutput::Dir(dir);
-    }
-    StructuredOutput::Stdout
+    (
+        FileOutput::Document {
+            format,
+            pretty,
+            directory: output_dir,
+        },
+        None,
+    )
 }
 
 /// Resolve the `--metrics` selection (#691) into the library `Metric`
@@ -99,19 +141,7 @@ pub(crate) fn run_command_metrics(
     // exact same shape as an omitted flag; the two paths are then
     // byte-identical by construction.
     structured.normalize_text_format();
-    let have_format = structured.output_format.is_some();
-    if matches!(structured.output_format, Some(MetricsFormat::Cbor))
-        && structured.output.is_none()
-        && structured.output_dir.is_none()
-    {
-        die(CBOR_STDOUT_ERROR);
-    }
-    let output_target = resolve_structured_output(
-        have_format,
-        structured.output,
-        structured.output_dir,
-        "metrics",
-    );
+    let (output, aggregate) = resolve_structured_output(structured, "metrics");
     // Build the change-history index once, before the per-file walk, so
     // the dispatch can attach a `vcs` block to each file (issue #328).
     // `--vcs` is additive: outside a repo `default_index` warns and
@@ -127,7 +157,7 @@ pub(crate) fn run_command_metrics(
     // function space. The blame engine is built once here and shared
     // read-only across workers.
     let want_vcs = args.vcs || args.vcs_per_function;
-    let (vcs_index, vcs_blame) = match (want_vcs, structured.output_format.is_some()) {
+    let history = match (want_vcs, !matches!(output, FileOutput::Text)) {
         (true, true) => {
             let index = crate::vcs_command::default_index(&globals);
             let blame = if args.vcs_per_function {
@@ -135,53 +165,35 @@ pub(crate) fn run_command_metrics(
             } else {
                 None
             };
-            (index, blame)
+            index.map(|index| History { index, blame })
         }
         (true, false) => {
             warn(
                 "--vcs / --vcs-per-function has no effect without --format: the \
                  human-readable metrics view does not render the vcs block",
             );
-            (None, None)
+            None
         }
-        (false, _) => (None, None),
+        (false, _) => None,
     };
-    let pretty = structured.pretty;
-    let fmt = structured.output_format;
     let action = Action::Metrics {
-        format: fmt,
-        pretty,
+        output,
+        history,
+        selected_metrics,
     };
     // #663 counters: track analyzable output and explicitly-named files
     // skipped for unrecognized language, so a run that produced nothing
     // because every named file was unrecognized exits 1.
     let output_produced = Arc::new(AtomicUsize::new(0));
     let explicit_unrecognized = Arc::new(AtomicUsize::new(0));
-    // Single-file aggregate mode (#669) streams each space through a
-    // channel, collected and written once after the walk.
-    let (aggregate_tx, aggregate_rx) = match output_target {
-        StructuredOutput::AggregateFile(_) => {
-            let (tx, rx) = crossbeam::channel::unbounded();
-            (Some(tx), Some(rx))
-        }
-        _ => (None, None),
-    };
     let cfg = Config {
-        output_dir: match &output_target {
-            StructuredOutput::Dir(dir) => Some(dir.clone()),
-            _ => None,
-        },
-        aggregate_tx,
-        vcs_index,
-        vcs_blame,
-        selected_metrics,
         output_produced: Some(Arc::clone(&output_produced)),
         explicit_unrecognized: Some(Arc::clone(&explicit_unrecognized)),
         ..Config::new(action, &globals, preproc)
     };
     run_walk(globals, cfg);
-    if let (StructuredOutput::AggregateFile(out), Some(rx)) = (&output_target, aggregate_rx) {
-        write_aggregate(fmt, rx.into_iter().collect::<Vec<_>>(), out, pretty);
+    if let Some(aggregate) = aggregate {
+        aggregate.write(AggregateBatch::Metrics);
     }
     enforce_explicit_unrecognized(&output_produced, &explicit_unrecognized);
 }
@@ -203,72 +215,38 @@ pub(crate) fn enforce_explicit_unrecognized(
     }
 }
 
-/// Write the streamed per-file results as ONE aggregate document to `out`
-/// (#669). Reuses the same `--format` the per-file directory mode uses:
-/// CSV concatenates each space's rows; the generic formats emit a
-/// top-level array (TOML under a `files` key). `fmt` is `Some` here — an
-/// aggregate file without a structured format is rejected upstream by
-/// `resolve_structured_output`.
-pub(crate) fn write_aggregate(
-    fmt: Option<MetricsFormat>,
-    mut items: Vec<AggregateItem>,
-    out: &Path,
-    pretty: bool,
-) {
-    let Some(fmt) = fmt else {
-        return;
-    };
-    // Workers finish out of order, so items reach here in completion
-    // order — different on every run at `--jobs > 1`, and no longer the
-    // order `walk_directory_seed` sorted the file list into. Restore it
-    // before serializing so two runs over an unchanged tree write a
-    // byte-identical document (#1244). This is the crate's standing
-    // rule for a channel-collected result set — `run_check_walk` sorts
-    // violations, `collect_marker_rows` sorts exemption rows, #1091
-    // sorted the `Ops` vocabularies — so do not drop it as redundant
-    // with the walk's own sort, which does not survive the workers.
-    //
-    // Keyed on the emitted `PathBuf` rather than a string: path
-    // ordering is total and requires no UTF-8 validity, so a non-UTF-8
-    // path cannot reorder under a lossy rendering of itself.
-    items.sort_by(|a, b| a.emitted_path().cmp(b.emitted_path()));
-    // `metrics` streams `FuncSpace`; `ops` streams `Ops`. The two never
-    // mix in one run (separate subcommands), so the first item's variant
-    // determines the element type for the whole aggregate.
-    let is_ops = matches!(items.first(), Some(AggregateItem::Ops(..)));
-    let result = if is_ops {
-        let ops: Vec<Ops> = items
-            .into_iter()
-            .filter_map(|item| match item {
-                AggregateItem::Ops(o, _) => Some(*o),
-                AggregateItem::Metrics(..) => None,
-            })
-            .collect();
-        match fmt.dispatch() {
-            MetricsDispatch::Generic(g) => crate::formats::dump_aggregate(g, &ops, out, pretty),
-            // CSV is rejected upstream for `ops` (its column schema is
-            // metric-shaped), so this arm is unreachable; fall back to the
-            // generic JSON array to stay exhaustive without a banned
-            // `panic!`.
-            MetricsDispatch::Csv => {
-                crate::formats::dump_aggregate(GenericFormat::Json, &ops, out, pretty)
-            }
+/// Preserve the command even when the worker channel yields no results.
+pub(crate) enum AggregateBatch {
+    Metrics(Vec<AggregateItem<FuncSpace>>),
+    Ops(Vec<AggregateItem<Ops>>),
+}
+
+/// Workers finish in arbitrary order. Sort on the original path before
+/// discarding it, including for formats where the path is absent or lossy.
+fn ordered_items<T>(mut items: Vec<AggregateItem<T>>) -> impl Iterator<Item = AggregateItem<T>> {
+    items.sort_by(|a, b| a.1.cmp(&b.1));
+    items.into_iter()
+}
+
+fn ordered_values<T>(items: Vec<AggregateItem<T>>) -> Vec<Box<T>> {
+    ordered_items(items).map(|item| item.0).collect()
+}
+
+pub(crate) fn write_aggregate(fmt: MetricsFormat, batch: AggregateBatch, out: &Path, pretty: bool) {
+    let result = match (batch, fmt.dispatch()) {
+        (AggregateBatch::Metrics(items), MetricsDispatch::Csv) => {
+            let rows: Vec<_> = ordered_items(items)
+                .map(|AggregateItem(space, path)| (*space, path))
+                .collect();
+            crate::formats::dump_csv_aggregate(&rows, out)
         }
-    } else {
-        let spaces_with_path: Vec<(FuncSpace, PathBuf)> = items
-            .into_iter()
-            .filter_map(|item| match item {
-                AggregateItem::Metrics(space, path) => Some((*space, path)),
-                AggregateItem::Ops(..) => None,
-            })
-            .collect();
-        match fmt.dispatch() {
-            MetricsDispatch::Csv => crate::formats::dump_csv_aggregate(&spaces_with_path, out),
-            MetricsDispatch::Generic(g) => {
-                let spaces: Vec<FuncSpace> = spaces_with_path.into_iter().map(|(s, _)| s).collect();
-                crate::formats::dump_aggregate(g, &spaces, out, pretty)
-            }
+        (AggregateBatch::Metrics(items), MetricsDispatch::Generic(format)) => {
+            crate::formats::dump_aggregate(format, &ordered_values(items), out, pretty)
         }
+        (AggregateBatch::Ops(items), MetricsDispatch::Generic(format)) => {
+            crate::formats::dump_aggregate(format, &ordered_values(items), out, pretty)
+        }
+        (AggregateBatch::Ops(_), MetricsDispatch::Csv) => die(OPS_CSV_ERROR),
     };
     if let Err(e) = result {
         die(format_args!(
@@ -277,6 +255,8 @@ pub(crate) fn write_aggregate(
         ));
     }
 }
+
+const OPS_CSV_ERROR: &str = "CSV is not supported by `ops` because its column schema is metric-shaped; use `bca metrics --output-format <fmt>`";
 
 pub(crate) fn run_command_ops(
     globals: GlobalOpts,
@@ -287,47 +267,21 @@ pub(crate) fn run_command_ops(
     // `--format text` collapses to the default human-readable tree, exactly
     // as an omitted `--format` does (issue #604).
     args.normalize_text_format();
-    let have_format = args.output_format.is_some();
-    if matches!(args.output_format, Some(MetricsFormat::Cbor))
-        && args.output.is_none()
-        && args.output_dir.is_none()
-    {
-        die(CBOR_STDOUT_ERROR);
-    }
     if let Some(MetricsDispatch::Csv) = args.output_format.map(MetricsFormat::dispatch) {
-        die(
-            "CSV is not supported by `ops` because its column schema is metric-shaped; use `bca metrics --output-format <fmt>`",
-        );
+        die(OPS_CSV_ERROR);
     }
-    let output_target = resolve_structured_output(have_format, args.output, args.output_dir, "ops");
-    let pretty = args.pretty;
-    let fmt = args.output_format;
-    let action = Action::Ops {
-        format: fmt,
-        pretty,
-    };
+    let (output, aggregate) = resolve_structured_output(args, "ops");
+    let action = Action::Ops(output);
     let output_produced = Arc::new(AtomicUsize::new(0));
     let explicit_unrecognized = Arc::new(AtomicUsize::new(0));
-    let (aggregate_tx, aggregate_rx) = match output_target {
-        StructuredOutput::AggregateFile(_) => {
-            let (tx, rx) = crossbeam::channel::unbounded();
-            (Some(tx), Some(rx))
-        }
-        _ => (None, None),
-    };
     let cfg = Config {
-        output_dir: match &output_target {
-            StructuredOutput::Dir(dir) => Some(dir.clone()),
-            _ => None,
-        },
-        aggregate_tx,
         output_produced: Some(Arc::clone(&output_produced)),
         explicit_unrecognized: Some(Arc::clone(&explicit_unrecognized)),
         ..Config::new(action, &globals, preproc)
     };
     run_walk(globals, cfg);
-    if let (StructuredOutput::AggregateFile(out), Some(rx)) = (&output_target, aggregate_rx) {
-        write_aggregate(fmt, rx.into_iter().collect::<Vec<_>>(), out, pretty);
+    if let Some(aggregate) = aggregate {
+        aggregate.write(AggregateBatch::Ops);
     }
     enforce_explicit_unrecognized(&output_produced, &explicit_unrecognized);
 }

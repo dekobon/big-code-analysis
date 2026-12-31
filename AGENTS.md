@@ -37,6 +37,7 @@ Search [lessons](docs/lessons/README.md) by cause.
 
 | Before working on | Read |
 | --- | --- |
+| Architecture, dependency or ownership changes | [Ownership map](docs/architecture.md) and [architecture rules](docs/conventions/architecture.md) |
 | Rust | [Rust conventions](docs/conventions/rust.md) |
 | Metrics, language traits, role tables or anything under `big-code-analysis-ast/src/` | [Grammar dispatch](docs/development/grammar_dispatch.md) and [role module docs](big-code-analysis-ast/src/roles/mod.rs) |
 | Documentation extraction or recognition | [Implementation architecture](docs/development/documentation_extraction.md#architecture) |

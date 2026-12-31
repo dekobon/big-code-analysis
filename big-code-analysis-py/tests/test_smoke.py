@@ -362,7 +362,7 @@ def test_analyze_directory_raises_not_silently_skipped(tmp_path: Path) -> None:
 
     Test-via-revert (Windows, or a btrfs / ZFS ``tmp_path``): dropping the
     ``m.is_dir()`` alternative from the readability probe in the reader's
-    tiny-file branch (``big-code-analysis-ast/src/tools.rs::read_gated``)
+    tiny-file branch (``big-code-analysis-ast/src/tools/file_io.rs::read_gated``)
     makes ``analyze`` on a directory return ``None``, so the ``else``
     branch fails.
     """

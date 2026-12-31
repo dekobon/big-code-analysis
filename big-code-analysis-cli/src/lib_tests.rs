@@ -1432,37 +1432,59 @@ fn language_flag_parses_under_new_and_legacy_spellings() {
     );
 }
 
-// Issue #595: `resolve_language` must accept both a canonical language
-// name and a file extension, and `die` (process-exit, not testable
-// here) on anything else. Cover the two success spellings plus the
-// `None`/`PreprocProduce` paths.
+#[test]
+fn invalid_language_returns_to_the_walk_owner() {
+    assert!(matches!(
+        resolve_language(Some("bogus"), &Action::Functions),
+        Err(WalkError::UnknownLanguage(value)) if value == "bogus"
+    ));
+}
+
+#[test]
+fn analysis_failure_precedes_output_loss_and_invalidates_the_diff() {
+    let mut failures = WalkFailures {
+        walk: WalkErrors::default(),
+        read: 0,
+        analysis: 1,
+        write: 2,
+    };
+    let failure = failures.first().unwrap();
+    assert_eq!(failure, WalkFailure::Analysis(1));
+    assert_eq!(
+        failure.into_diff_error(DiffSide::Before).to_string(),
+        "diff --since before tree: 1 input file could not be analyzed; refusing to report incomplete results"
+    );
+    failures.read = 3;
+    assert_eq!(failures.first(), Some(WalkFailure::Read(3)));
+}
+
 #[test]
 fn resolve_language_accepts_name_and_extension() {
     // Canonical name spelling (`rust`), the obvious form that pre-#595
     // silently disabled analysis for.
     assert_eq!(
-        resolve_language(Some("rust"), &Action::Functions),
+        resolve_language(Some("rust"), &Action::Functions).unwrap(),
         Some(LANG::Rust)
     );
     // Extension spelling (`rs`) stays accepted for compatibility.
     assert_eq!(
-        resolve_language(Some("rs"), &Action::Functions),
+        resolve_language(Some("rs"), &Action::Functions).unwrap(),
         Some(LANG::Rust)
     );
     // The two helper languages resolve through their canonical names.
     assert_eq!(
-        resolve_language(Some("preproc"), &Action::Functions),
+        resolve_language(Some("preproc"), &Action::Functions).unwrap(),
         Some(LANG::Preproc)
     );
     assert_eq!(
-        resolve_language(Some("ccomment"), &Action::Functions),
+        resolve_language(Some("ccomment"), &Action::Functions).unwrap(),
         Some(LANG::Ccomment)
     );
 }
 
 #[test]
 fn resolve_language_none_when_flag_absent() {
-    assert_eq!(resolve_language(None, &Action::Functions), None);
+    assert_eq!(resolve_language(None, &Action::Functions).unwrap(), None);
 }
 
 #[test]
@@ -1470,7 +1492,7 @@ fn resolve_language_forces_preproc_for_producer() {
     // The producer override fires before any value parsing, so even a
     // bogus value cannot derail it.
     assert_eq!(
-        resolve_language(Some("bogus"), &Action::PreprocProduce),
+        resolve_language(Some("bogus"), &Action::PreprocProduce(Arc::default())).unwrap(),
         Some(LANG::Preproc)
     );
 }

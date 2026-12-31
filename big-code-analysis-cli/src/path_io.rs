@@ -203,15 +203,23 @@ impl ExcludeGlobs {
 /// `--check-exclude-from`), used only to attribute a file-read error to
 /// the surface the user actually invoked.
 pub(crate) fn build_exclude_globset(
-    mut patterns: Vec<String>,
+    patterns: Vec<String>,
     from: Option<&Path>,
     flag: &str,
 ) -> ExcludeGlobs {
+    try_exclude_globset(patterns, from, flag).unwrap_or_else(|e| die(e))
+}
+
+pub(crate) fn try_exclude_globset(
+    mut patterns: Vec<String>,
+    from: Option<&Path>,
+    flag: &str,
+) -> Result<ExcludeGlobs, String> {
     if let Some(src) = from {
-        patterns.extend(read_exclude_patterns_from(src, flag).unwrap_or_else(|e| die(e)));
+        patterns.extend(read_exclude_patterns_from(src, flag)?);
     }
-    let (set, patterns) = mk_globset_retaining(patterns).unwrap_or_else(|e| die(e));
-    ExcludeGlobs { set, patterns }
+    let (set, patterns) = mk_globset_retaining(patterns)?;
+    Ok(ExcludeGlobs { set, patterns })
 }
 
 /// Group a resolved file list by basename into the
@@ -266,15 +274,19 @@ pub(crate) fn read_paths_from(src: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(split_path_lines(&bytes))
 }
 
-/// Append the `--paths-from` entries to `paths`, exiting with the read
+/// Append the `--paths-from` entries to `paths`, returning the read
 /// error when `src` cannot be read. The one place the seed list grows
 /// from that source, shared by the walk (`expand_seed_paths`) and by the
 /// `check` gate, which materializes the list ahead of the walk because
 /// `-` names stdin and stdin can only be read once (#1306).
-pub(crate) fn materialize_paths_from(paths: &mut Vec<PathBuf>, src: Option<&Path>) {
+pub(crate) fn materialize_paths_from(
+    paths: &mut Vec<PathBuf>,
+    src: Option<&Path>,
+) -> Result<(), String> {
     if let Some(src) = src {
-        paths.extend(read_paths_from(src).unwrap_or_else(|e| crate::die(e)));
+        paths.extend(read_paths_from(src)?);
     }
+    Ok(())
 }
 
 /// Read the entire `--paths-from` source (`-` for stdin, else a file) as

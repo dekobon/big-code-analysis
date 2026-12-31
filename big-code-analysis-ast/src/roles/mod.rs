@@ -630,7 +630,7 @@
 //! **A hand-written budgeted twin of a row.** The source documentation
 //! view asks a `DocTarget` row under a work budget, and a row's
 //! predicates take none, so some languages restate the row's gated
-//! owners in a `*_with_budget` function (`roles/go.rs`, `roles/lua.rs`,
+//! owners in a `*_with_budget` function (`roles/lua.rs`,
 //! `roles/php.rs`, `roles/js_family.rs`, `roles::rust::doc_marker_with_budget`,
 //! and the Lua and Ruby source targets in `checker/`). No gate here
 //! reads such a twin: a gate or an owner added to the row leaves it
@@ -638,7 +638,10 @@
 //! asks the twin and the row (or the function the twin restates) on
 //! every node of a fixture: `doc_tests/budget_twins.rs`, and
 //! `doc_tests/doxygen.rs` for the Doxygen target. A new twin needs one,
-//! and a fixture that holds both answers.
+//! and a fixture that holds both answers. Go instead forwards the same row
+//! tokens to the ordinary table and its budgeted matcher in `roles/go.rs`.
+//! Adding a gate there requires a budgeted implementation. The parity test
+//! still checks the wrapper because the census reads only the declaration.
 //!
 //! **What the bypass lint does not scan.** A restatement outside the
 //! boundary, or in a `#[cfg(test)]` module; a kind reached through a

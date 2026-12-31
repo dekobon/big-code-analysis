@@ -50,6 +50,13 @@ Follow [tracker rules](../conventions/repository.md#tracker) for separately requ
 
 ## Coordinate workers
 
+Use short assignments with a return point after discovery, implementation or verification.
+At each return, check scope, evidence and blockers before continuing. Stop repeated failed
+attempts or unrelated exploration. Preserve partial work and narrow the next assignment.
+Have an independent reviewer inspect the frozen result. Give follow-up reviews the disposition
+of earlier findings. After two correction rounds, reassess unresolved questions directly before
+requesting more review. Keep blocking findings open until verified.
+
 1. Keep small tasks local. Delegate only when authorized. The coordinator owns contracts, manifests,
    lockfiles, shared registration, generated outputs, integration and release decisions. Assign
    exclusive paths, including tests, documentation and independent [change entries](../../changes/README.md).

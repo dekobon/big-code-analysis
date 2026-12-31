@@ -27,7 +27,7 @@ fn slug_vocabulary_matches_the_language_flag() {
         // The same string, fed to `--language`, must resolve to the same
         // variant the slug parser produced.
         assert_eq!(
-            resolve_language(Some(slug), &Action::Check),
+            resolve_language(Some(slug), &Action::test_check(std::sync::Arc::default())).unwrap(),
             Some(lang),
             "--language {slug} and [thresholds.lang.{slug}] disagree"
         );

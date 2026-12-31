@@ -1,13 +1,9 @@
 //! Every walk result channel must deliver every record, whatever the
 //! job count (#1119).
 //!
-//! The walk streams its per-file results back over five channels hung
-//! off `Config` — `check_tx`, `markdown_tx`, `report_hotspot_tx`,
-//! `exemptions_tx`, and the `aggregate_tx` shared by `metrics` / `ops`.
-//! #1119 replaced
-//! `Mutex<std::sync::mpsc::Sender<_>>` with a bare
-//! `crossbeam::channel::Sender<_>`, which is `Sync` and so needs no
-//! per-file lock. That rewires the send path of all four.
+//! Each prepared action owns its result senders. The `metrics` and `ops`
+//! aggregate channels carry different tree types. The report action sends
+//! function summaries and, with `--vcs`, a separate stream of hotspot inputs.
 //!
 //! Each test below runs the same corpus serially and at high
 //! concurrency and demands byte-identical output. A lost send under
@@ -77,7 +73,7 @@ fn sorted_lines(text: &str) -> Vec<&str> {
     lines
 }
 
-/// `check_tx`: one `Violation` per offending function, many per file.
+/// `check`: one `Violation` per offending function, many per file.
 #[test]
 fn check_reports_the_same_violations_serially_and_in_parallel() {
     let dir = TempDir::new().unwrap();
@@ -125,7 +121,7 @@ fn check_reports_the_same_violations_serially_and_in_parallel() {
     );
 }
 
-/// `aggregate_tx`: `metrics --output <FILE>` streams every file's space
+/// `metrics --output <FILE>` streams every file's space
 /// to a post-walk collector that writes one document.
 #[test]
 fn metrics_aggregate_output_is_identical_serially_and_in_parallel() {
@@ -182,7 +178,7 @@ fn metrics_aggregate_output_is_identical_serially_and_in_parallel() {
     );
 }
 
-/// `markdown_tx`: one `FunctionSummary` per function, streamed and then
+/// `report`: one `FunctionSummary` per function, streamed and then
 /// rendered into the report body after the walk.
 #[test]
 fn report_body_is_identical_serially_and_in_parallel() {
@@ -210,7 +206,7 @@ fn report_body_is_identical_serially_and_in_parallel() {
     );
 }
 
-/// `exemptions_tx`: one batch per file that carries a marker, skipped
+/// `exemptions`: one batch per file that carries a marker, skipped
 /// entirely for files that carry none — so the fixture seeds markers in
 /// a subset, exercising both arms under contention.
 #[test]
@@ -247,7 +243,7 @@ fn exemptions_audit_is_identical_serially_and_in_parallel() {
     );
 }
 
-/// `report_hotspot_tx`: the fifth channel #1119 rewired, and the only
+/// `report --vcs`: the fifth channel #1119 rewired, and the only
 /// one whose call site changed shape rather than merely losing a lock
 /// (`hotspot_sender.send((path.clone(), …))` became
 /// `hotspot_tx.send((path, …))`).
@@ -310,7 +306,7 @@ fn report_vcs_hotspots_are_identical_serially_and_in_parallel() {
     // silently produced nothing would otherwise pass.
     // Scoped to the change-history section: the per-metric hotspot
     // tables above it also hold `.rs` rows ending in a number, and those
-    // come from `markdown_tx`, not the channel under test. The table is
+    // come from the summary channel. The table is
     // capped at 20 rows even though the fixture has 40 files.
     let scored = |text: &str| -> usize {
         text.lines()

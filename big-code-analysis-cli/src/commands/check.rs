@@ -324,7 +324,8 @@ fn run_check_walk(
     // otherwise do this read itself, so nothing extra is read — the
     // list is merely retained (#1306).
     let paths_from = globals.paths_from.take();
-    crate::materialize_paths_from(&mut globals.paths, paths_from.as_deref());
+    crate::materialize_paths_from(&mut globals.paths, paths_from.as_deref())
+        .unwrap_or_else(|e| die(e));
     // One clone of the seed list, on a path that already clones the
     // whole `GlobalOpts` for the remediation footer. The allocation the
     // old `--paths-from` re-read avoided was never this one: it was the
@@ -355,27 +356,24 @@ fn run_check_walk(
     // would read as "compute nothing". The selection is the union across
     // languages (#1141): a metric only a `[thresholds.lang.<slug>]` table
     // gates would otherwise stay at its zero default.
-    let selected_metrics = Some(thresholds.selected_metrics());
-    let mut cfg = Config {
-        thresholds: Some(thresholds),
-        check_seeds: Arc::clone(&seeds),
-        selected_metrics,
-        check_tx: Some(tx),
-        files_dispatched: Some(Arc::clone(&files_dispatched)),
-        generated_skipped: Some(Arc::clone(&generated_skipped)),
+    let action = Action::Check(crate::operation::CheckOperation {
+        selected_metrics: thresholds.selected_metrics(),
+        thresholds,
+        seeds: Arc::clone(&seeds),
+        violations: tx,
+        files_dispatched: Arc::clone(&files_dispatched),
+        generated_skipped: Arc::clone(&generated_skipped),
         suppression_policy: SuppressionPolicy::from_no_suppress(args.no_suppress),
         report_suppressed: args.report_suppressed,
-        // Compute body hashes during the walk only when fuzzy matching
-        // is requested — whether for a `--baseline` read or to populate
-        // `body_hash` in a `--write-baseline` write.
         fuzzy_baseline: args.baseline_fuzzy_match.unwrap_or(false),
-        ..Config::new(Action::Check, &globals, preproc)
-    };
+    });
+    let mut cfg = Config::new(action, &globals, preproc);
     // Expand the seeds here rather than through `run_walk`, so the gate
     // can ask for the ignore-rule measurement the summary reports — no
     // other command pays for it. `run_walk_resolved` then carries the
     // same exit-1 incomplete-walk contract as `run_walk`.
-    let (resolved, num_jobs) = crate::resolve_walk_files_with_ignored(globals);
+    let (resolved, num_jobs) =
+        crate::resolve_walk_files_with_ignored(globals).unwrap_or_else(|e| die(e));
     let ignored = resolved.ignored;
     cfg.explicit_seeds = Arc::new(resolved.explicit_files);
     crate::run_walk_resolved(resolved.files, num_jobs, cfg, resolved.walk_errors);

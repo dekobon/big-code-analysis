@@ -1871,10 +1871,10 @@ value = 910.0
 path = "big-code-analysis-ast/src/roles/mod.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 2355.0
+value = 2358.0
 
 [[entry]]
-path = "big-code-analysis-ast/src/tools.rs"
+path = "big-code-analysis-ast/src/tools/file_io.rs"
 qualified = "read_gated"
 metric = "nexits"
 value = 7.0
@@ -1904,22 +1904,10 @@ metric = "halstead.effort"
 value = 136001.1105471366
 
 [[entry]]
-path = "big-code-analysis-cli/src/commands/analyze.rs"
-qualified = "run_command_metrics"
-metric = "halstead.effort"
-value = 70105.44625734187
-
-[[entry]]
-path = "big-code-analysis-cli/src/commands/analyze.rs"
-qualified = "write_aggregate"
-metric = "halstead.effort"
-value = 54557.29125972433
-
-[[entry]]
 path = "big-code-analysis-cli/src/commands/check.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 528.0
+value = 529.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/commands/check.rs"
@@ -1997,7 +1985,7 @@ value = 39.93745109543172
 path = "big-code-analysis-cli/src/commands/report.rs"
 qualified = "run_command_report"
 metric = "halstead.effort"
-value = 61036.002338464554
+value = 57847.99381998046
 
 [[entry]]
 path = "big-code-analysis-cli/src/diff.rs"
@@ -2037,51 +2025,33 @@ value = 6.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/dispatch.rs"
-qualified = "dispatch_dump"
-metric = "nargs"
-value = 5.0
-
-[[entry]]
-path = "big-code-analysis-cli/src/dispatch.rs"
 qualified = "dispatch_exemptions"
 metric = "nargs"
 value = 5.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/dispatch.rs"
-qualified = "dispatch_exemptions"
-metric = "nexits"
+qualified = "dispatch_find"
+metric = "nargs"
 value = 5.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/dispatch.rs"
 qualified = "dispatch_find"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "big-code-analysis-cli/src/dispatch.rs"
-qualified = "dispatch_find"
 metric = "nexits"
-value = 5.0
-
-[[entry]]
-path = "big-code-analysis-cli/src/dispatch.rs"
-qualified = "dispatch_functions"
-metric = "nargs"
 value = 5.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/dispatch.rs"
 qualified = "dispatch_metrics"
 metric = "nargs"
-value = 7.0
+value = 6.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/dispatch.rs"
 qualified = "dispatch_ops"
 metric = "nargs"
-value = 7.0
+value = 5.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/dispatch.rs"
@@ -2130,6 +2100,12 @@ path = "big-code-analysis-cli/src/lib.rs"
 qualified = "legacy_hint"
 metric = "halstead.effort"
 value = 59351.805921378844
+
+[[entry]]
+path = "big-code-analysis-cli/src/lib.rs"
+qualified = "walk_metric_set"
+metric = "nexits"
+value = 6.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/manifest.rs"
@@ -2195,13 +2171,7 @@ value = 7.0
 path = "big-code-analysis-cli/src/metric_diff.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 561.0
-
-[[entry]]
-path = "big-code-analysis-cli/src/metric_diff.rs"
-qualified = "DiffError::fmt"
-metric = "cyclomatic"
-value = 15.0
+value = 562.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/metric_diff.rs"
@@ -2214,12 +2184,6 @@ path = "big-code-analysis-cli/src/threshold_path.rs"
 qualified = "PathLayer"
 metric = "nom"
 value = 30.0
-
-[[entry]]
-path = "big-code-analysis-cli/src/thresholds.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 563.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/thresholds.rs"
@@ -2244,6 +2208,12 @@ path = "big-code-analysis-cli/src/vcs_command.rs"
 qualified = "write_table"
 metric = "nexits"
 value = 5.0
+
+[[entry]]
+path = "big-code-analysis-cli/src/walk.rs"
+qualified = "<file>"
+metric = "loc.ploc"
+value = 532.0
 
 [[entry]]
 path = "big-code-analysis-cli/src/walk.rs"
@@ -2416,14 +2386,8 @@ value = 751.0
 [[entry]]
 path = "big-code-analysis-py/src/vcs.rs"
 qualified = "options_from"
-metric = "halstead.effort"
-value = 47661.70050580648
-
-[[entry]]
-path = "big-code-analysis-py/src/vcs.rs"
-qualified = "options_from"
 metric = "nexits"
-value = 8.0
+value = 7.0
 
 [[entry]]
 path = "big-code-analysis-py/src/vcs.rs"
@@ -2462,12 +2426,6 @@ metric = "nargs"
 value = 5.0
 
 [[entry]]
-path = "big-code-analysis-web/src/web/server/routing.rs"
-qualified = "register_endpoints"
-metric = "abc"
-value = 91.0
-
-[[entry]]
 path = "big-code-analysis-web/src/web/vcs.rs"
 qualified = "compute_vcs_jit"
 metric = "nexits"
@@ -2476,14 +2434,8 @@ value = 5.0
 [[entry]]
 path = "big-code-analysis-web/src/web/vcs.rs"
 qualified = "options_from"
-metric = "halstead.effort"
-value = 51846.28098938873
-
-[[entry]]
-path = "big-code-analysis-web/src/web/vcs.rs"
-qualified = "options_from"
 metric = "nexits"
-value = 8.0
+value = 7.0
 
 [[entry]]
 path = "src/metrics/cognitive/bash.rs"

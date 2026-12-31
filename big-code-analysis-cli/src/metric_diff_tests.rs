@@ -1013,20 +1013,14 @@ fn parse_error_is_surfaced() {
 /// pinned here, alongside the plural form the shared summary produces.
 #[test]
 fn unreadable_inputs_error_names_the_side() {
-    let before = DiffError::UnreadableInputs {
-        side: DiffSide::Before,
-        count: 1,
-    };
+    let before = crate::WalkFailure::Read(1).into_diff_error(DiffSide::Before);
     assert_eq!(
         before.to_string(),
         "diff --since before tree: 1 input file could not be read (see the \
          errors above); refusing to trust a partially analysed input set"
     );
 
-    let after = DiffError::UnreadableInputs {
-        side: DiffSide::After,
-        count: 2,
-    };
+    let after = crate::WalkFailure::Read(2).into_diff_error(DiffSide::After);
     assert!(
         after
             .to_string()
@@ -1042,20 +1036,14 @@ fn unreadable_inputs_error_names_the_side() {
 /// The `Before` side is unreachable end to end for the reason above.
 #[test]
 fn unwalkable_inputs_error_names_the_side_and_counts_entries() {
-    let before = DiffError::UnwalkableInputs {
-        side: DiffSide::Before,
-        count: 1,
-    };
+    let before = crate::WalkFailure::Walk(1).into_diff_error(DiffSide::Before);
     assert_eq!(
         before.to_string(),
         "diff --since before tree: 1 directory entry could not be read (see \
          the warnings above); refusing to trust a partially walked input set"
     );
 
-    let after = DiffError::UnwalkableInputs {
-        side: DiffSide::After,
-        count: 2,
-    };
+    let after = crate::WalkFailure::Walk(2).into_diff_error(DiffSide::After);
     assert!(
         after
             .to_string()
@@ -1110,7 +1098,7 @@ pub fn classify(n: i32, m: i32) -> &'static str {
     .expect("metrics");
 
     // Route A: what the walk now does — straight from the in-memory tree.
-    let in_memory = set_from_spaces([crate::AggregateItem::Metrics(
+    let in_memory = set_from_spaces([crate::AggregateItem(
         Box::new(space.clone()),
         PathBuf::from(name),
     )])
@@ -1149,7 +1137,7 @@ pub fn classify(n: i32, m: i32) -> &'static str {
     // because `load_dir_set` reads `name` too, and that agreement is the
     // entire reason the before side (a /tmp extraction) pairs with the
     // after side (the working tree) despite different absolute roots.
-    let divergent = set_from_spaces([crate::AggregateItem::Metrics(
+    let divergent = set_from_spaces([crate::AggregateItem(
         Box::new(space),
         PathBuf::from("some/other/spelling.rs"),
     )])
@@ -1235,22 +1223,21 @@ fn non_utf8_fallback_key_is_an_error_not_a_lossy_rename() {
     );
 }
 
-/// An `ops` result reaching the `--since` collector is refused rather
-/// than skipped: a skipped file would read as added or removed (#1098).
+/// The in-memory collector accepts only `FuncSpace`. On disk, the loader
+/// must still reject an `ops` document rather than dropping the file.
 #[test]
-fn ops_item_in_a_since_walk_is_refused() {
+fn ops_document_is_refused_as_a_metric_set() {
     use big_code_analysis::{Ast, LANG, Source};
 
     let ops = Ast::parse(Source::new(LANG::Rust, b"fn a() {}\n"))
         .expect("fixture parses")
         .ops()
         .expect("fixture yields ops");
-    let err = set_from_spaces([crate::AggregateItem::Ops(
-        Box::new(ops),
-        PathBuf::from("a.rs"),
-    )])
-    .expect_err("ops item");
-    assert!(matches!(err, DiffError::UnexpectedAggregate), "{err:?}");
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ops.json");
+    write_doc(&path, &serde_json::to_value(ops).unwrap());
+    let err = load_set(&path).expect_err("ops item");
+    assert!(matches!(err, DiffError::NotADocument { .. }), "{err:?}");
 }
 
 // --- input validation: nothing the loader cannot pair is skipped -------

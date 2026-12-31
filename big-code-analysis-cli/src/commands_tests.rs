@@ -1822,12 +1822,15 @@ fn write_aggregate_orders_metrics_elements_by_emitted_path() {
     let out = dir.path().join("metrics.json");
     let items = SCRAMBLED
         .iter()
-        .map(|(path, name)| {
-            AggregateItem::Metrics(Box::new(aggregate_space(name)), PathBuf::from(path))
-        })
+        .map(|(path, name)| AggregateItem(Box::new(aggregate_space(name)), PathBuf::from(path)))
         .collect();
 
-    write_aggregate(Some(MetricsFormat::Json), items, &out, false);
+    write_aggregate(
+        MetricsFormat::Json,
+        AggregateBatch::Metrics(items),
+        &out,
+        false,
+    );
 
     assert_eq!(
         aggregate_names(&out),
@@ -1837,17 +1840,17 @@ fn write_aggregate_orders_metrics_elements_by_emitted_path() {
 }
 
 /// The `ops` arm of the same contract. `Ops` carries no path of its
-/// own, which is why `AggregateItem::Ops` ships one alongside it.
+/// own, which is why `AggregateItem<Ops>` ships one alongside it.
 #[test]
 fn write_aggregate_orders_ops_elements_by_emitted_path() {
     let dir = tempfile::tempdir().expect("tempdir");
     let out = dir.path().join("ops.json");
     let items = SCRAMBLED
         .iter()
-        .map(|(path, name)| AggregateItem::Ops(Box::new(aggregate_ops(name)), PathBuf::from(path)))
+        .map(|(path, name)| AggregateItem(Box::new(aggregate_ops(name)), PathBuf::from(path)))
         .collect();
 
-    write_aggregate(Some(MetricsFormat::Json), items, &out, false);
+    write_aggregate(MetricsFormat::Json, AggregateBatch::Ops(items), &out, false);
 
     assert_eq!(
         aggregate_names(&out),
@@ -1864,12 +1867,15 @@ fn write_aggregate_orders_csv_rows_by_emitted_path() {
     let out = dir.path().join("metrics.csv");
     let items = SCRAMBLED
         .iter()
-        .map(|(path, name)| {
-            AggregateItem::Metrics(Box::new(aggregate_space(name)), PathBuf::from(path))
-        })
+        .map(|(path, name)| AggregateItem(Box::new(aggregate_space(name)), PathBuf::from(path)))
         .collect();
 
-    write_aggregate(Some(MetricsFormat::Csv), items, &out, false);
+    write_aggregate(
+        MetricsFormat::Csv,
+        AggregateBatch::Metrics(items),
+        &out,
+        false,
+    );
 
     let text = std::fs::read_to_string(&out).expect("aggregate written");
     let mut lines = text.lines();
@@ -1907,20 +1913,34 @@ fn write_aggregate_handles_empty_and_single_element_runs() {
     let dir = tempfile::tempdir().expect("tempdir");
 
     let empty = dir.path().join("empty.json");
-    write_aggregate(Some(MetricsFormat::Json), Vec::new(), &empty, false);
+    write_aggregate(
+        MetricsFormat::Json,
+        AggregateBatch::Metrics(Vec::new()),
+        &empty,
+        false,
+    );
     assert_eq!(
         std::fs::read_to_string(&empty).expect("empty aggregate written"),
         "[]",
         "an empty run still writes an empty aggregate array"
     );
 
+    let empty_ops = dir.path().join("empty-ops.json");
+    write_aggregate(
+        MetricsFormat::Json,
+        AggregateBatch::Ops(Vec::new()),
+        &empty_ops,
+        false,
+    );
+    assert_eq!(std::fs::read_to_string(&empty_ops).unwrap(), "[]");
+
     let single = dir.path().join("single.json");
     write_aggregate(
-        Some(MetricsFormat::Json),
-        vec![AggregateItem::Metrics(
+        MetricsFormat::Json,
+        AggregateBatch::Metrics(vec![AggregateItem(
             Box::new(aggregate_space("name-only")),
             PathBuf::from("src/only.rs"),
-        )],
+        )]),
         &single,
         false,
     );

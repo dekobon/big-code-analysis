@@ -240,22 +240,10 @@ impl SetBuilder {
 /// document into a `Value`. Both sides of every `bca diff --since` paid
 /// that twice over while the trees were already in memory.
 pub(crate) fn set_from_spaces(
-    items: impl IntoIterator<Item = crate::AggregateItem>,
+    items: impl IntoIterator<Item = crate::AggregateItem<big_code_analysis::FuncSpace>>,
 ) -> Result<MetricSet, DiffError> {
     let mut set = SetBuilder::default();
-    for item in items {
-        // `ops` never shares a walk with `metrics` — separate
-        // subcommands — and `--since` only ever runs the metrics action,
-        // so the `Ops` arm cannot occur here. Rejected rather than
-        // skipped anyway: silently dropping an item would leave the file
-        // absent from this side's set, and an absent file reads as one
-        // the commit added or removed. That is the wrong-answer failure
-        // mode the surrounding `UnreadableInputs` guard exists to
-        // prevent (#1098), so it must not be reintroduced here by a
-        // `continue`.
-        let crate::AggregateItem::Metrics(space, path) = item else {
-            return Err(DiffError::UnexpectedAggregate);
-        };
+    for crate::AggregateItem(space, path) in items {
         let metrics =
             serde_json::to_value(&space.metrics).map_err(|source| DiffError::Serialize {
                 path: path.clone(),

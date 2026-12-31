@@ -152,6 +152,48 @@ pub struct VcsReport {
     pub files: Vec<VcsReportFile>,
 }
 
+#[cfg(feature = "vcs-git")]
+impl VcsReport {
+    /// Rank files from `index` using the window metadata from the options that built it.
+    /// A `top` of zero keeps all representable files. Each non-UTF-8 path is reported
+    /// once to `on_omitted` before applying the limit. The aggregate covers the full index.
+    pub fn from_index(
+        index: &crate::vcs::HistoryIndex,
+        options: &crate::vcs::Options,
+        top: usize,
+        mut on_omitted: impl FnMut(&std::path::Path),
+    ) -> Self {
+        // Apply the limit before copying paths and optional author lists.
+        let mut ranked: Vec<_> = index
+            .iter()
+            .filter_map(|(path, stats)| {
+                let Some(path) = path.to_str() else {
+                    on_omitted(path);
+                    return None;
+                };
+                Some((path, stats))
+            })
+            .collect();
+        crate::vcs::rank_by_risk(&mut ranked, top, |&(path, stats)| (path, stats.risk_score));
+        let files = ranked
+            .into_iter()
+            .map(|(path, stats)| VcsReportFile {
+                path: path.to_owned(),
+                vcs: Vcs::from(stats),
+            })
+            .collect();
+        Self {
+            long_window_days: options.long_window_days(),
+            recent_window_days: options.recent_window_days(),
+            risk_score_version: crate::vcs::score::RISK_SCORE_VERSION,
+            vcs_schema_version: crate::vcs::stats::VCS_SCHEMA_VERSION,
+            truncated_shallow_clone: index.truncated_shallow_clone(),
+            vcs_aggregate: index.vcs_aggregate(),
+            files,
+        }
+    }
+}
+
 /// Wire form of one sampled point in a historical metric trend (issue
 /// #333): the sample timestamp plus the file's VCS block at that moment.
 /// `as_of` leads; the metrics sit under a nested `vcs` key (issue #684),

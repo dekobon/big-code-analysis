@@ -6,6 +6,24 @@ use super::*;
 const DAY: i64 = 86_400;
 
 #[test]
+fn author_key_requires_details_and_rejection_preserves_the_previous_key() {
+    let mut options = Options::default();
+    assert!(matches!(
+        options.set_author_hash_key(b"example"),
+        Err(Error::InvalidAuthorHashKey(_))
+    ));
+    assert!(options.author_hash_key.is_none());
+    options.emit_author_details = true;
+    options.set_author_hash_key(b"example").unwrap();
+    let original = options.author_hash_key.as_ref().unwrap().apply("sample");
+    assert!(matches!(
+        options.set_author_hash_key(b""),
+        Err(Error::InvalidAuthorHashKey(_))
+    ));
+    assert_eq!(options.author_hash_key.unwrap().apply("sample"), original);
+}
+
+#[test]
 fn suffix_units_resolve_to_seconds() {
     assert_eq!(parse_window("90d").expect("90d"), 90 * DAY);
     assert_eq!(parse_window("8w").expect("8w"), 8 * 7 * DAY);

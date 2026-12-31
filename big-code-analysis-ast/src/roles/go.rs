@@ -6,7 +6,7 @@
 //! the documentation rows (#1699) are declared.
 
 use crate::lang_helpers::doc_comment::go_directive;
-use crate::role_table;
+use crate::role_table as emit_roles;
 use crate::work::budget::{NoBudget, WorkBudget, infallible};
 use crate::{Ancestors, FoldLane, Go, Node};
 
@@ -77,19 +77,36 @@ fn interface_element_opens_with_a_name_with_budget<'a, B: WorkBudget>(
         && outside_function_body_with_budget(node, ancestors, budget)?)
 }
 
-pub(crate) fn doc_target_with_budget<'a, B: WorkBudget>(
-    node: &Node<'a>,
-    ancestors: Ancestors<'a, '_>,
-    budget: &B,
-) -> Result<bool, B::Error> {
-    if !doc_target::lists_kind(node.kind_id()) {
-        return Ok(false);
-    }
-    match node.kind_id().into() {
-        Go::PackageClause | Go::FunctionDeclaration | Go::MethodDeclaration => Ok(true),
-        Go::TypeElem => interface_element_opens_with_a_name_with_budget(node, ancestors, budget),
-        _ => outside_function_body_with_budget(node, ancestors, budget),
-    }
+// Forward the same row tokens to the regular table and the budgeted view.
+// A new gate must supply its budgeted implementation at compile time.
+macro_rules! role_table {
+    (lang: Go; $($role:ident { $($row:tt)* })*) => {
+        emit_roles! { lang: Go; $($role { $($row)* })* }
+        $(budgeted_target!($role { $($row)* });)*
+    };
+}
+
+macro_rules! budgeted_target {
+    (DocTarget { owns [$($kind:ident $( (gated_by $gate:ident) )?),* $(,)?] }) => {
+        pub(crate) fn doc_target_with_budget<'a, B: WorkBudget>(
+            node: &Node<'a>, ancestors: Ancestors<'a, '_>, budget: &B,
+        ) -> Result<bool, B::Error> {
+            let kind = node.kind_id();
+            $(if kind == Go::$kind as u16 {
+                return budgeted_target!(@gate node ancestors budget $($gate)?);
+            })*
+            Ok(false)
+        }
+    };
+    (DocTarget { $($row:tt)* }) => { compile_error!("unsupported budgeted Go target"); };
+    ($other:ident { $($row:tt)* }) => {};
+    (@gate $n:ident $a:ident $b:ident) => { Ok(true) };
+    (@gate $n:ident $a:ident $b:ident outside_function_body) => {
+        outside_function_body_with_budget($n, $a, $b)
+    };
+    (@gate $n:ident $a:ident $b:ident interface_element_opens_with_a_name) => {
+        interface_element_opens_with_a_name_with_budget($n, $a, $b)
+    };
 }
 
 // Whether a comment is a go/doc directive (`//go:generate`, `//line`,

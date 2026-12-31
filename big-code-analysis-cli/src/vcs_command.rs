@@ -366,7 +366,7 @@ fn rank(
     // Reuse the standard walk so `--paths/--include/--exclude/--no-ignore`
     // behave exactly as elsewhere; intersect the result with the tracked
     // set (untracked / binary files are simply absent from the index).
-    let (resolved, _jobs) = crate::resolve_walk_files(globals.clone());
+    let (resolved, _jobs) = crate::resolve_walk_files(globals.clone()).unwrap_or_else(|e| die(e));
     // A directory the walk could not list silently shortens the ranking,
     // and a ranking is only as useful as its completeness — the same
     // argument the analysing subcommands make in `enforce_complete_walk`

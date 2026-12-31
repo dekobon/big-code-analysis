@@ -90,6 +90,35 @@ fn rank_breaks_ties_on_path_ascending() {
 }
 
 #[test]
+fn rank_breaks_ties_before_truncation() {
+    assert_eq!(
+        ranked(vec![("zeta", 5.0), ("top", 9.0), ("alpha", 5.0)], 2),
+        vec!["top", "alpha"]
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn report_omits_invalid_paths_before_limiting() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let invalid = PathBuf::from(std::ffi::OsStr::from_bytes(b"\xff"));
+    let mut idx = index_with(None, &["zeta", "alpha"]);
+    let high = Stats {
+        risk_score: 99.0,
+        ..Stats::default()
+    };
+    idx.files.insert(invalid.clone(), high);
+    let mut omitted = Vec::new();
+    let report = crate::wire::VcsReport::from_index(&idx, &Options::default(), 1, |path| {
+        omitted.push(path.to_owned());
+    });
+    assert_eq!(omitted, [invalid]);
+    assert_eq!(report.files.len(), 1);
+    assert_eq!(report.files[0].path, "alpha");
+}
+
+#[test]
 fn rank_truncates_to_top_n() {
     assert_eq!(
         ranked(vec![("a", 1.0), ("b", 2.0), ("c", 3.0)], 2),

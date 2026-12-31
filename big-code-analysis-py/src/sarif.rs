@@ -44,11 +44,9 @@
 //! plus a bare `loc` sub-metric name (`sloc`) for its dotted id, with an
 //! ambiguous family head (`mi`, `halstead`, `loc`) rejected naming the
 //! concrete ids and one id under two spellings rejected as the CLI's
-//! tables reject it (#1165). The mapping table below pins which JSON field each
-//! resolved id is compared against, the binding's counterpart of the
-//! typed accessors in the CLI's `EXTRACTORS` table
-//! (`big-code-analysis-cli/src/thresholds.rs`), and both tables are
-//! tested against the catalog.
+//! tables reject it (#1165). The shared
+//! [`big_code_analysis::metric_catalog::EXTRACTORS`] table pairs each
+//! dictionary path with the native accessor used by the CLI.
 //!
 //! # Interior-space emission
 //!
@@ -167,154 +165,7 @@ const ANONYMOUS_SPACE_NAME: &str = "<anonymous>";
 /// slot carries the `<file>` sentinel instead of duplicating it).
 const FILE_SYMBOL: &str = "<file>";
 
-/// One metric entry in the threshold-name → JSON-path table.
-///
-/// Every entry's `path` reaches that space's **own** per-space scalar —
-/// the value the CLI thresholds against — so a breach is emitted at each
-/// space level the metric's scope admits (#969). For `cyclomatic`,
-/// `cyclomatic.modified`, `cognitive` and `abc` that scalar is the
-/// `value` field the wire shape gained in #958, and for `nargs` the one
-/// it gained in #1236 (the sibling `sum`/`magnitude`/`total` field is a
-/// subtree aggregate and is deliberately *not* used here); for every
-/// other metric the headline JSON field already is the per-space value.
-#[derive(Clone, Copy)]
-struct MetricField {
-    name: &'static str,
-    path: &'static [&'static str],
-}
-
-/// Mapping from CLI threshold name → JSON `metrics.<…>` path segments.
-///
-/// Mirrors the CLI's `EXTRACTORS` table in
-/// `big-code-analysis-cli/src/thresholds.rs` so the threshold-name
-/// surface is identical across the two front-ends. Each entry is the
-/// sequence of dict keys to walk on the space's `metrics` sub-dict to
-/// reach the comparison scalar.
-///
-/// **Sync requirement:** the metric-name set is derived from a single
-/// shared registry in the library crate —
-/// [`big_code_analysis::metric_catalog::METRICS`] — which both the CLI's
-/// `EXTRACTORS` table and this table are checked against (#442).
-/// `metric_fields_agree_with_shared_registry` below fails the build if a
-/// metric is added to one front-end but not the other. The JSON `path`
-/// is the only column unique to this binding (the CLI reaches the same
-/// scalar through a typed `CodeMetrics` accessor, not a JSON walk); it is
-/// pinned by `metric_field_paths_are_pinned` so a path edit is a
-/// deliberate, reviewed change rather than silent drift.
-const METRIC_FIELDS: &[MetricField] = &[
-    // The five aggregate-shaped metrics read the per-space `value` field
-    // (the wire shape's own-scalar projection added in #958, extended to
-    // `nargs` in #1236), never the sibling `sum`/`magnitude`/`total`
-    // subtree aggregate — so a breach is reported at every space exactly
-    // as the CLI's per-space accessor does (#441, #855, #958, #1236).
-    MetricField {
-        name: "cognitive",
-        path: &["cognitive", "value"],
-    },
-    MetricField {
-        name: "cyclomatic",
-        path: &["cyclomatic", "value"],
-    },
-    MetricField {
-        name: "cyclomatic.modified",
-        path: &["cyclomatic", "modified", "value"],
-    },
-    MetricField {
-        name: "abc",
-        path: &["abc", "value"],
-    },
-    // `nargs` joined this group in #1236. Its gate has read the
-    // callable's own parameter list since #1196, while `nargs.total`
-    // kept its meaning as the subtree sum, so the binding scored a
-    // two-argument function containing a three-argument closure at 5 —
-    // a finding `bca check` never reports.
-    MetricField {
-        name: "nargs",
-        path: &["nargs", "value"],
-    },
-    // Everything below: the headline JSON field already is the CLI's
-    // per-space accessor.
-    MetricField {
-        name: "halstead.volume",
-        path: &["halstead", "volume"],
-    },
-    MetricField {
-        name: "halstead.difficulty",
-        path: &["halstead", "difficulty"],
-    },
-    MetricField {
-        name: "halstead.effort",
-        path: &["halstead", "effort"],
-    },
-    MetricField {
-        name: "halstead.time",
-        path: &["halstead", "time"],
-    },
-    MetricField {
-        name: "halstead.bugs",
-        path: &["halstead", "bugs"],
-    },
-    MetricField {
-        name: "loc.sloc",
-        path: &["loc", "sloc"],
-    },
-    MetricField {
-        name: "loc.ploc",
-        path: &["loc", "ploc"],
-    },
-    MetricField {
-        name: "loc.lloc",
-        path: &["loc", "lloc"],
-    },
-    MetricField {
-        name: "loc.cloc",
-        path: &["loc", "cloc"],
-    },
-    MetricField {
-        name: "loc.blank",
-        path: &["loc", "blank"],
-    },
-    MetricField {
-        name: "loc.dloc",
-        path: &["loc", "dloc"],
-    },
-    MetricField {
-        name: "nom",
-        path: &["nom", "total"],
-    },
-    MetricField {
-        name: "tokens",
-        path: &["tokens", "tokens"],
-    },
-    MetricField {
-        name: "nexits",
-        path: &["nexits", "sum"],
-    },
-    MetricField {
-        name: "mi.original",
-        path: &["mi", "original"],
-    },
-    MetricField {
-        name: "mi.sei",
-        path: &["mi", "sei"],
-    },
-    MetricField {
-        name: "mi.visual_studio",
-        path: &["mi", "visual_studio"],
-    },
-    MetricField {
-        name: "wmc",
-        path: &["wmc", "total"],
-    },
-    MetricField {
-        name: "npm",
-        path: &["npm", "total"],
-    },
-    MetricField {
-        name: "npa",
-        path: &["npa", "total"],
-    },
-];
+use big_code_analysis::metric_catalog::EXTRACTORS as METRIC_FIELDS;
 
 /// A validated limit paired with the JSON path that reaches its value.
 struct GatedField {
@@ -927,27 +778,8 @@ mod tests {
         }
     }
 
-    /// Cross-crate drift guard (#442). The metric-name set must agree
-    /// with the shared library registry
-    /// [`big_code_analysis::metric_catalog::METRICS`], which the CLI's
-    /// `EXTRACTORS` table is also pinned to (parity test in
-    /// `big-code-analysis-cli/src/thresholds.rs`). A metric added to the
-    /// CLI but not here (or vice versa) fails this assertion with the
-    /// offending name — turning what used to be silent divergence into a
-    /// build failure.
-    ///
-    /// The registry's `skip_at_unit` flag is no longer mirrored here:
-    /// since #958 (and #1236 for `nargs`) every metric reads its
-    /// per-space own value — the five aggregate-shaped metrics via their
-    /// `value` field — so the binding emits at every space and the flag
-    /// has no consumer in this front-end (it still documents the
-    /// aggregate-field divergence in the registry).
-    ///
-    /// Since #1618 a name reaches the table through the catalog's
-    /// `resolve_threshold_metric`, so the second half pins that every
-    /// name the table lists resolves to exactly itself: no spelling
-    /// `to_sarif` accepted before the resolver can regress to an error
-    /// or land on another row.
+    /// Every catalog id must have a projection, and every projection must
+    /// resolve through the same vocabulary accepted by `to_sarif`.
     #[test]
     fn metric_fields_agree_with_shared_registry() {
         use big_code_analysis::metric_catalog::METRICS;

@@ -306,7 +306,7 @@ fn aggregate_elements_are_ordered_by_path_not_worker_arrival() {
     );
 }
 
-/// The `ops` half of the same contract, end to end. `AggregateItem::Ops`
+/// The `ops` half of the same contract, end to end. `AggregateItem<Ops>`
 /// carries a `PathBuf` for one reason — it is the sort key — and only a
 /// multi-file `ops --output` run exercises the wiring that puts it
 /// there: with the walk's path dropped at the send site, every unit test
