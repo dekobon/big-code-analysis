@@ -103,7 +103,12 @@ order. Write the description as plain text starting with an English letter. Avoi
 booleans and colons followed by spaces. Use relative inline links. Pin heading targets with `{#id}`
 and put `<a name="id"></a>` on its own line above the heading for
 [GitHub navigation](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#custom-anchors).
-Run `make check-agent-instructions` after changes. Review references in prose and examples manually.
+Run `make check-agent-instructions` after changes. Duplicate anchors and unknown simple inline
+`make` targets fail the check. Review examples and indirect references manually. Run
+`python3 -IB utils/check-agent-instructions.py --advice` for repeated paragraphs across skill files,
+including checklists, and cycles between skill entry points. Confirm that a link requires another
+workflow before treating a cycle as a defect. Keep specialized checklists beside their skill and
+load only relevant sections.
 The local commit hook also checks that linked files are in the index. Include new guides, skill
 phases and lesson records in the same change as their links.
 Use the [agent scenarios](../../tests/agent-instructions/README.md) to check runtime discovery,

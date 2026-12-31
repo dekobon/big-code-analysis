@@ -88,7 +88,9 @@ def candidate(root, dest=None, *, boundary=None):
             raise ValueError(f"unsupported source file: {src}")
         if dest is not None:
             (dest / name).parent.mkdir(exist_ok=True, parents=True)
-            shutil.copy2(src, dest / name, follow_symlinks=False)
+            # Fresh mtimes force Cargo to reconsider local sources even if an edit
+            # preserved the original size and timestamp. Never link source files.
+            shutil.copy(src, dest / name, follow_symlinks=False)
 
     for raw in sorted(modules):
         name = Path(os.fsdecode(raw))
@@ -148,8 +150,56 @@ def run_stage(dest, make, goal):
         raise subprocess.CalledProcessError(status, process.args)
 
 
+def workspace(root):
+    cache_path = os.environ.pop("BCA_VERIFY_CACHE", "")
+    if not cache_path:
+        return Path(tempfile.mkdtemp(prefix="bca-verify-")).resolve()
+
+    cache = Path(cache_path)
+    require(
+        cache.is_absolute()
+        and cache.resolve() == cache
+        and cache.is_dir()
+        and not cache.is_relative_to(root)
+        and not root.is_relative_to(cache),
+        "BCA_VERIFY_CACHE needs a private absolute directory outside the checkout",
+    )
+    info = cache.stat()
+    require(
+        info.st_uid == os.getuid() and not info.st_mode & 0o077,
+        "verification cache must be owned by you and private (0700)",
+    )
+    marker = cache / ".bca-verify-v1"
+    identity = hashlib.sha256(os.fsencode(root)).hexdigest()
+    if not any(cache.iterdir()):
+        with marker.open("x", encoding="ascii") as stream:
+            stream.write(identity)
+    require(
+        not marker.is_symlink()
+        and marker.is_file()
+        and marker.read_text(encoding="ascii") == identity,
+        "use an empty verification cache or one initialized by this checkout",
+    )
+    build = cache / "build"
+    require(
+        not build.is_symlink(), "verification cache build directory cannot be a symlink"
+    )
+    # Cargo hashes the workspace path. A stable scratch name permits reuse and
+    # exclusive mkdir keeps two runs from sharing a live checkout or build tree.
+    dest = cache / "candidate"
+    try:
+        dest.mkdir(mode=0o700)
+    except FileExistsError as exc:
+        raise ValueError(
+            "verification cache busy or interrupted; use another private directory"
+        ) from exc
+    os.environ["CARGO_BUILD_BUILD_DIR"] = str(build / "{workspace-path-hash}")
+    return dest
+
+
 def verify(root, make):
-    dest = Path(tempfile.mkdtemp(prefix="bca-verify-")).resolve()
+    start = time.monotonic()
+    dest = workspace(root)
     cleanup = True
     try:
         require(not dest.is_relative_to(root), "TMPDIR must be outside the checkout")
@@ -169,6 +219,7 @@ def verify(root, make):
     finally:
         if cleanup:
             shutil.rmtree(dest)
+    print(f"Verification completed in {time.monotonic() - start:.1f}s", flush=True)
 
 
 def interrupted(signum, _frame):
@@ -185,6 +236,7 @@ if __name__ == "__main__":
             "MAKEFILES",
             "CARGO_TARGET_DIR",
             "CARGO_BUILD_TARGET_DIR",
+            "CARGO_BUILD_BUILD_DIR",
             "UV_PROJECT_ENVIRONMENT",
             "VIRTUAL_ENV",
             "CONDA_PREFIX",

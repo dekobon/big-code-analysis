@@ -8,9 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-check = runpy.run_path(str(Path(__file__).with_name("check-agent-instructions.py")))[
-    "check"
-]
+api = runpy.run_path(str(Path(__file__).with_name("check-agent-instructions.py")))
+check = api["check"]
 
 
 class Instructions(unittest.TestCase):
@@ -18,6 +17,7 @@ class Instructions(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+        (self.root / "Makefile").write_text("verify: check\ncheck:\n")
         self.dev = self.root / "docs/development"
         self.dev.mkdir(parents=True)
         self.skill = self.root / ".claude/skills/demo/SKILL.md"
@@ -100,6 +100,56 @@ class Instructions(unittest.TestCase):
     def test_wrong_fragment(self):
         self.skill.write_text(self.skill.read_text().replace("#start", "#wrong"))
         self.fails("missing explicit anchor ../../../AGENTS.md#wrong")
+
+    def test_duplicate_active_anchors(self):
+        guide = self.root / "AGENTS.md"
+        text = guide.read_text()
+        for duplicate in ('<a name="start"></a>', "## Other {#start}"):
+            guide.write_text(text + "```md\n" + duplicate + "\n```\n")
+            self.assertEqual(list(check(self.root, 1)), [])
+            guide.write_text(text + duplicate + "\n")
+            self.fails("duplicate anchor start")
+
+    def test_unknown_make_target_in_prose(self):
+        text = (
+            self.skill.read_text()
+            + "Run `make verify ARG=x` or `make --help`.\n```md\n`make missing`\n```\n"
+        )
+        self.skill.write_text(text)
+        self.assertEqual(list(check(self.root, 1)), [])
+        self.skill.write_text(text + "Run `make missing`.\n")
+        self.fails("unknown Make target missing")
+
+    def test_advice_identifies_repetition_and_cycles_without_blocking(self):
+        other = self.skill.parent.parent / "other/SKILL.md"
+        other.parent.mkdir()
+        catalog = self.dev / "agent-workflow.md"
+        catalog.write_text(
+            catalog.read_text() + "[Other](../../.claude/skills/other/SKILL.md)\n"
+        )
+        paragraph = "word " * 24
+        self.skill.write_text(
+            self.skill.read_text() + "[Other](../other/SKILL.md)\n\n" + paragraph
+        )
+        other.write_text(
+            "---\nname: other\ndescription: Other task\n---\n[Demo](../demo/SKILL.md)\n\n"
+            + paragraph
+        )
+        self.assertEqual(list(check(self.root, 1)), [])
+        advice = "\n".join(api["advice"](self.root))
+        self.assertIn("repeated paragraph", advice)
+        self.assertIn("skill link cycle", advice)
+
+    def test_advice_covers_split_checklists_without_inventing_skill_cycles(self):
+        paragraph = "Repeated instructions for two different checklists. " * 5
+        for name in ("contracts.md", "runtime.md"):
+            self.skill.with_name(name).write_text(
+                "[Back to skill](../demo/SKILL.md)\n\n" + paragraph
+            )
+        advice = "\n".join(api["advice"](self.root))
+        self.assertIn("demo/contracts.md", advice)
+        self.assertIn("demo/runtime.md", advice)
+        self.assertNotIn("cycle", advice)
 
     def test_uncatalogued_skill(self):
         catalog = self.dev / "agent-workflow.md"

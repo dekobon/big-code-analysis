@@ -157,6 +157,58 @@ def score(cases, observations, *, complete=False):
     return int(failed != 0 or (complete and len(seen) != len(cases)))
 
 
+def usage(report):
+    """Reduce a single completed OpenCode trial without retaining message text."""
+    try:
+        events = report["data"]
+        types = [event["type"] for event in events]
+        if types.count("user") != 1 or types[-1] != "user" or types[0] != "idle":
+            raise ValueError("expected a complete, single-request trial, newest first")
+        if (
+            types.count("idle") != 1
+            or events[0].get("outcome") != "succeeded"
+            or "error" in types
+        ):
+            raise ValueError("record failed or incomplete trials separately")
+        turns = [e for e in events if e["type"] == "assistant"]
+        if turns[0].get("finish") != "stop" or any(
+            turn.get("finish") != "tool-calls" for turn in turns[1:]
+        ):
+            raise ValueError(
+                "expected tool turns followed by a complete final response"
+            )
+        tokens = 0
+        tools = []
+        for turn in turns:
+            counts = turn["tokens"]
+            values = (
+                counts["input"],
+                counts["cache"]["read"],
+                counts["cache"]["write"],
+            )
+            if any(type(n) is not int or n < 0 for n in values):
+                raise ValueError("invalid token count")
+            tokens += sum(values)
+            tools.extend(p for p in turn["content"] if p["type"] == "tool")
+        reads = [
+            json.dumps(p["state"]["input"], sort_keys=True)
+            for p in tools
+            if p["name"] == "read"
+        ]
+        elapsed = turns[0]["time"]["completed"] - turns[-1]["time"]["created"]
+        if type(elapsed) is not int or elapsed < 0:
+            raise ValueError("invalid trial timing")
+    except (IndexError, KeyError, TypeError) as exc:
+        raise ValueError("incomplete runtime usage data") from exc
+    return dict(
+        input_tokens=tokens,
+        tool_calls=len(tools),
+        file_reads=len(reads),
+        repeated_reads=len(reads) - len(set(reads)),
+        elapsed_ms=elapsed,
+    )
+
+
 def measure(revision):
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=ROOT)
@@ -202,7 +254,11 @@ def main():
         "--complete", action="store_true", help="fail on unobserved scenarios"
     )
     actions.add_parser("measure").add_argument("revisions", nargs="+")
+    actions.add_parser("usage", help="summarize a single OpenCode trial on stdin")
     args = parser.parse_args()
+    if args.action == "usage":
+        print(json.dumps(usage(json.load(sys.stdin, object_pairs_hook=unique_fields))))
+        return 0
     if args.action == "measure":
         for revision in args.revisions:
             measure(revision)

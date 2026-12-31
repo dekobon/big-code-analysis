@@ -1,5 +1,6 @@
 """Check the project's single-line skill metadata, local inline links and legacy lesson map."""
 
+from graphlib import CycleError, TopologicalSorter
 import os
 import re
 import subprocess
@@ -111,6 +112,45 @@ def lessons(root, count, tracked):
             yield from links(root, path, record, tracked)
 
 
+def instruction_checks(path, text, targets):
+    headings = set()
+    names = set()
+    for number, line in prose(text):
+        heading = re.fullmatch(r"#+ .+ \{#([^{}]+)\}", line)
+        named = re.fullmatch(r'<a name="([^"]+)"></a>', line)
+        if match := heading or named:
+            seen = headings if heading else names
+            if match[1] in seen:
+                yield f"{path}:{number}: duplicate anchor {match[1]}"
+            seen.add(match[1])
+        for target in re.findall(r"`make (\w[\w-]*)(?=[ `])", line):
+            if target not in targets:
+                yield f"{path}:{number}: unknown Make target {target}"
+
+
+def advice(root):
+    """Report possible duplication and cycles. A reference need not invoke a skill."""
+    routes = TopologicalSorter()
+    paragraphs = {}
+    skills = root / ".claude/skills"
+    for path in sorted(skills.rglob("*.md")):
+        name = path.relative_to(skills).as_posix()
+        text = "\n".join(line for _, line in prose(path.read_text(encoding="utf-8")))
+        if path.name == "SKILL.md" and path.parent.parent == skills:
+            for target in re.findall(r"\]\(\.\./([a-z0-9-]+)/SKILL\.md\)", text):
+                routes.add(target, path.parent.name)
+        for paragraph in text.split("\n\n"):
+            words = tuple(paragraph.split())
+            if len(words) >= 20:
+                previous = paragraphs.setdefault(words, name)
+                if previous != name:
+                    yield f"repeated paragraph in {previous} and {name}"
+    try:
+        routes.prepare()
+    except CycleError as exc:
+        yield "skill link cycle: " + " -> ".join(exc.args[1])
+
+
 def check(root, count=122, *, hook=False):
     root = root.resolve()
     tracked = hook_paths(root) if hook else None
@@ -140,17 +180,23 @@ def check(root, count=122, *, hook=False):
         *(root / "docs/conventions").glob("*.md"),
         *(root / "tests/agent-instructions").glob("*.md"),
     ]
+    makefile = (root / "Makefile").read_text(encoding="utf-8")
+    targets = set(re.findall(r"^([\w-]+):(?!=)", makefile, re.M))
     for path in paths:
         if tracked is None or path in tracked:
-            yield from links(root, path, path.read_text(encoding="utf-8"), tracked)
+            text = path.read_text(encoding="utf-8")
+            yield from instruction_checks(path.relative_to(root), text, targets)
+            yield from links(root, path, text, tracked)
     yield from lessons(root, count, tracked)
 
 
 if __name__ == "__main__":
+    root = Path(__file__).resolve().parents[1]
     try:
-        errors = list(
-            check(Path(__file__).resolve().parents[1], hook="--hook" in sys.argv)
-        )
+        errors = list(check(root, hook="--hook" in sys.argv))
+        if "--advice" in sys.argv:
+            for item in advice(root):
+                print(f"advisory: {item}")
     except (OSError, subprocess.CalledProcessError) as exc:
         sys.exit(str(exc))
     if errors:

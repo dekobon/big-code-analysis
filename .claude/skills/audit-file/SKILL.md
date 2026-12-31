@@ -9,4 +9,4 @@ Require exactly one absolute or repository-relative file. Resolve symlinks and v
 an existing Rust file inside the assigned checkout. Use its canonical repository-relative path.
 Read the full file including tests. Trace callers and dependencies as context; keep findings scoped
 to the requested file. Use the [audit procedure](../../../docs/development/agent-workflow.md#audit)
-and relevant [review checks](../review/SKILL.md). Report only; no edits or automatic issue filing.
+and the applicable [review checklists](../review/SKILL.md). Report only; no edits or automatic issue filing.

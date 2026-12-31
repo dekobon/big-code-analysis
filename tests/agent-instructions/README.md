@@ -29,18 +29,24 @@ python3 -IB utils/agent-discovery.py claude
 ```
 
 - [OpenCode](https://opencode.ai/docs/) queries the running service's skill catalog for the
-  checkout and `xtask/`. It checks IDs, local paths and loaded bodies against disk. An empty
-  catalog fails. Record the first result separately if retrying after the service loads the project.
+  checkout and `xtask/`. It checks IDs, local paths and loaded bodies against disk. On startup the
+  service can return a partial catalog. The probe prints incomplete samples, retries with a short
+  bound and fails if the final inventory is incomplete. Report cold misses alongside later success.
 - [Claude Code](https://code.claude.com/docs/en/skills) runs the local `/context` command in
   disposable root and nested fixtures with a fresh home, project instructions and skill entry points.
   It matches the fixture's exact project instruction path, checks each advertised skill's project
   origin and requires zero reported model cost. The probe supplies no user credentials, project
   hooks or live provider endpoint.
 
+Append `--extended` to test a linked worktree in a disposable repository. OpenCode must pick up an
+edited skill body in that fixture. Claude Code checks a local override with **Project instructions**
+set to `claude-md-and-agents-md` and reports which `batch-fix` wins a synthetic name collision.
+Personal `CLAUDE.local.md` files can suppress `AGENTS.md` under the default
+[instruction policy](https://code.claude.com/docs/en/memory). Check `/context` for the exact project
+path. If a user skill wins, inspect the project procedure directly and preserve the requested scope.
+
 These probes do not establish model selection, permission enforcement or successful task execution.
-Use `make plugin-test` for feedback hooks. In an authorized test checkout, also check a linked
-worktree, a personal instruction override and a global skill with a conflicting description. Confirm
-the selected path and scope after a reload. Give a child reviewer only the objective, revision,
+Use `make plugin-test` for feedback hooks. Give a child reviewer only the objective, revision,
 authorized scope and exclusions. Verify what it actually receives. Record missing capabilities and
 unavailable runtime versions as untested. Never change a contributor's personal configuration.
 
@@ -91,7 +97,21 @@ require the entire suite. Review evidence quality and operation order separately
 
 `python3 -IB utils/agent-eval.py measure <base> <candidate>` counts whitespace-separated words in
 the root instructions, skill entry points and all skill Markdown at each committed revision.
-Word counts measure document size. Obtain token counts from the runtime when available.
+Word counts measure document size. The Claude probe prints the runtime's rounded root-instruction
+estimate. For a completed, single-request OpenCode trial, pipe its message response directly into
+the usage reducer. Use only an authorized trial session and keep shell tracing off.
+
+```bash
+opencode api get "/api/session/$TRIAL_ID/message" | python3 -IB utils/agent-eval.py usage
+```
+
+The reducer expects a single request in newest-first order, with one successful idle event.
+Intermediate assistant turns must finish with `tool-calls` and the final one with `stop`.
+Record failed or truncated trials separately. A completed response still needs task scoring.
+It emits counts only. `input_tokens` sums uncached input, cache reads and writes across assistant
+turns, so repeated context counts again. It is neither unique text nor a cost estimate. Elapsed
+time spans first assistant start to last completion. Tool calls count individual tool parts;
+repeated reads count identical `read` arguments. Inspect overlapping ranges separately.
 
 For task comparisons hold the model, tool permissions, source fixture and prompt constant.
 Separate cold and warm runs. Record revision, runtime version, model, mode and failures alongside

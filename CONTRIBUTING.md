@@ -99,10 +99,19 @@ live agent exercises are opt-in.
 
 Use `make verify` to run the local `make ci` checks on a disposable copy of the working candidate.
 It includes staged and unstaged changes, non-ignored untracked files, ignored man pages and
-initialized corpora.
-It builds from scratch and requires [uv](https://docs.astral.sh/uv/) for the isolated Python
-environment. Allow enough temporary space for a fresh build and the corpora. See the
-[isolation contract](docs/decisions/source-preserving-validation.md) for limitations.
+initialized corpora. It builds from scratch by default and requires [uv](https://docs.astral.sh/uv/)
+for the isolated Python environment. Allow enough temporary space for a fresh build and the corpora.
+For repeated checks in a trusted checkout, opt in to an exclusive
+[Cargo cache](docs/decisions/source-preserving-validation.md) outside the checkout:
+
+```bash
+cache=$(mktemp -d "${TMPDIR:-/tmp}/bca-verify-cache.XXXXXX") || exit 1
+BCA_VERIFY_CACHE="$cache" make verify
+```
+
+Repeat the second command with the same directory to reuse intermediate builds. Omit the variable
+for a cold run. This can retain many gigabytes. Remove only your own disposable cache after the
+last run and after confirming that no workers remain.
 
 `make pre-commit` is the in-place contributor gate. It can format and fix Python files. The
 main stage families are listed below. See `_pc-all` and `_ci-all` in the [Makefile](Makefile)

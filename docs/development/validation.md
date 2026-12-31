@@ -48,7 +48,8 @@ Review the combined diff, address findings and inspect generated changes before 
 Keep the candidate fixed. Record the revision, index, working diff, untracked contents and submodule
 state. Use `make verify` for [source-preserving validation](../decisions/source-preserving-validation.md).
 It runs the local `make ci` checks on the current working files. For index-only or historical
-review use a matching candidate or report the limitation. Use `make pre-commit` when in-place formatting
+review use a matching candidate or report the limitation. For repeated checks, follow the optional
+cache procedure in [CONTRIBUTING.md](../../CONTRIBUTING.md). Use `make pre-commit` when in-place formatting
 is appropriate. Avoid competing workspace builds. Capture both streams in a
 [unique log](../conventions/repository.md#scratch). Read the single terminal
 `BCA_GATE:` line. A missing or ambiguous verdict is incomplete. On failure inspect the named stage.

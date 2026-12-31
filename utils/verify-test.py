@@ -18,6 +18,7 @@ class Verify(unittest.TestCase):
         self.root = Path(tmp.name) / "candidate"
         self.root.mkdir()
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.pop("BCA_VERIFY_CACHE", None)
         self.env.update(
             GIT_CONFIG_NOSYSTEM="1",
             GIT_CONFIG_GLOBAL=os.devnull,
@@ -67,6 +68,7 @@ class Verify(unittest.TestCase):
             "\t@echo fixture-reached\n\t@" + recipe + "\n"
         )
         before = self.git("ls-files", "--stage")
+        lock = self.lock.read_bytes()
         branch = self.git("symbolic-ref", "HEAD")
         head = self.git("rev-parse", "HEAD")
         command = [sys.executable, "-IB", self.script, "make"]
@@ -96,7 +98,7 @@ class Verify(unittest.TestCase):
         self.assertEqual(branch, self.git("symbolic-ref", "HEAD"))
         self.assertEqual(head, self.git("rev-parse", "HEAD"))
         self.assertEqual(self.source.read_text(), "working")
-        self.assertEqual(self.lock.read_text(), "locked")
+        self.assertEqual(self.lock.read_bytes(), lock)
         self.assertEqual((self.root / "new file").read_text(), "pending")
         self.assertEqual((self.root / "target/local").read_text(), "original cache")
         self.assertFalse((self.root / "target/output").exists())
@@ -106,6 +108,120 @@ class Verify(unittest.TestCase):
 
     def test_preserves_worktree_index_and_ignored_pages(self):
         self.exercise("echo cache > target/output", success=True)
+
+    def test_cache_reuses_only_intermediates(self):
+        cache = self.root.parent / "cache"
+        cache.mkdir(mode=0o700)
+        self.env["BCA_VERIFY_CACHE"] = str(cache)
+        self.exercise(
+            'test -n "$$CARGO_BUILD_BUILD_DIR" && mkdir -p "$$CARGO_BUILD_BUILD_DIR" && '
+            'echo cached > "$$CARGO_BUILD_BUILD_DIR/dependency" && touch target/output',
+            success=True,
+        )
+        self.exercise(
+            'test "$$(cat "$$CARGO_BUILD_BUILD_DIR/dependency")" = cached && test ! -e target/output',
+            success=True,
+        )
+        self.assertIn("Cargo.lock", self.exercise("echo bad > Cargo.lock"))
+
+    def test_cache_rebuilds_same_size_source_with_old_timestamp(self):
+        cache = self.root.parent / "cache"
+        cache.mkdir(mode=0o700)
+        self.env["BCA_VERIFY_CACHE"] = str(cache)
+        (self.root / "Cargo.toml").write_text(
+            '[package]\nname = "probe"\nversion = "0.1.0"\nedition = "2024"\n'
+        )
+        self.lock.write_text(
+            'version = 4\n\n[[package]]\nname = "probe"\nversion = "0.1.0"\n'
+        )
+        source = self.root / "src/main.rs"
+        source.parent.mkdir()
+        for message in ("first", "other"):
+            source.write_text(f'fn main() {{ println!("{message}"); }}\n')
+            os.utime(source, (1000000000, 1000000000))
+            self.exercise(
+                f'test "$$(cargo run --locked --offline --quiet)" = {message}',
+                success=True,
+            )
+            self.assertFalse((cache / "candidate").exists())
+            self.assertTrue(
+                any(p.is_file() for p in (cache / "build").rglob("*")),
+                "a cold build on every invocation would hide stale-cache regressions",
+            )
+
+    @unittest.skipUnless(os.name == "posix", "requires selectable pipes")
+    def test_concurrent_verifier_cannot_use_live_cache(self):
+        cache = self.root.parent / "cache"
+        cache.mkdir(mode=0o700)
+        self.env["BCA_VERIFY_CACHE"] = str(cache)
+        (self.root / "Makefile").write_text(
+            'py-bootstrap:\n\t@echo reserved; read answer; test "$$answer" = done\n'
+            "_ci-all:\n\t@test -f example.py\n"
+        )
+        command = [sys.executable, "-IB", self.script, "make"]
+        with subprocess.Popen(
+            command,
+            cwd=self.root,
+            env=self.env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        ) as first:
+            try:
+                with selectors.DefaultSelector() as events:
+                    events.register(first.stdout, selectors.EVENT_READ)
+                    seen = b""
+                    for _ in range(10):
+                        self.assertTrue(
+                            events.select(timeout=10), "fixture did not start"
+                        )
+                        seen += os.read(first.stdout.fileno(), 4096)
+                        if b"reserved\n" in seen:
+                            break
+                    self.assertIn(b"reserved\n", seen)
+                second = subprocess.run(
+                    command,
+                    cwd=self.root,
+                    env=self.env,
+                    input=b"done\n",
+                    capture_output=True,
+                    timeout=10,
+                )
+                self.assertNotEqual(second.returncode, 0)
+                self.assertIn(b"cache busy", second.stderr)
+                self.assertTrue((cache / "candidate/example.py").is_file())
+            finally:
+                output, _ = first.communicate(b"done\n", timeout=10)
+        self.assertEqual(first.returncode, 0, output)
+        self.assertFalse((cache / "candidate").exists())
+
+    def test_cache_rejects_occupied_candidate_and_unrelated_directory(self):
+        cache = self.root.parent / "cache"
+        cache.mkdir(mode=0o700)
+        self.env["BCA_VERIFY_CACHE"] = str(cache)
+        shared = cache / "unrelated"
+        shared.write_text("keep")
+
+        def rejected():
+            result = subprocess.run(
+                [sys.executable, "-IB", self.script, "make"],
+                cwd=self.root,
+                env=self.env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("cache", result.stderr)
+
+        rejected()
+        self.assertEqual(shared.read_text(), "keep")
+        shared.unlink()
+        self.exercise("true", success=True)
+        current = cache / "candidate"
+        current.mkdir()
+        (current / "in-use").write_text("running")
+        rejected()
+        self.assertEqual((current / "in-use").read_text(), "running")
 
     def test_outer_make_overrides_do_not_reach_inner_make(self):
         self.exercise("true", success=True, through_make=True)

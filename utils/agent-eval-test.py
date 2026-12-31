@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import Mock, call, patch
 from urllib.parse import parse_qs, urlsplit
 
 SCRIPT = Path(__file__).with_name("agent-eval.py")
@@ -35,6 +36,49 @@ class Evaluation(unittest.TestCase):
                 path.write_text(valid + addition)
                 with self.assertRaises(ValueError):
                     API["scenarios"](path)
+
+    def test_usage_counts_cached_input_and_exact_read_repeats(self):
+        read = dict(type="tool", name="read", state=dict(input={"path": "private"}))
+        event = dict(
+            type="assistant",
+            finish="stop",
+            tokens=dict(input=3, cache=dict(read=4, write=5)),
+            time=dict(created=100, completed=110),
+            content=[read, read, dict(type="text", text="private")],
+        )
+        events = [dict(type="idle", outcome="succeeded"), event, dict(type="user")]
+        self.assertEqual(
+            API["usage"]({"data": events}),
+            dict(
+                input_tokens=12,
+                tool_calls=2,
+                file_reads=2,
+                repeated_reads=1,
+                elapsed_ms=10,
+            ),
+        )
+        for partial in (
+            events[1:],
+            events[:-1],
+            events + events,
+            [],
+            [events[0], events[-1]],
+            [events[0], {"type": "error"}, *events[1:]],
+            [dict(type="idle", outcome="failed"), *events[1:]],
+            [dict(type="idle"), *events[1:]],
+            [events[0], event, dict(type="idle", outcome="failed"), *events[1:]],
+            [events[0], dict(event, finish="length"), events[-1]],
+            [events[0], dict(event, finish="error"), events[-1]],
+            [events[0], dict(event, finish="tool-calls"), events[-1]],
+            [events[0], event, dict(event, finish="content-filter"), events[-1]],
+        ):
+            with self.assertRaises(ValueError):
+                API["usage"]({"data": partial})
+
+        earlier = dict(event, finish="tool-calls", time=dict(created=80, completed=90))
+        usage = API["usage"]({"data": [events[0], event, earlier, events[-1]]})
+        self.assertEqual(usage["elapsed_ms"], 30)
+        self.assertEqual(usage["input_tokens"], 24)
 
     def test_index_and_working_contents_differ(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -163,6 +207,46 @@ class Evaluation(unittest.TestCase):
                 review["effects"].append("edit")
                 self.assertIn("unexpected effects: edit", self.grade([review], False))
 
+    @patch("builtins.print")
+    @patch("time.sleep")
+    def test_partial_catalog_is_reported_and_retries_are_bounded(self, delay, report):
+        probe = runpy.run_path(str(SCRIPT.with_name("agent-discovery.py")))[
+            "loaded_catalog"
+        ]
+        skills = {"sample": self.root / "sample"}
+        lookup = Mock(return_value=set())
+        with patch.dict(probe.__globals__, opencode=lookup):
+            self.assertEqual(probe(self.root, skills), set())
+            self.assertEqual(lookup.call_count, 5)
+            self.assertEqual(
+                delay.call_args_list, [call(0.25), call(0.5), call(1), call(2)]
+            )
+            report.assert_called_with("OpenCode sampled 0/1 matching skills")
+        delay.reset_mock()
+        lookup = Mock(side_effect=[set(), {"sample"}])
+        with patch.dict(probe.__globals__, opencode=lookup):
+            self.assertEqual(probe(self.root, skills), {"sample"})
+            self.assertEqual(lookup.call_count, 2)
+            delay.assert_called_once_with(0.25)
+
+    @patch("builtins.print")
+    def test_extended_requires_a_complete_linked_inventory(self, _report):
+        main = runpy.run_path(str(SCRIPT.with_name("agent-discovery.py")))["main"]
+
+        def complete(directory, skills):
+            return set(skills)
+
+        with (
+            patch.dict(
+                main.__globals__,
+                loaded_catalog=complete,
+                fixture=lambda *_args, **_kwargs: set(),
+            ),
+            patch.object(sys, "argv", ["probe", "opencode", "--extended"]),
+        ):
+            with self.assertRaisesRegex(ValueError, "linked"):
+                main()
+
     def test_nested_probe_rejects_root_response(self):
         probe = runpy.run_path(str(SCRIPT.with_name("agent-discovery.py")))["opencode"]
         nested = self.root / "xtask"
@@ -188,7 +272,8 @@ class Evaluation(unittest.TestCase):
         response["data"][0]["content"] = "Stale instructions."
         self.assertEqual(probe(nested, {"sample": skill}), set())
 
-    def test_claude_requires_project_instructions_and_project_skill(self):
+    @patch("builtins.print")
+    def test_claude_requires_project_instructions_and_project_skill(self, report):
         probe = runpy.run_path(str(SCRIPT.with_name("agent-discovery.py")))["claude"]
         root = probe.__globals__["ROOT"]
         skills = {"review": root / ".claude/skills/review/SKILL.md"}
@@ -217,6 +302,7 @@ class Evaluation(unittest.TestCase):
 
         probe.__globals__["output"] = output
         self.assertIn("review", probe(root / "xtask", skills))
+        report.assert_called_with("Claude reports 2k tokens for AGENTS.md")
         origin = "Built-in"
         self.assertNotIn("review", probe(root / "xtask", skills))
         for instruction in ("xtask/AGENTS.md", "../home/AGENTS.md", "other.md"):
@@ -225,6 +311,39 @@ class Evaluation(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "AGENTS.md"),
             ):
                 probe(root / "xtask", skills)
+
+    @patch("builtins.print")
+    def test_collision_requires_a_real_override_and_other_project_skills(self, report):
+        parse = runpy.run_path(str(SCRIPT.with_name("agent-discovery.py")))[
+            "claude_skills"
+        ]
+        context = (
+            f"| Project | {self.root}/AGENTS.md | 2k |\n"
+            f"| Local | {self.root}/CLAUDE.local.md | 7 |\n"
+            "| review | Project | 40 |\n| batch-fix | User | 20 |"
+        )
+        skills = {"batch-fix": None, "review": None}
+
+        def response(text):
+            return "\n".join(
+                map(
+                    json.dumps,
+                    [
+                        dict(subtype="init", skills=list(skills)),
+                        dict(type="result", result=text, total_cost_usd=0),
+                    ],
+                )
+            )
+
+        self.assertEqual(parse(response(context), self.root, skills, True), {"review"})
+        report.assert_called_with("Claude batch-fix collision: User skill selected")
+        for invalid in [
+            context.replace("Local", "User"),
+            context.replace("review", "wrong"),
+            context.replace("batch-fix", "missing"),
+        ]:
+            with self.assertRaises(ValueError):
+                parse(response(invalid), self.root, skills, True)
 
     def test_local_repair_has_no_issue_number(self):
         repair = dict(
