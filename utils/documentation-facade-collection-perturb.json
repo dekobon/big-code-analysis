@@ -229,7 +229,7 @@
     },
     {
       "name": "file-reader-keeps-crlf",
-      "file": "big-code-analysis-ast/src/tools.rs",
+      "file": "big-code-analysis-ast/src/tools/file_io.rs",
       "old": "    data.extend_from_slice(start);\n\n    file.read_to_end(&mut data)?;\n\n    normalize_line_endings(&mut data);",
       "new": "    data.extend_from_slice(start);\n\n    file.read_to_end(&mut data)?;",
       "expect": [

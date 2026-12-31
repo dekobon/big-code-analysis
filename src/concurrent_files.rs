@@ -401,26 +401,42 @@ impl<Config: 'static + Send + Sync> ConcurrentRunner<Config> {
     /// user-supplied callback are surfaced through the callback
     /// itself, not through this `Result`.
     pub fn run(self, config: Config, files_data: FilesData) -> Result<(), ConcurrentErrors> {
+        self.run_with_spawn(config, files_data, |i, receiver, proc_files| {
+            thread::Builder::new()
+                .name(format!("Consumer {i}"))
+                .spawn(move || consumer(receiver, proc_files))
+        })
+    }
+
+    fn run_with_spawn(
+        self,
+        config: Config,
+        files_data: FilesData,
+        mut spawn: impl FnMut(
+            usize,
+            JobReceiver<Config>,
+            Arc<Box<ProcFilesFunction<Config>>>,
+        ) -> std::io::Result<thread::JoinHandle<()>>,
+    ) -> Result<(), ConcurrentErrors> {
         let cfg = Arc::new(config);
 
         let (sender, receiver) = unbounded();
 
-        let mut receivers = Vec::with_capacity(self.num_jobs);
+        let mut workers = Vec::new();
         let proc_files = Arc::new(self.proc_files);
         for i in 0..self.num_jobs {
-            let receiver = receiver.clone();
-            let proc_files = proc_files.clone();
-
-            let t = match thread::Builder::new()
-                .name(format!("Consumer {i}"))
-                .spawn(move || {
-                    consumer(receiver, proc_files);
-                }) {
-                Ok(receiver) => receiver,
-                Err(e) => return Err(ConcurrentErrors::Thread(Box::new(e))),
-            };
-
-            receivers.push(t);
+            match spawn(i, receiver.clone(), Arc::clone(&proc_files)) {
+                Ok(worker) => workers.push(worker),
+                Err(e) => {
+                    // No jobs have been sent. Close the queue to wake every
+                    // waiting worker and preserve the original startup error.
+                    drop(sender);
+                    for worker in workers {
+                        let _ = worker.join();
+                    }
+                    return Err(ConcurrentErrors::Thread(Box::new(e)));
+                }
+            }
         }
 
         // Dispatch on the calling thread rather than a dedicated
@@ -447,8 +463,8 @@ impl<Config: 'static + Send + Sync> ConcurrentRunner<Config> {
             }
         }
 
-        for receiver in receivers {
-            if receiver.join().is_err() && result.is_ok() {
+        for worker in workers {
+            if worker.join().is_err() && result.is_ok() {
                 result = Err(ConcurrentErrors::Receiver(
                     "A thread used to process a file panicked".to_owned(),
                 ));

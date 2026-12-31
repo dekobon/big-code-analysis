@@ -247,6 +247,57 @@ fn per_file_error_display_formats_other_errors() {
 // dispatched exactly once. The tests below pin that contract.
 
 #[test]
+fn partial_startup_closes_the_queue_and_joins_started_workers() {
+    use std::sync::mpsc::{RecvTimeoutError, channel};
+    use std::time::Duration;
+
+    let file = tempfile::NamedTempFile::new().unwrap();
+    let paths = vec![file.path().to_owned()];
+    let (closed, waiting) = channel();
+    let (release, held) = unbounded::<()>();
+    let (done, result) = channel();
+    let run = thread::spawn(move || {
+        let stopped = Arc::new(AtomicUsize::new(0));
+        let runner = ConcurrentRunner::new(3, |_, (): &()| panic!("job dispatched during startup"));
+        let error = runner
+            .run_with_spawn((), FilesData { paths }, |i, rx, callback| {
+                if i == 2 {
+                    return Err(std::io::Error::other("injected spawn failure"));
+                }
+                let stopped = Arc::clone(&stopped);
+                let closed = closed.clone();
+                let held = held.clone();
+                thread::Builder::new().spawn(move || {
+                    consumer(rx, callback);
+                    closed.send(()).unwrap();
+                    held.recv().unwrap();
+                    stopped.fetch_add(1, Ordering::Relaxed);
+                })
+            })
+            .unwrap_err();
+        done.send((error, stopped.load(Ordering::Relaxed))).unwrap();
+    });
+    for _ in 0..2 {
+        waiting.recv_timeout(Duration::from_secs(10)).unwrap();
+    }
+    // Both consumers observed queue closure, but neither has exited yet.
+    assert!(matches!(
+        result.recv_timeout(Duration::from_millis(100)),
+        Err(RecvTimeoutError::Timeout)
+    ));
+    release.send(()).unwrap();
+    release.send(()).unwrap();
+    let (error, stopped) = result.recv_timeout(Duration::from_secs(10)).unwrap();
+    run.join().unwrap();
+    assert!(matches!(error, ConcurrentErrors::Thread(_)));
+    assert_eq!(
+        error.source().unwrap().to_string(),
+        "injected spawn failure"
+    );
+    assert_eq!(stopped, 2);
+}
+
+#[test]
 fn run_dispatches_every_file_in_the_terminal_list() {
     let tmp = Builder::new()
         .prefix("visible-run")

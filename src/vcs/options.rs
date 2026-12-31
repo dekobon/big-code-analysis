@@ -285,6 +285,22 @@ impl Default for Options {
 }
 
 impl Options {
+    /// Set the key for author details after enabling `emit_author_details`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidAuthorHashKey`] if details are disabled or the
+    /// key is empty. A rejected key leaves the options unchanged.
+    pub fn set_author_hash_key(&mut self, key: &[u8]) -> Result<(), Error> {
+        if !self.emit_author_details {
+            return Err(Error::InvalidAuthorHashKey(
+                "author_hash_key requires emit_author_details".to_owned(),
+            ));
+        }
+        self.author_hash_key = Some(AuthorHashKey::new(key.to_vec())?);
+        Ok(())
+    }
+
     /// Long window expressed in whole days (for the serialized
     /// `long_window_days` field and the `new_file`/age cap).
     #[must_use]

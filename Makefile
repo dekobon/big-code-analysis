@@ -179,8 +179,8 @@ help:
 	@echo "  check-manpage-drift-test             Self-tests for the man-page drift gate"
 	@echo "  check-diagnostic-prefix              Block capitalised Warning:/Error:/Note: literals"
 	@echo "  check-diagnostic-prefix-test         Self-tests for the diagnostic-prefix gate"
-	@echo "  check-layering                       Block a lower layer of the AST crate from naming documentation"
-	@echo "  check-layering-test                  Self-tests for the layering gate"
+	@echo "  check-layering / check-layering-test  Check AST layering / run its self-tests"
+	@echo "  architecture / architecture-test     Check workspace and AST boundaries / run their self-tests"
 	@echo "  check-doc-kinds                      Assert every documentation kind string names a pinned grammar's kind"
 	@echo "  check-doc-kinds-test                 Self-tests for the doc-kinds gate"
 	@echo "  check-feature-gates                  Assert union-gated tests are absent under a disjoint feature set"
@@ -863,6 +863,16 @@ check-diagnostic-prefix-test:
 # not name `documentation`, and `work` and `source` name only the
 # modules below them. Rust compiles a module cycle without complaint,
 # so nothing else notices one coming back. Static lint — no cargo.
+.PHONY: architecture architecture-test check-workspace-edges check-workspace-edges-test
+architecture: check-workspace-edges check-layering role-census role-bypass
+architecture-test: check-workspace-edges-test check-layering-test role-census-test role-bypass-test
+
+check-workspace-edges:
+	@python3 -IB $(BASE_DIR)utils/architecture.py
+
+check-workspace-edges-test:
+	@(cd $(BASE_DIR) && python3 -B -m unittest -q utils/architecture-test.py)
+
 check-layering:
 	@echo "Checking AST module layering..."
 	@python3 $(BASE_DIR)utils/check-layering.py
@@ -2293,10 +2303,10 @@ _pc-check-diagnostic-prefix-test: _pc-fmt
 	$(MAKE) check-diagnostic-prefix-test
 
 _pc-check-layering: _pc-fmt
-	$(MAKE) check-layering
+	$(MAKE) check-layering check-workspace-edges
 
 _pc-check-layering-test: _pc-fmt
-	$(MAKE) check-layering-test
+	$(MAKE) check-layering-test check-workspace-edges-test
 
 _pc-check-doc-kinds: _pc-fmt
 	$(MAKE) check-doc-kinds
@@ -2606,10 +2616,10 @@ _ci-check-diagnostic-prefix-test:
 	$(MAKE) check-diagnostic-prefix-test
 
 _ci-check-layering:
-	$(MAKE) check-layering
+	$(MAKE) check-layering check-workspace-edges
 
 _ci-check-layering-test:
-	$(MAKE) check-layering-test
+	$(MAKE) check-layering-test check-workspace-edges-test
 
 _ci-check-doc-kinds:
 	$(MAKE) check-doc-kinds

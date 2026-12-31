@@ -29,10 +29,10 @@ use big_code_analysis::{
 };
 
 use crate::exemptions::FileMarkers;
-use crate::formats::{Document, MetricsDispatch, MetricsFormat, emit_csv};
+use crate::formats::{Document, MetricsDispatch, emit_csv};
 use crate::markdown_report::extract_summaries;
 use crate::threshold_path::Admission;
-use crate::{Action, Config, note, warn};
+use crate::{Action, Config, FileOutput, note, warn};
 
 /// Analyze one already-read file via the explicit-name [`Source`] seam.
 ///
@@ -139,17 +139,24 @@ pub(crate) fn act_on_file(path: PathBuf, cfg: &Config) -> std::io::Result<()> {
     release_slot(cfg, slot, document).inspect_err(|err| note_write_failure(cfg, err))
 }
 
-/// Read, filter, and dispatch one walked path, tallying a write failure
-/// raised by a destination that writes its own output.
+/// Read and filter one path, then tally analysis and output failures separately.
 fn act_on_file_dispatch(path: PathBuf, cfg: &Config) -> std::io::Result<Document> {
     let Some((path, source, language)) = validate_and_resolve_file(path, cfg)? else {
         return Ok(None);
     };
-    // Tally here rather than in the runner's error printer: everything
-    // that reaches this point has already been read, so an error can
-    // only have come from emitting the result. The error itself is still
-    // returned so the runner prints its per-file line.
-    dispatch_action(language, source, path, cfg).inspect_err(|err| note_write_failure(cfg, err))
+    dispatch_action(language, source, path, cfg).inspect_err(|err| note_dispatch_failure(cfg, err))
+}
+
+// The runner's public I/O callback preserves the typed cause of a parse
+// or metric failure. InvalidData alone could also come from a writer.
+fn note_dispatch_failure(cfg: &Config, err: &std::io::Error) {
+    if let Some(cause) = err.get_ref()
+        && cause.is::<MetricsError>()
+    {
+        cfg.analysis_failures.fetch_add(1, Ordering::Relaxed);
+    } else {
+        note_write_failure(cfg, err);
+    }
 }
 
 /// Count one failed output write, so a walk that could not emit what it
@@ -185,30 +192,46 @@ fn dispatch_action(
     path: PathBuf,
     cfg: &Config,
 ) -> std::io::Result<Document> {
-    let pr = cfg.preproc.clone();
     match &cfg.action {
-        Action::Dump => dispatch_dump(language, source, path, pr, cfg).map(no_document),
-        Action::Metrics { format, pretty } => {
-            dispatch_metrics(language, source, path, pr, cfg, format.as_ref(), *pretty)
-        }
-        Action::Ops { format, pretty } => {
-            dispatch_ops(language, source, path, pr, cfg, format.as_ref(), *pretty)
-        }
-        Action::StripComments { in_place, output } => {
-            dispatch_strip_comments(language, source, path, pr, *in_place, output.as_deref())
-                .map(no_document)
-        }
-        Action::Functions => dispatch_functions(language, source, path, pr, cfg).map(no_document),
+        Action::Dump => dispatch_dump(language, source, path, cfg).map(no_document),
+        Action::Metrics {
+            output, history, ..
+        } => dispatch_metrics(language, source, path, cfg, output, history.as_ref()),
+        Action::Ops(output) => dispatch_ops(language, source, path, cfg, output),
+        Action::StripComments { in_place, output } => dispatch_strip_comments(
+            language,
+            source,
+            path,
+            cfg.preproc.clone(),
+            *in_place,
+            output.as_deref(),
+        )
+        .map(no_document),
+        Action::Functions => dispatch_functions(language, source, path, cfg).map(no_document),
         Action::Find(filters) => {
-            dispatch_find(language, source, path, pr, cfg, filters).map(no_document)
+            dispatch_find(language, source, path, cfg, filters).map(no_document)
         }
-        Action::Count(filters) => {
-            dispatch_count(language, source, path, pr, cfg, filters).map(no_document)
+        Action::Count { filters, collector } => dispatch_count(
+            language,
+            source,
+            path,
+            cfg.preproc.clone(),
+            collector,
+            filters,
+        )
+        .map(no_document),
+        Action::Report(report) => {
+            dispatch_report(language, source, path, cfg, report).map(no_document)
         }
-        Action::Report => dispatch_report(language, source, path, pr, cfg).map(no_document),
-        Action::Check => dispatch_check_file(language, source, path, pr, cfg).map(no_document),
-        Action::Exemptions => dispatch_exemptions(language, source, path, pr, cfg).map(no_document),
-        Action::PreprocProduce => dispatch_preproc(source, path, cfg).map(no_document),
+        Action::Check(check) => {
+            dispatch_check_file(language, source, path, cfg, check).map(no_document)
+        }
+        Action::Exemptions(tx) => {
+            dispatch_exemptions(language, source, path, cfg, tx).map(no_document)
+        }
+        Action::PreprocProduce(lock) => {
+            dispatch_preproc(source, path, cfg.warning, lock).map(no_document)
+        }
     }
 }
 
@@ -218,6 +241,19 @@ fn dispatch_action(
 fn bump_tally(counter: Option<&Arc<std::sync::atomic::AtomicUsize>>) {
     if let Some(counter) = counter {
         counter.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// Generated lockfiles and assets would also fail language resolution, so
+/// they do not count as code skipped by the threshold gate.
+fn note_generated_skip(cfg: &Config, source: &[u8], path: &Path) {
+    if let Action::Check(check) = &cfg.action
+        && cfg
+            .language
+            .or_else(|| guess_language(source, path).0)
+            .is_some()
+    {
+        check.generated_skipped.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -249,7 +285,9 @@ fn validate_and_resolve_file(
     // pointed at these files and the runner walked them — they count
     // as "the input was non-empty" for the zero-files-matched check
     // in `run_check`.
-    bump_tally(cfg.files_dispatched.as_ref());
+    if let Action::Check(check) = &cfg.action {
+        check.files_dispatched.fetch_add(1, Ordering::Relaxed);
+    }
 
     let source = match source {
         Ok(source) => source,
@@ -265,22 +303,11 @@ fn validate_and_resolve_file(
         }
     };
 
-    if cfg.skip_generated && !matches!(cfg.action, Action::PreprocProduce) && is_generated(&source)
+    if cfg.skip_generated
+        && !matches!(cfg.action, Action::PreprocProduce(_))
+        && is_generated(&source)
     {
-        // Tally only files a parser owns: a generated lockfile or asset
-        // (`Cargo.lock` opens with `@generated`) would have been dropped
-        // at language resolution anyway and was never a gate bypass, and
-        // counting it made the #1055 summary fire on every Rust repo.
-        // Mirrors the analyzable rule the ignored-file measurement
-        // applies. The `--report-skipped` listing below is unchanged —
-        // it audits the detector, not the gate.
-        if cfg
-            .language
-            .or_else(|| guess_language(&source, &path).0)
-            .is_some()
-        {
-            bump_tally(cfg.generated_skipped.as_ref());
-        }
+        note_generated_skip(cfg, &source, &path);
         if cfg.report_skipped || cfg.warning {
             note(format_args!("skipped (generated): {}", path.display()));
         }
@@ -323,13 +350,12 @@ fn dispatch_dump(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
-    pr: Option<Arc<PreprocResults>>,
     cfg: &Config,
 ) -> std::io::Result<()> {
     // The CLI pins the library's `all-languages` feature, so
     // `LanguageDisabled` from `Ast::parse` is unreachable here; a future
     // variant surfaces as a per-file `io::Error` instead (#1152).
-    let ast = parse_ast_io(language, source, &path, pr)?;
+    let ast = parse_ast_io(language, source, &path, cfg.preproc.clone())?;
     // Per-file banner so a multi-file dump is attributable: the parallel
     // walk interleaves trees by worker scheduling, and without a header
     // which tree belongs to which file is unrecoverable (#690).
@@ -360,54 +386,38 @@ fn dispatch_metrics(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
-    pr: Option<Arc<PreprocResults>>,
     cfg: &Config,
-    format: Option<&MetricsFormat>,
-    pretty: bool,
+    output: &FileOutput<FuncSpace>,
+    history: Option<&crate::operation::History>,
 ) -> std::io::Result<Document> {
-    // bca: suppress(cognitive)
-    // Output-mode dispatch: each nesting level is a real emit decision
-    // (format present? --vcs? per-function blame? aggregate vs per-file?
-    // Generic vs Csv?). Flattening would relocate the nesting, not remove
-    // it. Kept in lockstep with the sibling `dispatch_ops`.
-    if let Some(fmt) = format {
-        if let Ok(mut space) = analyze_file(language, source, &path, pr, cfg.metrics_options()) {
-            // `bca metrics --vcs`: attach the file's change-history block
-            // (and hotspot) to its file-level metrics before emitting.
-            if let Some(index) = &cfg.vcs_index {
-                crate::vcs_command::inject(&mut space, &path, index);
-                // `--vcs-per-function` (issue #329) additionally blames the
-                // file and attaches a block to each nested function space.
-                if let Some(blame) = &cfg.vcs_blame {
-                    crate::vcs_command::inject_per_function(&mut space, &path, blame);
-                }
-            }
-            // Single-file aggregate mode (`--output <FILE>`, #669): stream
-            // the space to the post-walk collector instead of writing a
-            // per-file document. The format is applied once, to the whole
-            // collected set, by the command runner.
-            if let Some(tx) = &cfg.aggregate_tx {
-                let _ = tx.send(crate::AggregateItem::Metrics(Box::new(space), path));
-                return Ok(None);
-            }
-            // Per-file directory mode (`--output-dir <DIR>`) writes its
-            // own file; stdout renders the document and hands it back,
-            // so the caller can emit it in walk order (#1303).
-            let dir = cfg.output_dir.as_ref();
-            return match fmt.dispatch() {
-                MetricsDispatch::Generic(g) => g.emit(space, &path, dir, pretty),
-                MetricsDispatch::Csv => emit_csv(&space, &path, dir),
-            };
+    let mut space = analyze_file(
+        language,
+        source,
+        &path,
+        cfg.preproc.clone(),
+        cfg.metrics_options(),
+    )
+    .map_err(parse_error_to_io)?;
+    if let Some(history) = history {
+        crate::vcs_command::inject(&mut space, &path, &history.index);
+        if let Some(blame) = &history.blame {
+            crate::vcs_command::inject_per_function(&mut space, &path, blame);
         }
-        Ok(None)
-    } else {
-        // Human-readable metric dump: parse once, then render the tree.
-        // A walker error degrades to no output (matching the prior
-        // `Metrics` callback), never an `Err`.
-        match parse_ast_io(language, source, &path, pr)?.metrics(cfg.metrics_options()) {
-            Ok(space) => dump_root_with_color(&space, cfg.color).map(no_document),
-            Err(_) => Ok(None),
+    }
+    match output {
+        FileOutput::Text => dump_root_with_color(&space, cfg.color).map(no_document),
+        FileOutput::Aggregate(tx) => {
+            let _ = tx.send(crate::AggregateItem(Box::new(space), path));
+            Ok(None)
         }
+        FileOutput::Document {
+            format,
+            pretty,
+            directory,
+        } => match format.dispatch() {
+            MetricsDispatch::Generic(g) => g.emit(space, &path, directory.as_ref(), *pretty),
+            MetricsDispatch::Csv => emit_csv(&space, &path, directory.as_ref()),
+        },
     }
 }
 
@@ -415,36 +425,27 @@ fn dispatch_ops(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
-    pr: Option<Arc<PreprocResults>>,
     cfg: &Config,
-    format: Option<&MetricsFormat>,
-    pretty: bool,
+    output: &FileOutput<big_code_analysis::Ops>,
 ) -> std::io::Result<Document> {
-    if let Some(fmt) = format {
-        if let Ok(ops) = parse_ast(language, source, &path, pr).and_then(|ast| ast.ops()) {
-            // Single-file aggregate mode (`--output <FILE>`, #669): stream
-            // the ops tree to the post-walk collector.
-            if let Some(tx) = &cfg.aggregate_tx {
-                let _ = tx.send(crate::AggregateItem::Ops(Box::new(ops), path));
-                return Ok(None);
-            }
-            // CSV is rejected upstream in `run()` for the Ops command,
-            // so the dispatch here is always Generic. The match is
-            // still exhaustive to keep the compiler honest if that
-            // upstream guard ever drifts.
-            return match fmt.dispatch() {
-                MetricsDispatch::Generic(g) => g.emit(ops, &path, cfg.output_dir.as_ref(), pretty),
-                MetricsDispatch::Csv => Ok(None),
-            };
+    let ops = parse_ast_io(language, source, &path, cfg.preproc.clone())?
+        .ops()
+        .map_err(parse_error_to_io)?;
+    match output {
+        FileOutput::Text => dump_ops_with_color(&ops, cfg.color).map(no_document),
+        FileOutput::Aggregate(tx) => {
+            let _ = tx.send(crate::AggregateItem(Box::new(ops), path));
+            Ok(None)
         }
-        Ok(None)
-    } else {
-        // Human-readable ops dump: a walker error degrades to no output
-        // (matching the prior `OpsCode` callback), never an `Err`.
-        match parse_ast_io(language, source, &path, pr)?.ops() {
-            Ok(ops) => dump_ops_with_color(&ops, cfg.color).map(no_document),
-            Err(_) => Ok(None),
-        }
+        FileOutput::Document {
+            format,
+            pretty,
+            directory,
+        } => match format.dispatch() {
+            MetricsDispatch::Generic(g) => g.emit(ops, &path, directory.as_ref(), *pretty),
+            // The ops command rejects CSV before preparing the walk.
+            MetricsDispatch::Csv => Ok(None),
+        },
     }
 }
 
@@ -502,10 +503,9 @@ fn dispatch_functions(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
-    pr: Option<Arc<PreprocResults>>,
     cfg: &Config,
 ) -> std::io::Result<()> {
-    let ast = parse_ast_io(language, source, &path, pr)?;
+    let ast = parse_ast_io(language, source, &path, cfg.preproc.clone())?;
     dump_function_spans_with_color(ast.functions(), &path, cfg.color)
 }
 
@@ -513,19 +513,11 @@ fn dispatch_find(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
-    pr: Option<Arc<PreprocResults>>,
     cfg: &Config,
-    filters: &Arc<[String]>,
+    filters: &[String],
 ) -> std::io::Result<()> {
-    let ast = parse_ast_io(language, source, &path, pr)?;
-    // A walker error degrades to no output, matching `dispatch_metrics`
-    // / `dispatch_ops`. `Ast::find` is infallible today, but its `Result`
-    // is contracted to become fallible under a future strict-parsing mode
-    // (see `src/spaces.rs`); skipping the file keeps that future `Err`
-    // from panicking a `ConcurrentRunner` worker thread (#839).
-    let Ok(found) = ast.find(&filters[..]) else {
-        return Ok(());
-    };
+    let ast = parse_ast_io(language, source, &path, cfg.preproc.clone())?;
+    let found = ast.find(filters).map_err(parse_error_to_io)?;
     if !found.is_empty() {
         // Per-file banner, consistent with `dump` (#690), so interleaved
         // multi-file `find` output stays attributable. The stdout lock is
@@ -547,42 +539,35 @@ fn dispatch_find(
     Ok(())
 }
 
-// Returns Result<()> for dispatch-table uniformity with sibling
-// helpers that propagate I/O errors via `?`; the body never produces an
-// `Err` itself (the tally is accumulated into the shared collector).
-#[allow(clippy::unnecessary_wraps)]
 fn dispatch_count(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
     pr: Option<Arc<PreprocResults>>,
-    cfg: &Config,
-    filters: &Arc<[String]>,
+    stats: &big_code_analysis::CountCollector,
+    filters: &[String],
 ) -> std::io::Result<()> {
-    let stats = cfg
-        .count_lock
-        .clone()
-        .expect("Count handler initializes count_lock before dispatch");
-    let (good, total) = parse_ast_io(language, source, &path, pr)?.count(&filters[..]);
+    let (good, total) = parse_ast_io(language, source, &path, pr)?.count(filters);
     stats.add(good, total);
     Ok(())
 }
 
-// Returns Result<()> for dispatch-table uniformity with sibling
-// helpers that do propagate I/O errors via `?` (e.g. `dispatch_metrics`).
-// The body never produces an `Err` itself.
-#[allow(clippy::unnecessary_wraps)]
 fn dispatch_report(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
-    pr: Option<Arc<PreprocResults>>,
     cfg: &Config,
+    report: &crate::operation::ReportOperation,
 ) -> std::io::Result<()> {
-    if let Ok(space) = analyze_file(language, source, &path, pr, cfg.metrics_options())
-        && let Some(ref tx) = cfg.markdown_tx
-        && !matches!(language, LANG::Preproc | LANG::Ccomment)
-    {
+    let space = analyze_file(
+        language,
+        source,
+        &path,
+        cfg.preproc.clone(),
+        cfg.metrics_options(),
+    )
+    .map_err(parse_error_to_io)?;
+    if !matches!(language, LANG::Preproc | LANG::Ccomment) {
         // Markdown reports are human-readable text and the downstream
         // `FunctionSummary::file: String` is rendered into the report
         // body, so non-UTF-8 paths cannot round-trip through this
@@ -604,11 +589,11 @@ fn dispatch_report(
             &space,
             file_str,
             language,
-            &cfg.strip_prefix,
+            &report.strip_prefix,
             &mut summaries,
         );
         for s in summaries {
-            let _ = tx.send(s);
+            let _ = report.summaries.send(s);
         }
         // `report --vcs` joins the file's hotspot score (complexity ×
         // recent churn) onto the change-history section, mirroring
@@ -620,7 +605,7 @@ fn dispatch_report(
         // computed (#1742, #1743) — always `Some` today, since `report`
         // has no `--metrics` flag (`ReportArgs`), but a future one needs
         // no change here.
-        if let Some(ref hotspot_tx) = cfg.report_hotspot_tx {
+        if let Some(ref hotspot_tx) = report.hotspots {
             let complexity = big_code_analysis::vcs::attach::file_complexity(&space.metrics);
             let _ = hotspot_tx.send((path, complexity));
         }
@@ -628,24 +613,26 @@ fn dispatch_report(
     Ok(())
 }
 
-// Returns Result<()> for dispatch-table uniformity; never produces
-// an `Err` itself.
-#[allow(clippy::unnecessary_wraps)]
 fn dispatch_check_file(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
-    pr: Option<Arc<PreprocResults>>,
     cfg: &Config,
+    check: &crate::operation::CheckOperation,
 ) -> std::io::Result<()> {
     // Retain the source bytes for body hashing only when fuzzy baseline
     // matching is active — the cost (one clone per file) is paid solely
     // by users who opted in via `--baseline-fuzzy-match`.
-    let source_for_hash = cfg.fuzzy_baseline.then(|| source.clone());
-    if let Ok(space) = analyze_file(language, source, &path, pr, cfg.metrics_options())
-        && let (Some(thresholds), Some(tx)) = (cfg.thresholds.as_ref(), cfg.check_tx.as_ref())
-        && !matches!(language, LANG::Preproc | LANG::Ccomment)
-    {
+    let source_for_hash = check.fuzzy_baseline.then(|| source.clone());
+    let space = analyze_file(
+        language,
+        source,
+        &path,
+        cfg.preproc.clone(),
+        cfg.metrics_options(),
+    )
+    .map_err(parse_error_to_io)?;
+    if !matches!(language, LANG::Preproc | LANG::Ccomment) {
         // Select this file's gate: the `[thresholds.lang.<slug>]` set
         // when one exists, the global set otherwise (#1141), with every
         // `[[thresholds.path]]` entry matching the file folded on. The
@@ -659,10 +646,10 @@ fn dispatch_check_file(
         } else {
             Admission::Walked
         };
-        let set = thresholds.for_file(
+        let set = check.thresholds.for_file(
             language,
             &path,
-            |path| crate::commands::check_match_form(&cfg.check_seeds, path),
+            |path| crate::commands::check_match_form(&check.seeds, path),
             admission,
         );
         // Pass the path through as `&Path` so non-UTF-8 bytes are
@@ -673,8 +660,8 @@ fn dispatch_check_file(
         set.evaluate_with_policy(
             &path,
             &space,
-            cfg.suppression_policy,
-            cfg.report_suppressed,
+            check.suppression_policy,
+            check.report_suppressed,
             &mut violations,
         );
         if let Some(src) = &source_for_hash {
@@ -697,29 +684,23 @@ fn dispatch_check_file(
         // cannot fail here. Use `let _` rather than `expect` to avoid
         // panicking the worker pool on the (unreachable) drop path.
         for v in violations {
-            let _ = tx.send(v);
+            let _ = check.violations.send(v);
         }
     }
     Ok(())
 }
 
-// Returns Result<()> for dispatch-table uniformity; never produces
-// an `Err` itself.
-#[allow(clippy::unnecessary_wraps)]
 fn dispatch_exemptions(
     language: LANG,
     source: Vec<u8>,
     path: PathBuf,
-    pr: Option<Arc<PreprocResults>>,
     cfg: &Config,
+    tx: &crossbeam::channel::Sender<FileMarkers>,
 ) -> std::io::Result<()> {
     // Auxiliary grammars (`Preproc`, `Ccomment`) carry no user-authored
     // suppression markers and have no function spaces to attribute them
     // to; skip them so the audit mirrors the set of files `bca check`
     // actually gates.
-    let Some(tx) = cfg.exemptions_tx.as_ref() else {
-        return Ok(());
-    };
     if matches!(language, LANG::Preproc | LANG::Ccomment) {
         return Ok(());
     }
@@ -735,7 +716,7 @@ fn dispatch_exemptions(
         }
         return Ok(());
     };
-    let markers = parse_ast_io(language, source, &path, pr)?.suppressions();
+    let markers = parse_ast_io(language, source, &path, cfg.preproc.clone())?.suppressions();
     // Empty files are the dominant case (most source carries no
     // markers); skip the channel send and the per-file allocation when
     // there is nothing to report.
@@ -756,13 +737,17 @@ fn dispatch_exemptions(
 // Returns Result<()> for dispatch-table uniformity; never produces
 // an `Err` itself.
 #[allow(clippy::unnecessary_wraps)]
-fn dispatch_preproc(source: Vec<u8>, path: PathBuf, cfg: &Config) -> std::io::Result<()> {
-    if let Some(preproc_lock) = &cfg.preproc_lock
-        && let Some(language) = guess_language(&source, &path).0
+fn dispatch_preproc(
+    source: Vec<u8>,
+    path: PathBuf,
+    warning: bool,
+    preproc_lock: &std::sync::Mutex<PreprocResults>,
+) -> std::io::Result<()> {
+    if let Some(language) = guess_language(&source, &path).0
         && matches!(language, LANG::C | LANG::Cpp | LANG::Mozcpp)
     {
         let Ok(mut results) = preproc_lock.lock() else {
-            if cfg.warning {
+            if warning {
                 warn(format_args!(
                     "skipping {}: preproc results lock poisoned",
                     path.display()
@@ -778,7 +763,6 @@ fn dispatch_preproc(source: Vec<u8>, path: PathBuf, cfg: &Config) -> std::io::Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use big_code_analysis::SuppressionPolicy;
     use std::sync::Mutex;
     use std::sync::atomic::AtomicUsize;
 
@@ -799,6 +783,13 @@ mod tests {
     #[test]
     fn a_library_parse_error_becomes_an_invalid_data_io_error() {
         let err = parse_error_to_io(MetricsError::LanguageDisabled(LANG::Rust));
+        let cfg = test_config(Action::Functions);
+        note_dispatch_failure(&cfg, &err);
+        assert_eq!(cfg.analysis_failures.load(Ordering::Relaxed), 1);
+        assert_eq!(cfg.write_failures.load(Ordering::Relaxed), 0);
+        note_dispatch_failure(&cfg, &std::io::ErrorKind::InvalidData.into());
+        assert_eq!(cfg.write_failures.load(Ordering::Relaxed), 1);
+        assert_eq!(cfg.analysis_failures.load(Ordering::Relaxed), 1);
 
         assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
         // The cause survives the lift rather than being flattened to a
@@ -816,47 +807,27 @@ mod tests {
     }
 
     // Minimal `Config` for exercising `dispatch_preproc` in isolation.
-    // Only `preproc_lock` and `warning` are load-bearing here; every
-    // other field is defaulted to the inert value used elsewhere.
-    fn preproc_test_config(preproc_lock: Option<Arc<Mutex<PreprocResults>>>) -> Config {
+    fn test_config(action: Action) -> Config {
         Config {
-            action: Action::PreprocProduce,
-            output_dir: None,
-            aggregate_tx: None,
+            action,
             ordered_stdout: None,
             language: None,
             line_start: None,
             line_end: None,
-            preproc_lock,
             preproc: None,
-            count_lock: None,
-            markdown_tx: None,
-            report_hotspot_tx: None,
-            strip_prefix: String::new(),
-            thresholds: None,
-            check_seeds: Arc::new(Vec::new()),
-            check_tx: None,
-            exemptions_tx: None,
-            files_dispatched: None,
-            generated_skipped: None,
             read_failures: Arc::new(AtomicUsize::new(0)),
             write_failures: Arc::new(AtomicUsize::new(0)),
+            analysis_failures: Arc::new(AtomicUsize::new(0)),
             explicit_seeds: Arc::new(std::collections::HashSet::new()),
             explicit_unrecognized: None,
             output_produced: None,
-            suppression_policy: SuppressionPolicy::Honor,
-            report_suppressed: false,
             warning: false,
             skip_generated: true,
             report_skipped: false,
             exclude_tests: false,
             no_cyclomatic_try: false,
             mi_charges_docs: false,
-            fuzzy_baseline: false,
-            vcs_index: None,
-            vcs_blame: None,
             color: big_code_analysis::ColorMode::Never,
-            selected_metrics: None,
         }
     }
 
@@ -880,9 +851,9 @@ mod tests {
 
         fn config(&self) -> Config {
             Config {
-                files_dispatched: Some(Arc::clone(&self.dispatched)),
+                action: Action::test_check(Arc::clone(&self.dispatched)),
                 read_failures: Arc::clone(&self.failures),
-                ..preproc_test_config(None)
+                ..test_config(Action::Functions)
             }
         }
 
@@ -1004,11 +975,10 @@ mod tests {
         .join();
         assert!(lock.is_poisoned(), "test setup failed to poison the lock");
 
-        let cfg = preproc_test_config(Some(lock));
         // C++ source so `guess_language` resolves to `LANG::Cpp` and the
         // dispatcher reaches the lock acquisition under test.
         let source = b"#define FOO 1\nint main() { return FOO; }\n".to_vec();
-        let result = dispatch_preproc(source, PathBuf::from("poisoned.cpp"), &cfg);
+        let result = dispatch_preproc(source, PathBuf::from("poisoned.cpp"), false, &lock);
 
         assert!(
             result.is_ok(),

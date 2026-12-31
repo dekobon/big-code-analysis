@@ -38,12 +38,15 @@ pub(crate) fn run_command_report(
     } else {
         (None, None)
     };
-    let cfg = Config {
-        markdown_tx: Some(tx),
-        report_hotspot_tx,
-        strip_prefix: args.strip_prefix,
-        ..Config::new(Action::Report, &globals, preproc)
-    };
+    let cfg = Config::new(
+        Action::Report(crate::operation::ReportOperation {
+            summaries: tx,
+            hotspots: report_hotspot_tx,
+            strip_prefix: args.strip_prefix,
+        }),
+        &globals,
+        preproc,
+    );
     run_walk(globals, cfg);
 
     // ConcurrentRunner::run() consumed Config (and thus the Senders).

@@ -382,6 +382,10 @@ full wipe of both cargo `target/` and Python state, run
 
 ## Project conventions
 
+For changes to dependencies or responsibilities, check the [ownership map](docs/architecture.md)
+and follow the [architecture rules](docs/conventions/architecture.md). Update the map alongside
+the implementation and request independent review of significant boundary changes.
+
 - **Rust style**: `cargo fmt`, clippy clean with
   `--workspace --all-targets -- -D warnings`. No `unsafe` code (one
   narrow PyO3 FFI exception, documented in

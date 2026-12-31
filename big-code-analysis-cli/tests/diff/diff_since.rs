@@ -51,6 +51,27 @@ fn repo_with_flat_commit() -> TempDir {
 }
 
 #[test]
+fn since_drains_more_results_than_the_single_worker_backlog() {
+    let repo = repo_with_flat_commit();
+    // The bounded collector holds 16 results per worker. A collector that
+    // starts after the join would leave the worker blocked on its next send.
+    for i in 0..40 {
+        fs::write(repo.path().join(format!("src/new_{i}.rs")), FLAT_SOURCE).unwrap();
+    }
+    let output = cli()
+        .current_dir(repo.path())
+        .args([
+            "diff", "--since", "HEAD", "--jobs", "1", "src", "--format", "json",
+        ])
+        .timeout(std::time::Duration::from_secs(30))
+        .assert()
+        .success();
+    let doc: serde_json::Value = serde_json::from_slice(&output.get_output().stdout).unwrap();
+    assert_eq!(doc["added_files"].as_array().unwrap().len(), 40);
+    assert_eq!(doc["removed_files"], serde_json::json!([]));
+}
+
+#[test]
 fn since_diffs_working_tree_against_first_commit() {
     let repo = repo_with_flat_commit();
     // Grow the working tree (uncommitted) so the after side picks it up.
@@ -338,10 +359,8 @@ fn assert_no_leftovers(tmp: &Path) {
     assert_eq!(leftovers, Vec::<std::path::PathBuf>::new());
 }
 
-/// The walks run after the `<ref>` tree is extracted and exit the
-/// process on a bad input, which runs no destructors; `die` removes the
-/// tree itself. Each test below reaches a different one of those exits.
-/// A glob that does not compile is the first.
+/// Walk errors must return through the scope that owns the extracted
+/// tree so the directory drops before the command exits.
 #[test]
 fn since_removes_the_tree_when_a_glob_does_not_compile() {
     let repo = repo_with_flat_commit();

@@ -7,29 +7,26 @@
 
 use super::*;
 
-/// One aggregated per-file result for the single-file `--output <FILE>`
-/// mode on `metrics` / `ops` (#669). Workers stream these through
-/// `Config::aggregate_tx`; the command runner collects them after the
-/// walk and serializes the whole set as one document. Boxed so the
-/// channel item stays small (a `FuncSpace` tree is large).
-pub(crate) enum AggregateItem {
-    /// A `metrics` file-level space plus its emitted path (the path is
-    /// needed for the CSV aggregate, whose rows are keyed by file, and
-    /// as the aggregate document's ordering key).
-    Metrics(Box<FuncSpace>, PathBuf),
-    /// An `ops` operator/operand tree plus its emitted path. `Ops`
-    /// carries only a `name`, which for non-UTF-8 input is a *lossy*
-    /// rendering of that path, so the path rides alongside it as the
-    /// ordering key (see `write_aggregate`).
-    Ops(Box<Ops>, PathBuf),
+/// Failures that stop a walk, separate from per-file failures tallied by workers.
+#[derive(Debug)]
+pub(crate) enum WalkError {
+    UnknownLanguage(String),
+    MissingSeed(PathBuf),
+    Selection(String),
+    Workers(big_code_analysis::ConcurrentErrors),
 }
 
-impl AggregateItem {
-    /// The emitted path of the file this result came from — the
-    /// aggregate document's ordering key (#1244).
-    pub(crate) fn emitted_path(&self) -> &Path {
+impl Display for WalkError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Metrics(_, path) | Self::Ops(_, path) => path,
+            Self::UnknownLanguage(value) => write!(
+                f,
+                "unknown --language value '{value}'; {}",
+                valid_languages()
+            ),
+            Self::MissingSeed(seed) => write!(f, "path does not exist: {}", seed.display()),
+            Self::Selection(reason) => f.write_str(reason),
+            Self::Workers(error) => write!(f, "{error:?}"),
         }
     }
 }
@@ -79,17 +76,20 @@ pub(crate) fn assemble_globals(
 /// …, via [`LANG`]'s `FromStr`) or a file extension (`rs`, `py`, …, via
 /// [`get_from_ext`]). The name spelling is tried first so the obvious
 /// `-l rust` works; extensions remain accepted for backward
-/// compatibility. An unrecognized value is a hard error (`die`, exit 1)
+/// compatibility. An unrecognized value returns a tool error (exit 1)
 /// listing the valid language names — previously such a value silently
 /// disabled analysis with exit 0 (issue #595).
-pub(crate) fn resolve_language(typ: Option<&str>, action: &Action) -> Option<LANG> {
+pub(crate) fn resolve_language(
+    typ: Option<&str>,
+    action: &Action,
+) -> Result<Option<LANG>, WalkError> {
     // Force `Preproc` for the producer so `act_on_file`'s "skip
     // unrecognized" guard never fires — every walked file must reach the
     // dispatch where the producer runs its own Cpp check.
-    if matches!(action, Action::PreprocProduce) {
-        return Some(LANG::Preproc);
+    if matches!(action, Action::PreprocProduce(_)) {
+        return Ok(Some(LANG::Preproc));
     }
-    let value = typ?;
+    let Some(value) = typ else { return Ok(None) };
     // Try the canonical name first (`rust`), then fall back to treating
     // the value as a file extension (`rs`). Both are user-reasonable
     // spellings of the same intent.
@@ -97,12 +97,8 @@ pub(crate) fn resolve_language(typ: Option<&str>, action: &Action) -> Option<LAN
         .parse::<LANG>()
         .ok()
         .or_else(|| get_from_ext(value))
-        .or_else(|| {
-            die(format_args!(
-                "unknown --language value '{value}'; {}",
-                valid_languages()
-            ))
-        })
+        .map(Some)
+        .ok_or_else(|| WalkError::UnknownLanguage(value.to_owned()))
 }
 
 /// Build the "valid values" suffix for the `--language` error, listing
@@ -409,8 +405,8 @@ pub(crate) fn expand_seed_paths(
     no_ignore: bool,
     threads: usize,
     filters: &WalkFilters<'_>,
-) -> ResolvedFiles {
-    materialize_paths_from(&mut paths, paths_from.as_deref());
+) -> Result<ResolvedFiles, WalkError> {
+    materialize_paths_from(&mut paths, paths_from.as_deref()).map_err(WalkError::Selection)?;
     // Default the walk root to the current directory when the user
     // supplied no seeds — neither via `--paths`/`--paths-from` nor via
     // a manifest `paths` key (the manifest merge already populated
@@ -444,7 +440,7 @@ pub(crate) fn expand_seed_paths(
             // analyze nothing. Only the auto-injected `.` default reaches
             // the walk without being explicitly supplied, and it always
             // exists.
-            die(format_args!("path does not exist: {}", seed.display()));
+            return Err(WalkError::MissingSeed(seed));
         };
         if kind.is_file() {
             admit_file_seed(&seed, filters, &mut found);
@@ -474,12 +470,12 @@ pub(crate) fn expand_seed_paths(
     } else {
         IgnoredEntries::default()
     };
-    ResolvedFiles {
+    Ok(ResolvedFiles {
         files: found.files,
         explicit_files: found.explicit_files,
         walk_errors,
         ignored,
-    }
+    })
 }
 
 /// Admit an explicitly-named file seed into `found`.
@@ -934,7 +930,7 @@ struct SeedWalk {
 /// walk and no second, emitted-path-form-sensitive glob match (the dead
 /// library globsets and re-walk were removed in #495). This anchored
 /// walk is the single filtering seam.
-pub(crate) fn resolve_walk_files(globals: GlobalOpts) -> (ResolvedFiles, usize) {
+pub(crate) fn resolve_walk_files(globals: GlobalOpts) -> Result<(ResolvedFiles, usize), WalkError> {
     resolve_walk_files_inner(globals, false)
 }
 
@@ -942,26 +938,33 @@ pub(crate) fn resolve_walk_files(globals: GlobalOpts) -> (ResolvedFiles, usize) 
 /// `ResolvedFiles::ignored` reports what ignore rules dropped. Only the
 /// `bca check` gate calls this — the measurement re-lists every walked
 /// directory, which no other command has a summary to spend it on.
-pub(crate) fn resolve_walk_files_with_ignored(globals: GlobalOpts) -> (ResolvedFiles, usize) {
+pub(crate) fn resolve_walk_files_with_ignored(
+    globals: GlobalOpts,
+) -> Result<(ResolvedFiles, usize), WalkError> {
     resolve_walk_files_inner(globals, true)
 }
 
-fn resolve_walk_files_inner(globals: GlobalOpts, measure_ignored: bool) -> (ResolvedFiles, usize) {
-    let include = mk_globset(globals.include).unwrap_or_else(|e| die(e));
-    let exclude = build_exclude_globset(
+fn resolve_walk_files_inner(
+    globals: GlobalOpts,
+    measure_ignored: bool,
+) -> Result<(ResolvedFiles, usize), WalkError> {
+    let include = mk_globset(globals.include).map_err(WalkError::Selection)?;
+    let exclude = try_exclude_globset(
         globals.exclude,
         globals.exclude_from.as_deref(),
         "--exclude-from",
-    );
+    )
+    .map_err(WalkError::Selection)?;
     // The manifest's own globs compile into their own set so they keep
     // the manifest directory as their anchor (#1164). `unwrap_or_default`
     // yields the no-manifest case an empty, never-matching set.
     let manifest_excludes = globals.manifest_excludes.unwrap_or_default();
-    let manifest_exclude = build_exclude_globset(
+    let manifest_exclude = try_exclude_globset(
         manifest_excludes.globs,
         manifest_excludes.globs_from.as_deref(),
         "bca.toml exclude_from",
-    );
+    )
+    .map_err(WalkError::Selection)?;
     let num_jobs = globals.num_jobs.resolve();
     // Read once, not per walked file: `passes` runs for every entry and
     // `current_dir()` is a syscall. It cannot be cached process-wide
@@ -1000,8 +1003,8 @@ fn resolve_walk_files_inner(globals: GlobalOpts, measure_ignored: bool) -> (Reso
         // with (#1114).
         num_jobs,
         &filters,
-    );
-    (resolved, num_jobs)
+    )?;
+    Ok((resolved, num_jobs))
 }
 
 /// RAII guard that restores the process working directory to its prior

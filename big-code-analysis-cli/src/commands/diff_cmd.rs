@@ -208,11 +208,8 @@ pub(crate) fn compute_since_diff(
         ));
     }
 
-    // The tree is removed when it drops, on success and on every `?`
-    // below, and by `die` when a walk exits the process (a seed missing
-    // at `<ref>`, an unknown `--language`, an exclude file that will not
-    // read), which runs no destructors. Only a signal leaves it behind.
-    let before_tree = crate::TempTree::new().map_err(io_to_diff_error)?;
+    // Walk errors propagate through this scope so the extraction always drops.
+    let before_tree = tempfile::TempDir::new().map_err(io_to_diff_error)?;
     diff::materialize_tree(since_ref, before_tree.path()).map_err(since_error)?;
 
     let before = crate::walk_metric_set(
@@ -220,6 +217,8 @@ pub(crate) fn compute_since_diff(
         side_globals(globals, scope),
         DiffSide::Before,
     )?;
+
+    drop(before_tree);
 
     // After side: always the working tree, rooted at the *git repo root*
     // (not the process CWD) so its root-relative keys line up with the

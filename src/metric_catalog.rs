@@ -16,7 +16,7 @@
 //! [`FAMILIES`] is the canonical view
 //! that `bca list-metrics` renders. The library's offender formatters
 //! ([`output::sarif`], [`output::code_climate`]) read `METRICS`; the
-//! CLI's threshold engine keys its extractor table off the same ids and
+//! shared [`EXTRACTORS`] table keys both projections off the same ids and
 //! a parity test pins the two id-sets together, so a new metric cannot
 //! ship with a half-updated catalog.
 //!
@@ -55,6 +55,8 @@ use crate::Metric;
 use crate::spaces::SpaceKind;
 use crate::suggestion::{closest_names, render_suggestion};
 
+mod scalar;
+pub use scalar::{EXTRACTORS, MetricExtractor};
 mod threshold;
 pub use threshold::{Change, Checked, LimitError, LimitWarning, Threshold};
 

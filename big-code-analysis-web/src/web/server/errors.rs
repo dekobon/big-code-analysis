@@ -489,17 +489,11 @@ pub(crate) fn vcs_error_response(error: &VcsError, payload_id: String) -> HttpRe
     json_error(status, body, kind, payload_id)
 }
 
-/// serde's deny-unknown-fields message marker (#633).
-///
-/// `deny_unknown_fields` renders an unrecognised key as an `unknown
-/// field "<key>", expected one of ...` message. actix wraps that in its
-/// own `JsonPayloadError` / `QueryPayloadError` `Display` prefix (e.g.
-/// `Json deserialize error: ...`), so the marker is matched as a substring
-/// rather than a prefix. Detecting it lets the extractor error handler
-/// stamp the specific [`error_kind::UNKNOWN_FIELD`] token (with the field
-/// name preserved in the human `error` prose) instead of the generic
-/// `bad_request`.
-pub(crate) const SERDE_UNKNOWN_FIELD_MARKER: &str = "unknown field";
+/// Serde erases the field error variant. Check only the start of the inner
+/// diagnostic: user values quoted later in the message can contain the same text.
+pub(super) fn is_unknown_field(error: &impl std::fmt::Display) -> bool {
+    error.to_string().starts_with("unknown field `")
+}
 
 /// Renders a `JsonConfig` extractor failure as the uniform
 /// `{error, error_kind, id}` JSON body (#639, #631).
@@ -524,24 +518,11 @@ pub(crate) fn json_error_handler(
             http::StatusCode::PAYLOAD_TOO_LARGE,
             error_kind::PAYLOAD_TOO_LARGE,
         ),
-        _ => (http::StatusCode::BAD_REQUEST, bad_request_kind(&message)),
+        actix_web::error::JsonPayloadError::Deserialize(ref cause) if is_unknown_field(cause) => {
+            (http::StatusCode::BAD_REQUEST, error_kind::UNKNOWN_FIELD)
+        }
+        _ => (http::StatusCode::BAD_REQUEST, error_kind::BAD_REQUEST),
     };
     let response = json_error(status, message, kind, String::new());
     actix_web::error::InternalError::from_response(err, response).into()
-}
-
-/// Classifies a serde deserialization message into a `400` `error_kind`
-/// token (#631 / #633).
-///
-/// An unknown-field rejection (the `deny_unknown_fields` path, #633) gets
-/// the specific [`error_kind::UNKNOWN_FIELD`] token so a client can detect
-/// a typo'd key without scraping the prose; every other deserialization
-/// failure (malformed JSON, missing field, wrong type) is the generic
-/// [`error_kind::BAD_REQUEST`].
-pub(crate) fn bad_request_kind(message: &str) -> &'static str {
-    if message.contains(SERDE_UNKNOWN_FIELD_MARKER) {
-        error_kind::UNKNOWN_FIELD
-    } else {
-        error_kind::BAD_REQUEST
-    }
 }

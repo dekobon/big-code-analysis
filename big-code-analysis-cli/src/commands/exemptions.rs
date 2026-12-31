@@ -74,10 +74,7 @@ pub(crate) fn collect_marker_rows(
     preproc: Option<Arc<PreprocResults>>,
 ) -> Vec<MarkerRow> {
     let (tx, rx) = crossbeam::channel::unbounded();
-    let cfg = Config {
-        exemptions_tx: Some(tx),
-        ..Config::new(Action::Exemptions, &globals, preproc)
-    };
+    let cfg = Config::new(Action::Exemptions(tx), &globals, preproc);
     run_walk(globals, cfg);
     // ConcurrentRunner::run() consumed Config (and thus the Sender).
     // All worker threads have joined, so `rx.into_iter()` terminates.

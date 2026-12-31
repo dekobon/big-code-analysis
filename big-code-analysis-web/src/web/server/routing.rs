@@ -71,88 +71,66 @@ where
         .default_service(web::route().to(get_only_method_not_allowed))
 }
 
-/// Builds the route-index resource at the scope-root `path` (#643).
-///
-/// `path` is `""` for the `/v1` scope (which matches `/v1`) — actix
-/// resolves a scope root only with a scope-appropriately rooted path.
-/// GET/HEAD only, with the same `405` fallback as the other introspection
-/// resources, via the shared [`get_resource`] forcing function (#647).
-/// (The unprefixed `/` alias was removed at 2.0 — #637.)
-fn index_resource(path: &str) -> actix_web::Resource {
-    get_resource(path, index)
+/// One entry in the `GET /v1` route index: a registered path, the HTTP
+/// methods it accepts, and a one-line description (#643).
+#[derive(Debug, Serialize)]
+pub(crate) struct RouteEntry {
+    /// Path relative to the API root, including the `/v1` prefix.
+    pub(crate) path: &'static str,
+    /// HTTP methods this resource accepts.
+    pub(crate) methods: &'static [&'static str],
+    /// One-line summary of what the route does.
+    description: &'static str,
 }
 
-/// Registers every `bca-web` endpoint into `cfg`.
-///
-/// Each content-type-guarded `POST` resource and the `GET`-only
-/// introspection resources (`/ping`, `/version`, `/languages`) carry
-/// their *own* `default_service`, so a request that
-/// reaches a known resource but matches none of its routes (wrong
-/// `Content-Type` or wrong method) is answered with a diagnostic
-/// `415`/`405` *by the resource itself*. This is the route table acting
-/// as its own source of truth: there is no parallel path constant to
-/// keep in sync (the former `GUARDED_POST_PATHS`), so a newly added
-/// endpoint can never silently regress to a bodyless `404` (#515).
-/// A URL matching no resource at all falls through to the app-level
-/// default service in [`configure_routes`], which answers `404`.
-///
-/// Registered once, under the `/v1` scope (the unprefixed aliases were
-/// removed at 2.0 — #637).
-fn register_endpoints(cfg: &mut web::ServiceConfig) {
-    cfg.service(
-        web::resource("/ast")
-            .route(web::post().guard(json_guard()).to(ast_parser))
-            .default_service(web::route().to(guarded_post_fallback)),
-    )
-    .service(
-        web::resource("/comment")
-            .route(web::post().guard(json_guard()).to(comment_removal_json))
-            .route(web::post().guard(octet_guard()).to(comment_removal_plain))
-            .default_service(web::route().to(guarded_post_fallback)),
-    )
-    .service(
-        web::resource("/metrics")
-            .route(web::post().guard(json_guard()).to(metrics_json))
-            .route(web::post().guard(octet_guard()).to(metrics_plain))
-            .default_service(web::route().to(guarded_post_fallback)),
-    )
-    .service(
-        web::resource("/vcs")
-            .route(web::post().guard(json_guard()).to(vcs_json))
-            // Carry the same per-resource fallback as every other POST
-            // endpoint (#515): a wrong `Content-Type` or wrong method on
-            // `/vcs` answers a diagnostic 415/405 here rather than
-            // falling through to the app-level 404.
-            .default_service(web::route().to(guarded_post_fallback)),
-    )
-    .service(
-        // Historical metric trend (issue #333). A distinct resource from
-        // `/vcs` (its response is a time series, not a ranked snapshot).
-        web::resource("/vcs/trend")
-            .route(web::post().guard(json_guard()).to(vcs_trend_json))
-            .default_service(web::route().to(guarded_post_fallback)),
-    )
-    .service(
-        // Just-in-time commit (or arbitrary-diff) risk scoring (issues
-        // #331 / #580). A distinct resource from `/vcs` (it scores one
-        // commit / diff, not a file ranking).
-        web::resource("/vcs/jit")
-            .route(web::post().guard(json_guard()).to(vcs_jit_json))
-            .default_service(web::route().to(guarded_post_fallback)),
-    )
-    .service(
-        web::resource("/function")
-            .route(web::post().guard(json_guard()).to(function_json))
-            .route(web::post().guard(octet_guard()).to(function_plain))
-            .default_service(web::route().to(guarded_post_fallback)),
-    )
-    // The GET/HEAD introspection resources route through the `get_resource`
-    // forcing function (#647) so each carries the GET-or-HEAD guard and the
-    // `405` fallback by construction; a future GET route cannot silently
-    // regress to a 405 on HEAD by being registered with a bare `web::get()`.
-    .service(get_resource("/ping", ping))
-    .service(get_resource("/version", version))
-    .service(get_resource("/languages", languages));
+// An empty resource path matches the scope root itself. The same declaration
+// supplies the public path, allowed methods and content-type handlers.
+macro_rules! endpoints {
+    (
+        get { $($get:literal, $read:ident, $summary:literal;)* }
+        post { $($post:literal, $json:ident $(, $plain:ident)?, $description:literal;)* }
+    ) => {
+        pub(super) const ROUTES: &[RouteEntry] = &[
+            $(RouteEntry {
+                path: concat!("/v1", $get),
+                methods: &["GET", "HEAD"],
+                description: $summary,
+            },)*
+            $(RouteEntry {
+                path: concat!("/v1", $post),
+                methods: &["POST"],
+                description: $description,
+            },)*
+        ];
+
+        fn register_endpoints(cfg: &mut web::ServiceConfig) {
+            $(cfg.service(get_resource($get, $read));)*
+            $(cfg.service(
+                web::resource($post)
+                    .route(web::post().guard(json_guard()).to($json))
+                    $(.route(web::post().guard(octet_guard()).to($plain)))?
+                    .default_service(web::route().to(guarded_post_fallback)),
+            );)*
+        }
+    };
+}
+
+endpoints! {
+    get {
+        "", index, "This route index.";
+        "/ping", ping, "Liveness check; empty 200 body.";
+        "/version", version, "Server and library versions.";
+        "/languages", languages, "Supported languages and their file extensions.";
+    }
+    post {
+        "/ast", ast_parser, "Parse source into an abstract syntax tree.";
+        "/comment", comment_removal_json, comment_removal_plain, "Remove comments from source code.";
+        "/function", function_json, function_plain, "Report function spans for the source.";
+        "/metrics", metrics_json, metrics_plain, "Compute maintainability metrics for the source.";
+        "/vcs", vcs_json, "Rank files by change-history risk over a server-side git repository.";
+        "/vcs/trend", vcs_trend_json, "Sample change-history metrics across time as a series.";
+        "/vcs/jit", vcs_jit_json, "Score the just-in-time risk of one commit or an arbitrary diff.";
+    }
 }
 
 fn json_config() -> web::JsonConfig {
@@ -173,10 +151,11 @@ fn query_config() -> web::QueryConfig {
         // An unknown query parameter (deny_unknown_fields, #633) gets the
         // specific `unknown_field` token; every other query failure
         // (missing/malformed parameter) is the generic `bad_query`.
-        let kind = if message.contains(SERDE_UNKNOWN_FIELD_MARKER) {
-            error_kind::UNKNOWN_FIELD
-        } else {
-            error_kind::BAD_QUERY
+        let kind = match &err {
+            actix_web::error::QueryPayloadError::Deserialize(cause) if is_unknown_field(cause) => {
+                error_kind::UNKNOWN_FIELD
+            }
+            _ => error_kind::BAD_QUERY,
         };
         let response = json_error(http::StatusCode::BAD_REQUEST, message, kind, String::new());
         actix_web::error::InternalError::from_response(err, response).into()
@@ -204,17 +183,7 @@ pub(crate) fn configure_routes(cfg: &mut web::ServiceConfig) {
     cfg.app_data(json_config());
     cfg.app_data(query_config());
 
-    // The route index sits at the `/v1` scope root. actix matches a scope
-    // root only with an explicitly-rooted resource path: `resource("")`
-    // matches `/v1`. It is registered here rather than in the shared
-    // `register_endpoints` so the scope can supply its own root path
-    // (#643). GET/HEAD only, mirroring the other introspection routes
-    // (#644).
-    cfg.service(
-        web::scope("/v1")
-            .service(index_resource(""))
-            .configure(register_endpoints),
-    );
+    cfg.service(web::scope("/v1").configure(register_endpoints));
     cfg.default_service(web::route().to(not_found));
 }
 

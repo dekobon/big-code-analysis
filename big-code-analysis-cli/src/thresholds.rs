@@ -5,8 +5,8 @@
 //! such as `halstead.volume` or `loc.lloc`) to scalar extractors that read
 //! per-function values out of [`big_code_analysis::CodeMetrics`]. The
 //! accepted names are the ids of
-//! [`big_code_analysis::metric_catalog::METRICS`]; the `EXTRACTORS` table
-//! here owns only the accessor each id reads, and
+//! [`big_code_analysis::metric_catalog::METRICS`]; the shared `EXTRACTORS` table
+//! pairs each native accessor with its wire path, and
 //! `extractor_ids_match_library_catalog` pins the two id-sets equal.
 //!
 //! `ThresholdSet::evaluate_with_policy` walks a [`FuncSpace`] tree and yields one
@@ -23,11 +23,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use big_code_analysis::metric_catalog::{
-    Change, Threshold, ThresholdMetricError, resolve_new_threshold_metric, resolve_threshold_metric,
+    Change, EXTRACTORS, MetricExtractor, Threshold, ThresholdMetricError,
+    resolve_new_threshold_metric, resolve_threshold_metric,
 };
 use big_code_analysis::{
-    CodeMetrics, FuncSpace, Metric, SpaceKind, SuppressionPolicy, SuppressionScope,
-    threshold_metric_for_name,
+    FuncSpace, Metric, SpaceKind, SuppressionPolicy, SuppressionScope, threshold_metric_for_name,
 };
 use serde::Deserialize;
 
@@ -49,221 +49,6 @@ pub(crate) fn metric_scope(name: &str) -> big_code_analysis::metric_catalog::Met
     big_code_analysis::metric_catalog::scope(name)
         .unwrap_or(big_code_analysis::metric_catalog::MetricScope::Function)
 }
-
-/// Static registry entry: stable threshold name -> scalar extractor.
-#[derive(Debug)]
-struct MetricExtractor {
-    name: &'static str,
-    /// Read the scalar value from a function's metrics. `f64` matches the
-    /// library's accessor return type; integer-shaped metrics (cyclomatic,
-    /// loc.*, nargs, ...) round-trip exactly through `f64` for the ranges
-    /// that occur in practice.
-    extract: fn(&CodeMetrics) -> f64,
-    /// The library metric family `extract` reads from, so a check walk
-    /// can compute only the families its thresholds actually gate
-    /// (#1113).
-    ///
-    /// Declared per entry rather than derived from `name`, because the
-    /// two vocabularies disagree: [`threshold_metric_for_name`] maps
-    /// `tokens` to `None` (a suppression marker may never silence it),
-    /// yet `tokens` *is* a configurable threshold. Narrowing the walk by
-    /// that mapping would leave `m.tokens` at its zero default and
-    /// silently disarm the gate. Naming the family here makes this
-    /// registry the single source of truth and forces every future
-    /// extractor to declare one.
-    metric: Metric,
-}
-
-/// The accessor each threshold name reads. The names themselves are the
-/// library catalog's ids (see the module docs); order here matters only
-/// for `--help`-style listings, and lookup is by name.
-///
-/// **Accessor convention (issue #709).** Each metric is thresholded
-/// against the accessor that matches how that metric is conventionally
-/// reported, and the registry deliberately mixes two shapes:
-///
-/// - *Per-space own* value — `cognitive()`, `cyclomatic()`,
-///   `cyclomatic_modified()`, the `halstead.*`, `mi.*`, `loc.*`, and
-///   `abc` accessors, plus `nargs`'s `own_args()`.
-///   These read the value for the single function space under test,
-///   without rolling up nested children.
-/// - *Sum / total over the subtree* — `tokens_sum()`, `nexits_sum()`,
-///   `nom.total()`, `wmc.total_wmc()`, `npm.total_npm()`,
-///   `npa.total_npa()`. These aggregate the space and its descendants, so
-///   a threshold on, e.g., `nom` bounds the whole subtree's method count.
-///
-/// `nargs` moved from the second group to the first in #1196. It is the
-/// one metric whose subtree sum was actively misleading: a closure's
-/// parameters are not part of the enclosing function's signature, and
-/// every comparable tool counts one callable at a time. The serialized
-/// `nargs.total` key is still the subtree sum, so the gate no longer
-/// reads the JSON field of the same name; the value it does read is
-/// serialized alongside as `nargs.value` (#1236), which is how the
-/// JSON-walking `to_sarif` binding reaches it. Adding an extractor whose
-/// accessor has no serialized counterpart re-opens that divergence — the
-/// two front-ends then disagree about which spaces breach.
-///
-/// The split follows each metric's library accessor and its natural unit
-/// of measurement; it is intentional, not an oversight. When adding a new
-/// extractor, pick the accessor that matches the metric's reported figure
-/// and note which side of this split it falls on.
-///
-/// Each metric's threshold scope (issue #969) — the space kind it gates —
-/// lives in the library [`big_code_analysis::metric_catalog`] (read via
-/// [`metric_scope`]), the same single source of truth that owns the
-/// lower-is-worse direction, so the CLI gate and the Python `to_sarif`
-/// binding cannot disagree on which kinds a metric measures.
-const EXTRACTORS: &[MetricExtractor] = &[
-    MetricExtractor {
-        name: "cognitive",
-        extract: |m| m.cognitive.cognitive() as f64,
-        metric: Metric::Cognitive,
-    },
-    MetricExtractor {
-        name: "cyclomatic",
-        extract: |m| m.cyclomatic.cyclomatic() as f64,
-        metric: Metric::Cyclomatic,
-    },
-    MetricExtractor {
-        name: "cyclomatic.modified",
-        extract: |m| m.cyclomatic.cyclomatic_modified() as f64,
-        metric: Metric::Cyclomatic,
-    },
-    MetricExtractor {
-        name: "halstead.volume",
-        extract: |m| m.halstead.volume(),
-        metric: Metric::Halstead,
-    },
-    MetricExtractor {
-        name: "halstead.difficulty",
-        extract: |m| m.halstead.difficulty(),
-        metric: Metric::Halstead,
-    },
-    MetricExtractor {
-        name: "halstead.effort",
-        extract: |m| m.halstead.effort(),
-        metric: Metric::Halstead,
-    },
-    MetricExtractor {
-        name: "halstead.time",
-        extract: |m| m.halstead.time(),
-        metric: Metric::Halstead,
-    },
-    MetricExtractor {
-        name: "halstead.bugs",
-        extract: |m| m.halstead.bugs(),
-        metric: Metric::Halstead,
-    },
-    MetricExtractor {
-        name: "loc.sloc",
-        extract: |m| m.loc.sloc() as f64,
-        metric: Metric::Loc,
-    },
-    MetricExtractor {
-        name: "loc.ploc",
-        extract: |m| m.loc.ploc() as f64,
-        metric: Metric::Loc,
-    },
-    MetricExtractor {
-        name: "loc.lloc",
-        extract: |m| m.loc.lloc() as f64,
-        metric: Metric::Loc,
-    },
-    MetricExtractor {
-        name: "loc.cloc",
-        extract: |m| m.loc.cloc() as f64,
-        metric: Metric::Loc,
-    },
-    MetricExtractor {
-        name: "loc.blank",
-        extract: |m| m.loc.blank() as f64,
-        metric: Metric::Loc,
-    },
-    MetricExtractor {
-        name: "loc.dloc",
-        extract: |m| m.loc.dloc() as f64,
-        metric: Metric::Loc,
-    },
-    MetricExtractor {
-        name: "nom",
-        extract: |m| m.nom.total() as f64,
-        metric: Metric::Nom,
-    },
-    MetricExtractor {
-        name: "tokens",
-        extract: |m| m.tokens.tokens_sum() as f64,
-        metric: Metric::Tokens,
-    },
-    MetricExtractor {
-        name: "nexits",
-        extract: |m| m.nexits.nexits_sum() as f64,
-        metric: Metric::Nexits,
-    },
-    MetricExtractor {
-        name: "nargs",
-        // The space's OWN parameters, not `total()` (#1196). `total()` is
-        // `function_args_sum() + closure_args_sum()` — subtree sums — so a
-        // function was gated on its own parameters *plus every nested
-        // closure's*. `write_top_offenders` has three parameters and was
-        // reported at 6 because a sort comparator and a format closure
-        // contributed three more, and the remediation the number implied
-        // (fewer parameters) was not the one that would clear it.
-        //
-        // Nothing escapes. A closure that opens its own space — Rust,
-        // the JS family, C#, Go, PHP, Perl, Ruby, Lua, Elixir — is gated
-        // on its own row, which is also where its fix goes. Where the
-        // closure's arguments fold into the enclosing function instead
-        // (Python, Java, Kotlin, Groovy, C++/Mozcpp) they land in that
-        // space's own `closure_args`, which is the only attribution
-        // available and is why the term is added here rather than
-        // dropped.
-        //
-        // This is what every comparable tool measures — RuboCop
-        // `Metrics/ParameterLists`, ESLint `max-params`, Clippy
-        // `too_many_arguments`, lizard, SonarQube S107, Pylint R0913 all
-        // count a callable's own formal parameters. Two of those are the
-        // anchors `default_thresholds.rs` derives the shipped limit from,
-        // so before this the default was calibrated against a different
-        // quantity than the gate enforced.
-        extract: |m| m.nargs.own_args() as f64,
-        metric: Metric::Nargs,
-    },
-    MetricExtractor {
-        name: "mi.original",
-        extract: |m| m.mi.original(),
-        metric: Metric::Mi,
-    },
-    MetricExtractor {
-        name: "mi.sei",
-        extract: |m| m.mi.sei(),
-        metric: Metric::Mi,
-    },
-    MetricExtractor {
-        name: "mi.visual_studio",
-        extract: |m| m.mi.visual_studio(),
-        metric: Metric::Mi,
-    },
-    MetricExtractor {
-        name: "abc",
-        extract: |m| m.abc.magnitude(),
-        metric: Metric::Abc,
-    },
-    MetricExtractor {
-        name: "wmc",
-        extract: |m| m.wmc.total_wmc() as f64,
-        metric: Metric::Wmc,
-    },
-    MetricExtractor {
-        name: "npm",
-        extract: |m| m.npm.total_npm() as f64,
-        metric: Metric::Npm,
-    },
-    MetricExtractor {
-        name: "npa",
-        extract: |m| m.npa.total_npa() as f64,
-        metric: Metric::Npa,
-    },
-];
 
 /// The canonical names `--threshold` and the `[thresholds]` TOML table
 /// gate: the `EXTRACTORS` ids, sorted. The unknown-name message lists
@@ -1088,7 +873,7 @@ impl ThresholdSet {
     /// A `bca check` gating one or two metrics previously paid for the
     /// whole suite — Halstead above all — and discarded the rest. Every
     /// consumer downstream of the walk reads [`Violation`] records, never
-    /// a [`CodeMetrics`], so narrowing the computation is invisible to
+    /// a [`big_code_analysis::CodeMetrics`], so narrowing the computation is invisible to
     /// the gate, the baseline, and every report format.
     ///
     /// Deduplicated (five `halstead.*` thresholds name one family) but

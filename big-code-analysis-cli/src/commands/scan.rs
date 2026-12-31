@@ -56,10 +56,14 @@ pub(crate) fn run_command_count(
     preproc: Option<Arc<PreprocResults>>,
 ) {
     let collector = CountCollector::new();
-    let cfg = Config {
-        count_lock: Some(collector.clone()),
-        ..Config::new(Action::Count(args.nodes.types.into()), &globals, preproc)
-    };
+    let cfg = Config::new(
+        Action::Count {
+            filters: args.nodes.types.into(),
+            collector: collector.clone(),
+        },
+        &globals,
+        preproc,
+    );
     run_walk(globals, cfg);
 
     // All worker threads have joined, so the collector's `Arc` refcount

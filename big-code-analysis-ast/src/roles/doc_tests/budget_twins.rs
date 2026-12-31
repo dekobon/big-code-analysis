@@ -58,6 +58,56 @@ fn lua_budgeted_target_is_the_row() {
 
 #[cfg(feature = "go")]
 #[test]
+fn go_target_charges_only_gated_ancestors() {
+    use crate::roles::go::doc_target_with_budget;
+    use crate::work::SourceError;
+    use crate::work::budget::WorkBudget;
+
+    struct Cancel;
+    impl WorkBudget for Cancel {
+        type Error = SourceError;
+
+        fn step(&self) -> Result<(), SourceError> {
+            Err(SourceError::Cancelled)
+        }
+
+        fn checkpoint(&self) -> Result<(), SourceError> {
+            self.step()
+        }
+
+        fn bytes(&self, _: usize) -> Result<(), SourceError> {
+            self.step()
+        }
+    }
+
+    let source = b"package p\ntype I interface { fmt.Stringer; ~int }\n";
+    let mut seen = Vec::new();
+    for_each_node_with_chain::<crate::GoCode>(source, |node, chain| {
+        let result = doc_target_with_budget(node, Ancestors::known(chain), &Cancel);
+        match node.kind() {
+            "package_clause" => assert!(matches!(result, Ok(true))),
+            "type_declaration" => assert!(matches!(result, Err(SourceError::Cancelled))),
+            "type_elem" if node.utf8_text(source) == Some("fmt.Stringer") => {
+                assert!(matches!(result, Err(SourceError::Cancelled)));
+            }
+            "type_elem" => assert!(matches!(result, Ok(false))),
+            _ => return,
+        }
+        seen.push(node.kind());
+    });
+    assert_eq!(
+        seen,
+        [
+            "package_clause",
+            "type_declaration",
+            "type_elem",
+            "type_elem"
+        ]
+    );
+}
+
+#[cfg(feature = "go")]
+#[test]
 fn go_budgeted_target_is_the_row() {
     twin_is_the_row!(
         crate::GoCode,

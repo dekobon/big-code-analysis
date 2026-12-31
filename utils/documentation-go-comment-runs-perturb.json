@@ -13,8 +13,8 @@
     {
       "name": "go-gated-kinds-not-targets",
       "file": "big-code-analysis-ast/src/roles/go.rs",
-      "old": "        _ => outside_function_body_with_budget(node, ancestors, budget),",
-      "new": "        _ => Ok(false),",
+      "old": "        outside_function_body_with_budget($n, $a, $b)",
+      "new": "        Ok(false)",
       "expect": ["documentation::collector::go_tests::go_declaration_kinds_own_the_comment_above_them", "documentation::collector::go_tests::go_group_and_its_specs_have_separate_documents"]
     },
     {

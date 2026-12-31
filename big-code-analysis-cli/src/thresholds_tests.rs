@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::threshold_soft::is_valid_scale_ratio;
+use big_code_analysis::CodeMetrics;
 use big_code_analysis::metric_catalog::Direction;
 
 /// Locks the threshold-engine extractor vocabulary against
@@ -1070,16 +1071,17 @@ fn analyzed_leaf() -> (FuncSpace, f64, f64) {
 /// Stand-in `cyclomatic` extractors for the NaN row below: no analyzed
 /// input yields a NaN, so the value comes from the extractor, beside a
 /// control that reads a finite value through the same gate.
-static NAN_CYCLOMATIC: MetricExtractor = MetricExtractor {
-    name: "cyclomatic",
-    extract: |_| f64::NAN,
-    metric: Metric::Cyclomatic,
-};
-static PAST_BOTH_CYCLOMATIC: MetricExtractor = MetricExtractor {
-    name: "cyclomatic",
-    extract: |_| 1_000.0,
-    metric: Metric::Cyclomatic,
-};
+static NAN_CYCLOMATIC: std::sync::LazyLock<MetricExtractor> = std::sync::LazyLock::new(|| {
+    let mut row = *lookup_extractor("cyclomatic").unwrap();
+    row.extract = |_| f64::NAN;
+    row
+});
+static PAST_BOTH_CYCLOMATIC: std::sync::LazyLock<MetricExtractor> =
+    std::sync::LazyLock::new(|| {
+        let mut row = *lookup_extractor("cyclomatic").unwrap();
+        row.extract = |_| 1_000.0;
+        row
+    });
 
 /// `Violation::hard_breach` is decided by the walk, in the metric's own
 /// direction (#837): a lower-is-worse `mi.*` value breaches its hard
@@ -1787,8 +1789,33 @@ public class Sample {
             .expect("narrowed metrics");
 
         let mut any_non_zero = false;
+        let mut projected = false;
+        let scope = metric_scope(extractor.name);
         zip_spaces(&full, &narrow, &mut |f, n| {
             let expected = (extractor.extract)(&f.metrics);
+            // Class-only metrics can be absent on functions. Compare every
+            // space the gate actually visits and require one for each row.
+            if scope.admits(f.kind) {
+                let wire = serde_json::to_value(&f.metrics).unwrap();
+                let mut field = &wire;
+                for key in extractor.path {
+                    field = field
+                        .get(key)
+                        .unwrap_or_else(|| panic!("missing {key} for {}", extractor.name));
+                }
+                if expected.is_finite() {
+                    assert_eq!(
+                        field.as_f64(),
+                        Some(expected),
+                        "{} at {:?}",
+                        extractor.name,
+                        f.name
+                    );
+                } else {
+                    assert!(field.is_null(), "{} at {:?}", extractor.name, f.name);
+                }
+                projected = true;
+            }
             let actual = (extractor.extract)(&n.metrics);
             assert_eq!(
                 actual.to_bits(),
@@ -1800,6 +1827,7 @@ public class Sample {
             );
             any_non_zero |= expected != 0.0;
         });
+        assert!(projected, "no eligible space for {}", extractor.name);
         assert!(
             any_non_zero,
             "`{}` is zero at every space in the fixture, so the comparison above proves nothing",

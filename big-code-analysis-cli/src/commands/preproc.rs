@@ -18,7 +18,7 @@ pub(crate) fn run_command_strip_comments(
         output: args.output,
     };
     let mut cfg = Config::new(action, &globals, preproc);
-    let (resolved, num_jobs) = resolve_walk_files(globals);
+    let (resolved, num_jobs) = resolve_walk_files(globals).unwrap_or_else(|e| die(e));
     if has_output && resolved.files.len() > 1 {
         die(format_args!(
             "--output writes a single file, but {} input files matched; \
@@ -60,13 +60,8 @@ pub(crate) fn into_preproc_data(preproc_lock: Arc<Mutex<PreprocResults>>) -> Pre
 pub(crate) fn run_command_preproc(globals: GlobalOpts, args: PreprocArgs) {
     let preproc_lock = Arc::new(Mutex::new(PreprocResults::default()));
     let output = args.output;
-    let cfg = Config {
-        preproc_lock: Some(preproc_lock.clone()),
-        // PreprocProduce builds its own preproc results; any inbound
-        // `--preproc-data` from globals is intentionally ignored for
-        // this command (the original code passed `None` here too).
-        ..Config::new(Action::PreprocProduce, &globals, None)
-    };
+    // A producer ignores inbound preprocessor data.
+    let cfg = Config::new(Action::PreprocProduce(preproc_lock.clone()), &globals, None);
     let paths = run_walk_collecting(globals, cfg);
     // Group the analyzed file list by basename for cross-file
     // `#include` resolution. Computing this from the same resolved

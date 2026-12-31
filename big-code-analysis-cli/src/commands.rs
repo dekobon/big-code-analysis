@@ -33,9 +33,7 @@ use crate::check_format::{self, violation_to_offender};
 use crate::diff;
 use crate::exemptions::{BaselineRow, BaselineSection, ExemptionsReport, FileMarkers, MarkerRow};
 use crate::format_util::MetricScalar;
-use crate::formats::{
-    CBOR_STDOUT_ERROR, GenericFormat, MetricsDispatch, MetricsFormat, ReportFormat,
-};
+use crate::formats::{CBOR_STDOUT_ERROR, MetricsDispatch, MetricsFormat, ReportFormat};
 use crate::html_report::generate_html_report_with_vcs;
 use crate::manifest::{self, Manifest};
 use crate::markdown_report::advisory::AdvisoryThresholds;

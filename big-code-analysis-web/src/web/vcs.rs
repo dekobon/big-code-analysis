@@ -37,9 +37,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 use big_code_analysis::vcs::{
-    self, AuthorHashKey, CacheConfig, JitDiffReport, JitReport, Options,
-    build_history_index_cached, build_trend, parse_timestamp, parse_window, score_commit,
-    score_diff,
+    self, CacheConfig, JitDiffReport, JitReport, Options, build_history_index_cached, build_trend,
+    parse_timestamp, parse_window, score_commit, score_diff,
 };
 use big_code_analysis::wire;
 
@@ -208,14 +207,7 @@ fn options_from(payload: &WebVcsPayload) -> Result<Options, vcs::Error> {
         .emit_author_details
         .unwrap_or(options.emit_author_details);
     if let Some(key) = &payload.author_hash_key {
-        // The key only hardens emitted digests, so it is meaningless —
-        // and a likely client mistake — without `emit_author_details`.
-        if !options.emit_author_details {
-            return Err(vcs::Error::InvalidAuthorHashKey(
-                "author_hash_key requires emit_author_details".to_owned(),
-            ));
-        }
-        options.author_hash_key = Some(AuthorHashKey::new(key.clone().into_bytes())?);
+        options.set_author_hash_key(key.as_bytes())?;
     }
     options.include_deleted = payload.include_deleted.unwrap_or(options.include_deleted);
     // The endpoint always surfaces the aggregate; validate the threshold
@@ -274,44 +266,30 @@ pub fn compute_vcs(payload: WebVcsPayload) -> Result<WebVcsResponse, vcs::Error>
     config.dir = payload.cache_dir.as_ref().map(PathBuf::from);
     let index = build_history_index_cached(&PathBuf::from(&payload.repo_path), &options, &config)?;
 
-    let mut files: Vec<WebVcsFileEntry> = index
-        .iter()
-        .filter_map(|(rel, stat)| {
-            let Some(path) = rel.to_str() else {
-                // A repo-relative path that is not valid UTF-8 cannot be a
-                // JSON string key, so it is dropped from the ranking. Per
-                // the no-`to_string_lossy`-as-identifier discipline we never
-                // emit a lossy path; instead the drop is signalled in the
-                // server log (issue #707) so an operator can see the ranking
-                // is incomplete rather than the omission being wholly silent.
-                // `display()` is a log-only rendering, never an identifier.
-                tracing::warn!(
-                    path = %rel.display(),
-                    "dropping non-UTF-8 repo-relative path from the VCS ranking"
-                );
-                return None;
-            };
-            Some(WebVcsFileEntry {
-                path: path.to_owned(),
-                vcs: wire::Vcs::from(stat),
-            })
-        })
-        .collect();
-    // Absent `top` defaults to the CLI's bounded 50, not the unbounded
-    // "all"; an explicit `top: 0` still returns all files (#636 / #602).
-    vcs::rank_by_risk(&mut files, payload.top.unwrap_or(DEFAULT_TOP), |e| {
-        (e.path.as_str(), e.vcs.risk_score)
+    let top = payload.top.unwrap_or(DEFAULT_TOP);
+    let report = wire::VcsReport::from_index(&index, &options, top, |rel| {
+        tracing::warn!(
+            path = %rel.display(),
+            "dropping non-UTF-8 repo-relative path from the VCS ranking"
+        );
     });
 
     Ok(WebVcsResponse {
         id: payload.id,
-        vcs_schema_version: vcs::stats::VCS_SCHEMA_VERSION,
-        risk_score_version: vcs::score::RISK_SCORE_VERSION,
-        long_window_days: options.long_window_days(),
-        recent_window_days: options.recent_window_days(),
-        truncated_shallow_clone: index.truncated_shallow_clone(),
-        vcs_aggregate: index.vcs_aggregate(),
-        files,
+        vcs_schema_version: report.vcs_schema_version,
+        risk_score_version: report.risk_score_version,
+        long_window_days: report.long_window_days,
+        recent_window_days: report.recent_window_days,
+        truncated_shallow_clone: report.truncated_shallow_clone,
+        vcs_aggregate: report.vcs_aggregate,
+        files: report
+            .files
+            .into_iter()
+            .map(|row| WebVcsFileEntry {
+                path: row.path,
+                vcs: row.vcs,
+            })
+            .collect(),
     })
 }
 
