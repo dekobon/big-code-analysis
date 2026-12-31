@@ -59,8 +59,9 @@ Members inherit workspace pins. The `tree-sitter-language` shim stays caret-rang
 ## Verify implementation work
 
 Follow [validation](docs/development/validation.md) before editing. Run focused tests during
-implementation, refresh required artifacts, run triggered extra checks and run `make pre-commit`
-on the integrated result. Require a single `BCA_GATE: pass` on an unchanged candidate. Report
+implementation, refresh required artifacts and run triggered extra checks. Use `make verify` on
+the integrated working candidate. Use `make pre-commit` when in-place fixes are appropriate.
+Require a single `BCA_GATE: pass` on an unchanged candidate. Report
 failures, incomplete runs and skipped stages. Use canonical suppression names (`nexits`, never `exit`).
 Hook feedback and `make self-scan` follow this policy.
 

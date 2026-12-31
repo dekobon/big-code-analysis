@@ -15,7 +15,6 @@ clap_mangen = "0.3"
 big-code-analysis-cli = { path = "../big-code-analysis-cli" }
 big-code-analysis-web = { path = "../big-code-analysis-web" }
 
-[dev-dependencies]
 tempfile.workspace = true
 
 [lints]

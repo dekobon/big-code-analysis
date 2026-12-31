@@ -32,8 +32,9 @@ and stop on ambiguous overlap.
 
 Keep the checkout, index, branches, persistent memory and external records unchanged. Use inspection
 alone for a strict read-only request. When verification is allowed, test the selected candidate with
-isolated outputs. Use a matching isolated copy for checks that can change files, including the full
-gate. If unavailable, describe the unverified behavior. Compare final state with initial state.
+isolated outputs. `make verify` creates a disposable copy of the working candidate. For staged or
+historical checks, first obtain an isolated copy matching that selection. If unavailable, describe
+the unverified behavior. Compare final state with initial state.
 
 Rank findings by impact. Give location, trigger, consequence, evidence and suggested correction.
 Combine duplicates, distinguish pre-existing problems and flag uncertainty. Report revision,

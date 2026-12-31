@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """Tests for check-manpage-drift.py.
 
-The gate this exercises had gone green for two years over the one state
-it most needed to catch — a man page ``cargo xtask`` had just written
-and nobody had committed (#1249). A gate that silently stops gating
-looks exactly like a clean tree, which is why every direction it claims
-to cover is pinned here against a scratch repository.
+The rendered-content check can pass for an untracked page that would
+never ship. Exercise the complementary Git check on a scratch repository.
 
 The table below is the measured behaviour of the three candidate git
 mechanisms; the tests are that table, and swapping the implementation
@@ -22,11 +19,8 @@ tracked page deleted         fail       pass                fail
 page removed from index      **pass**   fail                fail
 ===========================  =========  ==================  ===========
 
-There is deliberately **no** smoke test against the real repository.
-``man/*.1`` is rewritten in place by the ``_pc-manpages`` stage, which
-``make pre-commit`` runs concurrently with this test's own stage, so an
-assertion about the real tree's cleanliness would be a race rather than
-an invariant.
+The fixtures exercise Git index membership independently of xtask's
+rendered-content checks and of any local edits in the real checkout.
 
 Run with:
     python3 -m unittest -q utils/check-manpage-drift-test.py

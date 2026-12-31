@@ -27,6 +27,7 @@ Review the combined diff, address findings and inspect generated changes before 
 - Regenerate changed baseline records in either direction with `make self-scan-write-baseline-headroom`.
   Inspect the diff. Regenerate conflicts instead of merging baseline entries by hand.
 - For help or about text run `cargo xtask` and include regenerated `man/` pages.
+  `make manpages-check` verifies rendered output and index membership without editing the pages.
 - Review the [change entries](../../changes/README.md) with `cargo xtask changes preview`.
   `make check-changes` checks entries and receipts. Use `cargo xtask changes validate --base <ref>`
   for historical integrity against a trusted revision.
@@ -45,13 +46,15 @@ Review the combined diff, address findings and inspect generated changes before 
 ## Verify the final candidate
 
 Keep the candidate fixed. Record the revision, index, working diff, untracked contents and submodule
-state. Protect unrelated work from automatic formatting. Use an isolated matching copy if necessary.
-Run `make pre-commit` on the integrated candidate with no competing workspace builds. Capture both
-streams in a [unique log](../conventions/repository.md#scratch). Read the single terminal
+state. Use `make verify` for [source-preserving validation](../decisions/source-preserving-validation.md).
+It runs the local `make ci` checks on the current working files. For index-only or historical
+review use a matching candidate or report the limitation. Use `make pre-commit` when in-place formatting
+is appropriate. Avoid competing workspace builds. Capture both streams in a
+[unique log](../conventions/repository.md#scratch). Read the single terminal
 `BCA_GATE:` line. A missing or ambiguous verdict is incomplete. On failure inspect the named stage.
 Report conditional skips separately even on success.
 
-Compare contents afterward. [Ruff](https://docs.astral.sh/ruff/) can format and fix Python files.
+Compare contents afterward. During `make pre-commit`, [Ruff](https://docs.astral.sh/ruff/) can fix Python files.
 Review any edits, repeat affected checks and obtain a passing gate on the unchanged result.
 Stop and report unexpected edits or repeated drift. If Make is unavailable, use the contributor
 fallback and name the omitted stages. Report the exact candidate, results, skips and residual risks.

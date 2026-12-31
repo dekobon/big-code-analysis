@@ -1445,18 +1445,8 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Regenerate man pages
-        run: cargo xtask
-      # Fails on every direction the regenerated tree can differ from
-      # the committed one — modified, deleted, *and* added pages. The
-      # added direction needs `git ls-files --others`: the page xtask
-      # writes for a brand-new subcommand is untracked, and `git diff`
-      # alone passed green over it until #1249. The check lives in the
-      # script rather than inline here so this step and
-      # `make manpages-check` cannot drift apart; the `::error::`
-      # annotation is emitted by the script when GITHUB_ACTIONS is set.
-      - name: Verify no drift
-        run: python3 utils/check-manpage-drift.py
+      - name: Check rendered man pages and index membership
+        run: make manpages-check
 
   # Single required status check for branch protection — depends on
   # every gating job. Passing this one check guarantees the full matrix

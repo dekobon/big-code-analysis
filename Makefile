@@ -93,6 +93,7 @@ TEST_CMD       = $(if $(NEXTEST),$(NEXTEST) nextest run --workspace --all-featur
 .PHONY: plugin-test _pc-plugin-test _ci-plugin-test
 .PHONY: check-agent-instructions _pc-check-agent-instructions _ci-check-agent-instructions
 .PHONY: check-changes _pc-check-changes _ci-check-changes
+.PHONY: manpages manpages-check verify verify-test _pc-verify-test _ci-verify-test
 .PHONY: check-cpp-scanner check-cpp-scanner-test
 .PHONY: check-cpp-scanner-behavior-test _pc-check-cpp-scanner-behavior-test _ci-check-cpp-scanner-behavior-test
 
@@ -255,7 +256,7 @@ help:
 	@echo "Combined targets:"
 	@echo "  all                                  Check, test, build release"
 	@echo "  pre-commit                           Verify formatting, lint, test (recommended before commit)"
-	@echo "  ci                                   Validate formatting, lint, test (no auto-fix)"
+	@echo "  ci / verify                          Run CI checks in place / on a disposable copy"
 	@echo ""
 	@echo "Release engineering:"
 	@echo "  release-check                        Pre-tag gate: deny + about + CHANGELOG (VERSION=x.y.z)"
@@ -690,38 +691,19 @@ grammar-marker-sync-test:
 	@(cd $(BASE_DIR) && python3 -m unittest -q utils/check-grammar-marker-sync-test.py)
 
 # Regenerate the man pages under `man/` from the live clap schema.
-# Auto-fix flavour: `cargo xtask` rewrites every `.1` file so a
-# subsequent `git diff --exit-code -- man/` is clean. Used by
-# `_pc-manpages` so contributors can stage the regenerated output.
+# Explicit generation is the only target that writes or removes pages.
 manpages:
 	@echo "Regenerating man pages from clap schema..."
 	@cargo xtask
 
-# Regenerate-then-assert-clean drift gate. Like the CI `manpage`
-# job in `.github/workflows/ci.yml`, this recipe runs `cargo xtask`
-# (which rewrites `man/*.1` in place — the same side effect CI
-# accepts on its ephemeral runners) and then fails if the resulting
-# tree differs from what is committed — modified, deleted, *and*
-# added pages (#1249; `git diff` alone cannot see an untracked new
-# page). Used by `_ci-manpages` and `_pc-manpages`. Locally,
-# contributors with hand-edited `.1` files will see those edits
-# overwritten; man pages are generated artifacts and should not be
-# hand-edited.
-#
-# The assertion itself lives in `utils/check-manpage-drift.py`, which
-# the CI job's "Verify no drift" step calls too, so the two sites
-# cannot drift apart. Its self-tests are `check-manpage-drift-test`.
+# Compare rendered bytes and exact names, then verify index membership.
+# A correct but untracked new page would otherwise never ship.
 manpages-check:
 	@echo "Checking man pages match clap schema..."
-	@cargo xtask
+	@cargo run --locked -p xtask -- manpages --check
 	@python3 $(BASE_DIR)utils/check-manpage-drift.py
 
-# Self-tests for the man-page drift gate. Kept separate from
-# `manpages-check` (matching the check-versions-test pattern) so the
-# gate stays a regenerate-then-assert pair and the test failures get
-# their own clean parallel-arm output in the pre-commit/CI DAG. The
-# tests run against scratch repositories only — never the real `man/`,
-# which `_pc-manpages` rewrites concurrently.
+# The index and ignored-page tests run against scratch repositories.
 check-manpage-drift-test:
 	@echo "Running manpage-drift self-tests..."
 	@(cd $(BASE_DIR) && python3 -m unittest -q utils/check-manpage-drift-test.py)
@@ -1983,8 +1965,8 @@ book-deploy:
 # ---------------------------------------------------------------------------
 all: check test build-release
 
-# `pre-commit` and `ci` delegate their real work to the `_pc-all` /
-# `_ci-all` aggregates below and run it under utils/gate-status.sh, which
+# `pre-commit` and `ci` run `_pc-all` and `_ci-all` in place; `verify`
+# runs `_ci-all` in scratch space. Each uses utils/gate-status.sh, which
 # ends the log with exactly one `BCA_GATE: pass` / `BCA_GATE: fail
 # (stage=…)` line (#1172). It replaces the old prose "Pre-commit checks
 # passed", which existed only on the success path — a failing run had no
@@ -2000,12 +1982,18 @@ all: check test build-release
 pre-commit:
 	@bash $(BASE_DIR)utils/gate-status.sh pre-commit $(MAKE) _pc-all
 
+verify:
+	@bash $(BASE_DIR)utils/gate-status.sh verify python3 -IB $(BASE_DIR)utils/verify.py "$(MAKE)"
+
+verify-test:
+	@python3 -IB $(BASE_DIR)utils/verify-test.py
+
 ci:
 	@bash $(BASE_DIR)utils/gate-status.sh ci $(MAKE) _ci-all
 
 _pc-all:
 	$(MAKE) -j --output-sync=target \
-	  _pc-test _pc-plugin-test _pc-check-agent-instructions _pc-check-changes \
+	  _pc-test _pc-plugin-test _pc-check-agent-instructions _pc-check-changes _pc-verify-test \
 	  _pc-check-cpp-scanner-behavior-test \
 	  _pc-shellcheck _pc-markdown-lint _pc-toml-lint _pc-makefile-check \
 	  _pc-actionlint _pc-snapshot-anchors _pc-snapshot-anchors-test _pc-rustfmt-bail _pc-rustfmt-bail-test _pc-role-census _pc-role-census-test _pc-role-coverage _pc-role-coverage-test _pc-role-bypass _pc-role-bypass-test _pc-mutation-report-test _pc-mutation-workflow-test _pc-drift-common-test _pc-drift-oracle-test _pc-drift-compare-test _pc-recovery-oracle-test _pc-perturb-test _pc-fuzz-seeds-check _pc-fuzz-producers-anchors _pc-fuzz-producers-anchors-test _pc-check-release-features _pc-coverage-diff-test _pc-self-scan-bca-test _pc-grammar-marker-sync _pc-grammar-marker-sync-test _pc-check-versions _pc-check-versions-test _pc-check-grammar-crate-test _pc-check-excluded-manifests _pc-check-excluded-manifests-test _pc-check-ruff-lockstep _pc-check-ruff-lockstep-test _pc-check-rumdl-lockstep _pc-check-rumdl-lockstep-test _pc-check-publish-metadata _pc-check-publish-metadata-test _pc-check-manpage-assets _pc-check-manpage-drift-test _pc-check-diagnostic-prefix _pc-check-diagnostic-prefix-test _pc-check-layering _pc-check-layering-test _pc-check-doc-kinds _pc-check-doc-kinds-test _pc-check-feature-gates-test _pc-check-test-lang-gates _pc-check-test-lang-gates-test _pc-check-safety-doc-pin _pc-check-safety-doc-pin-test _pc-check-grammar-build-watch _pc-check-grammar-build-watch-test _pc-check-deny-manifests-test _pc-worktree-setup-test _pc-gate-status-test _pc-check-tools-test _pc-enums-check _pc-enums-codegen-drift _pc-enums-codegen-drift-test \
@@ -2016,7 +2004,7 @@ _pc-all:
 _ci-all:
 	$(MAKE) _ci-fmt-check
 	$(MAKE) -j --output-sync=target \
-	  _ci-cargo-pipeline _ci-plugin-test _ci-check-agent-instructions _ci-check-changes \
+	  _ci-cargo-pipeline _ci-plugin-test _ci-check-agent-instructions _ci-check-changes _ci-verify-test \
 	  _ci-check-cpp-scanner-behavior-test \
 	  _ci-shellcheck _ci-markdown-lint _ci-toml-lint _ci-makefile-check \
 	  _ci-actionlint _ci-snapshot-anchors _ci-snapshot-anchors-test _ci-rustfmt-bail _ci-rustfmt-bail-test _ci-role-census _ci-role-census-test _ci-role-coverage _ci-role-coverage-test _ci-role-bypass _ci-role-bypass-test _ci-mutation-report-test _ci-mutation-workflow-test _ci-drift-common-test _ci-drift-oracle-test _ci-drift-compare-test _ci-recovery-oracle-test _ci-perturb-test _ci-fuzz-seeds-check _ci-fuzz-producers-anchors _ci-fuzz-producers-anchors-test _ci-check-release-features _ci-coverage-diff-test _ci-self-scan-bca-test _ci-grammar-marker-sync _ci-grammar-marker-sync-test _ci-check-versions _ci-check-versions-test _ci-check-grammar-crate-test _ci-check-excluded-manifests _ci-check-excluded-manifests-test _ci-check-ruff-lockstep _ci-check-ruff-lockstep-test _ci-check-rumdl-lockstep _ci-check-rumdl-lockstep-test _ci-check-publish-metadata _ci-check-publish-metadata-test _ci-check-manpage-assets _ci-check-manpage-drift-test _ci-check-diagnostic-prefix _ci-check-diagnostic-prefix-test _ci-check-layering _ci-check-layering-test _ci-check-doc-kinds _ci-check-doc-kinds-test _ci-check-feature-gates-test _ci-check-test-lang-gates _ci-check-test-lang-gates-test _ci-check-safety-doc-pin _ci-check-safety-doc-pin-test _ci-check-grammar-build-watch _ci-check-grammar-build-watch-test _ci-check-deny-manifests-test _ci-worktree-setup-test _ci-gate-status-test _ci-check-tools-test _ci-enums-check _ci-enums-codegen-drift _ci-enums-codegen-drift-test \
@@ -2161,6 +2149,9 @@ _pc-check-agent-instructions: _pc-fmt
 
 _pc-check-changes: _pc-fmt
 	$(MAKE) check-changes
+
+_pc-verify-test: _pc-fmt
+	$(MAKE) verify-test
 
 _pc-markdown-lint: _pc-fmt
 	$(MAKE) markdown-lint
@@ -2472,6 +2463,9 @@ _ci-check-agent-instructions:
 _ci-check-changes:
 	$(MAKE) check-changes
 
+_ci-verify-test:
+	$(MAKE) verify-test
+
 _ci-markdown-lint:
 	$(MAKE) markdown-lint
 
@@ -2695,7 +2689,7 @@ _ci-py-lint:
 _ci-py-typecheck:
 	$(MAKE) py-typecheck
 
-_ci-py-test:
+_ci-py-test: _ci-cargo-pipeline
 	$(MAKE) py-test
 
 # Chain after _ci-py-test (see _pc-py-stubtest): both run `maturin

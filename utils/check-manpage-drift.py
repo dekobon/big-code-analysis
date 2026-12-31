@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """check-manpage-drift
 
-Assert the committed ``man/`` tree matches what ``cargo xtask`` just
-regenerated, in **all three** directions: modified, deleted, and added.
+Assert the checked pages are staged or committed, including new pages.
 
-This is the assertion half of the man-page drift gate. Callers run
-``cargo xtask`` first (it rewrites ``man/*.1`` in place and sweeps
-orphan pages), then run this script:
+Callers first run ``cargo xtask manpages --check`` to compare rendered
+bytes and names without writing the checkout, then run this script:
 
 * ``make manpages-check`` — the local / ``make pre-commit`` flavour.
 * the ``manpage`` job in ``.github/workflows/ci.yml``.
@@ -53,8 +51,8 @@ Note the "page removed from index" row: ``git rm --cached`` leaves the
 file on disk and untracked, so ``ls-files --others`` reports it and
 ``git diff`` does not. That is also the cheapest faithful reproduction
 of the added-page state for manual probing, because a fabricated
-``man/zz-probe.1`` does *not* work — ``xtask``'s ``sweep_orphans``
-deletes any unexpected ``.1`` before this script ever runs.
+``man/zz-probe.1`` fails the preceding rendered-name comparison before
+the Git check runs. Only explicit generation sweeps orphan pages.
 
 Two scoping decisions worth stating, because both are load-bearing:
 
@@ -194,24 +192,17 @@ def main() -> int:
         sys.stdout.write(diff)
         sys.stderr.write(
             "error: committed man pages drift from the clap schema\n"
-            "       The regenerated files are already in your working "
-            "tree — run 'git add man/'\n"
-            "       and commit them alongside the clap change.\n"
+            "       Review 'git diff -- man/', regenerate with 'cargo xtask' if needed,\n"
+            "       and include the pages alongside the clap change.\n"
         )
     if untracked:
         sys.stderr.write(
-            "error: newly generated man page(s) are not committed:\n"
+            "error: man page(s) are missing from the Git index:\n"
         )
         for path in untracked:
             sys.stderr.write(f"  {path}\n")
         sys.stderr.write(
-            "       'cargo xtask' writes one page per (sub)command, so a "
-            "new subcommand's\n"
-            "       page starts out untracked and 'git diff' cannot see "
-            "it. Run 'git add man/'\n"
-            "       and commit it alongside the clap change (or delete "
-            "the file if it is\n"
-            "       not a generated page).\n"
+            "       Review untracked pages and stage the generated ones with the CLI change.\n"
         )
 
     _annotate(
