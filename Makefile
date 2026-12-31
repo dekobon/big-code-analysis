@@ -92,6 +92,7 @@ TEST_CMD       = $(if $(NEXTEST),$(NEXTEST) nextest run --workspace --all-featur
 
 .PHONY: plugin-test _pc-plugin-test _ci-plugin-test
 .PHONY: check-agent-instructions _pc-check-agent-instructions _ci-check-agent-instructions
+.PHONY: check-changes _pc-check-changes _ci-check-changes
 .PHONY: check-cpp-scanner check-cpp-scanner-test
 .PHONY: check-cpp-scanner-behavior-test _pc-check-cpp-scanner-behavior-test _ci-check-cpp-scanner-behavior-test
 
@@ -258,7 +259,7 @@ help:
 	@echo ""
 	@echo "Release engineering:"
 	@echo "  release-check                        Pre-tag gate: deny + about + CHANGELOG (VERSION=x.y.z)"
-	@echo "  verify-changelog                     Verify CHANGELOG.md has section for VERSION=x.y.z"
+	@echo "  check-changes / verify-changelog     Check entries / verify committed release VERSION=x.y.z"
 	@echo "  pkg-deb-local                        Build .deb locally (host target, no CI matrix)"
 	@echo "  pkg-rpm-local                        Build .rpm locally (host target, no CI matrix)"
 	@echo ""
@@ -1012,6 +1013,10 @@ check-grammar-build-watch-test:
 check-deny-manifests-test:
 	@echo "Running check-deny-manifests self-tests..."
 	@(cd $(BASE_DIR) && MAKE="$(MAKE)" python3 -m unittest -q utils/check-deny-manifests-test.py)
+
+check-changes:
+	@python3 -I -B "$(BASE_DIR)utils/changes-test.py"
+	@python3 -I -B "$(BASE_DIR)utils/changes.py" validate
 
 check-agent-instructions:
 	@python3 -B "$(BASE_DIR)utils/check-agent-instructions-test.py"
@@ -1813,7 +1818,7 @@ udeps:
 # fan out safely.
 lint:
 	$(MAKE) -j --output-sync=target \
-	  _ci-clippy _ci-plugin-test _ci-check-agent-instructions \
+	  _ci-clippy _ci-plugin-test _ci-check-agent-instructions _ci-check-changes \
 	  _ci-check-cpp-scanner-behavior-test \
 	  _ci-shellcheck _ci-markdown-lint _ci-toml-lint _ci-makefile-check \
 	  _ci-actionlint _ci-snapshot-anchors _ci-snapshot-anchors-test _ci-rustfmt-bail _ci-rustfmt-bail-test _ci-role-census _ci-role-census-test _ci-role-coverage _ci-role-coverage-test _ci-role-bypass _ci-role-bypass-test _ci-mutation-report-test _ci-mutation-workflow-test _ci-drift-common-test _ci-drift-oracle-test _ci-drift-compare-test _ci-recovery-oracle-test _ci-perturb-test _ci-fuzz-seeds-check _ci-fuzz-producers-anchors _ci-fuzz-producers-anchors-test _ci-check-release-features _ci-coverage-diff-test _ci-self-scan-bca-test _ci-grammar-marker-sync _ci-grammar-marker-sync-test _ci-check-versions _ci-check-versions-test _ci-check-grammar-crate-test _ci-check-excluded-manifests _ci-check-excluded-manifests-test _ci-check-ruff-lockstep _ci-check-ruff-lockstep-test _ci-check-rumdl-lockstep _ci-check-rumdl-lockstep-test _ci-check-publish-metadata _ci-check-publish-metadata-test _ci-check-manpage-assets _ci-check-manpage-drift-test _ci-check-diagnostic-prefix _ci-check-diagnostic-prefix-test _ci-check-layering _ci-check-layering-test _ci-check-doc-kinds _ci-check-doc-kinds-test _ci-check-feature-gates-test _ci-check-test-lang-gates _ci-check-test-lang-gates-test _ci-check-safety-doc-pin _ci-check-safety-doc-pin-test _ci-check-grammar-build-watch _ci-check-grammar-build-watch-test _ci-check-deny-manifests-test _ci-worktree-setup-test _ci-gate-status-test _ci-check-tools-test _ci-enums-check _ci-enums-codegen-drift _ci-enums-codegen-drift-test
@@ -2000,7 +2005,7 @@ ci:
 
 _pc-all:
 	$(MAKE) -j --output-sync=target \
-	  _pc-test _pc-plugin-test _pc-check-agent-instructions \
+	  _pc-test _pc-plugin-test _pc-check-agent-instructions _pc-check-changes \
 	  _pc-check-cpp-scanner-behavior-test \
 	  _pc-shellcheck _pc-markdown-lint _pc-toml-lint _pc-makefile-check \
 	  _pc-actionlint _pc-snapshot-anchors _pc-snapshot-anchors-test _pc-rustfmt-bail _pc-rustfmt-bail-test _pc-role-census _pc-role-census-test _pc-role-coverage _pc-role-coverage-test _pc-role-bypass _pc-role-bypass-test _pc-mutation-report-test _pc-mutation-workflow-test _pc-drift-common-test _pc-drift-oracle-test _pc-drift-compare-test _pc-recovery-oracle-test _pc-perturb-test _pc-fuzz-seeds-check _pc-fuzz-producers-anchors _pc-fuzz-producers-anchors-test _pc-check-release-features _pc-coverage-diff-test _pc-self-scan-bca-test _pc-grammar-marker-sync _pc-grammar-marker-sync-test _pc-check-versions _pc-check-versions-test _pc-check-grammar-crate-test _pc-check-excluded-manifests _pc-check-excluded-manifests-test _pc-check-ruff-lockstep _pc-check-ruff-lockstep-test _pc-check-rumdl-lockstep _pc-check-rumdl-lockstep-test _pc-check-publish-metadata _pc-check-publish-metadata-test _pc-check-manpage-assets _pc-check-manpage-drift-test _pc-check-diagnostic-prefix _pc-check-diagnostic-prefix-test _pc-check-layering _pc-check-layering-test _pc-check-doc-kinds _pc-check-doc-kinds-test _pc-check-feature-gates-test _pc-check-test-lang-gates _pc-check-test-lang-gates-test _pc-check-safety-doc-pin _pc-check-safety-doc-pin-test _pc-check-grammar-build-watch _pc-check-grammar-build-watch-test _pc-check-deny-manifests-test _pc-worktree-setup-test _pc-gate-status-test _pc-check-tools-test _pc-enums-check _pc-enums-codegen-drift _pc-enums-codegen-drift-test \
@@ -2011,7 +2016,7 @@ _pc-all:
 _ci-all:
 	$(MAKE) _ci-fmt-check
 	$(MAKE) -j --output-sync=target \
-	  _ci-cargo-pipeline _ci-plugin-test _ci-check-agent-instructions \
+	  _ci-cargo-pipeline _ci-plugin-test _ci-check-agent-instructions _ci-check-changes \
 	  _ci-check-cpp-scanner-behavior-test \
 	  _ci-shellcheck _ci-markdown-lint _ci-toml-lint _ci-makefile-check \
 	  _ci-actionlint _ci-snapshot-anchors _ci-snapshot-anchors-test _ci-rustfmt-bail _ci-rustfmt-bail-test _ci-role-census _ci-role-census-test _ci-role-coverage _ci-role-coverage-test _ci-role-bypass _ci-role-bypass-test _ci-mutation-report-test _ci-mutation-workflow-test _ci-drift-common-test _ci-drift-oracle-test _ci-drift-compare-test _ci-recovery-oracle-test _ci-perturb-test _ci-fuzz-seeds-check _ci-fuzz-producers-anchors _ci-fuzz-producers-anchors-test _ci-check-release-features _ci-coverage-diff-test _ci-self-scan-bca-test _ci-grammar-marker-sync _ci-grammar-marker-sync-test _ci-check-versions _ci-check-versions-test _ci-check-grammar-crate-test _ci-check-excluded-manifests _ci-check-excluded-manifests-test _ci-check-ruff-lockstep _ci-check-ruff-lockstep-test _ci-check-rumdl-lockstep _ci-check-rumdl-lockstep-test _ci-check-publish-metadata _ci-check-publish-metadata-test _ci-check-manpage-assets _ci-check-manpage-drift-test _ci-check-diagnostic-prefix _ci-check-diagnostic-prefix-test _ci-check-layering _ci-check-layering-test _ci-check-doc-kinds _ci-check-doc-kinds-test _ci-check-feature-gates-test _ci-check-test-lang-gates _ci-check-test-lang-gates-test _ci-check-safety-doc-pin _ci-check-safety-doc-pin-test _ci-check-grammar-build-watch _ci-check-grammar-build-watch-test _ci-check-deny-manifests-test _ci-worktree-setup-test _ci-gate-status-test _ci-check-tools-test _ci-enums-check _ci-enums-codegen-drift _ci-enums-codegen-drift-test \
@@ -2153,6 +2158,9 @@ _pc-plugin-test: _pc-fmt
 
 _pc-check-agent-instructions: _pc-fmt
 	$(MAKE) check-agent-instructions
+
+_pc-check-changes: _pc-fmt
+	$(MAKE) check-changes
 
 _pc-markdown-lint: _pc-fmt
 	$(MAKE) markdown-lint
@@ -2461,6 +2469,9 @@ _ci-plugin-test:
 _ci-check-agent-instructions:
 	$(MAKE) check-agent-instructions
 
+_ci-check-changes:
+	$(MAKE) check-changes
+
 _ci-markdown-lint:
 	$(MAKE) markdown-lint
 
@@ -2731,19 +2742,13 @@ _ci-cargo-pipeline:
 GRAMMAR_LEAVES := tree-sitter-ccomment tree-sitter-mozcpp tree-sitter-mozjs \
                   tree-sitter-preproc tree-sitter-tcl
 
-# verify-changelog: confirm CHANGELOG.md has a `## [VERSION]` section.
-# Fixed-string match so dots in the version aren't treated as regex
-# wildcards. Mirrors the preflight check in release.yml.
+# Verify the committed release notes against the preparation commit's parent.
 verify-changelog:
 	@if [ -z "$(VERSION)" ]; then \
 	  echo "ERROR: VERSION not set. Usage: make verify-changelog VERSION=0.1.0"; \
 	  exit 1; \
 	fi
-	@if ! grep -Fq "## [$(VERSION)]" CHANGELOG.md; then \
-	  echo "ERROR: CHANGELOG.md has no section for [$(VERSION)]"; \
-	  exit 1; \
-	fi
-	@echo "CHANGELOG.md contains section for [$(VERSION)]"
+	@python3 -I -B "$(BASE_DIR)utils/changes.py" verify-release "$(VERSION)"
 
 # release-check: full pre-tag gate. cargo-deny enforces the license /
 # advisory / source allowlists against every tracked Cargo.lock, through

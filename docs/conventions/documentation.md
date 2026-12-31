@@ -256,15 +256,13 @@ published `2.x` library with a written stability contract in
 and SemVer discipline lives in [`AGENTS.md`](../../AGENTS.md). The
 rules that matter most for prose:
 
-- New entries go under `## [Unreleased]` at the top; never invent a
-  version number. Release prep is the only step that moves accumulated
-  entries into a dated, versioned section.
+- Write a [change entry](../../changes/README.md) for each user-visible change.
+  The release coordinator generates dated sections and receipts.
 - Add the entry in the same commit as the change, not as a later
   sweep. A changelog assembled after the fact misses the *why* and
   drifts from what shipped.
-- One line per change, factual, terse, past tense, written for a user
-  of the library. Describe the observable change, not the
-  implementation.
+- Write concise, factual paragraphs in the past tense. Describe what users observe.
+  Preserve qualifications, links, compatibility details and known metric drift.
 - Mark a source-level break **(breaking)**; per `STABILITY.md`, such
   changes are deferred to the next major bump.
 

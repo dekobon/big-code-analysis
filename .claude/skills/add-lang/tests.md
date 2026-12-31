@@ -288,14 +288,13 @@ Edits to the book are not blocked on the Japanese translation
 (`big-code-analysis-book/po/ja.po`); changed paragraphs fall back to
 English until someone runs `make book-po-update`.
 
-### 6b: Update CHANGELOG
+### 6b: Record the addition
 
-`CHANGELOG.md` is present at the repo root and used. A new language
-warrants its own entry — do not consolidate into a batch-fix line.
-Append under `Added` within the `## [Unreleased]` section:
+Give the language its own [entry](../../../changes/README.md). Include documentation support and
+any changes to existing metric values. Substitute the language and extension:
 
-```markdown
-- Support for <LangName> source files (`.<ext>`).
+```bash
+cargo xtask changes new language-name added 'Added support for <LangName> source files (`.<ext>`).' --impact additive
 ```
 
 ### 6c: Skip README counts

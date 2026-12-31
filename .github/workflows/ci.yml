@@ -849,6 +849,14 @@ jobs:
           check-latest: true
       - name: make lint
         run: make lint
+      - name: Protect released entries and changelog history
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$BASE_SHA"
+          python3 -I -B utils/changes.py validate --base "$BASE_SHA"
       # Defensive: `make lint` invokes the snapshot-anchors recipe, but
       # `make lint`'s file-finding helpers depend on a glob fix tracked
       # under #160; until that lands, run the snapshot-anchor gate

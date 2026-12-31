@@ -19,11 +19,12 @@ arguments. `--sequential` forces one issue at a time. For a planning request sto
    ownership, dirty state and completed fixes against the current base. Stop on unexplained changes.
    Without integration authority work locally in sequence. Never discard pre-existing or failed work.
 4. Use the [issue fix procedure](../fix-issue/SKILL.md) per issue. Workers return targeted evidence,
-   proposed changelog text and residual risks. The coordinator owns shared outputs and tracker updates.
+   independent [entry paths](../../../changes/README.md) and residual risks. The coordinator owns
+   shared outputs and tracker updates.
    Review each diff before integration. Check dependent paths after each group. On failure, preserve
    the candidate, isolate the first failing change, and defer its dependents. Continue independent work
    only on a known good base. Never merge partial or unverified results.
-5. Consolidate changelog entries and generated evidence with the corresponding fixes. Review the
-   combined change for interactions and follow [final verification](../../../docs/development/validation.md).
+5. Check `cargo xtask changes preview` for omissions and duplicates. Leave entries with their fixes.
+   Review interactions and follow [final verification](../../../docs/development/validation.md).
    Report each issue's result, evidence, outstanding work, retained branches and worktrees. Only update
    requested issues after integrated verification; leave publication to separate authorization.

@@ -25,6 +25,10 @@ vendored grammars, MSRV policy, one-time setup, and
 Before tagging, on `main`:
 
 - [ ] All intended changes are merged and CI is green.
+- [ ] Freeze the clean source revision before editing versions. Follow the
+      [change-entry procedure](changes/README.md) to check the preview, compatibility declarations
+      and deferred proposals. Run `cargo xtask changes prepare X.Y.Z` on that revision. Review the
+      receipt in `changes/releases/`, the rendered notes and comparison links.
 - [ ] If this release publishes a crate for the first time, the
       pre-tag steps in
       [Adding a publishable crate](#adding-a-publishable-crate) are
@@ -37,8 +41,7 @@ Before tagging, on `main`:
       after a fresh `cargo xtask` must be empty.
 - [ ] `CHANGELOG.md` has a `## [x.y.z]` section with the release
       notes. The header must match the tag exactly, minus the
-      leading `v`. Move entries out of `## [Unreleased]` into the
-      new section.
+      leading `v`. Keep the Unreleased pointer and the individual entry files intact.
 - [ ] Reader-facing documentation pins read the new version per the
       release-prep category of
       [Version strings in documentation](#version-strings-in-documentation),
@@ -61,8 +64,9 @@ Before tagging, on `main`:
 
 Then commit, gate, and tag, in that order:
 
-1. **Commit** the release-prep changes. This is the last commit on
-   `main` before the tag.
+1. **Commit** the receipt, changelog and other release-prep changes together as a single
+   direct child of the frozen source. This is the last commit on `main` before the tag.
+   Changes to the implementation require a new cutoff and regenerated release files.
 2. **Run `make release-check VERSION=x.y.z`.** This is the pre-tag
    gate: license and advisory policy, the two `THIRD-PARTY-LICENSES`
    renders, a real `cargo publish --dry-run` of the five vendored
@@ -120,6 +124,10 @@ Pre-release tags match `vX.Y.Z-<suffix>` where `<suffix>` is
 **Do not use dotted forms like `v1.2.0-rc.1`**: Alpine's
 [abuild](https://wiki.alpinelinux.org/wiki/Creating_an_Alpine_package)
 grammar rejects dots in the pre-release suffix.
+
+Prepare the exact suffixed version and commit its receipt as for a stable release. These entries
+remain eligible for the next stable release. Rehearse on a disposable release branch if the
+pre-release section should stay out of mainline history.
 
 The preflight classifier sets `prerelease=true` for any suffix, which:
 
@@ -392,7 +400,7 @@ and must be listed in the entry that introduces it.
 
 [stability]: ./STABILITY.md
 
-Commit the version bump together with the changelog move (see the
+Commit the version bump together with the receipt and rendered changelog (see the
 [Pre-release checklist](#pre-release-checklist)) so the release-prep
 commit is a single, self-contained change:
 
@@ -435,7 +443,7 @@ safe:
 | `big-code-analysis-book/src/library/quick-start.md` | the `[dependencies]` example |
 | `big-code-analysis-book/src/library/cargo-features.md` | both `[dependencies]` examples |
 | `tree-sitter-<lang>/bindings/rust/README.md` (5 files) | the `bca-tree-sitter-<lang> = "X.Y"` install snippet |
-| `CHANGELOG.md` | `## [Unreleased]` entries move into `## [X.Y.Z]` (see the [Pre-release checklist](#pre-release-checklist)) |
+| `CHANGELOG.md`, `changes/releases/X.Y.Z.json` | Generate the dated section and receipt before editing versions (see the [Pre-release checklist](#pre-release-checklist)). |
 
 Optionally refresh the sample REST responses in
 `big-code-analysis-book/src/commands/rest.md` (`"server"`,
@@ -623,7 +631,7 @@ from that release's tagged commit.
 
 One push of a `v*` tag runs this end-to-end:
 
-1. **preflight**: validates the tag, checks that the tag version
+1. **preflight**: validates the tag and release receipt against the source parent, checks that the tag version
    matches the `big-code-analysis-cli` version `cargo metadata`
    reports (every crate inherits it from `[workspace.package]
    version`), confirms `minisign.pub` is not a placeholder, runs
@@ -846,8 +854,11 @@ drift. A version bump touches:
 7. The man pages (re-run `cargo run -p xtask`).
 8. The SARIF tool-version snapshots (re-run `cargo insta test` and
    accept).
-9. A new `## [<new>]` section in `CHANGELOG.md` (the unreleased
-   block is collapsed into it at release time).
+9. The generated `## [<new>]` section in `CHANGELOG.md` and its matching release receipt
+   (release preparation only).
+10. Version pins in `big-code-analysis-ast/src/langs.rs`, `.role-coverage-baseline.txt` and
+    `.role-coverage-observed.txt`, plus all affected excluded `Cargo.lock` files. Keep these
+    changes limited to replacing the previous workspace version with the release version.
 
 Run `./utils/check-versions.py` (also wired into `make pre-commit` and
 the `lint` job in `.github/workflows/ci.yml`) after editing to
@@ -886,7 +897,7 @@ Rationale:
 Bumping MSRV is a deliberate workspace-wide change: update
 `[workspace.package] rust-version`, the CI matrix, and any clippy
 `msrv` directives in lockstep (plus `rust-toolchain.toml` once it
-lands). Note the bump in the CHANGELOG under `### Changed`.
+lands). Create a `changed` entry with `--impact msrv` and the `**(breaking)**` marker.
 
 ## Prerequisites (one-time setup)
 

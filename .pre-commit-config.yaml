@@ -62,6 +62,14 @@ repos:
         entry: cargo test
         pass_filenames: false
 
+      - id: check-changes
+        name: Permanent change entries and release history
+        language: system
+        # Removing a released entry can be the only staged change.
+        always_run: true
+        entry: python3 -I -B utils/changes.py validate --hook
+        pass_filenames: false
+
       - id: check-agent-instructions
         name: Agent instructions and historical lesson links
         language: system

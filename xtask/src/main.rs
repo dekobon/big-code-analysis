@@ -6,6 +6,7 @@
 //! `utils/check-manpage-drift.py` — modified, deleted, *and* newly
 //! added pages — so adding a flag or a subcommand without re-running
 //! `cargo xtask` and committing the result fails the manpage job.
+//! `cargo xtask changes` delegates to the same tool used by hooks and release CI.
 #![allow(missing_docs)]
 #![allow(clippy::pedantic)]
 // Production-only `unwrap()` ban. See `[workspace.lints.clippy]` in the
@@ -31,9 +32,21 @@ fn main() -> ExitCode {
     // man-page generation.
     match args.next().as_deref().map(OsStr::to_str) {
         None => run_manpages(&workspace_root).map_or_else(io_exit, |()| ExitCode::SUCCESS),
+        Some(Some("changes")) => std::process::Command::new("python3")
+            .args(["-I", "-B"])
+            .arg(workspace_root.join("utils/changes.py"))
+            .args(args)
+            .status()
+            .map_or_else(io_exit, |status| {
+                if status.success() {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                }
+            }),
         Some(other) => {
             let label = other.unwrap_or("<non-utf8>");
-            eprintln!("xtask: unknown subcommand `{label}` (expected none)");
+            eprintln!("xtask: unknown subcommand `{label}` (expected `changes` or no arguments)");
             ExitCode::from(2)
         }
     }

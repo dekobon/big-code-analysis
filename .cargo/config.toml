@@ -8,4 +8,5 @@
 # `cargo xtask` regenerates man pages under `man/` from the live clap
 # definitions of `bca` and `bca-web`. CI gates committed pages against
 # its output (see `.github/workflows/ci.yml` job `manpage`).
+# `cargo xtask changes` manages independent changelog entries.
 xtask = "run --package xtask --"

@@ -45,7 +45,8 @@ Follow [tracker rules](../conventions/repository.md#tracker) for separately requ
 
 1. Keep small tasks local. Delegate only when authorized. The coordinator owns contracts, manifests,
    lockfiles, shared registration, generated outputs, integration and release decisions. Assign
-   exclusive paths, including tests and documentation. Serialize shared changes.
+   exclusive paths, including tests, documentation and independent [change entries](../../changes/README.md).
+   Workers return entry paths. The coordinator checks the combined preview. Serialize shared changes.
 2. Follow [isolation](agent_isolation.md) before launch. Give each worker the objective, root, branch,
    full base revision, paths, exclusions, contracts, checks and acceptance cases. Workers cannot
    delegate, publish or manage branches. Stop on a scope or checkout mismatch.

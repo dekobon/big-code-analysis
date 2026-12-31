@@ -19,7 +19,8 @@ OpenCode. Keep project policy here and in the linked guides. A personal `CLAUDE.
 - Keep small tasks local. Delegate only when authorized, with explicit ownership. Workers never
   delegate. Follow the [agent workflow](docs/development/agent-workflow.md) before delegation.
 - Protect [stable public interfaces](STABILITY.md). Enumerate callers before signature changes.
-  Record user-visible changes under `## [Unreleased]` in `CHANGELOG.md` in the same change.
+  Add a [change entry](changes/README.md) with each user-visible change. Use
+  `cargo xtask changes new <slug> <category> <text>`. Only release preparation edits `CHANGELOG.md`.
   Mark source breaks **(breaking)** and defer them to the next major.
 - Fix mirrored language defects across affected siblings. Dump each grammar's construct. Prove
   regression tests fail before the fix and cover each affected language. Never rewrite a test file

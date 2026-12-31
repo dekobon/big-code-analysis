@@ -407,10 +407,10 @@ full wipe of both cargo `target/` and Python state, run
   tests on its own where practical.
 - When fixing a bug, add a regression test that would catch the exact
   bug if reintroduced.
-- For user-visible changes (API additions, behaviour changes, bug
-  fixes), add an entry to [`CHANGELOG.md`](CHANGELOG.md) under
-  `## [Unreleased]`. Refactors, docs-only, and CI changes don't need a
-  changelog entry.
+- For user-visible changes, use `cargo xtask changes new <slug> <category> <text>` and commit the
+  [entry](changes/README.md) with your change. Declare compatibility impacts and describe metric
+  drift. Run `make check-changes`. Only release preparation edits `CHANGELOG.md`.
+  Internal refactors, docs-only and CI changes need no entry.
 - Open the pull request against `main`. Link the issue with
   `Fixes #NNN` in the PR body.
 

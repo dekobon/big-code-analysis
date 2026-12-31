@@ -9,8 +9,9 @@ Use optional hint text to narrow the investigation. Follow the [record guide](..
 
 1. Use the requested range or the latest relevant change under `docs/lessons/` and the legacy index.
    Distinguish migrations from substantive updates. State the boundary and any missing history.
-2. Inspect relevant commits, tests, changelog and available issue or pull request evidence. Trace the
-   failure to its mechanism. Search existing records by construct, symptom, issue and cause. Read only
+2. Inspect relevant commits, tests, [pending entries](../../../changes/README.md), release notes
+   and available issue or pull request evidence. Trace the failure to its mechanism.
+   Search existing records by construct, symptom, issue and cause. Read only
    matching entries. Ignore routine changes, speculative advice and already covered incidents.
 3. Report candidates with evidence, recurrence risk, verification and proposed placement. Distinguish
    a new mechanism from additional evidence for an existing lesson. A review stops here.

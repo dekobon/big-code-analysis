@@ -399,8 +399,7 @@ Where each piece goes:
   "Source-documentation measurements").
 - **Book and changelog**: the row in
   `big-code-analysis-book/src/languages.md` ("Documentation profiles")
-  and the unreleased "Source documentation extraction" entry of
-  `CHANGELOG.md`.
+  and the new language's [change entry](../../../changes/README.md).
 
 Gates that then run: `make check-layering` (no lower layer names
 `documentation`), `make check-doc-kinds`, `make role-bypass`, the

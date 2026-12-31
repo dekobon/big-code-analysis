@@ -12,7 +12,8 @@ description: Investigate and implement a requested GitHub issue fix, test it and
    risks and edge cases. Write a regression that fails for the intended reason. Fix every affected
    sibling within scope. Preserve compatibility and test the real interface with freshly built binaries.
 3. Review the diff for correctness, complexity, unintended behavior and test gaps. Address findings,
-   update affected documentation and changelog, and inspect generated evidence. Follow the
+   update documentation and add a [change entry](../../../changes/README.md) for visible effects.
+   Inspect generated evidence. Follow the
    [verification procedure](../../../docs/development/validation.md), using worker checks when delegated.
 4. Report the exact result for each acceptance criterion, checks, omissions and remaining risks.
    Commit, publish or [update the issue](../../../docs/conventions/repository.md#tracker) only as

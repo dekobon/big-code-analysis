@@ -27,6 +27,9 @@ Review the combined diff, address findings and inspect generated changes before 
 - Regenerate changed baseline records in either direction with `make self-scan-write-baseline-headroom`.
   Inspect the diff. Regenerate conflicts instead of merging baseline entries by hand.
 - For help or about text run `cargo xtask` and include regenerated `man/` pages.
+- Review the [change entries](../../changes/README.md) with `cargo xtask changes preview`.
+  `make check-changes` checks entries and receipts. Use `cargo xtask changes validate --base <ref>`
+  for historical integrity against a trusted revision.
 
 ## Select every applicable extra check
 
