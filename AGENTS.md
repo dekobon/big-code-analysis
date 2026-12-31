@@ -18,9 +18,11 @@ OpenCode. Keep project policy here and in the linked guides. A personal `CLAUDE.
   requests) always requires explicit instruction. Keep private targets and credentials out of artifacts.
 - Keep small tasks local. Delegate only when authorized, with explicit ownership. Workers never
   delegate. Follow the [agent workflow](docs/development/agent-workflow.md) before delegation.
+  Reconcile the [handoff](docs/development/agent-workflow.md#handoff) before resuming interrupted work.
 - Protect [stable public interfaces](STABILITY.md). Enumerate callers before signature changes.
   Add a [change entry](changes/README.md) with each user-visible change. Use
-  `cargo xtask changes new <slug> <category> <text>`. Only release preparation edits `CHANGELOG.md`.
+  `cargo xtask changes new <slug> <category> <text>` and check `cargo xtask changes preview`.
+  Only release preparation edits `CHANGELOG.md`.
   Mark source breaks **(breaking)** and defer them to the next major.
 - Fix mirrored language defects across affected siblings. Dump each grammar's construct. Prove
   regression tests fail before the fix and cover each affected language. Never rewrite a test file
@@ -48,10 +50,11 @@ by failure mechanism. Use the [skill catalog](docs/development/agent-workflow.md
 | Fuzzing | [Fuzzing guide](docs/development/fuzzing.md), running locally and definition of done |
 | Thresholds, `bca.toml` or `.bca-baseline.toml` | [Contributor guide](CONTRIBUTING.md) “Metric baseline”, [freshness](docs/development/baseline_freshness.md), [threshold recipe](big-code-analysis-book/src/recipes/thresholds.md) |
 | Bindings, `uv.lock`, ruff | [Contributor guide](CONTRIBUTING.md) “Python bindings” |
-| Language addition or grammar bump | [add-lang](.claude/skills/add-lang/SKILL.md) and [developer book](big-code-analysis-book/src/developers/) |
+| Language addition or grammar bump | [add-lang](.claude/skills/add-lang/SKILL.md) and [developer book](big-code-analysis-book/src/developers/). Regenerate enums, inspect aliases, check parity and corpus results, then run the final gate. |
+| Release notes for a version | [Release checklist](RELEASING.md) and [entry guide](changes/README.md). Freeze the source, review eligibility, then `cargo xtask changes prepare <version>` writes both receipt and notes. Stop before commit unless authorized. |
 | Prose | [doc-author](.claude/skills/doc-author/SKILL.md), [writing conventions](docs/conventions/documentation.md). Keep `README.ja.md` in step with `README.md`. |
 | Git operations, tracker, measurements or shell scripts | [Repository operations](docs/conventions/repository.md) |
-| Review or audit | [Scope and reporting](docs/development/agent-workflow.md#scope) |
+| Review or audit | [Scope and reporting](docs/development/agent-workflow.md#scope). For diffs and named commits use the project [review](.claude/skills/review/SKILL.md) unless the user specifies another workflow. |
 
 Keep grammar crates and the `tree-sitter` runtime pinned `=X.Y.Z` in root and excluded manifests.
 Members inherit workspace pins. The `tree-sitter-language` shim stays caret-ranged. Isolate bumps.

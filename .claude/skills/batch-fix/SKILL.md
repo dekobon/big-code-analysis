@@ -15,8 +15,8 @@ arguments. `--sequential` forces one issue at a time. For a planning request sto
    crate, language dispatch, contracts, generated files or underlying behavior. Treat cross-language
    changes as a single unit. Report the order, reasons and excluded issues.
 3. Follow the [agent workflow](../../../docs/development/agent-workflow.md). For authorized integration,
-   start from a verified clean base on a fresh integration branch. On resume verify recorded commits,
-   ownership, dirty state and completed fixes against the current base. Stop on unexplained changes.
+   start from a verified clean base on a fresh integration branch. On resume reconcile the
+   [handoff](../../../docs/development/agent-workflow.md#handoff) before any writes. Stop on unexplained changes.
    Without integration authority work locally in sequence. Never discard pre-existing or failed work.
 4. Use the [issue fix procedure](../fix-issue/SKILL.md) per issue. Workers return targeted evidence,
    independent [entry paths](../../../changes/README.md) and residual risks. The coordinator owns

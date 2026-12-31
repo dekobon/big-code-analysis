@@ -56,6 +56,14 @@ class Instructions(unittest.TestCase):
         self.skill.write_text(self.skill.read_text() + "[missing](missing.md)\n")
         self.fails("missing.md")
 
+    def test_evaluation_guide_requires_its_scenario_file(self):
+        guide = self.root / "tests/agent-instructions/README.md"
+        guide.parent.mkdir(parents=True)
+        guide.write_text("[Scenario definitions](scenarios.toml)\n")
+        self.fails("scenarios.toml")
+        guide.with_name("scenarios.toml").write_text("[test]\n")
+        self.assertEqual(list(check(self.root, 1)), [])
+
     def test_untracked_phase_cannot_satisfy_a_staged_link(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")

@@ -138,6 +138,7 @@ def check(root, count=122, *, hook=False):
         root / "docs/development/validation.md",
         *skills.rglob("*.md"),
         *(root / "docs/conventions").glob("*.md"),
+        *(root / "tests/agent-instructions").glob("*.md"),
     ]
     for path in paths:
         if tracked is None or path in tracked:

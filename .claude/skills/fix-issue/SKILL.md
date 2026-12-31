@@ -1,6 +1,6 @@
 ---
 name: fix-issue
-description: Investigate and implement a requested GitHub issue fix, test it and report verification.
+description: Fix a specific numbered GitHub issue, test it and report verification. Requires an issue number.
 ---
 
 # fix-issue

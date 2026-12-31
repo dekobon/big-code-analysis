@@ -5,7 +5,20 @@ description: Add a tree-sitter language or update a grammar pin through registra
 
 # add-lang
 
-## Arguments
+## Update an existing grammar
+
+Identify the existing language and requested grammar version. Skip new-language registration and
+collision checks. Keep the bump separate from unrelated edits. For each step report the evidence:
+
+1. Update the exact workspace and excluded pins, affected locks and registration version.
+2. Regenerate enums using [the generator](registration.md) and inspect the diff. Dump affected
+   constructs before and after. Check alias variants, role coverage and sibling dispatch.
+3. Run affected language tests, cross-language parity and corpus comparisons. Explain metric drift
+   in the change entry and review changed snapshots. Apply all triggered [checks](../../../docs/development/validation.md).
+4. Run `make verify` on the final candidate and report the gate verdict and skips. Leave commits
+   and publication to the user.
+
+## Add a new language
 
 Parse `$ARGUMENTS` as: `<lang-name> <grammar-crate>=<version> [<file-ext>...]`
 
@@ -59,12 +72,8 @@ continuing.
 
 ## Work in phases
 
-Read [validation](../../../docs/development/validation.md) before editing. Phase checks give early
-feedback. Run the full integrated gate after all corrections and generated changes.
 Use the developer book and [task routes](../../../AGENTS.md#routes). Search historical lessons by
-construct. For a grammar bump follow only applicable phases: compare old and new grammar trees,
-regenerate enums, inspect alias and role changes and run affected parity and corpus tests. Keep
-bumps separate from unrelated edits. For a new language complete every phase in order:
+construct. For a new language complete every phase in order:
 
 1. [Setup, code generation and registration](registration.md). Check the checkout and grammar first.
 2. [AST implementation](ast.md), including documentation support, role coverage and alias audit.

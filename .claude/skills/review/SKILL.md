@@ -1,13 +1,14 @@
 ---
 name: review
-description: Audit code changes for correctness, performance, security, and quality issues. Use when asked to review changes, diffs, or pull requests.
+description: Review local or staged changes, a named commit, a revision range or a pull request. Report only.
 ---
 
 # review
 
 Review the requested working changes (default), `staged`, `branch`, `pr N`, commit, `base..head`,
 path or glob. Follow [scope selection and audit reporting](../../../docs/development/agent-workflow.md#scope).
-Review only. Never implement fixes, update memory or publish findings in this workflow.
+Review only. Never implement fixes, update memory or publish findings in this workflow. For a
+combined review-and-fix request, return verified findings to the caller for the separate repair phase.
 
 Read the selected versions with enough surrounding context to verify each finding. Trace callers,
 contracts and tests. Apply relevant checks below and search [lessons](../../../docs/lessons/README.md)

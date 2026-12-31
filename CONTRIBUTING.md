@@ -93,7 +93,9 @@ user-level `~/.cargo/config.toml` instead.
 
 See the [validation sequence](docs/development/validation.md) for generated outputs, additional
 checks and verifying the final candidate. `make check-agent-instructions` checks skill metadata,
-local instruction links and historical lesson identities in the local gate and CI.
+local instruction links, historical lesson identities and the [agent evaluation
+fixtures](tests/agent-instructions/README.md) in the local gate and CI. Runtime discovery and
+live agent exercises are opt-in.
 
 Use `make verify` to run the local `make ci` checks on a disposable copy of the working candidate.
 It includes staged and unstaged changes, non-ignored untracked files, ignored man pages and
@@ -102,8 +104,9 @@ It builds from scratch and requires [uv](https://docs.astral.sh/uv/) for the iso
 environment. Allow enough temporary space for a fresh build and the corpora. See the
 [isolation contract](docs/decisions/source-preserving-validation.md) for limitations.
 
-`make pre-commit` is the in-place contributor gate. It can format and fix Python files. In one
-parallel pass it runs:
+`make pre-commit` is the in-place contributor gate. It can format and fix Python files. The
+main stage families are listed below. See `_pc-all` and `_ci-all` in the [Makefile](Makefile)
+for the full lists, including the regression tests for the validation tools.
 
 - `cargo fmt --check` ([rustfmt](https://github.com/rust-lang/rustfmt))
   over the workspace and, by manifest path, the excluded `enums/` and
