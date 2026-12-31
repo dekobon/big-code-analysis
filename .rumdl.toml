@@ -53,6 +53,10 @@ exclude = [
     "big-code-analysis-book/book/**",
 ]
 
+[per-file-ignores]
+# Each entry becomes a bullet under the release's category heading.
+"changes/entries/*.md" = ["MD041"]
+
 [MD013]
 line-length = 120
 tables = false

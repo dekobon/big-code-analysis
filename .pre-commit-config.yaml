@@ -62,6 +62,22 @@ repos:
         entry: cargo test
         pass_filenames: false
 
+      - id: check-changes
+        name: Permanent change entries and release history
+        language: system
+        # Removing a released entry can be the only staged change.
+        always_run: true
+        entry: python3 -I -B utils/changes.py validate --hook
+        pass_filenames: false
+
+      - id: check-agent-instructions
+        name: Agent instructions and historical lesson links
+        language: system
+        # A deletion alone can break a route, including links to files outside docs/.
+        always_run: true
+        entry: python3 -B utils/check-agent-instructions.py --hook
+        pass_filenames: false
+
       - id: bca-plugin-test
         name: Agent hook regression tests
         language: system
@@ -443,18 +459,8 @@ repos:
         entry: python3 -m unittest -q utils/check-enums-codegen-drift-test.py
         pass_filenames: false
 
-      # Catch clap-vs-man-page drift before push. The
-      # `.github/workflows/ci.yml` `manpage` job (Regenerate, then
-      # assert no drift) is the upstream backstop;
-      # this hook makes the same check available locally and via
-      # `pre-commit run --all-files`. The hook fails on drift and
-      # leaves the regenerated files in the working tree — same
-      # side effect CI runs into, accepted because man pages are
-      # generated artifacts.
-      #
-      # Since #1249 the assertion half lives in
-      # `utils/check-manpage-drift.py`, shared with the CI job, and
-      # covers added pages as well as modified and deleted ones.
+      # CI and the hook compare rendered pages without rewriting man/.
+      # The Git check also catches untracked pages, including ignored ones.
       #
       # The `files:` filter covers every input that can change the
       # generated `.1` output:
@@ -473,11 +479,7 @@ repos:
         entry: make manpages-check
         pass_filenames: false
 
-      # Self-tests for the man-page drift gate. Separate hook so the
-      # gate above stays a regenerate-then-assert pair and the tests
-      # get their own pass/fail in `pre-commit run` output. They run
-      # against scratch repositories only — never the real `man/`,
-      # which the `manpages` hook rewrites.
+      # Exercise the Git half of the gate against scratch repositories.
       - id: check-manpage-drift-test
         name: check-manpage-drift-test
         language: system

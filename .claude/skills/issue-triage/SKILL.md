@@ -21,52 +21,11 @@ creation, modification, or closing.
 
 ## Step 1: Fetch issues
 
-### 1a: Check the label vocabulary
-
-`gh issue list --label <missing>` returns empty rather than erroring, so
-querying a non-existent label silently filters it out. This skill is
-read-only — do **not** create labels. Detect which expected labels are
-missing and surface them instead:
-
-```bash
-have="$(gh label list --limit 200 --json name --jq '.[].name')"
-for l in bug enhancement documentation refactor security upstream-grammar; do
-  printf '%s\n' "$have" | rg -qx "$l" || echo "missing label: $l"
-done
-```
-
-List any missing labels in the report's caveats section (issues carrying
-them cannot be grouped by label, and a maintainer or `issue-plan` run
-must provision them). `low-priority` is provisioned by `issue-plan`.
-
-### 1b: Query and merge
-
-The `--label` flag only supports AND, so query each label separately and
-merge with `jq`:
-
-```bash
-(
-  gh issue list --state open --label bug           --limit 200 --json number,title,labels,body
-  gh issue list --state open --label enhancement   --limit 200 --json number,title,labels,body
-  gh issue list --state open --label refactor      --limit 200 --json number,title,labels,body
-  gh issue list --state open --label documentation --limit 200 --json number,title,labels,body
-  gh issue list --state open --label security      --limit 200 --json number,title,labels,body
-  gh issue list --state open --label upstream-grammar --limit 200 --json number,title,labels,body
-) | jq -s '
-  add
-  | unique_by(.number)
-  | [ .[] | select([ .labels[].name ] | any(. == "low-priority") | not) ]
-'
-```
-
-If `$ARGUMENTS` is a crate name, further filter to titles matching
-`<crate-name>:` or `<crate-name>(` (case-insensitive prefix). If
-`$ARGUMENTS` is a language name, filter to issues whose title or body
-mentions that language.
-
-Save the filtered list. Record the count — this is "Issues analyzed: N".
-
----
+Use the [tracker procedure](../../../docs/conventions/repository.md#tracker) for access and evidence.
+Fetch open issues with number, title, labels and body. Exclude `low-priority` issues. Paginate the full
+selection before classifying; report any truncation or unavailable access. Deduplicate by number.
+Apply the requested crate or language filter to the actual affected scope. Confirm matches against
+issue text and code. Never create labels, post comments or update records in triage mode.
 
 ## Step 2: Read every issue body
 
@@ -148,53 +107,7 @@ are genuinely independent, leave them in Remaining Issues.
 
 ## Step 5: Produce the report
 
-Every fetched issue MUST appear in exactly one section: Quick Wins, a
-Group row, or Remaining Issues.
-
-```markdown
-## Issue Triage Report
-
-**Scope**: all issues | <crate-name> | <language>
-**Issues analyzed**: N
-**Date**: YYYY-MM-DD
-
-### Quick Wins
-
-| # | Title | Why it's a quick win |
-|---|-------|----------------------|
-| #XX | ... | ... |
-
-### Recommended Groupings
-
-| Group | Issues | Rationale |
-|-------|--------|-----------|
-| ... | #XX, #YY | ... |
-
-### Remaining Issues
-
-| # | Title | Notes |
-|---|-------|-------|
-| #ZZ | ... | ... |
-
----
-
-**Quick wins**: #X, #Y, #Z
-**Grouped**: [#A, #B], [#C, #D], #E
-```
-
-The last two lines are copyable summary lines for sprint planning.
-
-If a section has no entries, keep the header and write "None" in the
-table body.
-
----
-
-## Guardrails
-
-- **Read-only**: Do NOT create, modify, close, or comment on any issues.
-- **Must read body**: Never classify based on title alone.
-- **No forced groupings**: Ungrouped issues go in Remaining Issues.
-- **Complete coverage**: Every fetched issue appears in exactly one
-  section.
-- **Excluded issues**: Issues with the `low-priority` label never
-  appear.
+Give the selection, date, coverage and exclusions. List each qualifying issue once, with its title
+and number, under quick wins, recommended groups or remaining issues. Explain the reason for each
+classification and any dependencies. Omit empty groups. End with copyable issue numbers for each
+suggested batch. Leave tracker state unchanged.

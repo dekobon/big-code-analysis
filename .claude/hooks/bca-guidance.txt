@@ -8,4 +8,4 @@ Use the language's comment syntax; use nexits, never exit, and halstead
 for halstead.* metrics. tokens is not suppressible. Leave unrelated code
 alone and mention relevant remaining findings. Do not move complexity
 around just to lower a number. Finish the coherent edit before reacting;
-make self-scan and make pre-commit remain this repository's final gates.
+follow AGENTS.md for the final gate (make verify preserves working files).

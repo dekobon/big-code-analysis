@@ -849,6 +849,14 @@ jobs:
           check-latest: true
       - name: make lint
         run: make lint
+      - name: Protect released entries and changelog history
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$BASE_SHA"
+          python3 -I -B utils/changes.py validate --base "$BASE_SHA"
       # Defensive: `make lint` invokes the snapshot-anchors recipe, but
       # `make lint`'s file-finding helpers depend on a glob fix tracked
       # under #160; until that lands, run the snapshot-anchor gate
@@ -1437,18 +1445,8 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Regenerate man pages
-        run: cargo xtask
-      # Fails on every direction the regenerated tree can differ from
-      # the committed one — modified, deleted, *and* added pages. The
-      # added direction needs `git ls-files --others`: the page xtask
-      # writes for a brand-new subcommand is untracked, and `git diff`
-      # alone passed green over it until #1249. The check lives in the
-      # script rather than inline here so this step and
-      # `make manpages-check` cannot drift apart; the `::error::`
-      # annotation is emitted by the script when GITHUB_ACTIONS is set.
-      - name: Verify no drift
-        run: python3 utils/check-manpage-drift.py
+      - name: Check rendered man pages and index membership
+        run: make manpages-check
 
   # Single required status check for branch protection — depends on
   # every gating job. Passing this one check guarantees the full matrix

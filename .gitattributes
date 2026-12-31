@@ -11,6 +11,9 @@ tree-sitter-preproc/** linguist-vendored
 # the byte-exact comparison. Covering all `*.py` forecloses the same trap for
 # any future generated-Python gate.
 *.py text eol=lf
+changes/entries/*.md text eol=lf
+changes/releases/*.json text eol=lf
+CHANGELOG.md text eol=lf
 
 # The self-scan baseline is generated wholesale by
 # `make self-scan-write-baseline-headroom`; nothing in it is

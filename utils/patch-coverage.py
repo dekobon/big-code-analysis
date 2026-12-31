@@ -22,7 +22,7 @@ Not a gate: it takes its inputs as arguments and is run by hand before
 quoting a patch-coverage number on a PR (see
 `docs/development/testing.md`, "Coverage measures execution, not
 discrimination"). The JSON it reads is a tier-2 artifact under
-AGENTS.md "Temporary files"; this driver is irreplaceable, which is why it
+docs/conventions/repository.md "Temporary files"; this driver is irreplaceable, which is why it
 lives here rather than beside the JSON.
 """
 

@@ -363,6 +363,8 @@ No hidden-only growing source path has been established by this registry. A late
 add a positive probe for any new reachable path. The Tcl Ruff reader requests no field name,
 so it adds no such path; a rejected profile cannot serve as a successful empty control.
 
+<a name="complexity-gate"></a>
+
 ## Metric-walk and VCS complexity-class probes {#complexity-gate}
 
 Each probe pairs a generated source shape with the workload that
@@ -645,6 +647,8 @@ The control probes are what make the other readings mean something.
   of the shape with the trigger removed. `nom/nested-quote`, the same
   source under a metric that does not ask for a parent, is the metric
   control that stands in for one.
+
+<a name="adding-a-probe"></a>
 
 ### Adding a metric-walk probe {#adding-a-probe}
 
@@ -1603,6 +1607,8 @@ before widening this.
 
 [child-cursor]: https://github.com/dekobon/big-code-analysis/issues/1112
 
+<a name="chain-audit"></a>
+
 ### The chain audit {#chain-audit}
 
 `make chain-audit` re-runs the library tests with the exact
@@ -1764,7 +1770,7 @@ Interleave instead. Keep a binary per side. A paired series is
 usually compared across sessions, and the base binary is slow to
 rebuild, so the copy goes under `/var/tmp/bca/<issue>/` rather than
 `/tmp` (see
-[`AGENTS.md`](../../AGENTS.md), "Temporary files").
+[temporary files](../conventions/repository.md#scratch)).
 
 Use [jq](https://jqlang.org/manual/) to extract the executable path from Cargo's JSON output:
 

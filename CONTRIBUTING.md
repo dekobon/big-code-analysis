@@ -4,7 +4,7 @@ Thanks for considering a contribution. This document covers what a
 contributor needs to set up a checkout, run the validation gate, and
 open a pull request. The conventions coding agents and contributors
 share live in [`AGENTS.md`](AGENTS.md); the per-topic guides it routes
-to are under [`docs/development/`](docs/development/) and the
+to are under [conventions](docs/conventions/), [development](docs/development/) and the
 [developer guide under `big-code-analysis-book/`](big-code-analysis-book/src/developers/).
 
 ## Ground rules
@@ -91,8 +91,31 @@ user-level `~/.cargo/config.toml` instead.
 
 ## Local validation gate
 
-`make pre-commit` is the canonical entry point for the full validation
-gate. In one parallel pass it runs:
+See the [validation sequence](docs/development/validation.md) for generated outputs, additional
+checks and verifying the final candidate. `make check-agent-instructions` checks skill metadata,
+local instruction links, historical lesson identities and the [agent evaluation
+fixtures](tests/agent-instructions/README.md) in the local gate and CI. Runtime discovery and
+live agent exercises are opt-in.
+
+Use `make verify` to run the local `make ci` checks on a disposable copy of the working candidate.
+It includes staged and unstaged changes, non-ignored untracked files, ignored man pages and
+initialized corpora. It builds from scratch by default and requires [uv](https://docs.astral.sh/uv/)
+for the isolated Python environment. Allow enough temporary space for a fresh build and the corpora.
+For repeated checks in a trusted checkout, opt in to an exclusive
+[Cargo cache](docs/decisions/source-preserving-validation.md) outside the checkout:
+
+```bash
+cache=$(mktemp -d "${TMPDIR:-/tmp}/bca-verify-cache.XXXXXX") || exit 1
+BCA_VERIFY_CACHE="$cache" make verify
+```
+
+Repeat the second command with the same directory to reuse intermediate builds. Omit the variable
+for a cold run. This can retain many gigabytes. Remove only your own disposable cache after the
+last run and after confirming that no workers remain.
+
+`make pre-commit` is the in-place contributor gate. It can format and fix Python files. The
+main stage families are listed below. See `_pc-all` and `_ci-all` in the [Makefile](Makefile)
+for the full lists, including the regression tests for the validation tools.
 
 - `cargo fmt --check` ([rustfmt](https://github.com/rust-lang/rustfmt))
   over the workspace and, by manifest path, the excluded `enums/` and
@@ -117,9 +140,9 @@ gate. In one parallel pass it runs:
   under `.github/workflows/` must pass `make actionlint`; suppress a
   shellcheck false positive with a scoped `# shellcheck disable=`
   directive, not by loosening the configuration.
-- The man-page drift gate (`cargo xtask` plus
-  `utils/check-manpage-drift.py`, which also catches newly added
-  pages).
+- The man-page drift gate (`cargo xtask manpages --check` compares names and bytes in scratch
+  space, then `utils/check-manpage-drift.py` checks the index and untracked pages). Run
+  `cargo xtask` explicitly to regenerate pages.
 - The `bca` self-scan threshold gates at both tiers: `make self-scan`
   (the CI limits) and `make self-scan-headroom` (every limit scaled by
   `BCA_HEADROOM`, default `0.95`).
@@ -149,8 +172,9 @@ gate. In one parallel pass it runs:
 - The Python lint / type-check / test / stubtest stages (see below),
   skipped per stage when a tool is absent.
 
-`make ci` runs the same checks without auto-fix, mirroring the GitHub
-Actions behaviour.
+`make ci` runs the CI checks in place. It checks Python formatting without fixing it, builds all
+targets and runs binding tests that install an editable native extension. Builds and tests can
+still write files in this checkout.
 
 Checks that run out of band, each with its own trigger:
 
@@ -175,7 +199,7 @@ Checks that run out of band, each with its own trigger:
 
 ### Reading the verdict
 
-Both gates end with exactly one machine-readable line on stdout:
+Each integrated gate ends with exactly one machine-readable line on stdout:
 
 ```text
 BCA_GATE: pass (gate=pre-commit)
@@ -183,8 +207,7 @@ BCA_GATE: fail (gate=pre-commit, exit=2, stage=_pc-fmt)
 ```
 
 Grep for a line *starting* `BCA_GATE:`. Nothing else in the repository
-emits one, there is exactly one per run, and it is the last thing either
-gate writes.
+emits one, there is exactly one per run, and it is the last thing the gate writes.
 
 Do **not** read an outcome out of make's `Error N` lines. The gate is a
 parallel DAG, so `make[2]: *** [… _pc-fmt] Error 2` is printed the
@@ -403,10 +426,10 @@ full wipe of both cargo `target/` and Python state, run
   tests on its own where practical.
 - When fixing a bug, add a regression test that would catch the exact
   bug if reintroduced.
-- For user-visible changes (API additions, behaviour changes, bug
-  fixes), add an entry to [`CHANGELOG.md`](CHANGELOG.md) under
-  `## [Unreleased]`. Refactors, docs-only, and CI changes don't need a
-  changelog entry.
+- For user-visible changes, use `cargo xtask changes new <slug> <category> <text>` and commit the
+  [entry](changes/README.md) with your change. Declare compatibility impacts and describe metric
+  drift. Run `make check-changes`. Only release preparation edits `CHANGELOG.md`.
+  Internal refactors, docs-only and CI changes need no entry.
 - Open the pull request against `main`. Link the issue with
   `Fixes #NNN` in the PR body.
 

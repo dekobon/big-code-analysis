@@ -1,173 +1,67 @@
-# AGENTS.md
+# big-code-analysis
 
-Shared instructions for coding agents working in this repository. Keep
-this file short: it loads into every session. Procedures live in the
-documents the routing table names and in `.claude/skills/`. There is
-deliberately no `CLAUDE.md`: Claude Code reads this file natively, and
-an `@AGENTS.md` shim is not expanded when a session starts in a
-subdirectory. A personal `CLAUDE.local.md` suppresses native reading;
-start it with `@AGENTS.md` and work from the repository root.
+Rust workspace: published 2.x library, `bca`, `bca-web`, exact-pinned internal `big-code-analysis-ast`.
+Default branch: `main`. Read implementation and tests first. Claude Code and OpenCode share this file.
 
-`big-code-analysis` is a published Rust library (crates.io, `2.x`) with
-two binaries, `bca` (CLI) and `bca-web`. It is a Cargo workspace; the
-`big-code-analysis-ast` crate is internal plumbing the root pins at
-`=X.Y.Z`. Default branch: `main`. Read code before asking about layout.
+## Working boundaries
 
-## Commands
+- Check branch, revision and existing changes. Stay in the assigned checkout. Preserve unrelated
+  and interrupted work. Never infer ownership from names, discard unexpected changes or remove or
+  prune worktrees. External writes follow the
+  [scratch rules](docs/conventions/repository.md#scratch).
+- Plans, reviews, audits and dry runs report in chat. Keep fixes local. Staging, commits,
+  integration, tracker changes and persistent memory writes require authorization. Publication
+  (including submodule pushes and pull requests) requires explicit instruction. Omit credentials
+  and private targets from artifacts.
+- Keep small tasks local. Follow the [agent workflow](docs/development/agent-workflow.md) when
+  authorized to delegate. Assign exclusive paths. Workers never delegate. On resume reconcile
+  the [handoff](docs/development/agent-workflow.md#handoff).
+- Protect [stable public interfaces](STABILITY.md). Enumerate callers before signature changes.
+  Add a [change entry](changes/README.md) with each user-visible change. Use
+  `cargo xtask changes new <slug> <category> <text>` and check `cargo xtask changes preview`.
+  Only release preparation edits `CHANGELOG.md`.
+  Mark source breaks **(breaking)** and defer them to the next major.
+- Fix mirrored language defects across affected siblings. Dump each grammar's construct. Prove
+  regression tests fail before the fix and cover each affected language. Never rewrite a test file
+  to add one test. Never loosen expectations to get a pass.
+- Prefer `pub(crate)` unless re-exported. Wrap interchangeable identifiers in newtypes. Identifier
+  paths use `to_str()` with an error, never `to_string_lossy()`. No production `unwrap`, `panic!`
+  or `assert!`. Reserve `expect` for documented unreachable invariants. Anchor new snapshots.
 
-```bash
-make worktree-setup          # once per checkout: corpora submodules + Python venv
-make pre-commit              # the full validation gate; run before declaring work done
-cargo test --workspace --all-features
-cargo nextest run --workspace --all-features -E 'test(name)'   # one test
-cargo run -p big-code-analysis-cli -- <args>                  # bca
-```
+<a name="routes"></a>
 
-`make pre-commit` ends with exactly one `BCA_GATE: pass …` or
-`BCA_GATE: fail …` line on stdout. Capture the run to a `mktemp` log and
-read that line; make's `Error N` lines are not the verdict, and no
-`BCA_GATE:` line at all means the run did not finish. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md) for the stage list, the reading of
-the verdict, and the raw cargo fallback when `make` is unavailable.
-Report any stage that was skipped or unavailable.
+## Load by task {#routes}
 
-Checks that are **not** in `make pre-commit` and have their own
-triggers: `make bench-scaling` after changing AST traversal, a `Checker`
-/ `Getter`, or a metric's `compute`; `make chain-audit` after changing
-walk truncate/push bookkeeping; `make fuzz-check` after editing `fuzz/`;
-`make check-test-lang-gates-compare COMPARE_REF=origin/main` after
-changing a test's `#[cfg(feature)]` gate. Each is described in the
-document the routing table names.
+Apply all matching rows once. A loaded skill counts as read. Reopen only missing or changed sections.
+Search [lessons](docs/lessons/README.md) by cause.
 
-## Conventions the code cannot tell you
-
-- **Stable API.** `lib.rs` re-exports, public traits and public types
-  follow [`STABILITY.md`](STABILITY.md). Enumerate every call site
-  before changing a public signature. Record user-visible changes under
-  `## [Unreleased]` in `CHANGELOG.md`; mark a source-level break
-  **(breaking)** and defer it to the next major.
-- **No `unsafe`**, except the documented PyO3 lifetime erasure in
-  `big-code-analysis-py/src/node.rs`. No `unwrap` / `expect` / `panic!`
-  / `assert!` outside tests; propagate with `?`. `expect("invariant")`
-  is allowed only for a provably unreachable case, with the invariant
-  in the message.
-- **Per-language modules mirror each other.** A bug in one
-  `big-code-analysis-ast/src/{languages,checker,getter,roles}/` sibling or
-  `src/metrics/<metric>/<lang>.rs` usually exists in several. Dump the
-  construct in each sibling grammar and fix them together; add a test
-  per affected language.
-- **Regression tests for every bug fix**, and prove a test can fail
-  (see the testing guide). Never rewrite a test file to add one test.
-- **Snapshots.** Every new `insta::assert_json_snapshot!` is anchored
-  with an inline expected block, an `assert_eq!` on an integer headline
-  value, or an `// expected:` derivation. Review snapshot diffs with
-  `cargo insta test --review`; accept in bulk only for already-anchored
-  snapshots after confirming the diff is value-only.
-- **Behaviour-changing metric fixes** also move snapshots in the
-  `tests/repositories/big-code-analysis-output` submodule. The same
-  change must accept them, record the new gitlink, and refresh
-  `.role-coverage-observed.txt` (`make role-coverage-observe`). Pushing
-  the submodule is publication and needs explicit instruction.
-- **Baseline refresh runs both ways.** A change that moves a metric
-  past, or below, its `.bca-baseline.toml` record refreshes it in the
-  same commit: `make self-scan-write-baseline-headroom`. Never
-  hand-resolve a baseline conflict; regenerate.
-- **Paths as identifiers** (map keys, JSON output, error correlation)
-  go through `to_str()` with an error, never `to_string_lossy()`;
-  `display()` is for log output only. Wrap domain identifiers in
-  newtypes rather than passing two same-typed primitives. Prefer
-  `pub(crate)`, and borrowing over cloning.
-- **Diagnostics** go through the lowercase helpers in `src/diag.rs`
-  (`warn`) and `big-code-analysis-cli/src/diag.rs` (`warn` / `die` /
-  `note`); never spell `warning:` / `error:` in a literal.
-- **clap help text** carries no issue references; after any help/about
-  edit run `cargo xtask` and commit the regenerated `man/` pages.
-- **Grammar pins.** Grammar crates and the `tree-sitter` runtime are
-  pinned `=X.Y.Z` in the root manifest and each workspace-excluded
-  crate's own (`tree-sitter-language`, the trait shim, stays
-  caret-ranged; members inherit via `workspace = true`). A bump is a
-  separate, deliberate change.
-- **Comments:** none by default; add one only when the *why* is
-  non-obvious. Never put an issue number in a `///` on a clap type: it
-  ships in `--help` and `man/` (`help_text_carries_no_issue_references`
-  pins this).
-- **Docs:** prose follows `docs/conventions/documentation.md`; keep
-  `README.ja.md` in step with `README.md`; pin `{#anchor}` ids on
-  headings you fragment-link to.
-
-## Working rules
-
-- **Worktrees.** Work only in the worktree you were given. Never remove
-  or prune a worktree you did not create, `cd` into another checkout,
-  or write outside your worktree except to the scratch locations below.
-- **Publication needs explicit instruction**: `git push`,
-  `gh pr create`, pushing a submodule. Issue-tracker activity
-  (`gh issue …`) is ordinary work and needs no separate approval.
-- **Delegation.** Do the work yourself unless it is independent and
-  larger than a handful of tool calls; a fresh-context reviewer is
-  worth spawning, re-checking your own output is not. Child agents do
-  not see this conversation: restate what they need. Fan-out follows
-  [`docs/development/agent_isolation.md`](docs/development/agent_isolation.md).
-- **Shell.** Build argument lists as arrays and expand them
-  `"${ARR[@]}"`; an unquoted `$VAR` is not split in every shell. After
-  a pipeline, `$?` is the last stage's status. `bca check` writes its
-  offender rows to stderr, so `2>/dev/null` reads as clean. Before
-  trusting a table
-  a measurement loop produced, hand-run one case in full and compare;
-  a tidy column of zeros is the shape every shell mistake makes. Do not
-  poll for work the harness tracks; a wait loop you must write is
-  bounded and keys on an artefact, not on `pgrep` of its own command
-  line.
-- **Tool output.** A truncated preview is not the result; read the
-  persisted file or aggregate in the command (`wc -l`, `rg -c`,
-  `sort -rn | head`). "There are no other X" needs the full output.
-- **History rewrites.** Before a scripted rebase, `git branch
-  backup/<name> HEAD`; afterwards compare trees against it, not test
-  results. Build todo lists from the current `git log` only.
-- **Temporary files.** Scratch goes under `$TMPDIR` or `/tmp/opencode`
-  via `mktemp "${TMPDIR:-/tmp}/bca-<purpose>.XXXXXX"`, never a fixed
-  name. Expensive, regenerable artefacts needed across sessions go in a
-  `mktemp -d` run directory under `/var/tmp/bca/<issue>/`, each with a
-  `PROVENANCE.md` naming the commit and the command that rebuilds it;
-  first check `[ -O /var/tmp/bca ] && [ ! -L /var/tmp/bca ]` and stop
-  if it fails. Anything irreplaceable becomes a test, a `utils/`
-  script, or an issue attachment; ask when none fits, and never delete
-  the only copy meanwhile.
-- **Evidence for a claim** (parity, zero drift, a measurement) goes in
-  the issue or PR comment: revisions, versions, the exact command, the
-  numbers. A path on one machine is not a citation.
-- **Issues and commits** follow Conventional Commits. Write non-trivial
-  `gh` bodies to a `mktemp` file and pass `--body-file`; put a long
-  record in a gist and link it (the host proxy has rejected multi-KB
-  comments), and re-read the issue to confirm a comment landed. Update
-  the body *and* add a comment; close only when every item is resolved.
-  Re-verify a deferred issue's premises against the current tree before
-  building on them.
-- **Tools.** `rg` and `fd`, not `grep` and `find`. Context7 or
-  `cargo doc` before web search for library documentation. Any edit
-  under `.github/workflows/` runs `make actionlint`; composite actions
-  under `.github/actions/` are not auto-discovered and must be passed
-  explicitly.
-- **Metric feedback from `bca`** (the post-edit hook, `make self-scan`)
-  follows the policy below. Markers: `// bca: suppress(<metrics>) --
-  <why>`; canonical names only (`nexits`, never `exit`).
-
-## Before you start, read
-
-| Task | Read first |
+| Before working on | Read |
 | --- | --- |
-| Changing a metric, `Checker`, `Getter`, `Alterator`, a role table, or anything under `big-code-analysis-ast/src/` | [`docs/development/grammar_dispatch.md`](docs/development/grammar_dispatch.md) and the module doc of `big-code-analysis-ast/src/roles/mod.rs` |
-| The documentation extraction code (`big-code-analysis-ast/src/documentation/`, `recognition/`) | [`docs/development/documentation_extraction.md`](docs/development/documentation_extraction.md#architecture), "Implementation architecture" |
-| Adding or changing tests, perturbation sweeps, feature gates | [`docs/development/testing.md`](docs/development/testing.md) |
-| A file `make rustfmt-bail` names, or consolidating code into a `macro_rules!` | [`docs/development/formatting.md`](docs/development/formatting.md) |
-| AST traversal, `Checker` / `Getter`, or a metric's `compute` | [`docs/development/benchmarking.md`](docs/development/benchmarking.md) |
-| `fuzz/` | [`docs/development/fuzzing.md`](docs/development/fuzzing.md) |
-| Thresholds, `bca.toml`, `.bca-baseline.toml` | `CONTRIBUTING.md` "Metric baseline", [`docs/development/baseline_freshness.md`](docs/development/baseline_freshness.md), the book's `recipes/thresholds.md` |
-| Any Rust change | `CONTRIBUTING.md` "Project conventions" |
-| Python bindings, `uv.lock`, ruff | `CONTRIBUTING.md` "Python bindings" |
-| Fanning work out to child agents | [`docs/development/agent_isolation.md`](docs/development/agent_isolation.md) |
-| Adding a language or bumping a grammar | the `add-lang` skill; `big-code-analysis-book/src/developers/` |
-| Writing or revising prose docs | the `doc-author` skill; `docs/conventions/documentation.md` |
+| Rust | [Rust conventions](docs/conventions/rust.md) |
+| Metrics, language traits, role tables or anything under `big-code-analysis-ast/src/` | [Grammar dispatch](docs/development/grammar_dispatch.md) and [role module docs](big-code-analysis-ast/src/roles/mod.rs) |
+| Documentation extraction or recognition | [Implementation architecture](docs/development/documentation_extraction.md#architecture) |
+| Tests, fixtures, perturbations, feature gates | [Testing](docs/development/testing.md). Changed test gates: `make check-test-lang-gates-compare` with verified base. |
+| CLI help or about | Run `cargo xtask`; inspect and include regenerated `man/` pages. No issue references in help. |
+| `rustfmt-bail` finding or `macro_rules!` consolidation | [Formatting](docs/development/formatting.md) |
+| Traversal, `Checker`, `Getter`, metric `compute` | [Complexity probes](docs/development/benchmarking.md#complexity-gate) and [validation](docs/development/validation.md) |
+| Fuzzing | [Fuzzing guide](docs/development/fuzzing.md), running locally and definition of done |
+| Thresholds, `bca.toml` or `.bca-baseline.toml` | [Contributor guide](CONTRIBUTING.md) “Metric baseline”, [freshness](docs/development/baseline_freshness.md), [threshold recipe](big-code-analysis-book/src/recipes/thresholds.md) |
+| Bindings, `uv.lock`, ruff | [Contributor guide](CONTRIBUTING.md) “Python bindings” |
+| New language or grammar bump | [add-lang](.claude/skills/add-lang/SKILL.md), [developer book](big-code-analysis-book/src/developers/). Regenerate enums, inspect aliases, check parity and corpus results, run final gate. |
+| Versioned release notes | [Checklist](RELEASING.md), [entries](changes/README.md). Freeze source, review eligibility. `cargo xtask changes prepare <version>` writes receipt and notes. |
+| Prose | [doc-author](.claude/skills/doc-author/SKILL.md), [writing conventions](docs/conventions/documentation.md). Keep `README.ja.md` in step with `README.md`. |
+| Git operations, tracker, measurements or shell scripts | [Repository operations](docs/conventions/repository.md) |
+| Review or audit | [Scope and reporting](docs/development/agent-workflow.md#scope). Default to local [review](.claude/skills/review/SKILL.md) for diffs and named commits. |
+
+Keep grammar crates and the `tree-sitter` runtime pinned `=X.Y.Z` in root and excluded manifests.
+Members inherit workspace pins. The `tree-sitter-language` shim stays caret-ranged. Isolate bumps.
+
+## Verify implementation work
+
+Read [validation](docs/development/validation.md) before editing. Run focused tests, refresh artifacts
+and run triggered checks. Finish with `make verify` (`make pre-commit` for in-place fixes).
+Require one `BCA_GATE: pass` on an unchanged candidate. Report failures, incomplete runs and skips.
+Use canonical suppression names (`nexits`, never `exit`).
 
 ## Responding to bca metric feedback
 

@@ -2,10 +2,9 @@
 //!
 //! `cargo xtask` (no args) regenerates the man pages for `bca` and
 //! `bca-web` under `man/` at the repo root, one `.1` per top-level
-//! binary plus one per `bca` subcommand. CI gates the output with
-//! `utils/check-manpage-drift.py` — modified, deleted, *and* newly
-//! added pages — so adding a flag or a subcommand without re-running
-//! `cargo xtask` and committing the result fails the manpage job.
+//! binary plus one per `bca` subcommand. `cargo xtask manpages --check`
+//! renders in scratch space. CI also checks index drift with `utils/check-manpage-drift.py`.
+//! `cargo xtask changes` delegates to the same tool used by hooks and release CI.
 #![allow(missing_docs)]
 #![allow(clippy::pedantic)]
 // Production-only `unwrap()` ban. See `[workspace.lints.clippy]` in the
@@ -31,9 +30,32 @@ fn main() -> ExitCode {
     // man-page generation.
     match args.next().as_deref().map(OsStr::to_str) {
         None => run_manpages(&workspace_root).map_or_else(io_exit, |()| ExitCode::SUCCESS),
+        Some(Some("manpages")) => match (args.next().as_deref(), args.next()) {
+            (None, None) => run_manpages(&workspace_root),
+            (Some(flag), None) if flag == "--check" => check_manpages(&workspace_root),
+            _ => {
+                eprintln!("usage: cargo xtask manpages [--check]");
+                return ExitCode::from(2);
+            }
+        }
+        .map_or_else(io_exit, |()| ExitCode::SUCCESS),
+        Some(Some("changes")) => std::process::Command::new("python3")
+            .args(["-I", "-B"])
+            .arg(workspace_root.join("utils/changes.py"))
+            .args(args)
+            .status()
+            .map_or_else(io_exit, |status| {
+                if status.success() {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                }
+            }),
         Some(other) => {
             let label = other.unwrap_or("<non-utf8>");
-            eprintln!("xtask: unknown subcommand `{label}` (expected none)");
+            eprintln!(
+                "xtask: unknown subcommand `{label}` (expected `changes`, `manpages` or no arguments)"
+            );
             ExitCode::from(2)
         }
     }
@@ -51,10 +73,7 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn run_manpages(workspace_root: &Path) -> io::Result<()> {
-    let out_dir = workspace_root.join("man");
-    fs::create_dir_all(&out_dir)?;
-
+fn render_manpages(out_dir: &Path) -> io::Result<Vec<String>> {
     // Top-level binary + every subcommand (recursive). The `version`
     // string read off the parent `Command` is the source-of-truth for
     // every page in the tree — clap does not propagate `version` down
@@ -64,22 +83,78 @@ fn run_manpages(workspace_root: &Path) -> io::Result<()> {
     let mut expected = Vec::<String>::new();
     render_tree(
         big_code_analysis_cli::Cli::command(),
-        &out_dir,
+        out_dir,
         &mut expected,
     )?;
     // `bca-web` has no subcommands; the recursion is a no-op for it.
     render_tree(
         big_code_analysis_web::cli::Opts::command(),
-        &out_dir,
+        out_dir,
         &mut expected,
     )?;
 
-    // Sweep orphan `.1` files (renamed/removed subcommands) so the CI
-    // man-page drift gate flips red on stale pages instead of silently
-    // shipping them. The deletion shows up in `git diff`; the page the
-    // rename *adds* needs the gate's untracked half (#1249). A
-    // *case-only* rename is the one shape the sweep refuses to resolve
-    // on its own and reports as an error (#1250).
+    Ok(expected)
+}
+
+fn reject_link(path: &Path) -> io::Result<()> {
+    match path.symlink_metadata() {
+        Ok(meta) if meta.is_symlink() => Err(io::Error::other(format!(
+            "refusing symbolic link: {}",
+            path.display()
+        ))),
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+fn check_manpages(workspace_root: &Path) -> io::Result<()> {
+    let dir = workspace_root.join("man");
+    reject_link(&dir)?;
+    let scratch = tempfile::Builder::new().prefix("bca-manpages-").tempdir()?;
+    let mut missing = render_manpages(scratch.path())?;
+    let mut drift = Vec::new();
+    // Compare actual directory spellings even on case-insensitive volumes.
+    for entry in fs::read_dir(&dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().is_none_or(|ext| ext != "1") {
+            continue;
+        }
+        let file = entry.file_name();
+        let name = file
+            .to_str()
+            .ok_or_else(|| io::Error::other("non-UTF-8 man page name"))?;
+        if let Some(index) = missing.iter().position(|n| n == name) {
+            missing.swap_remove(index);
+            if !entry.file_type()?.is_file()
+                || fs::read(path)? != fs::read(scratch.path().join(name))?
+            {
+                drift.push(format!("modified: man/{name}"));
+            }
+        } else if !entry.file_type()?.is_dir() {
+            drift.push(format!("unexpected: man/{name}"));
+        }
+    }
+    drift.extend(
+        missing
+            .into_iter()
+            .map(|name| format!("missing: man/{name}")),
+    );
+    if !drift.is_empty() {
+        drift.sort();
+        return Err(io::Error::other(format!(
+            "{}\nRun `cargo xtask` to regenerate man pages.",
+            drift.join("\n")
+        )));
+    }
+    Ok(())
+}
+
+fn run_manpages(workspace_root: &Path) -> io::Result<()> {
+    let out_dir = workspace_root.join("man");
+    reject_link(&out_dir)?;
+    fs::create_dir_all(&out_dir)?;
+    let expected = render_manpages(&out_dir)?;
     sweep_orphans(&out_dir, &expected)?;
 
     println!("Wrote man pages to {}", out_dir.display());
@@ -350,16 +425,72 @@ fn render_man_page(
             format!("duplicate man page filename `{filename}` for command `{name}`"),
         ));
     }
-    fs::write(out_dir.join(&filename), buffer)?;
+    let path = out_dir.join(&filename);
+    reject_link(&path)?;
+    fs::write(path, buffer)?;
     expected.push(filename);
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{render_man_page, sweep_orphans};
+    use super::{check_manpages, render_man_page, run_manpages, sweep_orphans};
     use std::{fs, io};
     use tempfile::TempDir;
+
+    #[cfg(unix)]
+    #[test]
+    fn generation_and_check_reject_symlinked_pages_without_touching_target() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        run_manpages(root).unwrap();
+        let page = root.join("man/bca.1");
+        let target = root.join("original");
+        fs::rename(&page, &target).unwrap();
+        std::os::unix::fs::symlink(&target, &page).unwrap();
+        assert!(check_manpages(root).is_err());
+        fs::write(&target, "preserve").unwrap();
+        assert!(run_manpages(root).is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"preserve");
+    }
+
+    #[test]
+    fn check_leaves_missing_modified_and_extra_pages_untouched() {
+        let tmp = TempDir::new().unwrap();
+        let root = tmp.path();
+        let man = root.join("man");
+        assert!(check_manpages(root).is_err());
+        assert!(!man.exists());
+        run_manpages(root).unwrap();
+        check_manpages(root).unwrap();
+        let page = man.join("bca.1");
+        let original = fs::read(&page).unwrap();
+        fs::write(&page, "manual change").unwrap();
+        assert!(
+            check_manpages(root)
+                .unwrap_err()
+                .to_string()
+                .contains("bca.1")
+        );
+        assert_eq!(fs::read(&page).unwrap(), b"manual change");
+        fs::remove_file(&page).unwrap();
+        assert!(check_manpages(root).is_err());
+        assert!(!page.exists());
+        fs::write(&page, original).unwrap();
+        let extra = man.join("obsolete.1");
+        fs::write(&extra, "retain").unwrap();
+        assert!(
+            check_manpages(root)
+                .unwrap_err()
+                .to_string()
+                .contains("obsolete.1")
+        );
+        assert_eq!(fs::read(&extra).unwrap(), b"retain");
+        fs::remove_file(extra).unwrap();
+        fs::rename(&page, man.join("BCA.1")).unwrap();
+        assert!(check_manpages(root).is_err());
+        assert!(man.join("BCA.1").exists());
+    }
 
     fn touch(dir: &std::path::Path, name: &str) {
         fs::write(dir.join(name), b"").expect("write fixture file");

@@ -226,12 +226,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 1
+          fetch-depth: 2
           submodules: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION_HOST }}
+
+      - name: Verify release receipt before packaging for PyPI
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 -I -B utils/changes.py verify-release "${TAG#v}"
 
       # `maturin sdist` only bundles the source tree (it does not
       # compile, so `--locked` is rejected by the subcommand). The

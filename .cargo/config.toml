@@ -6,6 +6,7 @@
 # cargo-mutants settings live in `mutants.toml` beside this file.
 #
 # `cargo xtask` regenerates man pages under `man/` from the live clap
-# definitions of `bca` and `bca-web`. CI gates committed pages against
-# its output (see `.github/workflows/ci.yml` job `manpage`).
+# definitions of `bca` and `bca-web`. `cargo xtask manpages --check`
+# compares against fresh output without overwriting the checkout.
+# `cargo xtask changes` manages independent changelog entries.
 xtask = "run --package xtask --"

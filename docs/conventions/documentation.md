@@ -84,7 +84,9 @@ primer, or a link, before relying on it. This is
 engineer-to-engineer, not a tutorial: orient a peer who lacks this
 domain's context with a link or a single sentence, not a lesson.
 
-### Plain, honest sentences
+<a name="plain-honest-sentences"></a>
+
+### Plain, honest sentences {#plain-honest-sentences}
 
 Write the plainest sentence that is still precise. The bans that bite
 most in docs:
@@ -182,7 +184,9 @@ Before committing a prose doc, confirm:
   item.
 - `rm -rf .rumdl_cache && make markdown-lint` passes.
 
-## Doc comments
+<a name="doc-comments"></a>
+
+## Doc comments {#doc-comments}
 
 - Public functions, types, and modules need doc comments (`///`,
   `//!`) covering what they do, their parameters, return values, and
@@ -211,7 +215,9 @@ pub fn metrics(&self, options: MetricsOptions) -> Result<FuncSpace, MetricsError
 }
 ```
 
-## No stale counts
+<a name="no-stale-counts"></a>
+
+## No stale counts {#no-stale-counts}
 
 Never hardcode specific counts in documentation, comments, or
 specifications. They go stale immediately.
@@ -238,7 +244,9 @@ specifications. They go stale immediately.
 - Inline code for file paths and identifiers (`` `FuncSpace` ``), not
   bold or italics.
 
-## Changelog
+<a name="changelog"></a>
+
+## Changelog {#changelog}
 
 `CHANGELOG.md` follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format and
@@ -248,33 +256,18 @@ published `2.x` library with a written stability contract in
 and SemVer discipline lives in [`AGENTS.md`](../../AGENTS.md). The
 rules that matter most for prose:
 
-- New entries go under `## [Unreleased]` at the top; never invent a
-  version number. Release prep is the only step that moves accumulated
-  entries into a dated, versioned section.
+- Write a [change entry](../../changes/README.md) for each user-visible change.
+  The release coordinator generates dated sections and receipts.
 - Add the entry in the same commit as the change, not as a later
   sweep. A changelog assembled after the fact misses the *why* and
   drifts from what shipped.
-- One line per change, factual, terse, past tense, written for a user
-  of the library. Describe the observable change, not the
-  implementation.
+- Write concise, factual paragraphs in the past tense. Describe what users observe.
+  Preserve qualifications, links, compatibility details and known metric drift.
 - Mark a source-level break **(breaking)**; per `STABILITY.md`, such
   changes are deferred to the next major bump.
 
 ## Lessons learned
 
-Hard-won project lessons live in
-[`docs/development/lessons_learned.md`](../development/lessons_learned.md).
-Keep the list small and actionable. Only document lessons that are
-genuinely hard (cost real debugging time or caused real bugs) and
-important (likely to recur). Err on the side of *not* adding entries.
-This is not a changelog or a diary.
-
-The `lessons-learned` skill is an editor helper only;
-`docs/development/lessons_learned.md` remains the source of truth.
-
-Shape of an entry:
-
-- A short title describing the failure mode, not the fix.
-- The observed bug or surprising behaviour.
-- The underlying cause.
-- The prevention rule that future code should follow.
+Search [engineering lessons](../lessons/README.md) before adding a record. Use one descriptive
+file per new failure mechanism. Keep standing instructions in the relevant guide. The
+[historical index](../development/lessons_learned.md) preserves existing numbers and links.
