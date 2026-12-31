@@ -4,7 +4,7 @@ Project-specific testing practice for `big-code-analysis`: how to prove
 a test can fail, which fixture shapes are vacuous by construction, what
 the harness normalises away, and how feature gates work. It is for
 anyone adding or changing tests here. The general lessons it rests on
-are in [`lessons_learned.md`](lessons_learned.md).
+are in the [engineering lessons](../lessons/README.md).
 
 ## Verify defensive refactor tests by reverting the production code
 
@@ -12,9 +12,8 @@ A regression test earns its place by failing against the code it
 guards. For a defensive refactor (one that pins an invariant rather
 than fixing a live bug), demonstrate that before trusting it:
 
-1. Commit or `git stash push <file>` the production change first. A
-   file-level `git checkout -- <file>` over uncommitted work discards
-   the fix along with the perturbation.
+1. Use an isolated disposable copy of the candidate for mutation checks. Verify its initial
+   contents and retain a backup. Never perturb or restore over the user's uncommitted work.
 2. Revert or neutralise the production line with a precise edit, or
    patch it to a no-op in place when a partial revert would not build.
 3. Run the new test and confirm it fails for the expected reason.

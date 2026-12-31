@@ -635,6 +635,8 @@ The Rust attribute-value pruning behavior in
 retained limitation. Do not treat its closed issue as a code fix or erase the
 corrected outer-attribute pruning baseline.
 
+<a name="architecture"></a>
+
 ## Implementation architecture {#architecture}
 
 This section describes the code that implements this contract, for a contributor
@@ -1133,6 +1135,6 @@ perturb decision-bearing expressions and verify the intended assertion fails.
 The text and index issues are completed together. Initial infrastructure
 does not wait for future adapters; each adapter supplies its own positive
 qualification. The full inventory is checked again at final qualification.
-Run required gates and triggered scaling/chain/fuzz checks from [AGENTS.md](../../AGENTS.md).
+Run required gates and triggered scaling/chain/fuzz checks from [validation](validation.md).
 Tie review and validation evidence to exact revisions. Local completion and
 integration remain distinct from publication and merge.

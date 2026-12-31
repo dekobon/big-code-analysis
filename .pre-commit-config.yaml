@@ -62,6 +62,14 @@ repos:
         entry: cargo test
         pass_filenames: false
 
+      - id: check-agent-instructions
+        name: Agent instructions and historical lesson links
+        language: system
+        # A deletion alone can break a route, including links to files outside docs/.
+        always_run: true
+        entry: python3 -B utils/check-agent-instructions.py --hook
+        pass_filenames: false
+
       - id: bca-plugin-test
         name: Agent hook regression tests
         language: system

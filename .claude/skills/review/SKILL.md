@@ -3,53 +3,19 @@ name: review
 description: Audit code changes for correctness, performance, security, and quality issues. Use when asked to review changes, diffs, or pull requests.
 ---
 
-# Review Changes
+# review
 
-Audit the current change set for correctness, performance, security, and
-quality problems. Produce concrete, actionable findings.
+Review the requested working changes (default), `staged`, `branch`, `pr N`, commit, `base..head`,
+path or glob. Follow [scope selection and audit reporting](../../../docs/development/agent-workflow.md#scope).
+Review only. Never implement fixes, update memory or publish findings in this workflow.
 
-## Scope
+Read the selected versions with enough surrounding context to verify each finding. Trace callers,
+contracts and tests. Apply relevant checks below and search [lessons](../../../docs/lessons/README.md)
+by failure mechanism when useful. Distinguish introduced regressions from existing concerns. Give the
+trigger and observed consequence. Exclude style preferences covered by automation. For an empty scope
+say so. If coverage is incomplete, identify what is missing and withhold approval.
 
-Determine what to review based on `$ARGUMENTS`:
-
-| Argument | Scope |
-|----------|-------|
-| *(empty)* | Unstaged + staged changes (`git diff HEAD`) |
-| `staged` | Staged changes only (`git diff --cached`) |
-| `branch` | All commits on current branch vs `main` (`git diff main...HEAD`) |
-| `pr <N>` | Pull request diff (`gh pr diff <N>`) |
-| `<commit>` | Single commit (`git show <commit>`) |
-| `<commit>..<commit>` | Commit range |
-| `<path or glob>` | All content in matching files (full-file review, no diff) |
-
----
-
-## Step 1: Gather the diff and context
-
-1. Obtain the diff for the determined scope.
-2. List every file touched. For each file, read the **full file** — not just
-   the diff hunks. Findings require surrounding context to be meaningful.
-3. For each changed function/method, identify its callers and callees using
-   LSP tools when available (`find_referencing_symbols`, `find_symbol`).
-   Changes that break or subtly alter a contract are only visible when you see
-   who depends on it.
-4. If `docs/development/lessons_learned.md` exists, read it and check whether
-   any lesson applies to the change under review.
-
----
-
-## Step 2: Audit checklist
-
-Apply every applicable question to every changed region. Record each finding:
-
-```
-FINDING: <short title>
-FILE: <path>:<line range>
-CHECKLIST: <question number(s)>
-EVIDENCE: <what is wrong and why, with code snippet>
-SEVERITY: bug | performance | security | code-smell | test-gap
-EFFORT: trivial | small | medium
-```
+## Checks
 
 ### Correctness
 
@@ -171,67 +137,3 @@ EFFORT: trivial | small | medium
     borrowing or iterating directly would suffice?
 47. Are imports clean? No unused imports, no wildcard imports that pull in
     excess names.
-
----
-
-## Step 3: Validate findings
-
-For each finding:
-
-1. Re-read the evidence. Confirm the file, line range, and reasoning are
-   concrete and accurate. Discard anything speculative.
-2. Check whether the finding existed before this change. If the issue is
-   pre-existing and the change does not make it worse, note it as
-   "pre-existing" but still report it — the reviewer should be aware.
-3. Collapse findings that share the same root cause into a single finding.
-
----
-
-## Step 4: Report
-
-Print findings grouped by severity, highest first:
-
-```
-## Review: <scope description>
-
-### Bugs
-| # | Finding | File | Effort | Evidence |
-|---|---------|------|--------|----------|
-
-### Performance
-| # | Finding | File | Effort | Evidence |
-|---|---------|------|--------|----------|
-
-### Security
-| # | Finding | File | Effort | Evidence |
-|---|---------|------|--------|----------|
-
-### Test gaps
-| # | Finding | File | Effort | Evidence |
-|---|---------|------|--------|----------|
-
-### Code quality
-| # | Finding | File | Effort | Evidence |
-|---|---------|------|--------|----------|
-
-### Summary
-- Files reviewed: N
-- Findings: N (N bug, N performance, N security, N test-gap, N code-quality)
-- Pre-existing issues noted: N
-- Verdict: APPROVE | APPROVE WITH COMMENTS | REQUEST CHANGES
-```
-
-If there are zero findings, say so explicitly and state "APPROVE".
-
----
-
-## Guardrails
-
-- Do NOT implement fixes. This is review-only.
-- Do NOT report findings without concrete evidence (file + line + reasoning).
-- Do NOT flag style preferences already handled by `cargo fmt`, `clippy`, or
-  `rumdl`. Automated tools own style.
-- Do NOT flag pre-existing issues as blocking unless the change makes them
-  worse.
-- Read full files, not just diff hunks. Context matters.
-- Use LSP tools to trace callers and callees — do not guess at impact.

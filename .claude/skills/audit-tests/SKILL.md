@@ -1,60 +1,25 @@
 ---
 name: audit-tests
-description: Audit test suites for tests that pass trivially, mask bugs, or assert the wrong thing. Finds tests designed to pass rather than designed to catch regressions.
+description: Inspect tests for false passes and weak assertions. Report only unless repair is requested.
 ---
 
-# Audit Tests
+# audit-tests
 
-Audit test code for tests that **pass for the wrong reason**. The goal is to
-find tests that appear to provide coverage but would not catch a real
-regression. This is complementary to `/review` (which checks production code
-correctness); this skill focuses exclusively on test quality.
+Use the [scope rules](../../../docs/development/agent-workflow.md#scope) for working, `staged`,
+`branch`, file or directory. In a diff inspect changed tests and lost coverage from deletions. Include
+inline and integration tests for path scopes. Follow the [audit procedure](../../../docs/development/agent-workflow.md#audit).
 
-## Scope
+State the behavior each test protects and identify a concrete defect it could miss. Use the
+[testing guide](../../../docs/development/testing.md) for the relevant fixture or harness. Verify by
+running selected tests against a matching build when permitted. Check the selected test actually ran.
+Classify unexecuted hypotheses as suggestions. For explicitly requested mutation verification only,
+use a disposable isolated copy of the candidate. Never perturb the user's checkout. Compare baseline,
+mutant and restored results; distinguish build errors from assertion failures. Preserve interrupted
+work for inspection. Report evidence and suggested fixes. Only repair tests when requested; keep
+production fixes separate. Re-run affected tests and follow [verification](../../../docs/development/validation.md)
+after repairs.
 
-Determine what to audit based on `$ARGUMENTS`:
-
-| Argument | Scope |
-|----------|-------|
-| *(empty)* | Tests in unstaged + staged changes (`git diff HEAD`) |
-| `staged` | Tests in staged changes only (`git diff --cached`) |
-| `branch` | Tests in all commits on current branch vs `main` (`git diff main...HEAD`) |
-| *file path* | Specific test file |
-| *directory path* | All test files under the directory (`tests/`, `src/**/mod.rs`, `#[cfg(test)]` modules) |
-
----
-
-## Step 1: Collect test code
-
-1. Determine scope from `$ARGUMENTS`.
-2. For diff-based scopes: extract only the test functions that were added or
-   modified. Pre-existing unchanged tests are out of scope.
-3. For path scopes: include all test functions reachable through `tests/*.rs`
-   integration files and `#[cfg(test)] mod tests { ... }` blocks inside
-   `src/`. Remember the workspace also has tests under
-   `big-code-analysis-cli/` and `big-code-analysis-web/`.
-4. Read each test file **in full** — context around the test (helpers,
-   constants, imports, fixtures) is essential.
-5. If `docs/development/lessons_learned.md` exists, read it and note any
-   lesson that bears on the tests under audit.
-
----
-
-## Step 2: Understand what each test claims to verify
-
-For every test in scope, answer three questions before applying the checklist:
-
-1. **What does the test name say it tests?** Parse the name as a specification.
-2. **What does the test body actually verify?** Trace from setup through
-   assertions.
-3. **What would have to break in production for this test to fail?** This is
-   the test's real coverage claim.
-
-If questions 1 and 3 have different answers, that is a finding.
-
----
-
-## Step 3: Audit checklist
+## Audit checklist
 
 Apply every applicable question to every test in scope. Record each finding:
 
@@ -67,7 +32,7 @@ SEVERITY: false-pass | weak-assertion | wrong-target | incidental-coupling
 EFFORT: trivial | small | medium
 ```
 
-### Trivially passing tests
+## Trivially passing tests
 
 These tests pass without exercising the behavior they claim to test.
 
@@ -85,7 +50,7 @@ These tests pass without exercising the behavior they claim to test.
 4. **Dead assertions**: Is there an assertion that cannot fail because an
    earlier assertion or control flow already guarantees it?
 
-### Weak assertions
+## Weak assertions
 
 These tests exercise the right code path but don't check enough to catch a
 real regression.
@@ -119,7 +84,7 @@ real regression.
     checking the captured value is correct? An obviously-wrong snapshot that
     was rubber-stamped passes forever.
 
-### Wrong target
+## Wrong target
 
 These tests verify something different from what their name implies.
 
@@ -137,7 +102,7 @@ These tests verify something different from what their name implies.
     source? Easy to introduce when tests are copy-pasted across the
     `big-code-analysis-ast/src/languages/` modules.
 
-### Incidental coupling
+## Incidental coupling
 
 These tests couple to properties the code does not depend on.
 
@@ -155,7 +120,7 @@ These tests couple to properties the code does not depend on.
     `std::env::consts::ARCH`, hardcoded directory layouts, or filename
     structure that the production code does not actually branch on?
 
-### Test isolation
+## Test isolation
 
 21. **Host-dependent test**: Does the test depend on host state (installed
     software, running processes, config files, network) without isolating
@@ -164,108 +129,3 @@ These tests couple to properties the code does not depend on.
     variable, or global without isolation? Can parallel test execution cause
     flaky failures? (Example: tests that mutate `std::env` must serialize via
     a `Mutex` and acquire it across all readers as well, not just writers.)
-
----
-
-## Step 4: Verify findings by execution
-
-For each finding, verify it is real by running the test (and, where
-applicable, by running the same logic with a perturbation that should fail):
-
-```bash
-# Run a single test by name (full path or partial match)
-cargo test --test <integration-file> <test_name>
-cargo test --lib <module>::tests::<test_name>
-
-# For a finding that claims a test would still pass under a buggy
-# production change, the strongest verification is mutation testing:
-# temporarily edit the production code to introduce the bug, rerun the
-# test, and confirm it still passes. Revert the production change after.
-```
-
-Compare actual behavior against what the test asserts. Discard findings
-where execution shows the test is actually correct despite looking
-suspicious.
-
-**This step is mandatory.** Do not report findings based solely on code
-reading. If you cannot run the test (e.g., requires network or binaries
-unavailable in the environment), say so and downgrade the finding to a
-suggestion rather than a confirmed defect.
-
-Before running tests, rebuild if production code has changed:
-
-```bash
-cargo build --workspace
-```
-
-Never test against a stale binary.
-
----
-
-## Step 5: Report and fix
-
-### Report format
-
-Print findings grouped by severity:
-
-```
-## Test Audit: <scope description>
-
-### False-pass (tests that pass without testing what they claim)
-| # | Finding | File:Line | Effort | Evidence |
-
-### Weak assertions (right code path, insufficient checking)
-| # | Finding | File:Line | Effort | Evidence |
-
-### Wrong target (testing something other than what the name implies)
-| # | Finding | File:Line | Effort | Evidence |
-
-### Incidental coupling (coupled to properties the code doesn't depend on)
-| # | Finding | File:Line | Effort | Evidence |
-
-### Summary
-- Tests audited: N
-- Findings: N (N false-pass, N weak-assertion, N wrong-target, N incidental-coupling)
-- Verdict: PASS | FINDINGS TO FIX
-```
-
-### Fix
-
-For each finding, fix the test directly:
-
-- **False-pass**: Redesign the test input so the code path is actually
-  exercised. For example, if testing comment removal, use input that
-  contains both code and comments.
-- **Weak assertion**: Add the missing assertion. For example, if checking a
-  value was redacted, also assert the replacement is present. If asserting
-  `.is_ok()`, inspect the `Ok` payload.
-- **Wrong target**: Rename the test or rewrite the body to match the name.
-  Modify only the specific tests that need changing — do not rewrite the
-  entire test file.
-- **Incidental coupling**: Replace index-based access with `.iter().any()`
-  or `.find()`. Replace exact string matches with semantic checks. Decouple
-  from host environment unless the production code actually branches on it.
-
-After fixing, run the affected tests to verify they still pass:
-
-```bash
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-```
-
----
-
-## Guardrails
-
-- Do NOT report findings without verifying them by running the test
-  (or stating clearly that execution was not possible).
-- Do NOT flag tests for style issues (naming conventions, assertion style)
-  unless the style causes a false-pass or weak assertion.
-- Do NOT flag pre-existing tests outside the scope unless the change made
-  them worse.
-- Do NOT refactor test helpers or consolidate tests — this skill is about
-  correctness, not cleanup.
-- Do NOT touch production code. Only test files are in scope.
-- Never rewrite an entire test file to fix one assertion; modify only the
-  specific tests that need changing.
-- Run `cargo test --workspace` after all fixes to verify nothing broke.

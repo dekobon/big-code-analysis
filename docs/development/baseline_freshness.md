@@ -144,5 +144,5 @@ is byte-identical to the committed file and the job stays quiet.
 - [Choosing and refreshing a baseline][recipe]: what the ratchet does
   with a stale entry, and the stderr warning that covers the other
   half.
-- `AGENTS.md`, "Baseline-refresh discipline": the in-PR duty this job
+- [Validation](validation.md): the in-PR duty this job
   backstops.

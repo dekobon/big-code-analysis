@@ -4,7 +4,7 @@ Thanks for considering a contribution. This document covers what a
 contributor needs to set up a checkout, run the validation gate, and
 open a pull request. The conventions coding agents and contributors
 share live in [`AGENTS.md`](AGENTS.md); the per-topic guides it routes
-to are under [`docs/development/`](docs/development/) and the
+to are under [conventions](docs/conventions/), [development](docs/development/) and the
 [developer guide under `big-code-analysis-book/`](big-code-analysis-book/src/developers/).
 
 ## Ground rules
@@ -90,6 +90,10 @@ alias, so add the stanza without committing it, or put it in your
 user-level `~/.cargo/config.toml` instead.
 
 ## Local validation gate
+
+See the [validation sequence](docs/development/validation.md) for generated outputs, additional
+checks and verifying the final candidate. `make check-agent-instructions` checks skill metadata,
+local instruction links and historical lesson identities in the local gate and CI.
 
 `make pre-commit` is the canonical entry point for the full validation
 gate. In one parallel pass it runs:

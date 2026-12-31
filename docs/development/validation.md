@@ -1,0 +1,54 @@
+# Verifying a change
+
+Contributors and agents use these steps for implementation work. For reviews follow the
+[audit procedure](agent-workflow.md#audit). The [Makefile](../../Makefile) defines the commands;
+[CONTRIBUTING.md](../../CONTRIBUTING.md) describes setup, stages and the fallback without
+[Make](https://www.gnu.org/software/make/).
+
+## Check the affected paths
+
+Run `make worktree-setup` once per checkout and after interrupted setup. Verify the corpus and
+binding environment. During development, use focused [nextest](https://nexte.st/) runs, such as
+`cargo nextest run --workspace --all-features -E 'test(name)'`, or package tests and lints.
+Confirm the selection runs the intended cases. Rebuild the binaries exercised by integration tests.
+Workers report their revision, paths, checks and missing coverage to the coordinator.
+
+## Prepare the integrated result
+
+Review the combined diff, address findings and inspect generated changes before final verification.
+
+- Anchor new [insta](https://insta.rs/) `assert_json_snapshot!` calls with inline expectations, an integer headline
+  assertion or an `// expected:` derivation. Inspect `cargo insta test --review` results. Accept
+  in bulk only for anchored, value-only shifts. Never refresh expectations to hide a failing test.
+- For behavior changes to metrics, traversal or alterators, follow “Integration snapshots and the
+  submodule” in [CONTRIBUTING.md](../../CONTRIBUTING.md). Review the corpus snapshots, record the
+  updated gitlink and run `make role-coverage-observe` against that revision in the same change.
+  Report pending commits or publication if unauthorized. Never push implicitly.
+- Regenerate changed baseline records in either direction with `make self-scan-write-baseline-headroom`.
+  Inspect the diff. Regenerate conflicts instead of merging baseline entries by hand.
+- For help or about text run `cargo xtask` and include regenerated `man/` pages.
+
+## Select every applicable extra check
+
+| Change | Check |
+| --- | --- |
+| AST traversal, `Checker`, `Getter`, metric `compute` | `make bench-scaling`; see [probe interpretation](benchmarking.md#complexity-gate) |
+| Walk chain truncate/push bookkeeping | `make chain-audit`; see [chain audit](benchmarking.md#chain-audit) |
+| `fuzz/` | `make fuzz-check`; report unavailable nightly or cargo-fuzz as skipped |
+| Test `#[cfg(feature)]` gate | Verify the base first, then `make check-test-lang-gates-compare COMPARE_REF=origin/main` for that base. Report missing or stale refs. |
+| Workflow or composite action | `make actionlint`; pass composite action files explicitly to actionlint |
+| Instructions or hooks | `make check-agent-instructions` and `make plugin-test`; check that the runtime tests ran |
+
+## Verify the final candidate
+
+Keep the candidate fixed. Record the revision, index, working diff, untracked contents and submodule
+state. Protect unrelated work from automatic formatting. Use an isolated matching copy if necessary.
+Run `make pre-commit` on the integrated candidate with no competing workspace builds. Capture both
+streams in a [unique log](../conventions/repository.md#scratch). Read the single terminal
+`BCA_GATE:` line. A missing or ambiguous verdict is incomplete. On failure inspect the named stage.
+Report conditional skips separately even on success.
+
+Compare contents afterward. [Ruff](https://docs.astral.sh/ruff/) can format and fix Python files.
+Review any edits, repeat affected checks and obtain a passing gate on the unchanged result.
+Stop and report unexpected edits or repeated drift. If Make is unavailable, use the contributor
+fallback and name the omitted stages. Report the exact candidate, results, skips and residual risks.
